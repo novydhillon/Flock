@@ -1,7 +1,7 @@
 {
   "environment": "dev",
-  "branch": "feat/buddy-starter-progression",
-  "sourceSha": "b168f8e7d2af3afa884d51d3d265e3766edecbc6",
+  "branch": "fix/kennel-preview-standing-exit",
+  "sourceSha": "70ee495c5eea86342b7e3bc6a9be6d4cf17f0959",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
@@ -30,16 +30,16 @@
       "sha256": "35c5efa0e5daa52ee5c6500f5be354bf751fb65c4e49e1d6806c6eb5883e8fe9"
     },
     {
-      "path": "dev/assets/index-BQALNJ78.js",
-      "sha256": "8274619bd2f9e4b034a27c26291b6f7673c16b808816cfef2a733002b6d5008c"
-    },
-    {
       "path": "dev/assets/index-Dc98lgwP.css",
       "sha256": "2d07f1f6eaa7d4eeba6bf772f23631f21e5a4d3d314566ac903210d2ea0500c7"
     },
     {
-      "path": "dev/assets/main-CzTRy4YH.js",
-      "sha256": "63113baa9289ed1ccd2e57cdfe16a3cd0b765fc262e4137ad327a896fff8fbf2"
+      "path": "dev/assets/index-O30BkQzo.js",
+      "sha256": "ac32fb7ebe1fd68cb283fd4bae3d025bef78d36de0292d882355a206fd3a63c6"
+    },
+    {
+      "path": "dev/assets/main-DjucD3wj.js",
+      "sha256": "058313b205401923c975af1091733dd32820df3afc25fb8b2f82f1befd5f836f"
     },
     {
       "path": "dev/assets/main-gsm8Tey9.css",
@@ -74,8 +74,8 @@
       "sha256": "57ef5a5c448592435c04d907a4c3e0be2ede331a34c0884af2ff8d8ef6ad9c2c"
     },
     {
-      "path": "dev/assets/qa-DYYpmf1Z.js",
-      "sha256": "112ac3c70a523887b5411902c77a036742b61ff8f5479f62cf2a4ed469ac51e5"
+      "path": "dev/assets/qa-CX6IaM4N.js",
+      "sha256": "4712b01ce75649cc14c30aee551a12fc073f86f02a94a1733e168934f82b25b3"
     },
     {
       "path": "dev/audio/CREDITS.md",
@@ -143,7 +143,7 @@
     },
     {
       "path": "dev/index.html",
-      "sha256": "a260d4a901b08e2060aa576355054437db59111ccdc634cd156d99d4908e8a76"
+      "sha256": "60c56a04a7e5ada4cef816ba3280e5a5e726f4f23438175a1c78a1740362186d"
     },
     {
       "path": "dev/site.webmanifest",
