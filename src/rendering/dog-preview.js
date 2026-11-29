@@ -108,20 +108,24 @@ export function mountDogPreview(
     }
     for (const actor of outgoing ? [...actors.values(), outgoing] : actors.values()) {
       const { mesh, shadow } = actor;
+      const departing = actor === outgoing;
+      // Finish the standing blend before the first exit step or turn.
+      const standingUp = departing && mesh.userData.motion.idleWeight > 0;
       const oldX = actor.x;
-      actor.x =
-        actor === outgoing
+      if (!standingUp) {
+        actor.x = departing
           ? actor.x + walkOnSpeed * dt
-          : reduceMotion.matches
+          : reduced
             ? actor.target
             : Math.min(actor.target, actor.x + walkOnSpeed * dt);
+      }
       const vx = (actor.x - oldX) / dt;
       const facing = Math.atan2(-actor.x, camera.position.z);
       const standingHeading = Math.max(-Math.PI / 6, Math.min(Math.PI / 6, facing + 0.29));
       const movingHeading = Math.PI / 2;
       const wanted = vx > 0.2 && !reduceMotion.matches ? movingHeading : standingHeading;
       if (reduced) actor.heading = standingHeading;
-      else actor.heading += (wanted - actor.heading) * (1 - Math.exp(-dt * 12));
+      else if (!standingUp) actor.heading += (wanted - actor.heading) * (1 - Math.exp(-dt * 12));
       mesh.position.x = shadow.position.x = actor.x;
       mesh.rotation.y = actor.heading;
       shadow.rotation.y = actor.heading;
@@ -136,7 +140,16 @@ export function mountDogPreview(
       } else {
         updatePipPose(
           mesh,
-          { x: actor.x, z: 0, vx, vz: 0, heading: actor.heading, nearAnimal: true, bowHeading: facing },
+          {
+            x: actor.x,
+            z: 0,
+            vx,
+            vz: 0,
+            heading: actor.heading,
+            nearAnimal: true,
+            bowHeading: facing,
+            suppressIdlePoses: departing,
+          },
           dt,
         );
         const motion = mesh.userData.motion;

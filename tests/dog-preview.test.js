@@ -125,6 +125,48 @@ test('solo preview runs the old dog off right and brings the latest selection in
   assert.equal(stage.active, false);
 });
 
+test('solo preview stands in place before stepping out of each idle pose', (t) => {
+  for (const [pose, index, selection, random] of [
+    ['sit', 0, pip, 0.01],
+    ['play bow', 1, buddy, 0.01],
+    ['lie down', 2, pip, 0.01],
+    ['scratch', 3, pip, 0.99],
+    ['roll over', 4, pip, 0.3],
+  ]) {
+    const stage = fixture(true);
+    t.after(stage.preview.dispose);
+    stage.preview.show([selection]);
+    stage.tick();
+    const [dog] = stage.dogs;
+    const { motion, parts } = dog.userData;
+    const standingHeight = parts.rig.position.y;
+    motion.random = () => random;
+
+    for (let frame = 0; frame < 760 && motion.poseWeights[index] < 1; frame++) stage.tick();
+    assert.equal(motion.poseWeights[index], 1, pose);
+    const idleHeight = parts.rig.position.y;
+    const startX = dog.position.x;
+
+    stage.preview.show([fern]);
+    stage.tick();
+    assert.ok(motion.poseWeights[index] > 0 && motion.poseWeights[index] < 1, pose);
+    assert.notEqual(parts.rig.position.y, idleHeight, pose);
+    assert.equal(dog.position.x, startX, pose);
+    for (let frame = 0; frame < 30 && motion.idleWeight > 0; frame++) {
+      stage.tick();
+      assert.equal(dog.position.x, startX, pose);
+      assert.ok(motion.effort < 0.001, pose);
+    }
+    assert.equal(motion.idleWeight, 0, pose);
+    assert.ok(Math.abs(parts.rig.position.y - standingHeight) < 0.0001, pose);
+
+    stage.tick();
+    assert.ok(dog.position.x > startX, pose);
+    assert.ok(motion.speed > 0, pose);
+    assert.equal(motion.idleWeight, 0, pose);
+  }
+});
+
 test('crew preview keeps independent rigs, and WebGL loss cleans up and restores portrait fallback', () => {
   const stage = fixture(false);
   stage.preview.show([pip, fern, buddy]);

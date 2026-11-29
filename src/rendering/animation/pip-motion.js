@@ -105,7 +105,7 @@ function updateIdle(state, sample, dt, activity) {
     for (const id of nearbyAnimals) state.nearbyAnimals.add(id);
   }
   const pose = state.poseIndex;
-  if (activity > 0.12 || sample.barking) {
+  if (activity > 0.12 || sample.barking || sample.suppressIdlePoses) {
     state.idle = 0;
     if (pose !== STAND) startPose(state, STAND);
   } else if (pose === STAND) {
