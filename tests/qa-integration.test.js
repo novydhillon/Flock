@@ -146,7 +146,7 @@ test('QA unlocks each missing kennel dog only in the paused test profile', async
     assert.equal(roster.length, KENNEL_CATALOG.length);
     assert.equal(profile.points, 0);
     assert.equal(profile.kennel.openedSlots, 1);
-    assert.deepEqual(profile.kennel.lineup, ['buddy', null, null, null]);
+    assert.deepEqual(profile.kennel.lineup, ['buddy', null, null]);
 
     click('qa-unlock-kennel');
     await settle();

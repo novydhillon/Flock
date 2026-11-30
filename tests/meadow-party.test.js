@@ -41,7 +41,12 @@ test('opening a partner stages the price, Buddy and the lineup together until en
     assert.equal(ui.root.querySelector('select'), null);
     assert.equal(ui.dog('pip'), null);
     assert.doesNotMatch(ui.root.textContent, /slot/i);
-    assert.match(ui.position(3).textContent, /Meadow 40/);
+    assert.equal(ui.root.querySelectorAll('[data-party-position]').length, 3);
+    assert.equal(ui.position(3).querySelector('.currency-bone'), null);
+    assert.equal(ui.position(3).textContent, 'Partner 2Meadow 40');
+    assert.ok(ui.position(2).querySelector('.party-position-price .currency-bone'));
+    assert.equal(ui.position(2).querySelector('.party-position-price').textContent, '600');
+    assert.equal(ui.position(2).disabled, false);
     assert.equal(ui.position(3).disabled, true);
     assert.deepEqual(
       ui.previews.at(-1).map((dog) => dog.id),
@@ -63,14 +68,14 @@ test('opening a partner stages the price, Buddy and the lineup together until en
     else {
       const [draft] = ui.events;
       assert.equal(draft.points, 0);
-      assert.deepEqual(draft.kennel.lineup, ['pip', 'buddy', null, null]);
+      assert.deepEqual(draft.kennel.lineup, ['pip', 'buddy', null]);
     }
   }
 });
 
 test('same-name dogs stay distinct through assignment, swaps, and clearing an optional partner', () => {
   const profile = { ...defaultProfile(), highestLevel: 59, points: 7000 };
-  for (const pos of [2, 3, 4]) buyKennelSlot(profile, pos);
+  for (const pos of [2, 3]) buyKennelSlot(profile, pos);
   const { dog: first } = adoptKennelDog(profile, 'dog-3', 'Fern');
   const { dog: second } = adoptKennelDog(profile, 'dog-3', 'Fern');
   const ui = open(profile);
@@ -79,8 +84,6 @@ test('same-name dogs stay distinct through assignment, swaps, and clearing an op
   assert.notEqual(ui.dog(first.id).textContent, ui.dog(second.id).textContent);
   ui.dog(first.id).click();
   assert.equal(ui.root.ownerDocument.activeElement, ui.position(3));
-  ui.position(4).click();
-  ui.dog(second.id).click();
   ui.position(1).click();
   assert.equal(ui.root.querySelector('.party-clear'), null);
   ui.dog(first.id).click();
@@ -88,8 +91,8 @@ test('same-name dogs stay distinct through assignment, swaps, and clearing an op
   ui.position(3).click();
   ui.clear();
   ui.confirm();
-  assert.deepEqual(ui.events[0].kennel.lineup, [first.id, null, null, second.id]);
-  assert.deepEqual(profile.kennel.lineup, ['buddy', null, null, null]);
+  assert.deepEqual(ui.events[0].kennel.lineup, [first.id, null, null]);
+  assert.deepEqual(profile.kennel.lineup, ['buddy', null, null]);
 });
 
 test('partner opening shows the missing balance and sequential purchase gate', () => {

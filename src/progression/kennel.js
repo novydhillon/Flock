@@ -10,6 +10,8 @@ const coatModels = new Map(KENNEL_CATALOG.map(({ coat, model }) => [coat, model]
 const validSlot = (number) => Number.isInteger(number) && number >= 1 && number <= slotCount;
 
 function openedSlots(kennel) {
+  // Older saves can have a fourth position. Keep the first three open.
+  if (kennel?.openedSlots === 4) return slotCount;
   return validSlot(kennel?.openedSlots) ? kennel.openedSlots : 1;
 }
 
