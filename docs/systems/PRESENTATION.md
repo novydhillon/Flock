@@ -1,5 +1,9 @@
 # Presentation: renderer, nature and audio
 
+## Kennel preview exits — 29 November 2026
+
+The single-dog kennel preview suppresses idle poses while a dog is leaving. During the standing blend, it holds the dog's position and heading. Once the idle pose weights reach zero, the existing run to the right begins. If reduced motion is enabled, the preview swaps directly to the requested standing dog.
+
 ## F-DOG-001 — 25 November 2026
 
 The dogs share an articulated clay rig. Rendering reads movement and bark state from gameplay to pose the legs, body, head, jaw, ears and tail. Each dog owns its animation clock. Buddy uses puppy proportions, a shorter stride and shorter idle intervals.

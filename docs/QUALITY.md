@@ -1,5 +1,9 @@
 # Flock revision quality record
 
+## F-KENNEL-010 — Stand before kennel preview exit — 29 November 2026
+
+Branch `fix/kennel-preview-standing-exit`, from main `378c3a7`. Session model and effort identifiers were unavailable. Renderer-double tests drove the real animation rig through all five idle poses, confirmed standing before translation, and exercised rapid selection and reduced motion. Phone rendering remains pending.
+
 ## Buddy starter follow-up — 28 November 2026
 
 Branch `feat/buddy-starter-progression`. Four requested speed, crew gallery, kennel roster and QA focus fixes were independently reviewed at 9/10 after correcting a test expectation. Session model, identifier not recorded; effort not exposed. Focused profile, kennel and QA tests passed. Phone rendering, touch and gameplay feel remain pending. Publication and user acceptance are separate milestones.
