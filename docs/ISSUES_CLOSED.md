@@ -8,6 +8,7 @@ Archived 18 October 2026 (America/Creston), from planning branch revision `2358b
 
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
+| ~~F-KENNEL-010~~ | ~~P2~~ | ~~UI/animation~~ | ~~Stand before leaving the kennel preview~~ | ~~Done~~ | ~~F-KENNEL-006~~ |
 | ~~F-KENNEL-005~~ | ~~P1~~ | ~~UI/progression~~ | ~~Manage the kennel from pause and rewards~~ | ~~Done~~ | ~~F-KENNEL-001–004~~ |
 | ~~F-KENNEL-006~~ | ~~P1~~ | ~~Art/animation~~ | ~~Animate and illustrate the ten-entry roster~~ | ~~Done~~ | ~~F-DOG-001; F-KENNEL-002; F-KENNEL-005~~ |
 | ~~F-RENDER-002~~ | ~~P2~~ | ~~Rendering~~ | ~~Render the 3D canvas at half native viewport resolution~~ | ~~Done~~ | ~~—~~ |
@@ -143,6 +144,23 @@ Archived 18 October 2026 (America/Creston), from planning branch revision `2358b
 | ~~F-WORLD-001~~ | ~~P2~~ | ~~World generation~~ | ~~Room to breathe between the last bridge and the gate for large herds~~ | ~~Done~~ | ~~F-HERD-005 findings; F-038~~ |
 
 ## Preserved acceptance and execution records
+
+## Kennel preview exit approval — 29 November 2026
+
+### F-KENNEL-010 — ~~Stand before leaving the kennel preview~~
+
+**Status:** Done. Owner Codex.
+
+**Branch:** `fix/kennel-preview-standing-exit`
+
+**Accept when:**
+
+- A posed dog blends to standing in place before running off to the right.
+- Rapid selections bring in the latest dog from the left. Reduced motion swaps directly to the selected standing dog.
+
+**29 November 2026.** Renderer-double tests cover standing before motion from all five idle poses. Phone verification is pending.
+
+**29 November 2026.** Novy approved the change and requested merge to Dev and main. GitHub Pages served all 36 files from the checked Dev build. See the [deployment record](validation/kennel-preview-standing-exit-dev-publication.json).
 
 ## Kennel interface and dog preview acceptance — 27 November 2026
 

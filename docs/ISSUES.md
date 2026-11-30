@@ -35,7 +35,6 @@ Priority: P0 highest; P1 correctness/gameplay foundation; P2 planned features/po
 | F-KENNEL-007 | P1 | Persistence/gameplay | Preserve campaign progress and retire marketplace upgrades | Open | F-KENNEL-001–005 |
 | F-KENNEL-008 | P1 | Validation | Verify the kennel progression loop | Open | F-KENNEL-001–007 |
 | F-KENNEL-009 | P2 | UI/progression/QA | Show adoption prices and individual paw training | Review | F-KENNEL-002; F-KENNEL-004 |
-| F-KENNEL-010 | P2 | UI/animation | Stand before leaving the kennel preview | Review | F-KENNEL-006 |
 | F-ASSET-001 | P2 | Production/asset inventory | Inventory 3D assets and define the replacement contract | Open | Current rendering and content |
 | F-ASSET-002 | P2 | Tooling/CI | Build and validate 3D assets for Dev and production | Open | F-ASSET-001 |
 | F-ASSET-003 | P2 | Character art/animation | Move animated actors and their clips into replaceable files | Open | F-ASSET-001; F-ASSET-002 |
@@ -181,19 +180,6 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - Each dog and attribute has its own base and cap. Show brown base paws, green purchased paws and gray remaining paws. Each attribute supports three to five purchases. The resulting stats apply to the selected dog in gameplay and in replays. Existing paid upgrades carry over as counts of green paws.
 - Player-facing balances, adoption and training prices, crew purchases and results use bones. Existing balances and the earned reward ledger retain their numeric values.
 - QA can grant one of every missing dog to the isolated test profile. Repeated clicks make no duplicates and normal campaign storage is unaffected.
-
-### F-KENNEL-010 — Stand before leaving the kennel preview
-
-**Status:** Review. Owner Codex.
-
-**Branch:** `fix/kennel-preview-standing-exit`
-
-**Accept when:**
-
-- A posed dog blends to standing in place before running off to the right.
-- Rapid selections bring in the latest dog from the left. Reduced motion swaps directly to the selected standing dog.
-
-**29 November 2026.** Renderer-double tests cover standing before motion from all five idle poses. Phone verification is pending.
 
 ### F-ASSET-001 — Inventory 3D assets and define the replacement contract
 
