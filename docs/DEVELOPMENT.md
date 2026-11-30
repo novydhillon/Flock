@@ -1,5 +1,9 @@
 # Development, QA and release context
 
+## Kennel exit animation smoke check — 29 November 2026
+
+On a phone, open the kennel in portrait and landscape. Select another portrait during the play bow, sit, lie down, scratch and roll over. Check that the outgoing dog straightens in place before turning and running to the right. Tap several portraits during the transition to check that the last selected dog enters from the left. Enable reduced motion and check that selections swap directly to a standing dog. Phone observation is pending.
+
 ## Buddy starter follow-up smoke check — 28 November 2026
 
 On a phone, check Buddy starts with two speed paws and feels faster, unlock all kennel dogs and verify each appears once, scroll the full crew roster while keeping the start button reachable, and open QA without the meadow dropdown opening. Repeat in portrait and landscape. Device testing pending.
