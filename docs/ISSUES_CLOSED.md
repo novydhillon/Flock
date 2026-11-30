@@ -9,6 +9,8 @@ Archived 18 October 2026 (America/Creston), from planning branch revision `2358b
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
 | ~~F-KENNEL-010~~ | ~~P2~~ | ~~UI/animation~~ | ~~Stand before leaving the kennel preview~~ | ~~Done~~ | ~~F-KENNEL-006~~ |
+| ~~F-KENNEL-004~~ | ~~P1~~ | ~~Gameplay/progression~~ | ~~Train each dog's speed, agility, influence and bark~~ | ~~Closed~~ | ~~F-KENNEL-002; F-KENNEL-003~~ |
+| ~~F-KENNEL-007~~ | ~~P1~~ | ~~Persistence/gameplay~~ | ~~Preserve campaign progress and retire marketplace upgrades~~ | ~~Closed~~ | ~~F-KENNEL-001–005~~ |
 | ~~F-KENNEL-005~~ | ~~P1~~ | ~~UI/progression~~ | ~~Manage the kennel from pause and rewards~~ | ~~Done~~ | ~~F-KENNEL-001–004~~ |
 | ~~F-KENNEL-006~~ | ~~P1~~ | ~~Art/animation~~ | ~~Animate and illustrate the ten-entry roster~~ | ~~Done~~ | ~~F-DOG-001; F-KENNEL-002; F-KENNEL-005~~ |
 | ~~F-RENDER-002~~ | ~~P2~~ | ~~Rendering~~ | ~~Render the 3D canvas at half native viewport resolution~~ | ~~Done~~ | ~~—~~ |
@@ -142,6 +144,42 @@ Archived 18 October 2026 (America/Creston), from planning branch revision `2358b
 | ~~F-065~~ | ~~P2~~ | ~~Presentation~~ | ~~Herd pivot presentation~~ | ~~Done~~ | ~~User accepted 18 October 2026; herd_turning_visual~~ |
 | ~~F-HERD-005~~ | ~~P2~~ | ~~Navigation~~ | ~~Yielding at gates and bridge bottlenecks~~ | ~~Done~~ | ~~Existing gate/bridge traversal; F-065~~ |
 | ~~F-WORLD-001~~ | ~~P2~~ | ~~World generation~~ | ~~Room to breathe between the last bridge and the gate for large herds~~ | ~~Done~~ | ~~F-HERD-005 findings; F-038~~ |
+
+## Kennel stories closed — 29 November 2026
+
+### F-KENNEL-004 — ~~Train speed, agility, influence and bark~~
+
+**Status:** Closed. Reason: won't do. Owner unassigned.
+
+**Branch:** Unassigned
+
+As a player, I want to train a particular dog so its strengths carry into the role I assign it.
+
+**Accept when:**
+
+- The starting dog supports walk and light jog. Speed training raises the maximum gait through fast jog, light run and all-out run while retaining access to slower gaits.
+- At comparable movement speeds, each agility tier reduces the turn radius. A standing movement turn requires travel at every tier. Verify the same rules for the player-controlled dog and CPU dogs.
+- Influence preserves Friendly signal's three levels, costs and range increases. Bark intensity applies only to that dog's bark and follows the agreed pressure and charge rules.
+- One successful purchase charges the listed cost and advances exactly one attribute tier on the selected owned dog. Gated and maxed attributes, insufficient bolts and repeat input cannot create extra tiers or charges.
+
+**29 November 2026:** Closed as won't do at Novy's request.
+
+### F-KENNEL-007 — ~~Preserve campaign progress and retire marketplace upgrades~~
+
+**Status:** Closed. Reason: won't do. Owner unassigned.
+
+**Branch:** Unassigned
+
+As a player, I want my campaign progress to persist when the kennel replaces the Workshop.
+
+**Accept when:**
+
+- Unspent bolts, campaign unlocks, earned score and reward records, and sound settings survive. Replaying a previously rewarded meadow cannot pay it again except for the existing improved-result difference.
+- The marketplace and purchased Flock harmony effect are absent after cutover. Normal flock behavior and unrelated menus still work. Review help text, first-run guidance and rewards copy for obsolete unlock language.
+
+**Deferred decision — 26 November 2026:** Decide later whether and how to convert or credit legacy Workshop purchases, including prior Buddy, attribute, Scout drone and Flock harmony purchases. Legacy purchase conversion and refund tests are outside this delivery story.
+
+**29 November 2026:** Closed as won't do at Novy's request.
 
 ## Preserved acceptance and execution records
 
