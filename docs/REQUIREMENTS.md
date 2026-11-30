@@ -8,7 +8,7 @@ The migration covers the [F-ASSET-001 asset inventory and replacement contract](
 
 ## Dog kennel and meadow lineups — 26 November 2026
 
-This is the next P1 gameplay initiative. The [kennel stories](ISSUES.md#f-kennel-001--start-with-buddy-and-buy-meadow-slots) are open for planning. The kennel replaces the Workshop marketplace. The campaign still awards bones through its existing reward ledger, and players spend them on slot openings, adoptions and individual dog upgrades.
+This is the next P1 gameplay initiative. The [kennel stories](ISSUES_CLOSED.md#f-kennel-001--start-with-buddy-and-buy-meadow-slots) are open for planning. The kennel replaces the Workshop marketplace. The campaign still awards bones through its existing reward ledger, and players spend them on slot openings, adoptions and individual dog upgrades.
 
 ### Slot progression
 
