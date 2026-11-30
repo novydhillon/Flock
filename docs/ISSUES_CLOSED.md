@@ -9,6 +9,12 @@ Archived 18 October 2026 (America/Creston), from planning branch revision `2358b
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
 | ~~F-KENNEL-010~~ | ~~P2~~ | ~~UI/animation~~ | ~~Stand before leaving the kennel preview~~ | ~~Done~~ | ~~F-KENNEL-006~~ |
+| ~~F-KENNEL-001~~ | ~~P1~~ | ~~Progression/economy~~ | ~~Start with Buddy and buy meadow slots~~ | ~~Done~~ | ~~Existing crew slot gates and bolt ledger~~ |
+| ~~F-KENNEL-009~~ | ~~P2~~ | ~~UI/progression/QA~~ | ~~Show adoption prices and individual paw training~~ | ~~Done~~ | ~~F-KENNEL-002; F-KENNEL-004~~ |
+| ~~F-KENNEL-002~~ | ~~P1~~ | ~~Progression/collection~~ | ~~Adopt and manage individual dogs~~ | ~~Done~~ | ~~F-DOG-001; campaign meadow progress~~ |
+| ~~F-KENNEL-003~~ | ~~P1~~ | ~~Gameplay/progression~~ | ~~Assign and play a lineup of up to three dogs~~ | ~~Done~~ | ~~F-KENNEL-001; F-KENNEL-002; F-046~~ |
+| ~~F-KENNEL-004~~ | ~~P1~~ | ~~Gameplay/progression~~ | ~~Train each dog's speed, agility, influence and bark~~ | ~~Closed~~ | ~~F-KENNEL-002; F-KENNEL-003~~ |
+| ~~F-KENNEL-007~~ | ~~P1~~ | ~~Persistence/gameplay~~ | ~~Preserve campaign progress and retire marketplace upgrades~~ | ~~Closed~~ | ~~F-KENNEL-001–005~~ |
 | ~~F-KENNEL-005~~ | ~~P1~~ | ~~UI/progression~~ | ~~Manage the kennel from pause and rewards~~ | ~~Done~~ | ~~F-KENNEL-001–004~~ |
 | ~~F-KENNEL-006~~ | ~~P1~~ | ~~Art/animation~~ | ~~Animate and illustrate the ten-entry roster~~ | ~~Done~~ | ~~F-DOG-001; F-KENNEL-002; F-KENNEL-005~~ |
 | ~~F-RENDER-002~~ | ~~P2~~ | ~~Rendering~~ | ~~Render the 3D canvas at half native viewport resolution~~ | ~~Done~~ | ~~—~~ |
@@ -142,6 +148,123 @@ Archived 18 October 2026 (America/Creston), from planning branch revision `2358b
 | ~~F-065~~ | ~~P2~~ | ~~Presentation~~ | ~~Herd pivot presentation~~ | ~~Done~~ | ~~User accepted 18 October 2026; herd_turning_visual~~ |
 | ~~F-HERD-005~~ | ~~P2~~ | ~~Navigation~~ | ~~Yielding at gates and bridge bottlenecks~~ | ~~Done~~ | ~~Existing gate/bridge traversal; F-065~~ |
 | ~~F-WORLD-001~~ | ~~P2~~ | ~~World generation~~ | ~~Room to breathe between the last bridge and the gate for large herds~~ | ~~Done~~ | ~~F-HERD-005 findings; F-038~~ |
+
+## Kennel stories closed — 29 November 2026
+
+### F-KENNEL-004 — ~~Train speed, agility, influence and bark~~
+
+**Status:** Closed. Reason: won't do. Owner unassigned.
+
+**Branch:** Unassigned
+
+As a player, I want to train a particular dog so its strengths carry into the role I assign it.
+
+**Accept when:**
+
+- The starting dog supports walk and light jog. Speed training raises the maximum gait through fast jog, light run and all-out run while retaining access to slower gaits.
+- At comparable movement speeds, each agility tier reduces the turn radius. A standing movement turn requires travel at every tier. Verify the same rules for the player-controlled dog and CPU dogs.
+- Influence preserves Friendly signal's three levels, costs and range increases. Bark intensity applies only to that dog's bark and follows the agreed pressure and charge rules.
+- One successful purchase charges the listed cost and advances exactly one attribute tier on the selected owned dog. Gated and maxed attributes, insufficient bolts and repeat input cannot create extra tiers or charges.
+
+**29 November 2026:** Closed as won't do at Novy's request.
+
+### F-KENNEL-007 — ~~Preserve campaign progress and retire marketplace upgrades~~
+
+**Status:** Closed. Reason: won't do. Owner unassigned.
+
+**Branch:** Unassigned
+
+As a player, I want my campaign progress to persist when the kennel replaces the Workshop.
+
+**Accept when:**
+
+- Unspent bolts, campaign unlocks, earned score and reward records, and sound settings survive. Replaying a previously rewarded meadow cannot pay it again except for the existing improved-result difference.
+- The marketplace and purchased Flock harmony effect are absent after cutover. Normal flock behavior and unrelated menus still work. Review help text, first-run guidance and rewards copy for obsolete unlock language.
+
+**Deferred decision — 26 November 2026:** Decide later whether and how to convert or credit legacy Workshop purchases, including prior Buddy, attribute, Scout drone and Flock harmony purchases. Legacy purchase conversion and refund tests are outside this delivery story.
+
+**29 November 2026:** Closed as won't do at Novy's request.
+
+## Kennel slot and training closure
+
+### F-KENNEL-001 — ~~Start with Buddy and buy meadow slots~~
+
+**Status:** Done. Owner Codex.
+
+**Branch:** `feat/buddy-starter-progression`
+
+As a player, I want to grow my lineup at campaign milestones so I can take more dogs into a meadow.
+
+**Accept when:**
+
+- A new save starts with Slot 1 open, Buddy assigned and no bolt charge. Slot 2 is gated until meadow 20, Slot 3 until 40 and Slot 4 until 60.
+- Reaching a gate makes the slot purchasable. Buying it charges the configured bolt price once and permanently opens the slot. Slots 2–4 add lineup space. An existing Pip-start save without Buddy still receives Buddy when it buys Slot 2.
+- Locked, unaffordable, available and opened states are distinguishable. Failed or repeated purchases leave the balance and roster consistent. Reloading preserves ownership and crew assignments.
+- Once a slot opens, it stays available in every meadow, including replays that precede its purchase milestone.
+
+**Closure check:** Focused profile and crew picker tests passed for Buddy as starter, slot gates and prices, legacy Pip saves, and saved lineup persistence. Closed at Novy’s request after verification.
+
+### F-KENNEL-009 — ~~Show adoption prices and individual paw training~~
+
+**28 November follow-up:** Buddy and all dogs start with at least two speed paws; the crew picker scrolls horizontally; QA unlock-all shows owned dogs without duplicate offers; and QA opens with focus on its dialog. Implementation is in review; device testing and publication remain pending.
+
+**Status:** Done. Owner Codex.
+
+**Branch:** `feat/buddy-starter-progression`
+
+**Accept when:**
+
+- A paid adoption offer shows its price in bones at the lower-right corner of the kennel preview, including while the offer is gated. Pip costs 100 bones at meadow 3 and remains a one-time adoption. The purchase checks affordability and preserves existing ownership.
+- Each dog and attribute has its own base and cap. Show brown base paws, green purchased paws and gray remaining paws. Each attribute supports three to five purchases. The resulting stats apply to the selected dog in gameplay and in replays. Existing paid upgrades carry over as counts of green paws.
+- Player-facing balances, adoption and training prices, crew purchases and results use bones. Existing balances and the earned reward ledger retain their numeric values.
+- QA can grant one of every missing dog to the isolated test profile. Repeated clicks make no duplicates and normal campaign storage is unaffected.
+
+**Closure check:** Focused kennel, profile and QA tests passed for purchase gates, individual training, saved tiers and isolated roster grants. See [verified Dev deployment](validation/kennel-disabled-gray-dev-publication.json). Closed at Novy’s request after verification.
+
+## Kennel adoption and three-dog crew approval
+
+Novy approved the Dev build and requested closure of F-KENNEL-002 and F-KENNEL-003. Owned-dog name and coat editing remain unavailable, and F-KENNEL-008 retains the two-helper crossing checks. See the [verified Dev deployment](validation/three-dog-meadow-crew-dev-publication.json).
+
+### F-KENNEL-002 — ~~Adopt and manage individual dogs~~
+
+**Status:** Done. Owner Codex.
+
+**Branch:** `feat/buddy-starter-progression`
+
+As a collector, I want to adopt and identify individual dogs so I can build a kennel larger than my active lineup.
+
+**Accept when:**
+
+- An eligible adoption adds one dog with a persistent identity, name, coat and fresh attribute tiers. Pip is a one-time adoption for 100 bones at meadow 3. Players can adopt the eight paid entries repeatedly at their listed prices in bones.
+- Define stable catalog identities for Pip, Buddy and the eight placeholders, with configurable adoption gates, base models and supported coats. Adoption rules operate independently of portrait and preview artwork.
+- The eight paid entries unlock at meadows 10, 15, 20, 25, 30, 35, 40 and 45, independently of crew-slot purchases. Entry 3 costs 600 bolts and each later entry adds 200 bolts, through 2,000 for entry 10. Each additional adoption of a given entry uses its listed price. Use the highest unlocked campaign meadow to evaluate its gate, including while replaying an earlier meadow.
+- Two copies can have different names, coats, stats and assignments. Editing or upgrading one leaves the other intact. An unavailable or unaffordable adoption leaves the kennel and bolt balance intact.
+- Owned dogs, their names, coat selections and upgrades survive reload. Unassigned dogs remain owned and can be selected later.
+
+**27 November 2026:** The Buddy starter and independent adoption gates are implemented on `feat/buddy-starter-progression`. Prior owned dogs, upgrades and valid assignments carry forward.
+
+**Closure check:** Adoption, individual training and save persistence pass automated checks. Name and coat can be set during adoption. Editing an owned dog after adoption is unavailable.
+
+### F-KENNEL-003 — ~~Assign and play a lineup of up to three dogs~~
+
+**Status:** Done. Owner Codex.
+
+**Branch:** `feat/kennel-progression`
+
+As a player, I want to choose which dogs work with me so I can lead with my favorite and bring helpers as slots open.
+
+**Accept when:**
+
+- Assign owned dogs to open slots and replace or remove CPU assignments. Slot 1 always has a valid owned dog. Only Slot 1 responds to player movement and bark input and drives the gameplay camera.
+- Purchased and assigned slots 2–3 independently move, herd and use their allowed behaviors. Distinct copies of the same dog can participate together. Empty or unopened slots spawn no actor.
+- Helpers coordinate among herd groups and avoid obstructing each other and the lead dog at bridges, gates and goal entrances. Preserve player-attended delivery and accepted Buddy behaviors under the agreed policy.
+- An approved lineup persists across saves and is applied at the agreed boundary. Replaying any earlier meadow allows every owned dog and every opened slot. Assign a dog first available at meadow 45 to Slot 1 and fill Slots 2–3, then verify all three assignments work in meadow 1 with the expected player and CPU controls.
+
+**26 November 2026:** The first slice implements slot transactions, catalog adoption, persisted ownership and lineup assignment in the campaign profile. The original preview saved selections from pause and results. The revised flow stages assignments at meadow entry, where players select a role and then an owned dog by portrait. Simulation integration is pending.
+
+**Closure check:** The three-dog Meadow 1 replay passes, and CPU partners claim separate groups. Two-helper clearance at narrow crossings and goal entrances remains unverified. The seeded crossing check is tracked under F-KENNEL-008.
+
+**Three-slot crew:** Display the player and two partner cards in a single row. Locked cards show their required meadow. At that meadow show the bone price and allow purchase subject to the existing balance and slot order checks. Older four-slot saves retain their dogs, balance and first three slots.
 
 ## Preserved acceptance and execution records
 

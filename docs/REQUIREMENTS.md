@@ -8,7 +8,7 @@ The migration covers the [F-ASSET-001 asset inventory and replacement contract](
 
 ## Dog kennel and meadow lineups — 26 November 2026
 
-This is the next P1 gameplay initiative. The [kennel stories](ISSUES.md#f-kennel-001--start-with-buddy-and-buy-meadow-slots) are open for planning. The kennel replaces the Workshop marketplace. The campaign still awards bones through its existing reward ledger, and players spend them on slot openings, adoptions and individual dog upgrades.
+This is the next P1 gameplay initiative. The [kennel stories](ISSUES_CLOSED.md#f-kennel-001--start-with-buddy-and-buy-meadow-slots) are open for planning. The kennel replaces the Workshop marketplace. The campaign still awards bones through its existing reward ledger, and players spend them on slot openings, adoptions and individual dog upgrades.
 
 ### Slot progression
 
@@ -19,9 +19,8 @@ All numbers below are public meadow numbers. Reaching a milestone makes the slot
 | 1 | Meadow 1 | Player | Already open with Buddy. Assign another owned dog from the kennel when desired. |
 | 2 | Meadow 20 | CPU | Buy the slot with bones. Existing Pip-start saves without Buddy still receive Buddy with this purchase. |
 | 3 | Meadow 40 | CPU | Buy the slot with bones and assign an owned dog. |
-| 4 | Meadow 60 | CPU | Buy the slot with bones and assign an owned dog. |
 
-The highest unlocked campaign meadow determines purchase eligibility. Reaching the threshold, paying for a slot, owning a dog and assigning a dog are distinct steps. Every opened slot can be used in an earlier meadow replay, and any owned dog can be assigned to an opened slot regardless of when it became adoptable. A player with four opened slots can take a full lineup into meadow 1. The preview shows the lineup that will play.
+The highest unlocked campaign meadow determines purchase eligibility. Reaching the threshold, paying for a slot, owning a dog and assigning a dog are distinct steps. Every opened slot can be used in an earlier meadow replay, and any owned dog can be assigned to an opened slot regardless of when it became adoptable. A player with three opened slots can take a full lineup into meadow 1. The preview shows the lineup that will play. The three slot cards share one horizontal row. Locked slots display the required meadow. After the meadow is reached, the card displays a bone icon and the price. Older four-slot saves retain their owned dogs and first three slots.
 
 Players can own more dogs than they have opened slots. Proposed defaults are sequential slot purchases, an optional empty CPU slot, and one assignment per owned dog. Multiple copies of the same dog can play together. Every meadow entry, including restart and replay, opens team selection. Choose Player or a numbered Partner, then choose an owned dog by portrait. Enter meadow commits the displayed team and any position purchases. Cancel discards the draft. The animated 3D crew preview mirrors the staged assignments and uses each dog’s model and coat. The kennel handles adoption and individual training.
 
@@ -51,7 +50,7 @@ The eight additional entries become adoptable at meadow 10 and one at a time eve
 | Influence | Increases effect range using the existing Friendly signal progression. Current tiers open at meadows 7, 10 and 15, cost 120, 180 and 260 bones, and add 2, 3 and 4 m respectively. | Dog with signal rings |
 | Bark intensity | Increases the effect of that dog's bark. Bark reach, charges and cooldown need an explicit balance decision if they change. | Dog barking |
 
-Apply trained attributes to the actual dog assigned to each slot. Player input, camera follow and the bark control belong to slot 1. CPU dogs use their own movement, influence and bark state. Start with the accepted Buddy behavior as the CPU baseline and define how helpers divide the work. Four dogs should remain controllable around tight crossings and may support delivery without assuming the player's role.
+Apply trained attributes to the actual dog assigned to each slot. Player input, camera follow and the bark control belong to slot 1. CPU dogs use their own movement, influence and bark state. Start with the accepted Buddy behavior as the CPU baseline and define how helpers divide the work. Three dogs should remain controllable around tight crossings and may support delivery without assuming the player's role.
 
 ### Kennel screen
 
@@ -67,13 +66,13 @@ Apply trained attributes to the actual dog assigned to each slot. Player input, 
 | Order | Work | Exit criteria |
 | --- | --- | --- |
 | 1 | Complete the economy and saved lineup rules. See F-KENNEL-001, F-KENNEL-002 and F-KENNEL-004. | Validate the adoption ladder and tune the remaining bone prices against attainable earnings. |
-| 2 | Wire the gameplay loop in stages. Prove Buddy as the starter, Pip adoption, and two-, three- and four-slot lineups. See F-KENNEL-003. | Each slot uses its assigned dog and control source. Personal upgrades, helper behavior and pause/restart work on the relevant meadow gates. |
+| 2 | Wire the gameplay loop in stages. Prove Buddy as the starter, Pip adoption, and two- and three-slot lineups. See F-KENNEL-003. | Each slot uses its assigned dog and control source. Personal upgrades, helper behavior and pause/restart work on the relevant meadow gates. |
 | 3 | Deliver the kennel UI and art. Build selection, adoption, assignment, stats and previews. Cut over every Workshop entry and preserve campaign progress under the new rules. See F-KENNEL-005, F-KENNEL-006 and F-KENNEL-007. | Players can reach the core actions, with readable price, ownership and lock states. |
 | 4 | Validate the full loop in Dev once implementation is authorized. See F-KENNEL-008. | Review gameplay, economy, saved progress, mobile presentation and performance. Record evidence for playtest and sign-off. |
 
 Before implementation, resolve these design decisions:
 
-- Set prices for slots 2–4, gates and prices for additional copies of Pip and Buddy, and prices and gates for speed, agility and bark. Use spendable bone totals and reward ledgers at slot and adoption milestones to test typical and low-scoring play and check that sensible earlier spending leaves a route to each slot.
+- Set prices for slots 2–3, gates and prices for additional copies of Pip and Buddy, and prices and gates for speed, agility and bark. Use spendable bone totals and reward ledgers at slot and adoption milestones to test typical and low-scoring play and check that sensible earlier spending leaves a route to each slot.
 - Confirm repeat-adoption presentation, coat/name selection, wardrobe limits if any, and assignment timing. Decide how to show slot eligibility, adoption availability and next-tier prices before a player can act. Confirm whether training tier effects on replay follow campaign ownership or the meadow being played.
 - Confirm how CPU dogs coordinate around the same herd, how upgraded influence combines across dogs, how advanced Buddy behaviors work under the new model, and how bark strength and charges progress.
 

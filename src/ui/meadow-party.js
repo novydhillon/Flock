@@ -6,6 +6,7 @@ import {
   slotAvailability,
   validateKennel,
 } from '../progression/kennel.js';
+import { kennelIcon } from './kennel-icons.js';
 import { coatNames, kennelPortrait } from './kennel-ui.js';
 
 const roleName = (position) => (position === 1 ? 'Player' : `Partner ${position - 1}`);
@@ -96,12 +97,23 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
     } else {
       const state = slotAvailability(draft, position);
       card.disabled = !state.available;
+      if (state.reason === 'locked') {
+        card.append(element('span', '', `Meadow ${state.meadow}`));
+        return card;
+      }
       const reason = {
-        locked: `Meadow ${state.meadow}`,
         'previous-slot': `Open ${roleName(position - 1)} first`,
         points: `Need ${bones(Math.max(0, state.cost - draft.points))} more`,
       }[state.reason];
-      card.append(element('span', '', `Open for ${bones(state.cost)}`));
+      const price = element('span', 'party-position-price');
+      price.append(kennelIcon(doc, 'bone'), element('span', '', state.cost.toLocaleString()));
+      card.append(price);
+      card.setAttribute(
+        'aria-label',
+        [`Open ${role} for ${bones(state.cost)}`, reason, state.grantsBuddy && 'Includes Buddy']
+          .filter(Boolean)
+          .join('. '),
+      );
       if (reason) card.append(element('small', '', reason));
       if (state.grantsBuddy) card.append(element('small', '', 'Includes Buddy'));
     }

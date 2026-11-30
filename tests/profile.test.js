@@ -60,7 +60,7 @@ test('profile defaults own fresh state and malformed saves cannot introduce tran
   assert.equal(kennel.dogs.length, 1);
   assert.equal(kennel.dogs[0].catalogId, 'buddy');
   assert.equal(kennel.dogs[0].name, 'Buddy');
-  assert.deepEqual(kennel.lineup, [kennel.dogs[0].id, null, null, null]);
+  assert.deepEqual(kennel.lineup, [kennel.dogs[0].id, null, null]);
   for (const value of [null, undefined, false, 12, 'profile', [], {}]) assert.deepEqual(validateProfile(value), second);
   const result = validateProfile({
     version: 2,
@@ -87,7 +87,6 @@ test('kennel slots keep their milestones and prices without duplicating the star
   for (const [slot, meadow] of [
     [2, 20],
     [3, 40],
-    [4, 60],
   ]) {
     profile.highestLevel = meadow - 2;
     assert.equal(slotAvailability(profile, slot, price).available, false);
@@ -109,7 +108,7 @@ test('kennel slots keep their milestones and prices without duplicating the star
     assert.equal(profile.kennel.openedSlots, slot);
     const buddies = profile.kennel.dogs.filter((dog) => dog.catalogId === 'buddy');
     assert.equal(buddies.length, 1);
-    assert.deepEqual(profile.kennel.lineup, [buddies[0].id, null, null, null]);
+    assert.deepEqual(profile.kennel.lineup, [buddies[0].id, null, null]);
 
     const purchased = structuredClone(profile);
     buyKennelSlot(profile, slot, price);
@@ -145,7 +144,7 @@ test('Pip unlocks at meadow three as a one-time adoption and keeps Buddy in the 
   assert.deepEqual(adoptKennelDog(profile, 'pip'), { ok: false, reason: 'owned' });
   assert.deepEqual(validateProfile(profile), profile);
   assert.equal(profile.points, 0);
-  assert.deepEqual(profile.kennel.lineup, ['buddy', null, null, null]);
+  assert.deepEqual(profile.kennel.lineup, ['buddy', null, null]);
   assert.equal(assignKennelDog(profile, 1, 'pip').ok, true);
 });
 
@@ -220,7 +219,7 @@ test('duplicate kennel adoptions and lineup changes persist alongside campaign r
   assert.ok(buyKennelSlot(profile, 2, 100).ok);
   assignKennelDog(profile, 1, fern.id);
   assignKennelDog(profile, 2, hazel.id);
-  assert.deepEqual(profile.kennel.lineup, [fern.id, hazel.id, null, null]);
+  assert.deepEqual(profile.kennel.lineup, [fern.id, hazel.id, null]);
 
   const saved = new Map();
   const storage = {
@@ -232,7 +231,7 @@ test('duplicate kennel adoptions and lineup changes persist alongside campaign r
   const reloaded = loadProfile(storage);
   assert.deepEqual(reloaded, profile);
   assert.equal(applyLevelReward(reloaded, finishedRun(2)), 0);
-  assert.deepEqual(reloaded.kennel.lineup, [fern.id, hazel.id, null, null]);
+  assert.deepEqual(reloaded.kennel.lineup, [fern.id, hazel.id, null]);
   assert.deepEqual(reloaded.bestEarnedBolts, { 0: 32 });
 });
 

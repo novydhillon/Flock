@@ -307,7 +307,7 @@ test('party purchases and role swaps reach gameplay and storage only when confir
   );
   const saved = JSON.parse(stored());
   assert.equal(saved.points, 0);
-  assert.deepEqual(saved.kennel.lineup, ['buddy', 'pip', null, null]);
+  assert.deepEqual(saved.kennel.lineup, ['buddy', 'pip', null]);
   await ui.click('pause');
   await ui.click('restart');
   partyButton('[data-party-position="2"]').click();
