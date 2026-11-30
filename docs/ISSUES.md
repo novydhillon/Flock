@@ -29,7 +29,7 @@ Priority: P0 highest; P1 correctness/gameplay foundation; P2 planned features/po
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
 | F-KENNEL-002 | P1 | Progression/collection | Adopt and manage individual dogs | In progress | F-DOG-001; campaign meadow progress |
-| F-KENNEL-003 | P1 | Gameplay/progression | Assign and play a lineup of up to four dogs | In progress | F-KENNEL-001; F-KENNEL-002; F-046 |
+| F-KENNEL-003 | P1 | Gameplay/progression | Assign and play a lineup of up to three dogs | In progress | F-KENNEL-001; F-KENNEL-002; F-046 |
 | F-KENNEL-008 | P1 | Validation | Verify the kennel progression loop | Open | F-KENNEL-001–007 |
 | F-ASSET-001 | P2 | Production/asset inventory | Inventory 3D assets and define the replacement contract | Open | Current rendering and content |
 | F-ASSET-002 | P2 | Tooling/CI | Build and validate 3D assets for Dev and production | Open | F-ASSET-001 |
@@ -86,7 +86,7 @@ As a collector, I want to adopt and identify individual dogs so I can build a ke
 
 **Closure check:** Adoption, individual training and save persistence pass automated checks. Name and coat can be set during adoption. Editing an owned dog after adoption is unavailable.
 
-### F-KENNEL-003 — Assign and play a lineup of up to four dogs
+### F-KENNEL-003 — Assign and play a lineup of up to three dogs
 
 **Status:** In progress. Owner Codex.
 
@@ -97,13 +97,15 @@ As a player, I want to choose which dogs work with me so I can lead with my favo
 **Accept when:**
 
 - Assign owned dogs to open slots and replace or remove CPU assignments. Slot 1 always has a valid owned dog. Only Slot 1 responds to player movement and bark input and drives the gameplay camera.
-- Purchased and assigned slots 2–4 independently move, herd and use their allowed behaviors. Distinct copies of the same dog can participate together. Empty or unopened slots spawn no actor.
+- Purchased and assigned slots 2–3 independently move, herd and use their allowed behaviors. Distinct copies of the same dog can participate together. Empty or unopened slots spawn no actor.
 - Helpers coordinate among herd groups and avoid obstructing each other and the lead dog at bridges, gates and goal entrances. Preserve player-attended delivery and accepted Buddy behaviors under the agreed policy.
-- An approved lineup persists across saves and is applied at the agreed boundary. Replaying any earlier meadow allows every owned dog and every opened slot. Assign a dog first available at meadow 45 to Slot 1 and fill Slots 2–4, then verify all four assignments work in meadow 1 with the expected player and CPU controls.
+- An approved lineup persists across saves and is applied at the agreed boundary. Replaying any earlier meadow allows every owned dog and every opened slot. Assign a dog first available at meadow 45 to Slot 1 and fill Slots 2–3, then verify all three assignments work in meadow 1 with the expected player and CPU controls.
 
 **26 November 2026:** The first slice implements slot transactions, catalog adoption, persisted ownership and lineup assignment in the campaign profile. The original preview saved selections from pause and results. The revised flow stages assignments at meadow entry, where players select a role and then an owned dog by portrait. Simulation integration is pending.
 
-**Closure check:** The four-dog Meadow 1 replay passes, and CPU partners claim separate groups. Three-helper clearance at narrow crossings and goal entrances remains unverified. The seeded crossing check is tracked under F-KENNEL-008.
+**Closure check:** The three-dog Meadow 1 replay passes, and CPU partners claim separate groups. Two-helper clearance at narrow crossings and goal entrances remains unverified. The seeded crossing check is tracked under F-KENNEL-008.
+
+**Three-slot crew:** Display the player and two partner cards in a single row. Locked cards show their required meadow. At that meadow show the bone price and allow purchase subject to the existing balance and slot order checks. Older four-slot saves retain their dogs, balance and first three slots.
 
 ### F-KENNEL-008 — Verify the kennel progression loop
 
@@ -115,11 +117,11 @@ As a player, I want the kennel and lineup to work consistently through the campa
 
 **Accept when:**
 
-- Check fresh and continuing saves, exact slot gates and all nine adoption gates at the meadow before and at each threshold. Verify the listed prices, a late Slot 2 purchase, one through four dogs, insufficient bolts, repeated inputs, duplicate dogs, maxed attributes and reload after purchases.
-- Replay meadow 1 with a meadow-45 dog, four opened slots and four assignments. Confirm all four participate and the replay does not change their eligibility or the campaign reward ledger rules.
+- Check fresh and continuing saves, exact slot gates and all nine adoption gates at the meadow before and at each threshold. Verify the listed prices, a late Slot 2 purchase, one through three dogs, insufficient bolts, repeated inputs, duplicate dogs, maxed attributes and reload after purchases.
+- Replay meadow 1 with a meadow-45 dog, three opened slots and three assignments. Confirm all three participate and the replay does not change their eligibility or the campaign reward ledger rules.
 - Verify the economy with attainable bolt earnings and mixed purchase paths. Playtest split herds, gates, bridges, goal admission, movement and bark behavior at baseline and max tiers.
-- With three helpers active, run a seeded narrow bridge and gate scenario. Lead the flock through each crossing and record herding and obstruction outcomes, including a pause and restart. The lead dog and flock can clear both passages with helpers yielding or rerouting, and only normal goal admission advances delivery.
-- Run focused and full regressions, checked Dev and release builds, and the project blind review. On representative phones, verify layout, transitions, animation and frame pacing with four dogs and a late-game flock. Record any pending device evidence separately from source checks.
+- With two helpers active, run a seeded narrow bridge and gate scenario. Lead the flock through each crossing and record herding and obstruction outcomes, including a pause and restart. The lead dog and flock can clear both passages with helpers yielding or rerouting, and only normal goal admission advances delivery.
+- Run focused and full regressions, checked Dev and release builds, and the project blind review. On representative phones, verify layout, transitions, animation and frame pacing with three dogs and a late-game flock. Record any pending device evidence separately from source checks.
 
 ### F-ASSET-001 — Inventory 3D assets and define the replacement contract
 
