@@ -9,6 +9,8 @@ Archived 18 October 2026 (America/Creston), from planning branch revision `2358b
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
 | ~~F-KENNEL-010~~ | ~~P2~~ | ~~UI/animation~~ | ~~Stand before leaving the kennel preview~~ | ~~Done~~ | ~~F-KENNEL-006~~ |
+| ~~F-KENNEL-001~~ | ~~P1~~ | ~~Progression/economy~~ | ~~Start with Buddy and buy meadow slots~~ | ~~Done~~ | ~~Existing crew slot gates and bolt ledger~~ |
+| ~~F-KENNEL-009~~ | ~~P2~~ | ~~UI/progression/QA~~ | ~~Show adoption prices and individual paw training~~ | ~~Done~~ | ~~F-KENNEL-002; F-KENNEL-004~~ |
 | ~~F-KENNEL-004~~ | ~~P1~~ | ~~Gameplay/progression~~ | ~~Train each dog's speed, agility, influence and bark~~ | ~~Closed~~ | ~~F-KENNEL-002; F-KENNEL-003~~ |
 | ~~F-KENNEL-007~~ | ~~P1~~ | ~~Persistence/gameplay~~ | ~~Preserve campaign progress and retire marketplace upgrades~~ | ~~Closed~~ | ~~F-KENNEL-001–005~~ |
 | ~~F-KENNEL-005~~ | ~~P1~~ | ~~UI/progression~~ | ~~Manage the kennel from pause and rewards~~ | ~~Done~~ | ~~F-KENNEL-001–004~~ |
@@ -180,6 +182,42 @@ As a player, I want my campaign progress to persist when the kennel replaces the
 **Deferred decision — 26 November 2026:** Decide later whether and how to convert or credit legacy Workshop purchases, including prior Buddy, attribute, Scout drone and Flock harmony purchases. Legacy purchase conversion and refund tests are outside this delivery story.
 
 **29 November 2026:** Closed as won't do at Novy's request.
+
+## Kennel slot and training closure
+
+### F-KENNEL-001 — ~~Start with Buddy and buy meadow slots~~
+
+**Status:** Done. Owner Codex.
+
+**Branch:** `feat/buddy-starter-progression`
+
+As a player, I want to grow my lineup at campaign milestones so I can take more dogs into a meadow.
+
+**Accept when:**
+
+- A new save starts with Slot 1 open, Buddy assigned and no bolt charge. Slot 2 is gated until meadow 20, Slot 3 until 40 and Slot 4 until 60.
+- Reaching a gate makes the slot purchasable. Buying it charges the configured bolt price once and permanently opens the slot. Slots 2–4 add lineup space. An existing Pip-start save without Buddy still receives Buddy when it buys Slot 2.
+- Locked, unaffordable, available and opened states are distinguishable. Failed or repeated purchases leave the balance and roster consistent. Reloading preserves ownership and crew assignments.
+- Once a slot opens, it stays available in every meadow, including replays that precede its purchase milestone.
+
+**Closure check:** Focused profile and crew picker tests passed for Buddy as starter, slot gates and prices, legacy Pip saves, and saved lineup persistence. Closed at Novy’s request after verification.
+
+### F-KENNEL-009 — ~~Show adoption prices and individual paw training~~
+
+**28 November follow-up:** Buddy and all dogs start with at least two speed paws; the crew picker scrolls horizontally; QA unlock-all shows owned dogs without duplicate offers; and QA opens with focus on its dialog. Implementation is in review; device testing and publication remain pending.
+
+**Status:** Done. Owner Codex.
+
+**Branch:** `feat/buddy-starter-progression`
+
+**Accept when:**
+
+- A paid adoption offer shows its price in bones at the lower-right corner of the kennel preview, including while the offer is gated. Pip costs 100 bones at meadow 3 and remains a one-time adoption. The purchase checks affordability and preserves existing ownership.
+- Each dog and attribute has its own base and cap. Show brown base paws, green purchased paws and gray remaining paws. Each attribute supports three to five purchases. The resulting stats apply to the selected dog in gameplay and in replays. Existing paid upgrades carry over as counts of green paws.
+- Player-facing balances, adoption and training prices, crew purchases and results use bones. Existing balances and the earned reward ledger retain their numeric values.
+- QA can grant one of every missing dog to the isolated test profile. Repeated clicks make no duplicates and normal campaign storage is unaffected.
+
+**Closure check:** Focused kennel, profile and QA tests passed for purchase gates, individual training, saved tiers and isolated roster grants. See [verified Dev deployment](validation/kennel-disabled-gray-dev-publication.json). Closed at Novy’s request after verification.
 
 ## Preserved acceptance and execution records
 
