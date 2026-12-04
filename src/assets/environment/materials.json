@@ -1,0 +1,95 @@
+{
+  "profiles": {
+    "clay": {
+      "roughness": 0.9
+    },
+    "enamel": {
+      "roughness": 0.55,
+      "metalness": 0.18
+    },
+    "brass": {
+      "color": "#ddb469",
+      "roughness": 0.48,
+      "metalness": 0.62
+    },
+    "cyan": {
+      "color": "#b6fbff",
+      "emissive": "#69dfe9",
+      "emissiveIntensity": 0.8,
+      "roughness": 0.32
+    }
+  },
+  "clay": {
+    "wood": "#ba9167",
+    "paleWood": "#e1bb87",
+    "bark": "#8b7758",
+    "leaves": "#8cbd8b",
+    "leavesLight": "#b8d28f",
+    "leavesDark": "#619b84",
+    "roof": "#bf755f",
+    "barn": "#d9977e",
+    "barnTrim": "#fae7c2",
+    "flowerPink": "#f2a6a6",
+    "flowerYellow": "#ffe28a",
+    "flowerWhite": "#fff7e5",
+    "flowerCenter": "#daa661",
+    "stem": "#7fab72",
+    "stone": "#abb7a4"
+  },
+  "enamel": {
+    "cream": "#f5ead3",
+    "white": "#fff8e7",
+    "dark": "#354b55",
+    "orange": "#e6a04e",
+    "dogCream": "#ffe5ac",
+    "rust": "#c7704d",
+    "mint": "#84cbb7",
+    "black": "#20343e"
+  },
+  "textures": {
+    "clay": {
+      "size": 128,
+      "repeat": [2, 2],
+      "brightness": 224,
+      "grainRange": 27
+    },
+    "wood": {
+      "size": 128,
+      "brightness": 227,
+      "grainDepth": 12,
+      "knotDepth": 4,
+      "knotPosition": [78, 45],
+      "knotShape": 0.4,
+      "knotFrequency": 0.38,
+      "grainFrequency": 0.38,
+      "grainDrift": 0.051,
+      "grainBend": 1.7
+    },
+    "bark": {
+      "size": 128,
+      "repeat": [1.2, 1.7],
+      "bumpScale": 0.055,
+      "brightness": 132,
+      "grooves": [
+        [0.31, 0.045, 1.65, 8],
+        [0.11, 0.021, 2.6, 5]
+      ],
+      "scarPosition": [35, 74],
+      "scarShape": 0.15,
+      "scarFrequency": 0.46,
+      "scarDepth": 4
+    },
+    "foliage": {
+      "size": 128,
+      "palette": [
+        [188, 203, 148],
+        [210, 207, 153],
+        [164, 191, 137],
+        [223, 207, 155],
+        [154, 184, 133]
+      ],
+      "grainRange": 13,
+      "tile": [19, 23]
+    }
+  }
+}

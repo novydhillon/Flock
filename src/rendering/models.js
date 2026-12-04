@@ -1,4 +1,9 @@
+import { getModelAsset, getModelNode } from './model-assets.js';
+import materialAsset from '../assets/environment/materials.json' with { type: 'json' };
+import scenery from '../assets/environment/scenery.json' with { type: 'json' };
 import * as THREE from 'three';
+import actorAssets from '../assets/actors/livestock-rigs.json' with { type: 'json' };
+import actorMotion from '../assets/actors/livestock-motion.json' with { type: 'json' };
 import { createTreeWood, configureTreeMaterial } from './environment/tree-geometry.js';
 export { createPip, createPip as createDog, createBuddy } from './border-collie.js';
 export { DOG_SOCIAL_RADIUS, updatePipPose } from './animation/pip-motion.js';
@@ -23,7 +28,8 @@ let materialCache;
 // Tree trunk width follows the rendered instance scale continuously; canopy
 // maturity remains in three shared tiers so cache size never grows per tree.
 export function treeTrunkFactor(scale) {
-  return 0.7 + 0.2 * Math.max(0, Math.min(1, (scale - 1.015) / (3.1 - 1.015)));
+  const { minScale, maxScale, widthAtMin, widthGrowth } = scenery.tree.trunkWidth;
+  return widthAtMin + widthGrowth * Math.max(0, Math.min(1, (scale - minScale) / (maxScale - minScale)));
 }
 
 // A flock may contain dozens of animals. Collapse decorative pieces by material
@@ -78,35 +84,42 @@ function geometry(kind, args) {
 }
 
 function clayTexture() {
+  const profile = materialAsset.textures.clay;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = canvas.height = profile.size;
   const context = canvas.getContext('2d');
-  const data = context.createImageData(128, 128);
+  const data = context.createImageData(profile.size, profile.size);
   for (let p = 0; p < data.data.length; p += 4) {
     // Deterministic grain, kept subtle enough for the model's silhouette to read.
-    const n = 224 + ((p * 13 + (p >>> 5) * 7) % 27);
+    const n = profile.brightness + ((p * 13 + (p >>> 5) * 7) % profile.grainRange);
     data.data[p] = data.data[p + 1] = data.data[p + 2] = n;
     data.data[p + 3] = 255;
   }
   context.putImageData(data, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(2, 2);
+  texture.repeat.set(...profile.repeat);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 
 function woodTexture() {
+  const profile = materialAsset.textures.wood;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = canvas.height = profile.size;
   const context = canvas.getContext('2d');
-  const data = context.createImageData(128, 128);
-  for (let y = 0; y < 128; y++) {
-    for (let x = 0; x < 128; x++) {
-      const grain = Math.sin(x * 0.38 + Math.sin(y * 0.051) * 1.7);
-      const knots = Math.sin(Math.hypot(x - 78, (y - 45) * 0.4) * 0.38);
-      const value = Math.round(227 + grain * 12 + knots * 4 + ((x * 7 + y * 11) % 7));
-      const p = (y * 128 + x) * 4;
+  const data = context.createImageData(profile.size, profile.size);
+  for (let y = 0; y < profile.size; y++) {
+    for (let x = 0; x < profile.size; x++) {
+      const grain = Math.sin(x * profile.grainFrequency + Math.sin(y * profile.grainDrift) * profile.grainBend);
+      const knots = Math.sin(
+        Math.hypot(x - profile.knotPosition[0], (y - profile.knotPosition[1]) * profile.knotShape) *
+          profile.knotFrequency,
+      );
+      const value = Math.round(
+        profile.brightness + grain * profile.grainDepth + knots * profile.knotDepth + ((x * 7 + y * 11) % 7),
+      );
+      const p = (y * profile.size + x) * 4;
       data.data[p] = data.data[p + 1] = data.data[p + 2] = value;
       data.data[p + 3] = 255;
     }
@@ -119,20 +132,27 @@ function woodTexture() {
 }
 
 function barkTexture() {
+  const profile = materialAsset.textures.bark;
+  const [[frequencyA, driftA, bendA, strengthA], [frequencyB, driftB, bendB, strengthB]] = profile.grooves;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = canvas.height = profile.size;
   const context = canvas.getContext('2d');
-  const data = context.createImageData(128, 128);
-  for (let y = 0; y < 128; y++)
-    for (let x = 0; x < 128; x++) {
+  const data = context.createImageData(profile.size, profile.size);
+  for (let y = 0; y < profile.size; y++)
+    for (let x = 0; x < profile.size; x++) {
       // Long, gently wandering ridges read as bark at phone scale without a
       // high-frequency stripe pattern that shimmers as the camera moves.
       const groove =
-        Math.sin(x * 0.31 + Math.sin(y * 0.045) * 1.65) * 8 + Math.sin(x * 0.11 + Math.sin(y * 0.021) * 2.6) * 5;
-      const scar = Math.sin(Math.hypot(x - 35, (y - 74) * 0.15) * 0.46) * 4;
+        Math.sin(x * frequencyA + Math.sin(y * driftA) * bendA) * strengthA +
+        Math.sin(x * frequencyB + Math.sin(y * driftB) * bendB) * strengthB;
+      const scar =
+        Math.sin(
+          Math.hypot(x - profile.scarPosition[0], (y - profile.scarPosition[1]) * profile.scarShape) *
+            profile.scarFrequency,
+        ) * profile.scarDepth;
       const grain = ((x * 17 + y * 31 + ((x * y) % 29)) % 9) - 4;
-      const value = Math.max(0, Math.min(255, Math.round(132 + groove + scar + grain)));
-      const p = (y * 128 + x) * 4;
+      const value = Math.max(0, Math.min(255, Math.round(profile.brightness + groove + scar + grain)));
+      const p = (y * profile.size + x) * 4;
       data.data[p] = value;
       data.data[p + 1] = value;
       data.data[p + 2] = value;
@@ -141,30 +161,29 @@ function barkTexture() {
   context.putImageData(data, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(1.2, 1.7);
+  texture.repeat.set(...profile.repeat);
   return texture;
 }
 
 function foliageTexture() {
+  const profile = materialAsset.textures.foliage;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = canvas.height = profile.size;
   const context = canvas.getContext('2d');
-  const image = context.createImageData(128, 128);
-  const palette = [
-    [188, 203, 148],
-    [210, 207, 153],
-    [164, 191, 137],
-    [223, 207, 155],
-    [154, 184, 133],
-  ];
+  const image = context.createImageData(profile.size, profile.size);
+  const { palette } = profile;
   // Wide, deterministic mottles suggest layers of leaves. Pixel generation
   // uses the same minimal Canvas surface as the existing model textures.
-  for (let y = 0; y < 128; y++)
-    for (let x = 0; x < 128; x++) {
+  for (let y = 0; y < profile.size; y++)
+    for (let x = 0; x < profile.size; x++) {
       const wave = Math.sin(x * 0.17 + Math.sin(y * 0.11) * 1.4) + Math.cos(y * 0.19 - x * 0.07);
-      const grain = ((x * 17 + y * 31 + ((x * y) % 29)) % 13) - 6;
-      const color = palette[(Math.floor((wave + 2) * 1.25) + Math.floor(x / 19) + Math.floor(y / 23)) % palette.length];
-      const p = (y * 128 + x) * 4;
+      const grain = ((x * 17 + y * 31 + ((x * y) % 29)) % profile.grainRange) - Math.floor(profile.grainRange / 2);
+      const color =
+        palette[
+          (Math.floor((wave + 2) * 1.25) + Math.floor(x / profile.tile[0]) + Math.floor(y / profile.tile[1])) %
+            palette.length
+        ];
+      const p = (y * profile.size + x) * 4;
       image.data[p] = Math.max(0, Math.min(255, color[0] + grain));
       image.data[p + 1] = Math.max(0, Math.min(255, color[1] + grain));
       image.data[p + 2] = Math.max(0, Math.min(255, color[2] + grain));
@@ -180,47 +199,19 @@ function foliageTexture() {
 export function createMaterials() {
   if (materialCache) return materialCache;
   const tactile = clayTexture();
-  const clay = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, map: tactile });
-  const enamel = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.18, map: tactile });
-  materialCache = {
-    cream: enamel('#f5ead3'),
-    white: enamel('#fff8e7'),
-    dark: enamel('#354b55'),
-    brass: new THREE.MeshStandardMaterial({ color: '#ddb469', roughness: 0.48, metalness: 0.62 }),
-    orange: enamel('#e6a04e'),
-    dogCream: enamel('#ffe5ac'),
-    rust: enamel('#c7704d'),
-    cyan: new THREE.MeshStandardMaterial({
-      color: '#b6fbff',
-      emissive: '#69dfe9',
-      emissiveIntensity: 0.8,
-      roughness: 0.32,
-    }),
-    mint: enamel('#84cbb7'),
-    black: enamel('#20343e'),
-    wood: clay('#ba9167'),
-    paleWood: clay('#e1bb87'),
-    bark: clay('#8b7758'),
-    leaves: clay('#8cbd8b'),
-    leavesLight: clay('#b8d28f'),
-    leavesDark: clay('#619b84'),
-    roof: clay('#bf755f'),
-    barn: clay('#d9977e'),
-    barnTrim: clay('#fae7c2'),
-    flowerPink: clay('#f2a6a6'),
-    flowerYellow: clay('#ffe28a'),
-    flowerWhite: clay('#fff7e5'),
-    flowerCenter: clay('#daa661'),
-    stem: clay('#7fab72'),
-    stone: clay('#abb7a4'),
-  };
+  const { profiles } = materialAsset;
+  materialCache = {};
+  for (const kind of ['clay', 'enamel'])
+    for (const [name, color] of Object.entries(materialAsset[kind]))
+      materialCache[name] = new THREE.MeshStandardMaterial({ ...profiles[kind], color, map: tactile });
+  for (const kind of ['brass', 'cyan']) materialCache[kind] = new THREE.MeshStandardMaterial(profiles[kind]);
   materialCache.eye = materialCache.white;
   materialCache.pupil = materialCache.black;
   const grain = woodTexture();
   for (const name of ['wood', 'paleWood']) materialCache[name].map = grain;
   const bark = barkTexture();
   materialCache.bark.map = materialCache.bark.bumpMap = bark;
-  materialCache.bark.bumpScale = 0.055;
+  materialCache.bark.bumpScale = materialAsset.textures.bark.bumpScale;
   // Forks have no global cylindrical UV chart. Their dedicated material uses
   // subtle, seam-free vertex grain; ordinary bush stems retain their bark UVs.
   materialCache.treeWood = materialCache.bark.clone();
@@ -279,64 +270,7 @@ function cylinder(parent, material, pos, radius, height, rotation) {
   if (rotation) object.rotation.set(...rotation);
   return object;
 }
-function eye(parent, m, x, y, z, size = 0.105) {
-  sphere(parent, m.eye, [x, y, z], [size, size * 1.08, size * 0.55]);
-  sphere(parent, m.pupil, [x, y - size * 0.05, z + size * 0.45], [size * 0.43, size * 0.58, size * 0.23]);
-  sphere(
-    parent,
-    m.white,
-    [x - size * 0.14, y + size * 0.2, z + size * 0.67],
-    [size * 0.15, size * 0.15, size * 0.12],
-    8,
-  );
-}
-function panel(parent, m, pos, scale, material = m.brass) {
-  const p = sphere(parent, material, pos, scale);
-  return p;
-}
-function leg(parent, m, x, z, height, footMaterial = m.dark) {
-  const g = new THREE.Group();
-  g.position.set(x, height + 0.1, z);
-  parent.add(g);
-  sphere(g, m.brass, [0, 0, 0], [0.105, 0.105, 0.105]);
-  cylinder(g, m.dark, [0, -height * 0.45, 0], 0.065, height * 0.85);
-  sphere(g, m.brass, [0, -height * 0.72, 0], [0.078, 0.078, 0.078]);
-  sphere(g, footMaterial, [0, -height + 0.025, 0.055], [0.115, 0.1, 0.17]);
-  return g;
-}
-
-// Four shared torso textures add only three draws to a mixed herd. Anatomy and
-// geometry stay shared, and each torso batch keeps ordinary instance QA colors.
-const COW_PATCHES = [
-  [
-    [0.11, 0.47, 0.105, 0.25],
-    [0.38, 0.42, 0.14, 0.31],
-    [0.65, 0.52, 0.12, 0.28],
-    [0.87, 0.43, 0.13, 0.3],
-    [0.52, 0.88, 0.09, 0.14],
-  ],
-  [
-    [0.06, 0.36, 0.13, 0.22],
-    [0.29, 0.6, 0.095, 0.33],
-    [0.56, 0.36, 0.17, 0.27],
-    [0.85, 0.65, 0.1, 0.25],
-    [0.68, 0.87, 0.08, 0.12],
-  ],
-  [
-    [0.15, 0.65, 0.16, 0.25],
-    [0.43, 0.34, 0.11, 0.24],
-    [0.68, 0.62, 0.18, 0.32],
-    [0.94, 0.3, 0.08, 0.18],
-    [0.35, 0.86, 0.07, 0.12],
-  ],
-  [
-    [0.02, 0.58, 0.1, 0.31],
-    [0.25, 0.34, 0.16, 0.23],
-    [0.51, 0.65, 0.12, 0.28],
-    [0.78, 0.38, 0.15, 0.32],
-    [0.91, 0.84, 0.06, 0.11],
-  ],
-];
+const cowCoat = actorAssets.cowCoat;
 const cowCoatMaterials = [];
 export function cowCoatVariant(seed, index) {
   // Separate from the size RNG and immutable under visible-instance compaction.
@@ -348,124 +282,101 @@ export function cowCoatVariant(seed, index) {
   return (value ^ (value >>> 16)) >>> 30;
 }
 export function createCowCoatMaterial(variant = 0) {
-  if (!Number.isInteger(variant) || variant < 0 || variant > 3) throw new RangeError('Unknown cow coat variant');
+  if (!Number.isInteger(variant) || variant < 0 || variant >= cowCoat.patches.length)
+    throw new RangeError('Unknown cow coat variant');
   if (cowCoatMaterials[variant]) return cowCoatMaterials[variant];
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
+  const [width, height] = cowCoat.resolution;
+  canvas.width = width;
+  canvas.height = height;
   const context = canvas.getContext('2d'),
-    image = context.createImageData(256, 128);
+    image = context.createImageData(width, height);
   // Broad organic islands follow the body surface without raised spot discs.
-  const patches = COW_PATCHES[variant];
-  for (let y = 0; y < 128; y++)
-    for (let x = 0; x < 256; x++) {
-      const u = x / 256,
-        v = y / 128;
+  const patches = cowCoat.patches[variant];
+  const [rimSin, rimCos] = cowCoat.rim;
+  const [waveSin, phaseSin, waveCos, phaseCos] = cowCoat.wave;
+  const [grainX, grainY, grainPeriod, grainBias] = cowCoat.grain;
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const u = x / width,
+        v = y / height;
       const black = patches.some(([cx, cy, rx, ry]) => {
         const dx = Math.min(Math.abs(u - cx), 1 - Math.abs(u - cx)) / rx,
           dy = (v - cy) / ry;
         const angle = Math.atan2(dy, dx);
-        return dx * dx + dy * dy < 1 + 0.19 * Math.sin(angle * 3 + cx * 30) + 0.1 * Math.cos(angle * 5 + cy * 12);
+        return (
+          dx * dx + dy * dy <
+          1 + rimSin * Math.sin(angle * waveSin + cx * phaseSin) + rimCos * Math.cos(angle * waveCos + cy * phaseCos)
+        );
       });
-      const color = black ? [49, 48, 46] : [238, 228, 204],
-        grain = ((x * 13 + y * 7) % 9) - 4;
-      const i = (y * 256 + x) * 4;
+      const color = black ? cowCoat.dark : cowCoat.light,
+        grain = ((x * grainX + y * grainY) % grainPeriod) - grainBias;
+      const i = (y * width + x) * 4;
       for (let c = 0; c < 3; c++) image.data[i + c] = color[c] + grain;
       image.data[i + 3] = 255;
     }
   context.putImageData(image, 0, 0);
   const coatTexture = new THREE.CanvasTexture(canvas);
   coatTexture.colorSpace = THREE.SRGBColorSpace;
-  const coat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: coatTexture, roughness: 0.94 });
+  const coat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: coatTexture, roughness: cowCoat.roughness });
   coat.userData.cowCoatVariant = variant;
   cowCoatMaterials[variant] = coat;
   return coat;
 }
 
-// The accepted 1.5x cow core has a 25% longer torso. Attachment positions
-// follow that extension while the head, hooves and leg lengths retain their shape.
-function createCow(m) {
-  const cow = new THREE.Group();
-  cow.name = 'Clay Holstein cow';
-  const clay = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.94, map: m.cream.map });
-  const pink = clay('#d99f91'),
-    nostril = clay('#704c49'),
-    ivory = clay('#e4d1ae');
-  const coat = createCowCoatMaterial();
-  sculptedSphere(cow, coat, [0, 0.54, 0], [0.32, 0.34, 0.4875], 0.025, 20);
-  const head = new THREE.Group();
-  head.position.set(0, 0.73, 0.4175);
-  cow.add(head);
-  sculptedSphere(head, m.cream, [0, -0.015, 0.065], [0.215, 0.225, 0.215], 0.018, 16);
-  sculptedSphere(head, m.dark, [0, 0.065, 0.055], [0.205, 0.205, 0.18], 0.018, 16);
-  // Cream blaze meets the broad low muzzle; raised eyes keep a sleepy expression.
-  sphere(head, m.cream, [0, -0.055, 0.21], [0.095, 0.15, 0.065], 16);
-  sphere(head, pink, [0, -0.115, 0.255], [0.224, 0.115, 0.125], 16);
-  sphere(head, nostril, [0, -0.203, 0.245], [0.145, 0.012, 0.06], 12);
-  tagGesture(sphere(head, pink, [0, -0.215, 0.237], [0.157, 0.026, 0.065], 12), 4, [0, -0.215, 0.237]);
-  for (const side of [-1, 1]) {
-    animalEye(head, m, side * 0.087, 0.075, 0.207, 0.068);
-    sphere(head, m.dark, [side * 0.086, 0.133, 0.2], [0.078, 0.026, 0.043], 12);
-    const ear = sphere(head, m.dark, [side * 0.255, 0.09, 0.005], [0.139, 0.065, 0.08], 14);
-    ear.rotation.z = side * 0.28;
-    tagGesture(ear, 1, [side * 0.16, 0.09, 0.005], side);
-    const inner = sphere(head, nostril, [side * 0.265, 0.096, 0.055], [0.09, 0.037, 0.023], 12);
-    inner.rotation.z = side * 0.28;
-    tagGesture(inner, 1, [side * 0.16, 0.09, 0.005], side);
-    const hole = sphere(head, nostril, [side * 0.115, -0.089, 0.359], [0.037, 0.045, 0.014], 12);
-    hole.rotation.z = side * -0.22;
-    sphere(head, pink, [side * 0.115, -0.074, 0.36], [0.028, 0.014, 0.015], 10);
-    // Smooth tapered bent horns, using a short welded tube with a shrinking radius.
-    const hornGeometry = new THREE.CylinderGeometry(0.008, 0.045, 0.16, 10, 4);
-    const positions = hornGeometry.attributes.position;
-    for (let i = 0; i < positions.count; i++) {
-      const t = (positions.getY(i) + 0.08) / 0.16;
-      positions.setXYZ(
-        i,
-        positions.getX(i) + side * (0.055 * t - 0.04 * t * t),
-        positions.getY(i),
-        positions.getZ(i) - 0.025 * t * t,
-      );
-    }
-    hornGeometry.computeVertexNormals();
-    hornGeometry.userData.temporaryCowHorn = true;
-    const horn = new THREE.Mesh(hornGeometry, ivory);
-    horn.position.set(side * 0.145, 0.25, 0.015);
-    head.add(horn);
+const gestureKind = { ear: 1, tail: 2, blink: 3, chew: 4 };
+
+function bentHorn(parent, material, piece) {
+  const [top, bottom] = piece.radii;
+  const [radial, vertical] = piece.segments;
+  const [sweep, curve, tip] = piece.bend;
+  const geometry = new THREE.CylinderGeometry(top, bottom, piece.height, radial, vertical);
+  const positions = geometry.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    const y = positions.getY(i);
+    const t = (y + piece.height / 2) / piece.height;
+    positions.setXYZ(i, positions.getX(i) + (sweep * t + curve * t * t), y, positions.getZ(i) + tip * t * t);
   }
-  const legs = [];
-  for (const [x, z] of [
-    [-0.215, 0.275],
-    [0.215, 0.275],
-    [-0.215, -0.29375],
-    [0.215, -0.29375],
-  ]) {
-    const limb = new THREE.Group();
-    limb.position.set(x, 0.36, z);
-    cow.add(limb);
-    sphere(limb, m.cream, [0, -0.105, 0], [0.073, 0.19, 0.075], 12);
-    // Two toes share the dark material, retaining two material batches per limb.
-    for (const side of [-1, 1]) sphere(limb, m.dark, [side * 0.035, -0.272, 0.029], [0.034, 0.063, 0.091], 10);
-    legs.push(limb);
-  }
-  sphere(cow, pink, [0, 0.295, -0.23125], [0.105, 0.067, 0.12], 12);
-  for (const x of [-0.052, 0.052])
-    for (const z of [-0.2875, -0.1875]) sphere(cow, pink, [x, 0.24, z], [0.019, 0.038, 0.02], 8);
-  const tail = sphere(cow, m.cream, [0.035, 0.48, -0.4835], [0.027, 0.18, 0.027], 10);
-  tail.rotation.x = 0.2;
-  tagGesture(tail, 2, [0.035, 0.66, -0.4835]);
-  tagGesture(sphere(cow, m.dark, [0.035, 0.312, -0.5175], [0.048, 0.069, 0.043], 10), 2, [0.035, 0.66, -0.4835]);
-  return { animal: cow, legs, head };
+  geometry.computeVertexNormals();
+  geometry.userData.temporaryCowHorn = true;
+  const horn = new THREE.Mesh(geometry, material);
+  horn.position.set(...piece.at);
+  parent.add(horn);
+  return horn;
 }
 
-function tagGesture(object, kind, pivot, side = 1) {
-  Object.assign(object.userData, { gestureKind: kind, gesturePivot: pivot, gestureSide: side });
-  return object;
+function actorPieces(parent, materials, pieces) {
+  for (const piece of pieces) {
+    const material = materials[piece.material];
+    let part;
+    switch (piece.primitive) {
+      case 'bentHorn':
+        part = bentHorn(parent, material, piece);
+        break;
+      case 'cylinder':
+        part = cylinder(parent, material, piece.at, piece.radius, piece.height, piece.rotation);
+        break;
+      case 'sphere':
+        part =
+          piece.sculpt === undefined
+            ? sphere(parent, material, piece.at, piece.scale, piece.detail)
+            : sculptedSphere(parent, material, piece.at, piece.scale, piece.sculpt, piece.detail);
+        break;
+    }
+    if (piece.rotation) part.rotation.set(...piece.rotation);
+    if (piece.gesture) {
+      const { kind, pivot, side } = piece.gesture;
+      Object.assign(part.userData, { gestureKind: gestureKind[kind], gesturePivot: pivot, gestureSide: side });
+    }
+  }
 }
-function animalEye(parent, m, x, y, z, size) {
-  const start = parent.children.length;
-  eye(parent, m, x, y, z, size);
-  for (const child of parent.children.slice(start)) tagGesture(child, 3, [x, y, z]);
+
+function actorGroup(parent, materials, pieces, pivot) {
+  const group = new THREE.Group();
+  group.position.set(...pivot);
+  parent.add(group);
+  actorPieces(group, materials, pieces);
+  return group;
 }
 const animalGestureMaterials = new WeakMap();
 function animalGestureMaterial(source) {
@@ -542,7 +453,11 @@ function bakeArticulatedAnimal(animal, legs, head, size) {
   for (const part of [...bakeModel(head).children]) {
     part.name = 'head';
     part.position.copy(headPivot);
-    part.userData = { headPart: true, pivot: headPivot.toArray(), grazeDrop: 0.3 * size };
+    part.userData = {
+      headPart: true,
+      pivot: headPivot.toArray(),
+      grazeDrop: actorMotion.livestock.clips.graze.drop * size,
+    };
     articulated.add(part);
   }
   for (let limbIndex = 0; limbIndex < legs.length; limbIndex++) {
@@ -564,99 +479,49 @@ function bakeArticulatedAnimal(animal, legs, head, size) {
 export function createAnimal(type = 'sheep') {
   const key = `animal:${type}`;
   if (modelCache.has(key)) return modelCache.get(key).clone();
-  const m = createMaterials();
-  if (type === 'cow') {
-    const { animal, legs, head } = createCow(m);
-    const articulated = bakeArticulatedAnimal(animal, legs, head, 1.5);
-    head.traverse((part) => {
-      if (part.geometry?.userData.temporaryCowHorn) part.geometry.dispose();
-    });
-    modelCache.set(key, articulated);
-    return articulated.clone();
-  }
-  const cow = false;
+  const materials = { ...createMaterials() };
+  const recipe = type === 'cow' ? actorAssets.cow : actorAssets.sheep;
   const animal = new THREE.Group();
-  animal.name = cow ? 'Robot cow' : 'Robot sheep';
-  const body = sculptedSphere(animal, m.cream, [0, 0.54, 0], [0.32, 0.34, cow ? 0.5 : 0.39]);
-  if (cow) {
-    [-1, 1].forEach((s) => {
-      sphere(animal, m.dark, [s * 0.295, 0.57, -0.13], [0.047, 0.16, 0.2]);
-      sphere(animal, m.dark, [s * 0.282, 0.67, 0.19], [0.045, 0.11, 0.11]);
-    });
-  } else {
-    // Distinct scalloped shell segments evoke wool without losing the robotic form.
-    for (let i = 0; i < 3; i++) sculptedSphere(animal, m.white, [0, 0.625, -0.23 + i * 0.22], [0.335, 0.3, 0.145]);
-    [-1, 1].forEach((s) => {
-      for (let i = 0; i < 3; i++)
-        sphere(animal, m.brass, [s * 0.312, 0.56, -0.21 + i * 0.21], [0.029, 0.033, 0.033], 8);
-    });
-  }
-  panel(animal, m, [0, 0.87, -0.11], [0.1, 0.024, 0.105], m.mint);
-  const head = new THREE.Group();
-  head.position.set(0, 0.7, cow ? 0.46 : 0.34);
-  animal.add(head);
-  sphere(head, cow ? m.cream : m.dark, [0, 0, 0.06], [0.22, 0.235, 0.205]);
-  tagGesture(sphere(head, cow ? m.rust : m.black, [0, -0.08, 0.225], [0.185, 0.12, 0.09]), 4, [0, -0.08, 0.225]);
-  animalEye(head, m, -0.096, 0.055, 0.221, 0.075);
-  animalEye(head, m, 0.096, 0.055, 0.221, 0.075);
-  [-1, 1].forEach((s) => {
-    const ear = sphere(head, cow ? m.rust : m.cream, [s * 0.235, 0.075, 0.025], [0.135, 0.048, 0.082]);
-    ear.rotation.z = s * 0.25;
-    tagGesture(ear, 1, [s * 0.16, 0.075, 0.025], s);
-    tagGesture(sphere(head, m.brass, [s * 0.193, 0.075, 0.025], [0.045, 0.045, 0.045]), 1, [s * 0.16, 0.075, 0.025], s);
-    if (cow) {
-      const horn = mesh(head, 'ConeGeometry', [0.047, 0.2, 8], m.brass, [s * 0.15, 0.255, -0.018]);
-      horn.rotation.z = s * -0.32;
-      sphere(head, m.dark, [s * 0.077, -0.082, 0.305], [0.025, 0.021, 0.016], 8);
+  animal.name = recipe.name;
+  if (type === 'cow') {
+    materials.coat = createCowCoatMaterial();
+    for (const [key, color] of Object.entries(recipe.materials)) {
+      materials[key] = new THREE.MeshStandardMaterial({
+        color,
+        roughness: cowCoat.roughness,
+        map: materials.cream.map,
+      });
     }
+  }
+  actorPieces(animal, materials, recipe.torso);
+  const head = actorGroup(animal, materials, recipe.head.pieces, recipe.head.pivot);
+  const legs = recipe.legs.pivots.map((pivot) => actorGroup(animal, materials, recipe.legs.pieces, pivot));
+  // Head and limbs retain shared batches and animate around their local pivots.
+  const articulated = bakeArticulatedAnimal(animal, legs, head, recipe.scale);
+  head.traverse((part) => {
+    if (part.geometry?.userData.temporaryCowHorn) part.geometry.dispose();
   });
-  sphere(head, m.cyan, [0, 0.22, 0.008], [0.033, 0.033, 0.033], 8);
-  cylinder(animal, m.dark, [0, 0.64, 0.31], 0.13, 0.11, [Math.PI / 2, 0, 0]);
-  const legs = [
-    leg(animal, m, -0.22, 0.22, 0.25),
-    leg(animal, m, 0.22, 0.22, 0.25),
-    leg(animal, m, -0.22, -0.24, 0.25),
-    leg(animal, m, 0.22, -0.24, 0.25),
-  ];
-  const tail = sphere(animal, m.dark, [0, 0.6, cow ? -0.53 : -0.39], [0.061, cow ? 0.15 : 0.065, 0.07]);
-  tagGesture(tail, 2, [0, 0.65, -0.36]);
-  const size = cow ? 1.23 : 1;
-  // Body, head and limbs retain shared material batches. Head vertices use neck
-  // coordinates so every facial detail follows the same grazing transform.
-  const articulated = bakeArticulatedAnimal(animal, legs, head, size);
   modelCache.set(key, articulated);
   return articulated.clone();
 }
 
 export function createDrone() {
-  const m = createMaterials();
+  const materials = createMaterials();
+  const recipe = actorAssets.drone;
   const drone = new THREE.Group();
-  drone.name = 'Autonomous meadow drone';
-  sphere(drone, m.mint, [0, 0, 0], [0.3, 0.14, 0.25]);
-  sphere(drone, m.cream, [0, 0.09, 0], [0.2, 0.085, 0.17]);
-  eye(drone, m, -0.1, -0.005, 0.238, 0.068);
-  eye(drone, m, 0.1, -0.005, 0.238, 0.068);
-  const propellers = [];
-  [-1, 1].forEach((x) =>
-    [-1, 1].forEach((z) => {
-      const arm = cylinder(drone, m.brass, [x * 0.24, 0, z * 0.2], 0.035, 0.32, [0, 0, (x * Math.PI) / 2]);
-      arm.rotation.y = z * -0.5;
-      const propeller = new THREE.Group();
-      propeller.position.set(x * 0.39, 0.09, z * 0.29);
-      drone.add(propeller);
-      sphere(propeller, m.dark, [0, -0.045, 0], [0.071, 0.08, 0.071]);
-      sphere(propeller, m.cream, [0, 0, 0], [0.23, 0.017, 0.04]);
-      sphere(propeller, m.cream, [0, 0, 0], [0.04, 0.017, 0.23]);
-      sphere(propeller, m.cyan, [0, 0.014, 0], [0.036, 0.027, 0.036]);
-      propellers.push(propeller);
-    }),
-  );
+  drone.name = recipe.name;
+  actorPieces(drone, materials, recipe.body);
+  const propellers = recipe.propeller.pivots.map((pivot, index) => {
+    actorPieces(drone, materials, [recipe.arms[index]]);
+    return actorGroup(drone, materials, recipe.propeller.pieces, pivot);
+  });
   drone.userData.parts = { propellers };
   return drone;
 }
 
 export function createTree(variant = 0, maturity = 0) {
-  variant = Math.abs(Math.floor(variant)) % 3;
+  const asset = scenery.tree;
+  variant = Math.abs(Math.floor(variant)) % asset.materialVariants.length;
   const tier = Math.max(0, Math.min(2, Math.round(maturity)));
   const key = `tree:${variant}:${tier}`;
   if (modelCache.has(key)) return cloneTree(modelCache.get(key));
@@ -672,47 +537,42 @@ export function createTree(variant = 0, maturity = 0) {
   tree.userData.forks = wood.geometry.userData.forks;
   const tips = wood.geometry.userData.tips,
     up = new THREE.Vector3(0, 1, 0);
-  const leaf = [m.leaves, m.leavesDark, m.leavesLight][variant];
+  const leaf = m[asset.materialVariants[variant]];
   // Three overlapping central crowns avoid a single ball on a pole. Peripheral
   // crowns sit on branch tips, with seeded size variation at the same radius.
-  const positions = [
-    [0.14, 3.12, 0.02],
-    [-0.26, 2.85, -0.13],
-    [0.32, 2.83, 0.27],
-    ...tips,
-    [-0.52, 2.64, 0.47],
-    [0.52, 2.75, -0.47],
-    [-0.48, 3.19, 0.27],
-    [0.44, 3.21, -0.3],
-  ];
-  const canopy = positions.slice(0, 7 + tier * 2).map((position, i) => {
+  const positions = [...asset.centralCrowns, ...tips, ...asset.extraCrowns];
+  const canopy = positions.slice(0, asset.crownCount[tier]).map((position, i) => {
     const radial = Math.hypot(position[0], position[2]);
-    const jitter = 1 + 0.12 * Math.sin(i * 4.71 + variant * 1.93);
-    const size = (0.59 - 0.21 * Math.min(1, radial / 1.2)) * jitter;
-    return [position, [size, size * (1.02 + 0.1 * Math.sin(i + variant)), size * (0.94 + 0.08 * Math.cos(i * 2))]];
+    const jitter = 1 + asset.jitter * Math.sin(i * 4.71 + variant * 1.93);
+    const size = (asset.radius - asset.radialTaper * Math.min(1, radial / asset.maxTaperRadius)) * jitter;
+    const [y, yVariation, z, zVariation] = asset.stretch;
+    return [
+      position,
+      [size, size * (y + yVariation * Math.sin(i + variant)), size * (z + zVariation * Math.cos(i * 2))],
+    ];
   });
   const foliage = new THREE.Group();
-  for (const [position, scale] of canopy) sculptedSphere(foliage, leaf, position, scale, 0.075, 8);
-  for (let i = 0; i < canopy.length * 2; i++) {
+  for (const [position, scale] of canopy) sculptedSphere(foliage, leaf, position, scale, asset.sculpt, asset.detail);
+  for (let i = 0; i < canopy.length * asset.marksPerCrown; i++) {
     const [center, scale] = canopy[i % canopy.length],
       a = i * 2.399963 + variant * 0.27;
     const ny = i % 2 ? 0.3 : -0.25,
       ring = Math.sqrt(1 - ny * ny);
     const nx = Math.cos(a) * ring,
       nz = Math.sin(a) * ring;
-    const sculpt = 1 + 0.075 * Math.sin(nx * 4.1 + nz * 2.8) * Math.cos(ny * 3.7 - nz * 1.3);
+    const sculpt = 1 + asset.sculpt * Math.sin(nx * 4.1 + nz * 2.8) * Math.cos(ny * 3.7 - nz * 1.3);
     const normal = new THREE.Vector3(nx / scale[0], ny / scale[1], nz / scale[2]).normalize();
     const mark = mesh(
       foliage,
       'SphereGeometry',
-      [1, 6, 3],
+      asset.markGeometry,
       leaf,
       [
         center[0] + nx * scale[0] * sculpt * 0.92,
         center[1] + ny * scale[1] * sculpt * 0.92,
         center[2] + nz * scale[2] * sculpt * 0.92,
       ],
-      [0.14, 0.07, 0.11],
+      asset.markSize,
     );
     mark.quaternion.setFromUnitVectors(up, normal);
   }
@@ -743,46 +603,55 @@ function cloneTree(template) {
 export function createBarn() {
   if (modelCache.has('barn')) return modelCache.get('barn').clone();
   const m = createMaterials();
+  const asset = scenery.barn;
+  const material = asset.materials;
   const barn = new THREE.Group();
-  // Separate walls leave a true doorway and interior for a destination barn.
-  box(barn, m.barn, [0, 1, -1.66], [3.2, 2, 0.18]);
-  box(barn, m.wood, [0, 0.025, 0], [3.02, 0.05, 3.32]);
+  const reflect = ([x, y, z], side) => [x * side, y, z];
+  box(barn, m[material.walls], asset.walls[0].position, asset.walls[0].size);
+  box(barn, m[material.floor], asset.floor.position, asset.floor.size);
+  for (const side of [-1, 1])
+    for (const wall of asset.walls.slice(1)) box(barn, m[material.walls], reflect(wall.position, side), wall.size);
+  const roof = mesh(
+    barn,
+    'CylinderGeometry',
+    asset.roof.parameters,
+    m[material.roof],
+    asset.roof.position,
+    asset.roof.size,
+  );
+  roof.rotation.x = asset.roof.pitch;
   for (const side of [-1, 1]) {
-    box(barn, m.barn, [side * 1.52, 1, 0], [0.16, 2, 3.5]);
-    box(barn, m.barn, [side * 1.25, 1, 1.66], [0.7, 2, 0.18]);
-  }
-  const roof = mesh(barn, 'CylinderGeometry', [1, 1, 3.95, 3, 1, false, Math.PI], m.roof, [0, 2.4, 0], [2.1, 1, 0.8]);
-  roof.rotation.x = Math.PI / 2;
-  [-1, 1].forEach((s) => {
-    box(barn, m.barnTrim, [s * 0.88, 0.95, 1.79], [0.12, 1.9, 0.09]);
-    box(barn, m.barnTrim, [s * 1.56, 1.03, 0], [0.12, 2.04, 3.6]);
+    for (const trim of asset.sideTrim) box(barn, m[material.trim], reflect(trim.position, side), trim.size);
     const door = new THREE.Group();
-    door.position.set(s * 0.88, 0, 1.8);
-    door.rotation.y = (s * Math.PI) / 2;
+    door.position.set(...reflect(asset.door.pivot, side));
+    door.rotation.y = side * asset.door.yaw;
     barn.add(door);
-    box(door, m.paleWood, [-s * 0.39, 0.86, 0], [0.74, 1.65, 0.06]);
-    const brace = box(door, m.barnTrim, [-s * 0.39, 0.84, 0.045], [0.1, 1.7, 0.045]);
-    brace.rotation.z = s * 0.41;
-    sphere(door, m.brass, [-s * 0.7, 0.83, 0.065], [0.036, 0.045, 0.025], 8);
-  });
-  box(barn, m.barnTrim, [0, 1.93, 1.8], [2, 0.13, 0.12]);
-  box(barn, m.cyan, [0, 2.25, 1.783], [0.42, 0.38, 0.025]);
-  box(barn, m.barnTrim, [0, 2.25, 1.805], [0.055, 0.42, 0.04]);
-  box(barn, m.barnTrim, [0, 2.25, 1.807], [0.47, 0.055, 0.04]);
-  cylinder(barn, m.roof, [0.8, 2.93, -0.6], 0.17, 0.55);
+    const { board, brace, knob } = asset.door;
+    box(door, m[material.board], reflect(board.position, side), board.size);
+    const diagonal = box(door, m[material.trim], reflect(brace.position, side), brace.size);
+    diagonal.rotation.z = side * brace.roll;
+    sphere(door, m[material.knob], reflect(knob.position, side), knob.size, knob.detail);
+  }
+  const [lintel, ...windowTrim] = asset.frontTrim;
+  box(barn, m[material.trim], lintel.position, lintel.size);
+  box(barn, m[material.window], asset.window.position, asset.window.size);
+  for (const trim of windowTrim) box(barn, m[material.trim], trim.position, trim.size);
+  cylinder(barn, m[material.chimney], asset.chimney.position, asset.chimney.radius, asset.chimney.height);
   return cachedModel('barn', barn);
 }
 
 export function createFence(length = 4) {
   const m = createMaterials();
+  const { span, post, rail, materials } = scenery.fence;
   const fence = new THREE.Group();
-  const sections = Math.max(1, Math.ceil(length / 1.8));
+  const sections = Math.max(1, Math.ceil(length / span));
   for (let i = 0; i <= sections; i++) {
     const x = -length / 2 + (i * length) / sections;
-    cylinder(fence, m.paleWood, [x, 0.46, 0], 0.075, 0.92);
-    sphere(fence, m.paleWood, [x, 0.94, 0], [0.083, 0.065, 0.083], 8);
+    cylinder(fence, m[materials.post], [x, post.centerY, 0], post.radius, post.height);
+    sphere(fence, m[materials.post], [x, post.capPosition, 0], post.capSize, post.capDetail);
   }
-  for (const y of [0.34, 0.69]) box(fence, m.wood, [0, y, 0], [length + 0.03, 0.105, 0.085]);
+  for (const y of rail.heights)
+    box(fence, m[materials.rails], [0, y, 0], [length + rail.overhang, rail.height, rail.depth]);
   // Length varies with procedural worlds. The renderer owns and disposes
   // these merged meshes, keeping the persistent model cache bounded.
   return bakeModel(fence);
@@ -790,18 +659,33 @@ export function createFence(length = 4) {
 
 export function createBridge(width = 2.2, length = 4.5, supportHeight = null) {
   const m = createMaterials();
+  const { deck, bolt, post, rail: rails, materials } = scenery.bridge;
   const bridge = new THREE.Group();
-  const planks = Math.ceil(length / 0.3),
+  const planks = Math.ceil(length / deck.spacing),
     ownedPlanks = [];
   for (let i = 0; i < planks; i++) {
     const z = -length / 2 + ((i + 0.5) * length) / planks;
-    const y = supportHeight ? supportHeight(0, z) - 0.18 : Math.sin(((i + 0.5) / planks) * Math.PI) * 0.12;
-    const plank = box(bridge, i % 3 ? m.paleWood : m.wood, [0, y + 0.09, z], [width, 0.18, length / planks - 0.025]);
+    const y = supportHeight
+      ? supportHeight(0, z) - deck.thickness
+      : Math.sin(((i + 0.5) / planks) * Math.PI) * deck.rise;
+    const plank = box(
+      bridge,
+      m[materials.deck[i % materials.deck.length]],
+      [0, y + deck.thickness / 2, z],
+      [width, deck.thickness, length / planks - deck.gap],
+    );
     if (supportHeight) {
       // Rolling a box narrows its horizontal footprint and pulls its upper
       // corners away from support. Drape only elevation, retaining the shared
       // physical deck width and each board's original UVs/thickness.
-      const geometry = new THREE.BoxGeometry(width, 0.18, length / planks - 0.025, Math.ceil(width / 0.6), 1, 1);
+      const geometry = new THREE.BoxGeometry(
+        width,
+        deck.thickness,
+        length / planks - deck.gap,
+        Math.ceil(width / deck.drapeSpacing),
+        1,
+        1,
+      );
       const position = geometry.attributes.position,
         normal = geometry.attributes.normal,
         step = 0.025;
@@ -809,7 +693,7 @@ export function createBridge(width = 2.2, length = 4.5, supportHeight = null) {
         const x = position.getX(vertex),
           along = z + position.getZ(vertex),
           side = normal.getY(vertex);
-        position.setY(vertex, supportHeight(x, along) + position.getY(vertex) - 0.09);
+        position.setY(vertex, supportHeight(x, along) + position.getY(vertex) - deck.thickness / 2);
         if (side) {
           const dx = (supportHeight(x + step, along) - supportHeight(x - step, along)) / (step * 2);
           const dz = (supportHeight(x, along + step) - supportHeight(x, along - step)) / (step * 2);
@@ -825,39 +709,62 @@ export function createBridge(width = 2.2, length = 4.5, supportHeight = null) {
     [-1, 1].forEach((s) =>
       sphere(
         bridge,
-        m.brass,
-        [s * (width / 2 - 0.16), supportHeight ? supportHeight(s * (width / 2 - 0.16), z) + 0.004 : y + 0.184, z],
-        [0.025, 0.01, 0.025],
-        6,
+        m[materials.bolt],
+        [
+          s * (width / 2 - bolt.inset),
+          supportHeight
+            ? supportHeight(s * (width / 2 - bolt.inset), z) + bolt.clearance
+            : y + (deck.thickness + bolt.clearance),
+          z,
+        ],
+        bolt.size,
+        bolt.detail,
       ),
     );
   }
   [-1, 1].forEach((side) => {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < post.count; i++) {
       const x = (side * width) / 2,
-        z = -length / 2 + (i * length) / 3;
-      cylinder(bridge, m.wood, [x, supportHeight ? supportHeight(x, z) + 0.38 : 0.56, z], 0.065, 0.96);
+        z = -length / 2 + (i * length) / (post.count - 1);
+      cylinder(
+        bridge,
+        m[materials.post],
+        [x, supportHeight ? supportHeight(x, z) + post.supportedY : post.flatY, z],
+        post.radius,
+        post.height,
+      );
     }
     if (!supportHeight) {
-      box(bridge, m.paleWood, [(side * width) / 2, 0.86, 0], [0.1, 0.1, length + 0.2]);
-      box(bridge, m.wood, [(side * width) / 2, 0.46, 0], [0.08, 0.075, length + 0.2]);
+      box(
+        bridge,
+        m[materials.upperRail],
+        [(side * width) / 2, rails.upper.flatY, 0],
+        [...rails.upper.size, length + rails.flatOverhang],
+      );
+      box(
+        bridge,
+        m[materials.lowerRail],
+        [(side * width) / 2, rails.lower.flatY, 0],
+        [...rails.lower.size, length + rails.flatOverhang],
+      );
       return;
     }
-    const sections = Math.ceil(length / 0.6),
+    const sections = Math.ceil(length / rails.drapeSpacing),
       x = (side * width) / 2;
     for (let i = 0; i < sections; i++)
       for (const upper of [true, false]) {
         const start = -length / 2 + (i * length) / sections;
         const end = -length / 2 + ((i + 1) * length) / sections;
-        const height = upper ? 0.56 : 0.16;
+        const profile = upper ? rails.upper : rails.lower;
+        const height = profile.supportedY;
         const firstY = supportHeight(x, start) + height,
           lastY = supportHeight(x, end) + height;
         const delta = new THREE.Vector3(0, lastY - firstY, end - start);
         const rail = box(
           bridge,
-          upper ? m.paleWood : m.wood,
+          m[upper ? materials.upperRail : materials.lowerRail],
           [x, (firstY + lastY) / 2, (start + end) / 2],
-          [upper ? 0.1 : 0.08, upper ? 0.1 : 0.075, delta.length() + 0.015],
+          [...profile.size, delta.length() + rails.jointOverlap],
         );
         rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), delta.normalize());
       }
@@ -868,7 +775,8 @@ export function createBridge(width = 2.2, length = 4.5, supportHeight = null) {
 }
 
 export function createFlowerPatch(seed = 0, count = 5) {
-  seed = Number.isFinite(seed) ? Math.abs(Math.floor(seed)) % 6 : 0;
+  const asset = scenery.flowers;
+  seed = Number.isFinite(seed) ? Math.abs(Math.floor(seed)) % asset.typeCount : 0;
   count = Number.isFinite(count) ? Math.max(1, Math.min(12, Math.floor(count))) : 5;
   const key = `flowers:${seed}:${count}`;
   if (modelCache.has(key)) return modelCache.get(key).clone();
@@ -876,42 +784,66 @@ export function createFlowerPatch(seed = 0, count = 5) {
   const patch = new THREE.Group();
   for (let i = 0; i < count; i++) {
     const angle = i * 2.39996 + seed;
-    const radius = Math.sqrt(i / count) * 0.65;
+    const radius = Math.sqrt(i / count) * asset.radius;
     const flower = new THREE.Group();
     flower.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
     patch.add(flower);
-    const h = 0.18 + ((i * 7 + seed) % 4) * 0.03;
-    cylinder(flower, m.stem, [0, h / 2, 0], 0.014, h);
-    const petalMat = [m.flowerYellow, m.flowerPink, m.flowerWhite][(i + seed) % 3];
-    for (let p = 0; p < 5; p++) {
-      const a = (p * Math.PI * 2) / 5;
-      sphere(flower, petalMat, [Math.cos(a) * 0.05, h, Math.sin(a) * 0.05], [0.045, 0.022, 0.045], 6);
+    const h = asset.stem.height + ((i * 7 + seed) % asset.stem.radiiCount) * asset.stem.heightStep;
+    cylinder(flower, m[asset.stemMaterial], [0, h / 2, 0], asset.stem.radius, h);
+    const petalMat = m[asset.petal.materials[(i + seed) % asset.petal.materials.length]];
+    for (let p = 0; p < asset.petal.count; p++) {
+      const a = (p * Math.PI * 2) / asset.petal.count;
+      sphere(
+        flower,
+        petalMat,
+        [Math.cos(a) * asset.petal.radius, h, Math.sin(a) * asset.petal.radius],
+        asset.petal.size,
+        asset.petal.detail,
+      );
     }
-    sphere(flower, m.flowerCenter, [0, h + 0.015, 0], [0.027, 0.023, 0.027], 6);
+    sphere(flower, m[asset.center.material], [0, h + asset.center.offset, 0], asset.center.size, asset.center.detail);
   }
   return cachedModel(key, patch);
 }
 
 export function createBush(variant = 0) {
-  variant = Math.abs(Math.floor(variant)) % 3;
-  const key = `bush:${variant}`;
+  const asset = scenery.bush;
+  variant = Math.abs(Math.floor(variant)) % asset.materialVariants.length;
+  const model = getModelAsset('meadow-bush');
+  const key = `${model ? 'gltf-bush' : 'bush'}:${variant}`;
   if (modelCache.has(key)) return modelCache.get(key).clone();
   const m = createMaterials();
   const bush = new THREE.Group();
-  const leaf = [m.leaves, m.leavesDark, m.leavesLight][variant % 3];
-  cylinder(bush, m.bark, [0, 0.16, 0], 0.08, 0.3);
-  sculptedSphere(bush, leaf, [0, 0.42, 0], [0.62, 0.46, 0.48], 0.075);
-  sculptedSphere(bush, leaf, [-0.42, 0.28, 0.12], [0.38, 0.34, 0.35], 0.075);
-  sculptedSphere(bush, leaf, [0.42, 0.34, -0.1], [0.4, 0.37, 0.36], 0.075);
-  sculptedSphere(bush, leaf, [0.1, 0.65, -0.13], [0.38, 0.34, 0.37], 0.075);
-  for (let i = 0; i < 4; i++) {
-    const angle = (i * Math.PI) / 2 + variant * 0.29;
+  const leaf = m[asset.materialVariants[variant]];
+  if (model) {
+    model.scene.updateMatrixWorld(true);
+    const materialParts = [
+      ['BushBark', m[asset.stem.material]],
+      [`BushLeaves${variant}`, leaf],
+    ];
+    for (const [name, material] of materialParts) {
+      const source = getModelNode(model, name);
+      const piece = new THREE.Mesh(source.geometry, material);
+      piece.applyMatrix4(source.matrixWorld);
+      bush.add(piece);
+    }
+    return cachedModel(key, bush);
+  }
+  const { stem, leaves } = asset;
+  cylinder(bush, m[stem.material], stem.position, stem.radius, stem.height);
+  for (const mound of asset.mounds) sculptedSphere(bush, leaf, mound.position, mound.size, asset.moundSculpt);
+  for (let i = 0; i < leaves.count; i++) {
+    const angle = (i * Math.PI) / 2 + variant * leaves.phase;
     const leafForm = sculptedSphere(
       bush,
       leaf,
-      [Math.cos(angle) * 0.52, 0.46 + (i % 2) * 0.1, Math.sin(angle) * 0.42],
-      [0.25, 0.16, 0.33],
-      0.04,
+      [
+        Math.cos(angle) * leaves.reach[0],
+        leaves.height + (i % 2) * leaves.alternateRise,
+        Math.sin(angle) * leaves.reach[1],
+      ],
+      leaves.size,
+      leaves.sculpt,
     );
     leafForm.rotation.y = angle;
   }

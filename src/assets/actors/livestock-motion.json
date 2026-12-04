@@ -1,0 +1,85 @@
+{
+  "livestock": {
+    "sampleRate": 12,
+    "clips": {
+      "turn": {
+        "sheepRate": 3.141592653589793,
+        "cowRate": 2.0943951023931953,
+        "pivotGaitCap": 2
+      },
+      "walk": {
+        "limbPhase": [0, 3.141592653589793, 3.141592653589793, 0],
+        "frequency": 12,
+        "phasePerAnimal": 0.8,
+        "amplitude": 0.15,
+        "maxPitch": 0.5,
+        "bobFrequency": 12,
+        "bobAmplitude": 0.025,
+        "bobCap": 0.07,
+        "rollFrequency": 9,
+        "rollAmplitude": 0.02,
+        "rollCap": 0.055
+      },
+      "graze": {
+        "riseRate": 2,
+        "recoverRate": 4,
+        "drop": 0.3,
+        "pitch": 1.05,
+        "wobbleFrequency": 3,
+        "wobblePerAnimal": 1.7,
+        "wobbleAmplitude": 0.02
+      },
+      "alert": {
+        "yawLimit": 0.38,
+        "yawRate": 12,
+        "anticipation": 0.32,
+        "headLift": 0.055,
+        "shift": 0.035
+      },
+      "earFlick": {
+        "period": 6.2,
+        "jitter": 3,
+        "duration": 0.42,
+        "amplitude": 0.23
+      },
+      "tailSwish": {
+        "period": 9.5,
+        "jitter": 4,
+        "duration": 1.4,
+        "phase": 1.7,
+        "frequency": 10,
+        "phaseFrequency": 17,
+        "cowAmplitude": 0.32,
+        "sheepAmplitude": 0.22
+      },
+      "blink": {
+        "period": 4,
+        "jitter": 3,
+        "duration": 0.18,
+        "phase": 2.3,
+        "amplitude": 0.94
+      },
+      "chew": {
+        "period": 3,
+        "jitter": 1,
+        "duration": 1.7,
+        "phase": 1.3,
+        "frequency": 7,
+        "phaseFrequency": 13,
+        "amplitude": 0.014
+      }
+    }
+  },
+  "drone": {
+    "clips": {
+      "hover": {
+        "height": 2,
+        "frequency": 4,
+        "amplitude": 0.18
+      },
+      "rotor": {
+        "speed": 35
+      }
+    }
+  }
+}

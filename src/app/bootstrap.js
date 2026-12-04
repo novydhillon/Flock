@@ -5,7 +5,13 @@ const loading = createLoading();
 async function boot() {
   try {
     loading.stage('Loading meadow essentials…');
-    const { initializeMeadow } = await import('./main.js');
+    const [{ initializeMeadow }, { default: modelUrls }, { loadModelAssets }] = await Promise.all([
+      import('./main.js'),
+      import('virtual:flock-model-assets'),
+      import('../rendering/model-assets.js'),
+    ]);
+    loading.stage('Loading 3D models…');
+    await loadModelAssets(modelUrls);
     await initializeMeadow(loading);
   } catch (error) {
     loading.fail(error);

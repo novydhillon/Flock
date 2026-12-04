@@ -8,6 +8,7 @@ export const pages = [
   ['docs/README.md', 'index.html', 'Start here', 'Overview'],
   ['docs/REQUIREMENTS.md', 'requirements.html', 'Requirements', 'Product'],
   ['docs/ARCHITECTURE.md', 'architecture.html', 'Architecture', 'Systems'],
+  ['docs/ASSETS.md', 'assets.html', '3D asset pipeline', 'Systems'],
   ['docs/systems/GAMEPLAY.md', 'gameplay.html', 'Gameplay & progression', 'Systems'],
   ['docs/systems/WORLD.md', 'world.html', 'World & navigation', 'Systems'],
   ['docs/systems/PRESENTATION.md', 'presentation.html', 'Rendering, nature & audio', 'Systems'],

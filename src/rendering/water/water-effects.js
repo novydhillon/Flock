@@ -1,3 +1,4 @@
+import asset from '../../assets/environment/water.json' with { type: 'json' };
 import { TERRAIN } from '../../world/terrain.js';
 import * as THREE from 'three';
 import { meadowSurfaceHeight } from '../terrain-view.js';
@@ -7,6 +8,7 @@ import { RiverDetails } from './river-details.js';
 import { WaterVegetation } from './water-vegetation.js';
 import { HorizontalPoolGeometry } from './pool-geometry.js';
 
+const { flow, puddle: puddleAsset, splash, wetness } = asset;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // Sun's small baseline cloud/wind values preserve the accepted water color.
 export function waterWeatherActivity(weather = {}) {
@@ -31,8 +33,8 @@ function puddleRoll(seed, salt) {
   return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
 }
 const flat = (p) => (p?.position ? { x: p.position.x, z: p.position.z } : p);
-const GRASS_WET = new THREE.Color(0x42634a),
-  PATH_WET = new THREE.Color(0x58432f);
+const GRASS_WET = new THREE.Color(wetness.grassColor),
+  PATH_WET = new THREE.Color(wetness.pathColor);
 function segmentDistance(p, a, b) {
   const dx = b.x - a.x,
     dz = b.z - a.z,
@@ -65,7 +67,8 @@ function safePuddleSite(level, p) {
 }
 
 function flowTexture() {
-  const n = 128,
+  const profile = flow.texture;
+  const n = profile.size,
     data = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
@@ -77,25 +80,30 @@ function flowTexture() {
       // the river base visible between waves instead of tinting the entire ribbon.
       // Short, interleaved ripples bend and break across the current. All
       // frequencies are integer periods, including the moving gap modulation.
-      const bend = 0.22 * Math.sin(u * tau * 2) + 0.09 * Math.sin((u * 3 + v * 2) * tau);
-      const wave = Math.sin(tau * (v * 8 + bend)),
-        secondary = Math.sin(tau * (v * 13 - u * 3 + 0.12 * Math.sin((u + v) * tau * 2)));
+      const bend =
+        profile.primaryBends[0] * Math.sin(u * tau * 2) + profile.primaryBends[1] * Math.sin((u * 3 + v * 2) * tau);
+      const wave = Math.sin(tau * (v * profile.primaryPeriod + bend)),
+        secondary = Math.sin(
+          tau * (v * profile.secondaryPeriod - u * 3 + profile.secondaryBend * Math.sin((u + v) * tau * 2)),
+        );
       const gaps = Math.pow(0.5 + 0.5 * Math.sin(tau * (u * 5 + v * 3)), 2);
       const fineGaps = 0.5 + 0.5 * Math.sin(tau * (u * 7 - v * 2));
       const crest = clamp(
-        Math.pow(Math.max(0, wave), 7) * (0.12 + 0.88 * gaps) * 0.78 +
-          Math.pow(Math.max(0, secondary), 10) * fineGaps * 0.4,
+        Math.pow(Math.max(0, wave), profile.crestPowers[0]) *
+          (profile.gapRange[0] + profile.gapRange[1] * gaps) *
+          profile.crestGains[0] +
+          Math.pow(Math.max(0, secondary), profile.crestPowers[1]) * fineGaps * profile.crestGains[1],
       );
       const edge = Math.abs(u <= 0.5 ? u : u - 1),
-        bank = 1 - clamp((edge - 0.36) / 0.14);
-      data[i] = 185;
-      data[i + 1] = 218;
-      data[i + 2] = 224;
+        bank = 1 - clamp((edge - profile.bankStart) / profile.bankFade);
+      data[i] = profile.color[0];
+      data[i + 1] = profile.color[1];
+      data[i + 2] = profile.color[2];
       data[i + 3] = Math.round(255 * crest * bank);
     }
   const t = new THREE.DataTexture(data, n, n);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(1, 5);
+  t.repeat.set(...profile.baseRepeat);
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
@@ -111,7 +119,7 @@ function flowGeometry(river, source) {
   const positions = [],
     uvs = [],
     indices = [],
-    half = (river.width || 4) / 2,
+    half = (river.width || flow.fallbackWidth) / 2,
     y = source.attributes.position.getY(0),
     normals = [];
   for (let i = 1; i < points.length; i++) {
@@ -132,7 +140,7 @@ function flowGeometry(river, source) {
       const x = p.x + nx * half * side,
         z = p.z + nz * half * side;
       positions.push(x, river.heightAt?.(x, z) ?? y, z);
-      uvs.push(side * 0.5, along / 4);
+      uvs.push(side * 0.5, along / flow.uvLength);
     }
     if (i) {
       const j = (i - 1) * 3,
@@ -161,15 +169,11 @@ export class WaterEffects {
     this.level = null;
     this.flowMap = flowTexture();
     this.flowMaterial = new THREE.MeshBasicMaterial({
+      ...flow.material,
       map: this.flowMap,
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.2,
-      depthWrite: false,
-      toneMapped: false,
       side: THREE.DoubleSide,
     });
-    this.splashGeometry = new THREE.TorusGeometry(0.2, 0.025, 4, 12);
+    this.splashGeometry = new THREE.TorusGeometry(...splash.geometry);
     this.waterVegetation = [];
     this.riverDetails = [];
     this.waterActivity = 0;
@@ -229,7 +233,7 @@ export class WaterEffects {
       // Real rivers use local arc-length V; legacy point-free fixtures retain
       // source world UVs and advance their matching heading components.
       const map = this.flowMap.clone();
-      map.repeat.set(1, 1);
+      map.repeat.set(...flow.texture.overlayRepeat);
       const material = this.flowMaterial.clone();
       material.map = map;
       material.userData.ownedFlowMap = map;
@@ -238,31 +242,26 @@ export class WaterEffects {
       const overlay = new THREE.Mesh(geometry, material);
       overlay.name = 'River flow';
       overlay.position.copy(mesh.position);
-      overlay.position.y += 0.003;
+      overlay.position.y += flow.verticalOffset;
       overlay.rotation.copy(mesh.rotation);
       overlay.scale.copy(mesh.scale);
       overlay.frustumCulled = mesh.frustumCulled;
       overlay.userData.flow = {
         heading: river.heading || 0,
-        speed: river.flowSpeed ?? 0.12,
+        speed: river.flowSpeed ?? flow.speed,
         localUV: Boolean(points?.length > 1),
       };
       this.root.add(overlay);
     }
     for (let i = 0; i < this.maxSplashes; i++) {
-      const material = new THREE.MeshBasicMaterial({
-        color: 0xc9eef0,
-        transparent: true,
-        opacity: 0.78,
-        depthWrite: false,
-      });
+      const material = new THREE.MeshBasicMaterial(splash.material);
       const mesh = new THREE.Mesh(this.splashGeometry, material);
       mesh.visible = false;
       mesh.rotation.x = -Math.PI / 2;
       this.root.add(mesh);
       this.splashes.push({ mesh, material, age: 1 });
     }
-    const puddleGeometry = new THREE.CircleGeometry(1, 20);
+    const puddleGeometry = new THREE.CircleGeometry(...puddleAsset.geometry);
     this.puddleResources = { geometry: puddleGeometry };
     const seed = level.seed ?? level.index ?? 0,
       initialCount = puddleRoll(seed, 71) < 0.5 ? 0 : 1 + Math.floor(puddleRoll(seed, 72) * 3);
@@ -278,16 +277,17 @@ export class WaterEffects {
         }
       }
       const material = new THREE.MeshBasicMaterial({
-        color: 0x456a69,
-        transparent: true,
-        opacity: 0.2,
-        depthWrite: false,
+        ...puddleAsset.material,
         side: THREE.DoubleSide,
       });
       const mesh = new THREE.Mesh(pool || puddleGeometry, material);
       if (!pool) mesh.rotation.x = -Math.PI / 2;
       mesh.visible = false;
-      mesh.position.set(site.x, site.height ?? terrainHeight(level, site.x, site.z) + 0.024, site.z);
+      mesh.position.set(
+        site.x,
+        site.height ?? terrainHeight(level, site.x, site.z) + puddleAsset.verticalOffset,
+        site.z,
+      );
       this.root.add(mesh);
       const puddle = {
         mesh,
@@ -326,7 +326,10 @@ export class WaterEffects {
       const footprint = Array.from({ length: 48 }, (_, j) => {
         const ring = 1 + Math.floor(j / 16),
           angle = ((j % 16) * Math.PI) / 8;
-        return { x: x + (Math.cos(angle) * radius * ring) / 3, z: z + (Math.sin(angle) * radius * 0.62 * ring) / 3 };
+        return {
+          x: x + (Math.cos(angle) * radius * ring) / 3,
+          z: z + (Math.sin(angle) * radius * puddleAsset.flattening * ring) / 3,
+        };
       });
       if (
         !safePuddleSite(level, p) ||
@@ -416,9 +419,9 @@ export class WaterEffects {
     // Area and opacity grow together; geometry never exceeds the validated footprint.
     const size = Math.sqrt(p.depth);
     if (p.pool) p.pool.setGrowth(p.depth);
-    else p.mesh.scale.set(p.site.radius * size, p.site.radius * 0.62 * size, 1);
-    p.mesh.visible = p.depth > 0.008 && (!p.pool || p.pool.drawRange.count > 0);
-    p.material.opacity = p.mesh.visible ? 0.18 + p.depth * 0.24 : 0;
+    else p.mesh.scale.set(p.site.radius * size, p.site.radius * puddleAsset.flattening * size, 1);
+    p.mesh.visible = p.depth > puddleAsset.visibilityDepth && (!p.pool || p.pool.drawRange.count > 0);
+    p.material.opacity = p.mesh.visible ? puddleAsset.opacity[0] + p.depth * puddleAsset.opacity[1] : 0;
   }
   restoreMaterials() {
     for (const s of this.materialSnapshots) {
@@ -466,14 +469,24 @@ export class WaterEffects {
   applySurfaceWeather(weather = {}) {
     const rain = weather.type === 'rain' ? clamp(weather.rainIntensity ?? weather.intensity ?? 0) : 0;
     for (const s of this.materialSnapshots) {
-      const amount = this.wetness * (s.kind === 'grass' ? 0.62 : 0.85);
+      const amount = this.wetness * (s.kind === 'grass' ? wetness.grassBlend : wetness.pathBlend);
       s.material.color.copy(s.color).lerp(s.kind === 'grass' ? GRASS_WET : PATH_WET, amount);
-      if (s.roughness !== undefined) s.material.roughness = Math.max(0.28, s.roughness - this.wetness * 0.22);
+      if (s.roughness !== undefined)
+        s.material.roughness = Math.max(
+          wetness.surfaceMinRoughness,
+          s.roughness - this.wetness * wetness.surfaceRoughnessReduction,
+        );
     }
     if (this.waterSnapshot) {
       const s = this.waterSnapshot;
-      if (s.material.color && s.color) s.material.color.copy(s.color).multiplyScalar(1 - this.waterActivity * 0.48);
-      if (s.roughness !== undefined) s.material.roughness = clamp(s.roughness - this.waterActivity * 0.16, 0.12, 1);
+      if (s.material.color && s.color)
+        s.material.color.copy(s.color).multiplyScalar(1 - this.waterActivity * wetness.waterTintReduction);
+      if (s.roughness !== undefined)
+        s.material.roughness = clamp(
+          s.roughness - this.waterActivity * wetness.waterRoughnessReduction,
+          wetness.waterMinRoughness,
+          1,
+        );
     }
   }
   update(dt, { weather = {}, movers = [], paused = false } = {}) {
@@ -484,10 +497,10 @@ export class WaterEffects {
     // Snap only the invisible tail so returning sun restores the exact baseline.
     if (this.waterActivity < 1e-7) this.waterActivity = 0;
     // Each wake advances with its own river's current, including the weather multiplier.
-    const flowMultiplier = 0.7 + this.waterActivity * 3.2;
+    const flowMultiplier = flow.sunMultiplier + this.waterActivity * flow.weatherMultiplier;
     for (let i = 0; i < this.riverDetails.length; i++) {
       const river = this.rivers[i];
-      this.riverDetails[i].update(dt, this.waterActivity, (river.flowSpeed ?? 0.12) * flowMultiplier);
+      this.riverDetails[i].update(dt, this.waterActivity, (river.flowSpeed ?? flow.speed) * flowMultiplier);
     }
     const rain = weather.type === 'rain' ? clamp(weather.rainIntensity ?? weather.intensity ?? 0) : 0;
     this.wetness = clamp(this.wetness + rain * dt * 0.012 - dt * (weather.type === 'sun' ? 0.004 : 0.0012));
@@ -499,7 +512,8 @@ export class WaterEffects {
           speed = dt * f.speed * flowMultiplier;
         map.offset.x = (map.offset.x + (f.localUV ? 0 : Math.sin(f.heading)) * speed) % 1;
         map.offset.y = (map.offset.y + (f.localUV ? 1 : Math.cos(f.heading)) * speed) % 1;
-        overlay.material.opacity = 0.195 + this.waterActivity * 0.23 + (weather.lightningFlash || 0) * 0.04;
+        overlay.material.opacity =
+          flow.opacity[0] + this.waterActivity * flow.opacity[1] + (weather.lightningFlash || 0) * flow.opacity[2];
       }
     // Any fixed rainy tier reaches full size within the expected level duration.
     // Intensity changes atmosphere density; it must not hide light-rain accumulation.
@@ -524,7 +538,8 @@ export class WaterEffects {
       const puddle = this.puddles.find(
         (p) =>
           p.mesh.visible &&
-          (pos.x - p.site.x) ** 2 / p.site.radius ** 2 + (pos.z - p.site.z) ** 2 / (p.site.radius * 0.62) ** 2 <
+          (pos.x - p.site.x) ** 2 / p.site.radius ** 2 +
+            (pos.z - p.site.z) ** 2 / (p.site.radius * puddleAsset.flattening) ** 2 <
             p.depth &&
           (!p.pool || p.pool.contains(pos.x - p.site.x, pos.z - p.site.z)),
       );
@@ -541,11 +556,13 @@ export class WaterEffects {
     }
     for (const s of this.splashes) {
       if (s.age >= 1) continue;
-      s.age = Math.min(1, s.age + dt * 2.4);
-      s.mesh.scale.setScalar(0.4 + s.age * 2.3);
+      s.age = Math.min(1, s.age + dt * splash.fadeRate);
+      s.mesh.scale.setScalar(splash.baseScale + s.age * splash.scaleGain);
       s.mesh.position.y =
-        (s.waterHeight ?? terrainHeight(this.level, s.mesh.position.x, s.mesh.position.z)) + 0.06 + s.age * 0.06;
-      s.material.opacity = 0.78 * (1 - s.age);
+        (s.waterHeight ?? terrainHeight(this.level, s.mesh.position.x, s.mesh.position.z)) +
+        splash.yOffset +
+        s.age * splash.yTravel;
+      s.material.opacity = splash.material.opacity * (1 - s.age);
       if (s.age >= 1) s.mesh.visible = false;
     }
   }
@@ -554,8 +571,8 @@ export class WaterEffects {
     if (!s) return;
     s.age = 0;
     s.waterHeight = waterHeight;
-    s.mesh.position.set(pos.x, (waterHeight ?? terrainHeight(this.level, pos.x, pos.z)) + 0.08, pos.z);
-    s.mesh.scale.setScalar(0.35);
+    s.mesh.position.set(pos.x, (waterHeight ?? terrainHeight(this.level, pos.x, pos.z)) + splash.spawnYOffset, pos.z);
+    s.mesh.scale.setScalar(splash.spawnScale);
     s.mesh.visible = true;
   }
   dispose() {

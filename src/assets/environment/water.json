@@ -1,0 +1,132 @@
+{
+  "riverRock": {
+    "geometry": [1, 0],
+    "material": {
+      "color": "#797c72",
+      "roughness": 0.96
+    },
+    "size": [0.23, 0.23],
+    "verticalOffset": 0.02,
+    "tilt": [0.15, 0.1],
+    "scaleY": 0.72,
+    "scaleZ": 0.85
+  },
+  "wake": {
+    "footingRadius": 0.18,
+    "verticalOffset": 0.006,
+    "length": 2.3,
+    "width": 0.55,
+    "radiusLength": 2,
+    "start": 0.5,
+    "startWidth": 0.55,
+    "color": [0.77, 0.9, 0.91],
+    "phaseAlong": 25,
+    "phaseAcross": 4,
+    "phaseSpeed": 4,
+    "crestShape": 7,
+    "edgeFade": 0.62,
+    "startFade": 0.08,
+    "strength": 0.22,
+    "weatherStrength": 0.3,
+    "speedCap": 1.5,
+    "speedBaseline": 0.8,
+    "speedStrength": 0.2
+  },
+  "vegetation": {
+    "grass": {
+      "geometry": [0.024, 1, 4],
+      "color": "#66864b",
+      "bladeSpread": [0.11, 0.04]
+    },
+    "reed": {
+      "geometry": [0.018, 0.025, 1, 4],
+      "curvedGeometry": [0.018, 0.025, 1, 4, 6],
+      "color": "#627b43",
+      "bladeSpread": [0.06, 0.03],
+      "curveReach": 0.1,
+      "curvedInterval": 3
+    },
+    "head": {
+      "geometry": [0.045, 0.045, 1, 5],
+      "color": "#72513a",
+      "height": 0.19
+    },
+    "rootDepth": 0.06
+  },
+  "flow": {
+    "material": {
+      "color": "#ffffff",
+      "transparent": true,
+      "opacity": 0.2,
+      "depthWrite": false,
+      "toneMapped": false
+    },
+    "texture": {
+      "size": 128,
+      "color": [185, 218, 224],
+      "baseRepeat": [1, 5],
+      "overlayRepeat": [1, 1],
+      "primaryPeriod": 8,
+      "primaryBends": [0.22, 0.09],
+      "secondaryPeriod": 13,
+      "secondaryBend": 0.12,
+      "crestPowers": [7, 10],
+      "crestGains": [0.78, 0.4],
+      "gapRange": [0.12, 0.88],
+      "bankStart": 0.36,
+      "bankFade": 0.14
+    },
+    "uvLength": 4,
+    "fallbackWidth": 4,
+    "verticalOffset": 0.003,
+    "speed": 0.12,
+    "sunMultiplier": 0.7,
+    "weatherMultiplier": 3.2,
+    "opacity": [0.195, 0.23, 0.04]
+  },
+  "puddle": {
+    "geometry": [1, 20],
+    "pool": {
+      "segments": 32,
+      "rings": 8,
+      "growthSteps": 128
+    },
+    "flattening": 0.62,
+    "material": {
+      "color": "#456a69",
+      "transparent": true,
+      "opacity": 0.2,
+      "depthWrite": false
+    },
+    "opacity": [0.18, 0.24],
+    "visibilityDepth": 0.008,
+    "verticalOffset": 0.024
+  },
+  "splash": {
+    "geometry": [0.2, 0.025, 4, 12],
+    "material": {
+      "color": "#c9eef0",
+      "transparent": true,
+      "opacity": 0.78,
+      "depthWrite": false
+    },
+    "fadeRate": 2.4,
+    "spawnScale": 0.35,
+    "baseScale": 0.4,
+    "scaleGain": 2.3,
+    "spawnYOffset": 0.08,
+    "yOffset": 0.06,
+    "yTravel": 0.06
+  },
+  "wetness": {
+    "grassColor": "#42634a",
+    "pathColor": "#58432f",
+    "grassBlend": 0.62,
+    "pathBlend": 0.85,
+    "surfaceMinRoughness": 0.28,
+    "surfaceRoughnessReduction": 0.22,
+    "waterTintReduction": 0.48,
+    "waterMinRoughness": 0.12,
+    "waterRoughnessReduction": 0.16
+  }
+}

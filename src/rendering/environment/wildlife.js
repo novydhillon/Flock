@@ -1,6 +1,11 @@
+import motion from '../../assets/actors/wildlife-motion.json' with { type: 'json' };
 import { canOccupy } from '../../world/world.js';
 import { createWeatherState } from '../weather/weather.js';
 
+const { hop: birdHop, peck, forage, takeoff, flight, landing } = motion.bird.clips;
+const { hop: rabbitHop } = motion.rabbit.clips;
+const { scurry } = motion.squirrel.clips;
+const { walk } = motion.quadruped.clips;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const seeded = (seed) => () => {
@@ -135,8 +140,11 @@ function birdTakeoff(level, bird) {
   bird.birdStateTime = 0;
   bird.altitude = Math.max(bird.altitude || 0, bird.hopHeight || 0);
   bird.takeoffAltitude = bird.altitude;
-  bird.cruiseAltitude = Math.max(bird.altitude, 2.6 + birdRandom(level, bird) * 0.8);
-  bird.flightRemaining = 3.5 + birdRandom(level, bird) * 3;
+  bird.cruiseAltitude = Math.max(
+    bird.altitude,
+    flight.cruiseAltitude + birdRandom(level, bird) * flight.altitudeJitter,
+  );
+  bird.flightRemaining = flight.duration + birdRandom(level, bird) * flight.durationJitter;
   bird.landingX = bird.landingZ = undefined;
   bird.hopElapsed = undefined;
   bird.hopHeight = 0;
@@ -147,8 +155,8 @@ function birdForage(level, bird) {
   bird.birdState = 'forage';
   bird.birdStateTime = 0;
   bird.altitude = 0;
-  bird.forageRemaining = 5 + birdRandom(level, bird) * 7;
-  bird.gestureWait = 0.3 + birdRandom(level, bird) * 1.2;
+  bird.forageRemaining = forage.duration + birdRandom(level, bird) * forage.durationJitter;
+  bird.gestureWait = forage.gestureDelay + birdRandom(level, bird) * forage.gestureJitter;
   bird.hopHeight = 0;
   bird.peck = 0;
   bird.hopElapsed = bird.peckElapsed = undefined;
@@ -234,23 +242,23 @@ function stepBird(level, bird, dt, threats, weather, occupancy) {
       birdTakeoff(level, bird);
     else if (bird.hopElapsed !== undefined) {
       bird.hopElapsed += dt;
-      const t = clamp(bird.hopElapsed / 0.34, 0, 1);
+      const t = clamp(bird.hopElapsed / birdHop.duration, 0, 1);
       bird.x = bird.hopStartX + (bird.hopX - bird.hopStartX) * t;
       bird.z = bird.hopStartZ + (bird.hopZ - bird.hopStartZ) * t;
-      bird.hopHeight = Math.sin(t * Math.PI) * 0.17;
+      bird.hopHeight = Math.sin(t * Math.PI) * birdHop.lift;
       if (t === 1) {
         bird.hopElapsed = undefined;
         bird.hopHeight = 0;
-        bird.gestureWait = 0.3 + birdRandom(level, bird) * 0.9;
+        bird.gestureWait = birdHop.recovery + birdRandom(level, bird) * birdHop.recoveryJitter;
       }
     } else if (bird.peckElapsed !== undefined) {
       bird.peckElapsed += dt;
-      const t = clamp(bird.peckElapsed / 0.48, 0, 1);
-      bird.peck = Math.sin(t * Math.PI) ** 2;
+      const t = clamp(bird.peckElapsed / peck.duration, 0, 1);
+      bird.peck = Math.sin(t * Math.PI) ** peck.exponent;
       if (t === 1) {
         bird.peckElapsed = undefined;
         bird.peck = 0;
-        bird.gestureWait = 0.35 + birdRandom(level, bird) * 1.2;
+        bird.gestureWait = peck.recovery + birdRandom(level, bird) * peck.recoveryJitter;
       }
     } else if ((bird.gestureWait -= dt) <= 0) {
       if (birdRandom(level, bird) < 0.4) {
@@ -278,15 +286,15 @@ function stepBird(level, bird, dt, threats, weather, occupancy) {
     }
   }
   if (bird.birdState === 'takeoff') {
-    const t = clamp(bird.birdStateTime / 0.75, 0, 1);
+    const t = clamp(bird.birdStateTime / takeoff.duration, 0, 1);
     bird.altitude = bird.takeoffAltitude + (bird.cruiseAltitude - bird.takeoffAltitude) * smooth(t);
-    birdFlightMove(level, bird, dt, dx, dz, 2.8 + t * 2.4);
+    birdFlightMove(level, bird, dt, dx, dz, takeoff.initialSpeed + t * takeoff.speedGain);
     if (t === 1) {
       bird.birdState = 'flight';
       bird.birdStateTime = 0;
     }
   } else if (bird.birdState === 'flight') {
-    bird.altitude += ((bird.cruiseAltitude || 3) - bird.altitude) * Math.min(1, dt * 3);
+    bird.altitude += ((bird.cruiseAltitude || 3) - bird.altitude) * Math.min(1, dt * flight.altitudeRate);
     bird.courseRemaining = (bird.courseRemaining || 0) - dt;
     if (bird.courseRemaining <= 0) {
       bird.course = (bird.heading || 0) + (birdRandom(level, bird) - 0.5) * 1.8;
@@ -310,7 +318,10 @@ function stepBird(level, bird, dt, threats, weather, occupancy) {
         bird.landingStartX = bird.x;
         bird.landingStartZ = bird.z;
         bird.landingAltitude = bird.altitude;
-        bird.landingDuration = Math.max(1.5, (distance(bird, point) * 2) / 3.2);
+        bird.landingDuration = Math.max(
+          landing.minDuration,
+          (distance(bird, point) * landing.distanceTimeScale) / landing.approachSpeed,
+        );
       }
     }
   } else if (bird.birdState === 'landing') {
@@ -318,7 +329,7 @@ function stepBird(level, bird, dt, threats, weather, occupancy) {
       birdTakeoff(level, bird);
     else {
       const t = clamp(bird.birdStateTime / bird.landingDuration, 0, 1),
-        travel = 1 - (1 - t) ** 2;
+        travel = 1 - (1 - t) ** landing.travelExponent;
       const desired = Math.atan2(bird.landingX - bird.landingStartX, bird.landingZ - bird.landingStartZ),
         turn = Math.atan2(Math.sin(desired - bird.heading), Math.cos(desired - bird.heading));
       bird.heading += clamp(turn, -dt * 4.5, dt * 4.5);
@@ -470,7 +481,7 @@ export function stepWildlife(
   const isRabbit = animal.kind === 'rabbit';
   const gaitPhase = (((animal.gait || 0) % 1) + 1) % 1;
   // Rabbits cover ground during the push/air phase, then visibly crouch to land.
-  const airborne = !isRabbit || gaitPhase < 0.54;
+  const airborne = !isRabbit || gaitPhase < rabbitHop.airborneFraction;
   let speed = flee
     ? animal.kind === 'bird'
       ? 5.2
@@ -525,7 +536,16 @@ export function stepWildlife(
   }
   animal.fleeing = flee;
   animal.alert = flee || animal.alertTimer > 0;
-  animal.gait = (animal.gait || 0) + dt * (flee ? 1.8 : isRabbit ? 1.35 : animal.kind === 'squirrel' ? 1.7 : 1.2);
+  animal.gait =
+    (animal.gait || 0) +
+    dt *
+      (flee
+        ? walk.fleeFrequency
+        : isRabbit
+          ? rabbitHop.frequency
+          : animal.kind === 'squirrel'
+            ? scurry.frequency
+            : walk.driftFrequency);
   animal.hidden = animal.shelter >= 0.995 && !flee;
   return animal;
 }

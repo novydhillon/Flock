@@ -1,5 +1,9 @@
 # Development, QA and release context
 
+## 3D asset validation — 4 December 2026
+
+Run `npm run assets:check` to validate and bake the DCC exports in memory. Both game builds produce content-hashed GLBs and a model manifest. The Blender export script uses the active asset scene. Follow the [asset swap and device comparison runbook](ASSETS.md) for preview, rollback and cutover.
+
 ## Kennel exit animation smoke check — 29 November 2026
 
 On a phone, open the kennel in portrait and landscape. Select another portrait during the play bow, sit, lie down, scratch and roll over. Check that the outgoing dog straightens in place before turning and running to the right. Tap several portraits during the transition to check that the last selected dog enters from the left. Enable reduced motion and check that selections swap directly to a standing dog. Phone observation is pending.
@@ -300,6 +304,7 @@ The generator resolves links among the documented pages, creates heading anchors
 | `tests/progression.test.js` | Tier cost/unlock/activation and legacy data validation |
 | `tests/ui.test.js` | Production controller navigation, rewards, restart, input and continuous soundtrack using real FarmAudio with WebAudio substitutes |
 | `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases and cancel |
+| `tests/asset-pipeline.test.js` | Catalog, source contracts, dependency failures and packaged asset manifest |
 | `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |

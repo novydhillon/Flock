@@ -1,0 +1,7 @@
+{
+  "texture": { "size": 64, "blobs": [[-0.36, 0.06, 0.3], [0, -0.12, 0.38], [0.36, 0.08, 0.3], [0.05, 0.27, 0.26]], "falloff": 2, "edgeFade": 9 },
+  "grid": { "columns": 8, "rows": 6, "plane": [1, 1], "height": 13, "sizeScale": 1.55 },
+  "cloud": { "color": "#fffaf0", "coveredColor": "#d9e2e4", "opacity": 0.13, "coverageOpacity": 0.05 },
+  "shadow": { "color": "#38553c", "opacity": 0.11, "coverageOpacity": 0.1, "sunProbe": [7, -7], "sunDirection": [18, 35, -20], "scale": 0.9, "elevation": 0.045 },
+  "motion": { "scaleStart": 0.72, "scaleSpread": 0.5, "defaultCoverage": 0.22, "baseSpeed": 0.35, "windFactor": 0.65, "crosswindFactor": 0.18, "bobRate": 0.08, "bobHeight": 0.12 }
+}
