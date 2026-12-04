@@ -1,5 +1,7 @@
+import asset from '../../assets/environment/water.json' with { type: 'json' };
 import * as THREE from 'three';
 
+const { riverRock: rock, wake } = asset;
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const cross = (a, b, c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 function roll(seed, salt) {
@@ -104,7 +106,7 @@ function bankSites(river, tris) {
       for (const v of merged)
         for (const s of v) {
           if (Math.abs(s) >= bridge.length / 2 - 1e-4) continue;
-          const p = { x: x + dx * s, z: z + dz * s, kind: 'footing', radius: 0.18 };
+          const p = { x: x + dx * s, z: z + dz * s, kind: 'footing', radius: wake.footingRadius };
           sites.push({ ...p, direction: tangent(river, p) });
         }
     }
@@ -144,8 +146,8 @@ function wakeGeometry(sites, tris, y, heightAt) {
     const d = s.direction,
       nx = -d.z,
       nz = d.x,
-      length = 2.3 + s.radius * 2,
-      width = 0.55 + s.radius;
+      length = wake.length + s.radius * wake.radiusLength,
+      width = wake.width + s.radius;
     const vertex = (along, across, u, v) => ({
       x: s.x + d.x * along + nx * across,
       z: s.z + d.z * along + nz * across,
@@ -153,10 +155,10 @@ function wakeGeometry(sites, tris, y, heightAt) {
       v,
     });
     const quad = [
-      vertex(s.radius * 0.5, -s.radius * 0.55, 0, 0),
+      vertex(s.radius * wake.start, -s.radius * wake.startWidth, 0, 0),
       vertex(length, -width, 0, 1),
       vertex(length, width, 1, 1),
-      vertex(s.radius * 0.5, s.radius * 0.55, 1, 0),
+      vertex(s.radius * wake.start, s.radius * wake.startWidth, 1, 0),
     ];
     const minX = Math.min(...quad.map((p) => p.x)),
       maxX = Math.max(...quad.map((p) => p.x)),
@@ -173,7 +175,7 @@ function wakeGeometry(sites, tris, y, heightAt) {
       const clipped = clipToTriangle(quad, t);
       for (let i = 1; i < clipped.length - 1; i++)
         for (const p of [clipped[0], clipped[i], clipped[i + 1]]) {
-          positions.push(p.x, heightAt ? heightAt(p.x, p.z) + 0.006 : y, p.z);
+          positions.push(p.x, heightAt ? heightAt(p.x, p.z) + wake.verticalOffset : y, p.z);
           uv.push(p.u, p.v);
         }
     }
@@ -220,7 +222,7 @@ export class RiverDetails {
         dx = (b.x - a.x) / length,
         dz = (b.z - a.z) / length,
         lateral = (roll(seed, i * 7 + 2) - 0.5) * river.width,
-        radius = 0.23 + roll(seed, i * 7 + 3) * 0.23,
+        radius = rock.size[0] + roll(seed, i * 7 + 3) * rock.size[1],
         x = a.x + (b.x - a.x) * t - dz * lateral,
         z = a.z + (b.z - a.z) * t + dx * lateral;
       if (
@@ -255,17 +257,17 @@ export class RiverDetails {
     const y = river.mesh.geometry.attributes.position.getY(0),
       rocks = this.sites.length;
     if (rocks) {
-      const geometry = new THREE.IcosahedronGeometry(1, 0),
-        material = new THREE.MeshStandardMaterial({ color: 0x797c72, roughness: 0.96 }),
+      const geometry = new THREE.IcosahedronGeometry(...rock.geometry),
+        material = new THREE.MeshStandardMaterial(rock.material),
         mesh = new THREE.InstancedMesh(geometry, material, rocks),
         pose = new THREE.Object3D();
       mesh.name = 'Seeded river rocks';
       mesh.userData.staticEnvironment = true;
       for (let i = 0; i < rocks; i++) {
         const p = this.sites[i];
-        pose.position.set(p.x, (river.heightAt?.(p.x, p.z) ?? y) + 0.02, p.z);
-        pose.rotation.set(0.15, p.rotation, 0.1);
-        pose.scale.set(p.radius, p.radius * 0.72, p.radius * 0.85);
+        pose.position.set(p.x, (river.heightAt?.(p.x, p.z) ?? y) + rock.verticalOffset, p.z);
+        pose.rotation.set(rock.tilt[0], p.rotation, rock.tilt[1]);
+        pose.scale.set(p.radius, p.radius * rock.scaleY, p.radius * rock.scaleZ);
         pose.updateMatrix();
         mesh.setMatrixAt(i, pose.matrix);
       }
@@ -279,30 +281,39 @@ export class RiverDetails {
     this.sites.push(
       ...vegetationSites.map((site) => ({ ...site, kind: 'vegetation', direction: tangent(river, site) })),
     );
-    const geometry = wakeGeometry(this.sites, tris, y + 0.006, river.heightAt),
+    const geometry = wakeGeometry(this.sites, tris, y + wake.verticalOffset, river.heightAt),
       material = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
         toneMapped: false,
-        uniforms: { time: { value: 0 }, strength: { value: 0.22 }, speed: { value: 1 } },
+        uniforms: {
+          time: { value: 0 },
+          strength: { value: wake.strength },
+          speed: { value: 1 },
+          wakeColor: { value: new THREE.Vector3(...wake.color) },
+          wave: { value: new THREE.Vector4(wake.phaseAlong, wake.phaseAcross, wake.phaseSpeed, wake.crestShape) },
+          fade: { value: new THREE.Vector2(wake.edgeFade, wake.startFade) },
+        },
         vertexShader:
           'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
         fragmentShader:
-          'varying vec2 vUv; uniform float time; uniform float strength; uniform float speed; void main(){float edge=abs(vUv.x-.5)*2.; float phase=vUv.y*25.-edge*4.-time*speed*4.; float crest=pow(max(0.,sin(phase)),7.); float alpha=crest*(1.-vUv.y)*(1.-smoothstep(.62,1.,edge))*smoothstep(0.,.08,vUv.y)*strength; gl_FragColor=vec4(.77,.9,.91,alpha); }',
+          'varying vec2 vUv; uniform float time; uniform float strength; uniform float speed; uniform vec3 wakeColor; uniform vec4 wave; uniform vec2 fade; void main(){float edge=abs(vUv.x-.5)*2.; float phase=vUv.y*wave.x-edge*wave.y-time*speed*wave.z; float crest=pow(max(0.,sin(phase)),wave.w); float alpha=crest*(1.-vUv.y)*(1.-smoothstep(fade.x,1.,edge))*smoothstep(0.,fade.y,vUv.y)*strength; gl_FragColor=vec4(wakeColor,alpha); }',
       });
     this.wakes = new THREE.Mesh(geometry, material);
     this.wakes.name = 'Rock and footing wakes';
     this.root.add(this.wakes);
     this.resources.push(geometry, material);
   }
-  update(dt, activity, currentSpeed = 0.12) {
+  update(dt, activity, currentSpeed = asset.flow.speed) {
     if (!this.wakes) return;
     const u = this.wakes.material.uniforms;
     // Integrating actual current into phase prevents wake jumps as weather changes.
-    const speedRatio = Math.max(0, currentSpeed) / 0.12;
+    const speedRatio = Math.max(0, currentSpeed) / asset.flow.speed;
     u.time.value += dt * speedRatio;
-    u.strength.value = (0.22 + activity * 0.3) * Math.min(1.5, 0.8 + speedRatio * 0.2);
+    u.strength.value =
+      (wake.strength + activity * wake.weatherStrength) *
+      Math.min(wake.speedCap, wake.speedBaseline + speedRatio * wake.speedStrength);
     u.speed.value = 1;
   }
   dispose() {

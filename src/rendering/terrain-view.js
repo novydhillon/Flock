@@ -1,3 +1,4 @@
+import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, terrainHeight, terrainNormal, GROUND_SURFACE_OFFSET } from '../world/world.js';
@@ -351,6 +352,7 @@ export function conformSurface(source, height, { spacing = SETTINGS.surfaceSpaci
 // Coarse cells share their fine neighbours' edge cuts; center fans stitch those
 // cuts without cracks or the whole-axis growth of the original prototype.
 const meadowGrids = new WeakMap();
+const terrainAsset = meadowAsset.terrain;
 function meadowGrid(level, width, depth, centerX, centerZ) {
   const key = [width, depth, centerX, centerZ].join(',');
   let cache = meadowGrids.get(level);
@@ -361,12 +363,17 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
   const axis = (extent, center, low, high) => {
     const start = center - extent / 2,
       end = center + extent / 2;
-    const cuts = [start, Math.max(start, Math.min(end, low - 2)), Math.max(start, Math.min(end, high + 2)), end];
+    const cuts = [
+      start,
+      Math.max(start, Math.min(end, low - terrainAsset.verge)),
+      Math.max(start, Math.min(end, high + terrainAsset.verge)),
+      end,
+    ];
     const values = [Math.fround(start)];
     for (let section = 0; section < 3; section++) {
       const a = cuts[section],
         b = cuts[section + 1];
-      const spacing = section === 1 ? SETTINGS.groundSpacing : 2.4;
+      const spacing = section === 1 ? SETTINGS.groundSpacing : terrainAsset.exteriorSpacing;
       const count = Math.ceil((b - a) / spacing);
       for (let i = 1; i <= count; i++) values.push(Math.fround(a + ((b - a) * i) / count));
     }
@@ -406,9 +413,15 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
         z0 = zs[j],
         z1 = zs[j + 1];
       const bounds = level.bounds;
-      if (x1 < bounds.minX - 2 || x0 > bounds.maxX + 2 || z1 < bounds.minZ - 2 || z0 > bounds.maxZ + 2) continue;
+      if (
+        x1 < bounds.minX - terrainAsset.verge ||
+        x0 > bounds.maxX + terrainAsset.verge ||
+        z1 < bounds.minZ - terrainAsset.verge ||
+        z0 > bounds.maxZ + terrainAsset.verge
+      )
+        continue;
       let pieces = 1;
-      while (pieces < 16) {
+      while (pieces < terrainAsset.maxCellSubdivisions) {
         let maximum = 0;
         for (let v = 0; v < pieces; v++)
           for (let u = 0; u < pieces; u++) {
@@ -430,7 +443,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
               ]),
             );
           }
-        if (maximum < 0.024) break;
+        if (maximum < terrainAsset.errorMetres) break;
         pieces *= 2;
       }
       cells[j * nx + i].pieces = pieces;
@@ -460,7 +473,8 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
           (TERRAIN.valleyLift + TERRAIN.waveAmplitude + 2 * TERRAIN.downstreamDrop),
       ),
     );
-    colors.push(0.9 + high * 0.14, 0.94 + high * 0.09, 0.88 + high * 0.1);
+    for (let channel = 0; channel < 3; channel++)
+      colors.push(terrainAsset.lowColor[channel] + high * terrainAsset.riseColor[channel]);
     vertices.set(key, index);
     return index;
   };
@@ -537,8 +551,8 @@ export function meadowGeometry(level, width, depth, centerX, centerZ) {
 export function meadowSurfaceHeight(level, x, z) {
   if (!level.terrain?.enabled) return GROUND_SURFACE_OFFSET;
   const b = level.bounds,
-    width = b.maxX - b.minX + 90,
-    depth = b.maxZ - b.minZ + 90;
+    width = b.maxX - b.minX + terrainAsset.apronSize,
+    depth = b.maxZ - b.minZ + terrainAsset.apronSize;
   const g = meadowGrid(level, width, depth, (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
   const interval = (values, value) => {
     let low = 0,

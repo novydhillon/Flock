@@ -1,3 +1,7 @@
+import sceneryAsset from '../assets/environment/scenery.json' with { type: 'json' };
+import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
+import feedback from '../assets/environment/feedback.json' with { type: 'json' };
+import actorMotion from '../assets/actors/livestock-motion.json' with { type: 'json' };
 import { pastureGrassSites } from '../world/pasture.js';
 import { pastureClumpGeometry, pastureRockGeometry } from './pasture-view.js';
 import { plantClumpGeometry, bankClumpSites } from './environment/plant-clumps.js';
@@ -70,6 +74,11 @@ import {
   createMaterials,
 } from './models.js';
 
+const {
+  sampleRate,
+  clips: { walk },
+} = actorMotion.livestock;
+const { hover, rotor } = actorMotion.drone.clips;
 const DOG_MODEL_SCALE = 1.35 * 0.75;
 function assignedDogMesh(actor, fallbackModel) {
   const factory = (actor?.model ?? fallbackModel) === 'buddy' ? createBuddy : createPip;
@@ -89,45 +98,41 @@ function rng(seed) {
 }
 // Tileable hand-painted surface: broad meadow patches, fine blades and soil grains.
 function texture(kind, bump = false) {
+  const tile = meadowAsset.surfaceTile;
+  const profile = tile[kind],
+    colors = bump ? tile.bump : profile,
+    size = tile.size;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 512;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d'),
-    random = rng(kind === 'grass' ? 83 : 193);
-  ctx.fillStyle = bump ? '#909090' : kind === 'grass' ? '#779c4d' : '#b79763';
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 90; i++) {
-    const x = random() * 512,
-      y = random() * 512,
-      radius = 12 + random() * 57;
-    ctx.fillStyle = bump
-      ? ['#858585', '#999999', '#aaaaaa'][i % 3]
-      : kind === 'grass'
-        ? ['#92ad56', '#4f854a', '#bdba67', '#6a964d'][i % 4]
-        : ['#c9ad78', '#9c8055', '#ddc18e'][i % 3];
-    ctx.globalAlpha = 0.08;
+    random = rng(profile.seed);
+  ctx.fillStyle = colors.background;
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < tile.broadCount; i++) {
+    const x = random() * size,
+      y = random() * size,
+      radius = tile.broadRadius[0] + random() * tile.broadRadius[1];
+    ctx.fillStyle = colors.broad[i % colors.broad.length];
+    ctx.globalAlpha = tile.broadAlpha;
     // Repeat edge splashes so the tile has no seam.
-    for (const ox of [-512, 0, 512])
-      for (const oy of [-512, 0, 512]) {
+    for (const ox of [-size, 0, size])
+      for (const oy of [-size, 0, size]) {
         ctx.beginPath();
-        ctx.ellipse(x + ox, y + oy, radius, radius * 0.6, 0, 0, Math.PI * 2);
+        ctx.ellipse(x + ox, y + oy, radius, radius * tile.broadOval, 0, 0, Math.PI * 2);
         ctx.fill();
       }
   }
-  for (let i = 0; i < 7200; i++) {
-    const x = random() * 512,
-      y = random() * 512;
-    ctx.fillStyle = bump
-      ? ['#777777', '#bbbbbb', '#dddddd'][i % 3]
-      : kind === 'grass'
-        ? ['#496f39', '#9eb568', '#d0c480', '#789b4b'][i % 4]
-        : ['#826b48', '#e4c995', '#b99a6a'][i % 3];
-    ctx.globalAlpha = 0.14 + random() * 0.25;
+  for (let i = 0; i < tile.detailCount; i++) {
+    const x = random() * size,
+      y = random() * size;
+    ctx.fillStyle = colors.detail[i % colors.detail.length];
+    ctx.globalAlpha = tile.detailAlpha[0] + random() * tile.detailAlpha[1];
     ctx.beginPath();
     ctx.ellipse(
       x,
       y,
-      0.35 + random() * 0.85,
-      kind === 'grass' ? 1.2 + random() * 3.8 : 0.3 + random() * 1.4,
+      tile.detailWidth[0] + random() * tile.detailWidth[1],
+      profile.detailHeight[0] + random() * profile.detailHeight[1],
       random() * Math.PI,
       0,
       Math.PI * 2,
@@ -259,28 +264,20 @@ export class MeadowRenderer {
     this.actors = new THREE.Group();
     this.scene.add(this.terrain, this.actors);
     this.materials = createMaterials();
+    const groundMaterials = meadowAsset.groundMaterials;
     this.grass = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      vertexColors: true,
-      roughness: 0.96,
+      ...groundMaterials.grass,
       map: texture('grass'),
       bumpMap: texture('grass', true),
-      bumpScale: 0.12,
     });
     this.path = new THREE.MeshStandardMaterial({
-      color: '#fff1d3',
-      roughness: 0.95,
+      ...groundMaterials.path,
       map: texture('path'),
       bumpMap: texture('path', true),
-      bumpScale: 0.08,
       side: THREE.DoubleSide,
     });
     this.pathShoulder = new THREE.MeshStandardMaterial({
-      color: '#a99261',
-      roughness: 1,
-      transparent: true,
-      opacity: 0.36,
-      depthWrite: false,
+      ...groundMaterials.shoulder,
       side: THREE.DoubleSide,
     });
     installSlopeSoil(this.grass, this.path.map, this.path.bumpMap);
@@ -288,23 +285,22 @@ export class MeadowRenderer {
     for (const material of [this.grass, this.path, this.pathShoulder])
       installTerrainRelief(material, this.terrainReliefEnabled);
     this.water = new THREE.MeshStandardMaterial({
-      color: '#4b9fae',
-      roughness: 0.29,
-      metalness: 0.08,
+      ...groundMaterials.water,
       side: THREE.DoubleSide,
     });
     this.targetMat = new THREE.MeshBasicMaterial({
-      color: '#ffe8a0',
-      transparent: true,
-      opacity: 0.56,
-      depthWrite: false,
+      ...meadowAsset.destination.surfaceMaterial,
       side: THREE.DoubleSide,
     });
     // Fence parts stay shared across worlds, just like cached animal geometry.
+    const { post, rail, materials } = sceneryAsset.fence;
     this.fenceParts = [
-      new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.92, 10), this.materials.paleWood),
-      new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), this.materials.paleWood),
-      new THREE.Mesh(new THREE.BoxGeometry(1, 0.105, 0.085), this.materials.wood),
+      new THREE.Mesh(
+        new THREE.CylinderGeometry(post.radius, post.radius, post.height, post.segments),
+        this.materials[materials.post],
+      ),
+      new THREE.Mesh(new THREE.SphereGeometry(...post.capGeometry), this.materials[materials.post]),
+      new THREE.Mesh(new THREE.BoxGeometry(1, rail.height, rail.depth), this.materials[materials.rails]),
     ];
     this.sceneryBatches = [];
     this.sceneryFrustum = new THREE.Frustum();
@@ -401,12 +397,20 @@ export class MeadowRenderer {
       treeRotation = rng(level.seed ^ 0x746565),
       cx = (b.maxX + b.minX) / 2,
       cz = (b.maxZ + b.minZ) / 2;
-    const ground = new THREE.Mesh(meadowGeometry(level, w + 90, d + 90, cx, cz), this.grass);
+    const { terrain, road, river: riverAsset, destination, grass: grassAsset, bankReed } = meadowAsset;
+    const { barn: barnAsset } = destination;
+    const ground = new THREE.Mesh(
+      meadowGeometry(level, w + terrain.apronSize, d + terrain.apronSize, cx, cz),
+      this.grass,
+    );
     ground.name = 'Meadow ground';
     ground.receiveShadow = true;
     ground.userData.ownedGeometry = true;
     this.terrain.add(ground);
-    this.grass.map.repeat.set((w + 90) / 15, (d + 90) / 15);
+    this.grass.map.repeat.set(
+      (w + terrain.apronSize) / terrain.textureRepeatMetres,
+      (d + terrain.apronSize) / terrain.textureRepeatMetres,
+    );
     this.grass.bumpMap.repeat.copy(this.grass.map.repeat);
     if (level.boundary?.length > 4 && !level.terrain?.enabled) {
       // The field follows collision geometry, while both sides share the same
@@ -423,20 +427,27 @@ export class MeadowRenderer {
         new THREE.Float32BufferAttribute(new Float32Array(positions.count * 3).fill(1), 3),
       );
       for (let i = 0; i < positions.count; i++)
-        uv.setXY(i, (positions.getX(i) - cx) / (w + 90) + 0.5, 0.5 - (positions.getZ(i) - cz) / (d + 90));
+        uv.setXY(
+          i,
+          (positions.getX(i) - cx) / (w + terrain.apronSize) + 0.5,
+          0.5 - (positions.getZ(i) - cz) / (d + terrain.apronSize),
+        );
       const meadow = new THREE.Mesh(geometry, this.grass);
       meadow.name = 'playable-meadow';
-      meadow.position.y = -0.025;
+      meadow.position.y = terrain.boundaryOffset;
       meadow.receiveShadow = true;
       meadow.userData.ownedGeometry = true;
       this.terrain.add(meadow);
     }
     for (const spec of level.sceneryHills || []) {
       const hill = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 20, 12),
-        new THREE.MeshStandardMaterial({ color: ['#799552', '#6f914e', '#93a75d'][Math.floor(r() * 3)], roughness: 1 }),
+        new THREE.SphereGeometry(...terrain.hill.geometry),
+        new THREE.MeshStandardMaterial({
+          color: terrain.hill.palette[Math.floor(r() * terrain.hill.palette.length)],
+          roughness: 1,
+        }),
       );
-      hill.position.set(spec.x, groundHeight(level, spec.x, spec.z) - 0.3, spec.z);
+      hill.position.set(spec.x, groundHeight(level, spec.x, spec.z) - terrain.hill.groundInset, spec.z);
       hill.scale.set(spec.radius, spec.height, spec.radius);
       hill.castShadow = hill.receiveShadow = true;
       hill.userData.ownedGeometry = hill.userData.ownedMaterial = true;
@@ -455,19 +466,31 @@ export class MeadowRenderer {
       roadShoulder = level.roads.length ? createRoadMaterial(this.pathShoulder) : null;
     if (level.roads.length) {
       surface(
-        roadNetwork(level.roads, { widthExtra: 0.65, ragged: true, y: 0.003, seed: level.seed + 5 }),
+        roadNetwork(level.roads, {
+          widthExtra: road.shoulderWidthExtra,
+          ragged: true,
+          y: road.shoulderOffset,
+          seed: level.seed + road.shoulderSeedOffset,
+        }),
         roadShoulder,
       ).userData.ownedMaterial = true;
-      surface(roadNetwork(level.roads, { ragged: true, y: 0.007, seed: level.seed }), roadCore).userData.ownedMaterial =
-        true;
+      surface(
+        roadNetwork(level.roads, { ragged: true, y: road.coreOffset, seed: level.seed }),
+        roadCore,
+      ).userData.ownedMaterial = true;
     }
     const riverViews = [];
     for (const river of level.rivers) {
-      const bankMat = new THREE.MeshStandardMaterial({ color: '#6c8960', roughness: 1, side: THREE.DoubleSide });
-      const bank = surface(ribbon(river.points, river.width + 0.8, { y: 0.002 }), bankMat);
+      const bankMat = new THREE.MeshStandardMaterial({ ...meadowAsset.groundMaterials.bank, side: THREE.DoubleSide });
+      const bank = surface(
+        ribbon(river.points, river.width + riverAsset.bankWidthExtra, { y: riverAsset.bankOffset }),
+        bankMat,
+      );
       bank.userData.ownedMaterial = true;
       const waterHeight = (x, z) => riverSurfaceHeight(level, river, x, z);
-      const waterGeometry = ribbon(river.points, river.width, { y: level.terrain?.enabled ? 0 : 0.018 });
+      const waterGeometry = ribbon(river.points, river.width, {
+        y: level.terrain?.enabled ? 0 : riverAsset.flatSurfaceOffset,
+      });
       const mesh = surface(waterGeometry, this.water, waterHeight, Infinity);
       const a = river.points[0],
         b = river.points.at(-1);
@@ -507,7 +530,7 @@ export class MeadowRenderer {
     this.goal = surface(goalSurface(t), this.targetMat);
     this.goalOutline = surface(
       goalOutline(t),
-      new THREE.MeshBasicMaterial({ color: '#fff0b5', side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: destination.outlineColor, side: THREE.DoubleSide }),
     );
     this.goalOutline.userData.ownedMaterial = true;
     this.goalFloor = null;
@@ -542,7 +565,7 @@ export class MeadowRenderer {
         len = Math.hypot(b.x - a.x, b.z - a.z);
       if (kind === 'target' && t.type === 'barn') {
         // Segmented clay walls share a cutaway state for each facing side.
-        const count = Math.ceil(len / 3);
+        const count = Math.ceil(len / barnAsset.wallSpan);
         for (let i = 0; i < count; i++) {
           const start = { x: a.x + ((b.x - a.x) * i) / count, z: a.z + ((b.z - a.z) * i) / count },
             end = { x: a.x + ((b.x - a.x) * (i + 1)) / count, z: a.z + ((b.z - a.z) * (i + 1)) / count };
@@ -554,21 +577,37 @@ export class MeadowRenderer {
             lz = dx * sn + dz * c;
           const coverSide =
             Math.abs(Math.abs(lx) - s) < Math.abs(Math.abs(lz) - s) ? (lx >= 0 ? '+x' : '-x') : lz >= 0 ? '+z' : '-z';
-          structure.push(beam(start, end, 2.4, 0.22, this.materials.barn, coverSide));
-          const trim = beam(start, end, 0.14, 0.25, this.materials.barnTrim, coverSide);
-          trim.position.y = 2.35 + groundAt((start.x + end.x) / 2, (start.z + end.z) / 2);
+          structure.push(
+            beam(
+              start,
+              end,
+              barnAsset.wallHeight,
+              barnAsset.wallThickness,
+              this.materials[barnAsset.materials.wall],
+              coverSide,
+            ),
+          );
+          const trim = beam(
+            start,
+            end,
+            barnAsset.wallTrimHeight,
+            barnAsset.wallTrimThickness,
+            this.materials[barnAsset.materials.trim],
+            coverSide,
+          );
+          trim.position.y = barnAsset.wallTrimY + groundAt((start.x + end.x) / 2, (start.z + end.z) / 2);
           structure.push(trim);
         }
       } else if (kind === 'target' && t.type === 'field') {
         // Visible low fence defines the exact collision line; plants soften it.
         this.placeFence(a, b);
-        const steps = Math.ceil(len / 1.4);
+        const steps = Math.ceil(len / destination.field.hedgeSpacing);
         for (let i = 0; i < steps; i++)
           this.place(
             createBush(i),
             a.x + ((b.x - a.x) * (i + 0.5)) / steps,
             a.z + ((b.z - a.z) * (i + 0.5)) / steps,
-            0.75,
+            destination.field.hedgeScale,
           );
       } else this.placeFence(a, b);
     }
@@ -576,28 +615,28 @@ export class MeadowRenderer {
     this.stoneView = createStoneWallView(level.fenceSegments, groundAt);
     this.terrain.add(this.gateView, this.stoneView);
     if (t.type === 'barn') {
-      this.goalFloor = surface(goalSurface(t, 0.013), this.path);
+      this.goalFloor = surface(goalSurface(t, barnAsset.floorOffset), this.path);
       // One continuous sheet: thick overlapping panels would accumulate alpha
       // at their ridge, seam faces and undersides during the cutaway. Shallow
       // grooves retain the clay boards without adding another transparent layer.
-      const extent = s + 0.3,
-        rows = Math.ceil((s * 2) / 2.4),
+      const extent = s + barnAsset.roofOverhang,
+        rows = Math.ceil((s * 2) / barnAsset.roofRowWidth),
         depth = (extent * 2) / rows;
       const zs = [-extent];
       for (let i = 1; i < rows; i++) {
         const z = -extent + i * depth;
-        zs.push(z - 0.045, z, z + 0.045);
+        zs.push(z - barnAsset.roofGrooveWidth, z, z + barnAsset.roofGrooveWidth);
       }
       zs.push(extent);
       const positions = [],
         uvs = [],
         indices = [],
-        ridge = 3.29 + s * 0.5 * Math.tan(0.21);
+        ridge = barnAsset.roofRidgeBase + s * 0.5 * Math.tan(barnAsset.roofPitch);
       for (let j = 0; j < zs.length; j++)
         for (const x of [-extent, 0, extent]) {
-          const groove = j > 0 && j < zs.length - 1 && (j - 2) % 3 === 0 ? 0.025 : 0;
-          positions.push(x, ridge - Math.abs(x) * Math.tan(0.21) - groove, zs[j]);
-          uvs.push((x + extent) / 2.4, (zs[j] + extent) / 2.4);
+          const groove = j > 0 && j < zs.length - 1 && (j - 2) % 3 === 0 ? barnAsset.roofGrooveDepth : 0;
+          positions.push(x, ridge - Math.abs(x) * Math.tan(barnAsset.roofPitch) - groove, zs[j]);
+          uvs.push((x + extent) / barnAsset.roofRowWidth, (zs[j] + extent) / barnAsset.roofRowWidth);
         }
       for (let j = 0; j < zs.length - 1; j++)
         for (let i = 0; i < 2; i++) {
@@ -610,7 +649,7 @@ export class MeadowRenderer {
       roofGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       roofGeometry.setIndex(indices);
       roofGeometry.computeVertexNormals();
-      const roof = new THREE.Mesh(roofGeometry, this.materials.roof);
+      const roof = new THREE.Mesh(roofGeometry, this.materials[barnAsset.materials.roof]);
       roof.name = 'barn-roof';
       roof.castShadow = true;
       roof.userData.ownedGeometry = true;
@@ -631,11 +670,15 @@ export class MeadowRenderer {
       roof.rotation.y = t.heading || 0;
       this.terrain.add(roof);
       structure.push(roof);
-      this.cutaway = new StructureCutaway(t, structure, { halfExtent: s + 0.3 });
+      this.cutaway = new StructureCutaway(t, structure, { halfExtent: s + barnAsset.roofOverhang });
     }
     const sign = label(t.type === 'pen' ? 'SUNNY PEN' : t.type === 'barn' ? 'HOME BARN' : 'CLOVER FIELD');
-    sign.scale.set(4.5, 1.125, 1);
-    sign.position.set(t.x - Math.sin(t.heading || 0) * (s + 1), 3, t.z - Math.cos(t.heading || 0) * (s + 1));
+    sign.scale.set(...destination.sign.scale);
+    sign.position.set(
+      t.x - Math.sin(t.heading || 0) * (s + destination.sign.frontOffset),
+      destination.sign.height,
+      t.z - Math.cos(t.heading || 0) * (s + destination.sign.frontOffset),
+    );
     sign.position.y += groundAt(sign.position.x, sign.position.z);
     sign.name = 'Destination introduction';
     sign.userData.ownedLabel = true;
@@ -730,14 +773,8 @@ export class MeadowRenderer {
       heading: r() * Math.PI,
     }));
     for (const [blades, sites] of this.plantSiteGroups(grassSites, 0x67726173)) {
-      const geometry = plantClumpGeometry(0.024, 0.55, blades);
-      const material = new THREE.MeshStandardMaterial({
-        color: '#ffffff',
-        roughness: 1,
-        transparent: true,
-        opacity: 1,
-        depthWrite: false,
-      });
+      const geometry = plantClumpGeometry(...grassAsset.geometry, blades);
+      const material = new THREE.MeshStandardMaterial(grassAsset.material);
       const grass = new THREE.InstancedMesh(geometry, material, sites.length);
       const pose = new THREE.Object3D();
       sites.forEach((site, i) => {
@@ -746,7 +783,7 @@ export class MeadowRenderer {
         pose.rotation.y = site.heading;
         pose.updateMatrix();
         grass.setMatrixAt(i, pose.matrix);
-        grass.setColorAt(i, new THREE.Color('#839c61'));
+        grass.setColorAt(i, new THREE.Color(grassAsset.color));
       });
       grass.castShadow = grass.receiveShadow = false;
       grass.userData.decorativeGrass = true;
@@ -758,10 +795,10 @@ export class MeadowRenderer {
     // Reeds form compact odd clumps with independently varied bank setbacks.
     const reeds = level.rivers
       .flatMap((river) => bankClumpSites(river, r, b))
-      .map((site) => ({ ...site, lean: (r() - 0.5) * 0.25 }));
+      .map((site) => ({ ...site, lean: (r() - 0.5) * bankReed.lean }));
     for (const [blades, sites] of this.plantSiteGroups(reeds, 0x72656564)) {
-      const geometry = plantClumpGeometry(0.025, 0.95, blades);
-      const material = new THREE.MeshStandardMaterial({ color: '#5b7951', roughness: 1 });
+      const geometry = plantClumpGeometry(...bankReed.geometry, blades);
+      const material = new THREE.MeshStandardMaterial(bankReed.material);
       const batch = new THREE.InstancedMesh(geometry, material, sites.length);
       const pose = new THREE.Object3D();
       sites.forEach((site, i) => {
@@ -812,25 +849,25 @@ export class MeadowRenderer {
     this.dogGuides.scale.setScalar(DOG_MODEL_SCALE);
     this.actors.add(this.dog, this.dogGuides);
     const halo = new THREE.Mesh(
-      new THREE.RingGeometry(0.82, 0.95, 40),
+      new THREE.RingGeometry(...feedback.halo.ring),
       new THREE.MeshBasicMaterial({
-        color: '#fff0bb',
+        color: feedback.halo.color,
         transparent: true,
-        opacity: 0.9,
+        opacity: feedback.halo.opacity,
         side: THREE.DoubleSide,
         depthWrite: false,
       }),
     );
     halo.scale.setScalar(1 / 0.75);
     halo.rotation.x = -Math.PI / 2;
-    halo.position.y = 0.03 / 0.75;
+    halo.position.y = feedback.halo.elevation / 0.75;
     halo.userData.ownedGeometry = halo.userData.ownedMaterial = true;
     this.dogGuides.add(halo);
     this.dogHalo = halo;
     const arrowShape = new THREE.Shape();
-    arrowShape.moveTo(0, 1.45);
-    arrowShape.lineTo(-0.19, 1.05);
-    arrowShape.lineTo(0.19, 1.05);
+    const [tip, ...edges] = feedback.goalPointer.points;
+    arrowShape.moveTo(...tip);
+    for (const edge of edges) arrowShape.lineTo(...edge);
     arrowShape.closePath();
     this.goalPointer = new THREE.Mesh(
       new THREE.ShapeGeometry(arrowShape),
@@ -917,8 +954,9 @@ export class MeadowRenderer {
     this.update(level, level.dog, 0, true);
   }
   placeFence(a, b) {
+    const { post, rail: railAsset, span } = sceneryAsset.fence;
     const length = Math.hypot(b.x - a.x, b.z - a.z);
-    const sections = Math.max(1, Math.ceil(length / 1.8));
+    const sections = Math.max(1, Math.ceil(length / span));
     const group = new THREE.Group();
     const at = (i) => ({ x: a.x + ((b.x - a.x) * i) / sections, z: a.z + ((b.z - a.z) * i) / sections });
     const add = (part, x, y, z, sx = 1, sy = 1, sz = 1) => {
@@ -932,8 +970,8 @@ export class MeadowRenderer {
     for (let i = 0; i <= sections; i++) {
       const p = at(i),
         y = groundHeight(this.level, p.x, p.z);
-      add(0, p.x, y + 0.46, p.z);
-      add(1, p.x, y + 0.94, p.z, 0.083, 0.065, 0.083);
+      add(0, p.x, y + post.centerY, p.z);
+      add(1, p.x, y + post.capPosition, p.z, ...post.capSize);
     }
     for (let i = 0; i < sections; i++) {
       const start = at(i),
@@ -941,13 +979,13 @@ export class MeadowRenderer {
       const first = groundHeight(this.level, start.x, start.z);
       const last = groundHeight(this.level, end.x, end.z);
       const delta = new THREE.Vector3(end.x - start.x, last - first, end.z - start.z);
-      for (const y of [0.34, 0.69]) {
+      for (const y of railAsset.heights) {
         const rail = add(
           2,
           (start.x + end.x) / 2,
           (first + last) / 2 + y,
           (start.z + end.z) / 2,
-          delta.length() + 0.03,
+          delta.length() + railAsset.overhang,
         );
         rail.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), delta.normalize());
         // Reuse the full vector for the second rail after normalization.
@@ -1189,10 +1227,10 @@ export class MeadowRenderer {
           }
           const a = level.animals[index],
             limb = m.userData.limbIndex,
-            phase = limb === 0 || limb === 3 ? 0 : Math.PI,
+            phase = walk.limbPhase[limb],
             gait =
-              Math.sin(poseTime * 12 + index * 0.8 + phase) *
-              Math.min(0.5, animalGaitSpeed(a, this.animalMeshes[index].userData.turnSpeed) * 0.15);
+              Math.sin(poseTime * walk.frequency + index * walk.phasePerAnimal + phase) *
+              Math.min(walk.maxPitch, animalGaitSpeed(a, this.animalMeshes[index].userData.turnSpeed) * walk.amplitude);
           limbTransform.makeTranslation(...m.userData.pivot);
           limbRotation.makeRotationX(gait);
           limbTransform.multiply(limbRotation);
@@ -1326,14 +1364,15 @@ export class MeadowRenderer {
     this.goalPointer.visible = !preview;
     drapeGroundGuide(this.dogHalo, level, this.dog.position.y);
     drapeGroundGuide(this.goalPointer, level, this.dog.position.y);
-    const poseTime = Math.floor(this.time * 12) / 12;
+    const poseTime = Math.floor(this.time * sampleRate) / sampleRate;
     level.animals.forEach((a, i) => {
       const m = this.animalMeshes[i];
       m.scale.setScalar(animalScale(a));
       // Rolling hoof support owns vertical placement; keep the legacy gait bob on flat meadows.
       const walkBob = level.terrain?.enabled
         ? 0
-        : Math.sin(poseTime * 12 + i) * Math.min(0.07, Math.hypot(a.vx, a.vz) * 0.025);
+        : Math.sin(poseTime * walk.bobFrequency + i) *
+          Math.min(walk.bobCap, Math.hypot(a.vx, a.vz) * walk.bobAmplitude);
       m.position.set(a.x, terrainHeight(level, a.x, a.z) + walkBob, a.z);
       if (showcase && !m.userData.showcaseGrazing) {
         m.rotation.y = a.heading || 0;
@@ -1346,7 +1385,9 @@ export class MeadowRenderer {
       }
       updateAnimalTurn(m, a, dt);
       updateGrazing(m, a, level, dt);
-      m.rotation.z = Math.sin(poseTime * 9 + i) * Math.min(0.055, Math.hypot(a.vx, a.vz) * 0.02);
+      m.rotation.z =
+        Math.sin(poseTime * walk.rollFrequency + i) *
+        Math.min(walk.rollCap, Math.hypot(a.vx, a.vz) * walk.rollAmplitude);
       m.rotation.x = m.userData.herdPose?.weightShift || 0;
       alignAnimalToTerrain(m, a, level);
       m.updateMatrix();
@@ -1367,12 +1408,17 @@ export class MeadowRenderer {
       }
       m.visible = true;
       if (h.type === 'drone') {
-        m.position.set(h.x, terrainHeight(level, h.x, h.z) + 2 + Math.sin(this.time * 4) * 0.18, h.z);
-        m.userData.parts.propellers.forEach((p) => (p.rotation.y = this.time * 35));
+        m.position.set(
+          h.x,
+          terrainHeight(level, h.x, h.z) + hover.height + Math.sin(this.time * hover.frequency) * hover.amplitude,
+          h.z,
+        );
+        m.userData.parts.propellers.forEach((p) => (p.rotation.y = this.time * rotor.speed));
       } else this.updateDog(m, h, dt, true);
     }
     this.gateView?.update();
-    this.goal.material.opacity = 0.38 + Math.sin(this.time * 2) * 0.09;
+    const goalPulse = feedback.goalPulse;
+    this.goal.material.opacity = goalPulse.opacity + Math.sin(this.time * goalPulse.frequency) * goalPulse.amplitude;
     this.cutaway?.update(
       this.camera,
       [dog, ...level.animals, ...(level.helpers || []).filter((h) => h.type !== 'drone')],
@@ -1402,7 +1448,7 @@ export class MeadowRenderer {
       p.life -= dt;
       p.mesh.position.addScaledVector(p.velocity, dt);
       p.velocity.y -= dt * PRESENTATION.effects.particleGravity;
-      p.mesh.rotation.x += dt * 2;
+      p.mesh.rotation.x += dt * feedback.confetti.spinSpeed;
       p.mesh.scale.setScalar(Math.max(0, p.life));
       if (p.life <= 0) {
         this.actors.remove(p.mesh);
@@ -1416,17 +1462,22 @@ export class MeadowRenderer {
     this.renderer.render(this.scene, this.camera);
   }
   celebrate(x, z) {
+    const confetti = feedback.confetti;
     for (let i = 0; i < PRESENTATION.effects.celebrationParticles; i++) {
       const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 0.12, 0.05),
-        new THREE.MeshBasicMaterial({ color: ['#f0b65c', '#f8e8ad', '#e99585', '#80b398'][i % 4] }),
+        new THREE.BoxGeometry(...confetti.box),
+        new THREE.MeshBasicMaterial({ color: confetti.colors[i % confetti.colors.length] }),
       );
       mesh.userData.ownedGeometry = mesh.userData.ownedMaterial = true;
-      mesh.position.set(x, 1.5, z);
+      mesh.position.set(x, confetti.spawnHeight, z);
       this.actors.add(mesh);
       this.particles.push({
         mesh,
-        velocity: new THREE.Vector3(Math.sin(i * 2.4) * 3, 2 + (i % 5), Math.cos(i * 2.4) * 3),
+        velocity: new THREE.Vector3(
+          Math.sin(i * confetti.phaseStep) * confetti.spread,
+          confetti.upwardSpeed + (i % confetti.upwardVariants),
+          Math.cos(i * confetti.phaseStep) * confetti.spread,
+        ),
         life: PRESENTATION.effects.celebrationLifeSeconds,
       });
     }
@@ -1478,7 +1529,7 @@ export class MeadowRenderer {
     const mesh = new THREE.Mesh(
       barkSurface(this.level, origin),
       new THREE.MeshBasicMaterial({
-        color: '#fff6d8',
+        color: feedback.bark.color,
         side: THREE.DoubleSide,
         transparent: true,
         opacity: PRESENTATION.effects.barkOpacity,

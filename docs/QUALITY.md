@@ -1,5 +1,15 @@
 # Flock revision quality record
 
+## F-ASSET-001–005 — Replaceable 3D assets — 3 December 2026
+
+Branch `feat/replaceable-3d-assets`, from main `08bc1a977a00d9e1a59cd779e20ef4938e88477d`. Session model and effort identifiers were unavailable. Parallel implementation preserved the existing Three.js meshes and procedural pose algorithms through versioned JSON recipes. The [asset runbook](ASSETS.md) records the inventory, compatibility rules, pipeline format decision and native-device cutover tolerances. Dev and release emit 17 active asset IDs and retain source validation for two dormant IDs. The gzip-compressed active recipe data is 10,589 bytes.
+
+Independent source review scored 7.5/10, 8.5/10 and 9.2/10. The review reproduced unbounded texture and terrain allocations, unknown material references, degenerate stone shapes and nonfinite rain vertices. Corrections added contract bounds and focused negative tests, moved the live barn material selectors and goal pulse into the editable recipes, and added a rainy stone-gate meadow to the native test plan. The final recheck found no material source blocker. Native cutover sign-off is separate.
+
+The baseline actor comparison covered 36 dog model, coat and detail combinations, 30,240 sampled dog pose frames, sheep, cow and drone geometry, four cow coat maps, and 3,600 wildlife frames. The geometry buffers matched exactly and dog pose transforms matched within 1e-14. Independent source-only swaps increased tail depth from 0.7840 m to 0.8624 m, changed a sampled bark jaw angle from 0.279656 to 0.547355 radians, and increased one bush's height from 0.99 m to 1.38 m with its footprint and 840 triangles unchanged. Each swap changed its source digest and content-hashed output in both build modes.
+
+The [source verification record](validation/F-ASSET-005-source-validation.json) covers ten matching Chromium screenshots and matching draw and resource counts across five meadows in portrait and landscape. Both compiled builds loaded the crew and kennel previews at their expected Pages paths in a local browser. Gzip-compressed HTML, CSS and JavaScript increased by 3.18% in Dev and 3.97% in release, within the 5% transfer budget. Both watched build modes changed hashed output on a compatible edit and rejected oversized tessellation. Physical-device rendering, frame pacing, startup, memory and touch remain pending.
+
 ## F-KENNEL-010 — Stand before kennel preview exit — 29 November 2026
 
 Branch `fix/kennel-preview-standing-exit`, from main `378c3a7`. Session model and effort identifiers were unavailable. Renderer-double tests drove the real animation rig through all five idle poses, confirmed standing before translation, and exercised rapid selection and reduced motion. Phone rendering remains pending.

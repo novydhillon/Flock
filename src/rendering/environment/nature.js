@@ -1,10 +1,17 @@
 import * as THREE from 'three';
+import rigs from '../../assets/actors/wildlife-rigs.json' with { type: 'json' };
+import motion from '../../assets/actors/wildlife-motion.json' with { type: 'json' };
 import { terrainHeight, terrainNormal } from '../../world/world.js';
 import { createWeatherState, stepWeather, weatherForLevel } from '../weather/weather.js';
 import { wildlifePopulation, wildlifePositionSafe, stepWildlife } from './wildlife.js';
 import { wildlifeParts, wildlifeBodyGeometry, birdWingGeometry } from './wildlife-models.js';
 import { RainView } from '../weather/rain-view.js';
-const butterflyColors = ['#f6da4f', '#f28a35', '#4d9eee', '#9962d9', '#ed79af'];
+const { birdWing, butterfly } = rigs;
+const { wingFlap, peck, takeoff, flight: flightPose, landing: landingPose } = motion.bird.clips;
+const { hop } = motion.rabbit.clips;
+const { flutter } = motion.butterfly.clips;
+const { scurry } = motion.squirrel.clips;
+const { walk } = motion.quadruped.clips;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function seeded(seed) {
   let s = seed >>> 0;
@@ -65,7 +72,7 @@ export class MeadowNature {
       w = b.maxX - b.minX,
       d = b.maxZ - b.minZ,
       threats = [level.dog || level.spawn, ...(level.animals || [])].filter(Boolean);
-    const sphere = this.own(new THREE.SphereGeometry(1, 10, 8));
+    const sphere = this.own(new THREE.SphereGeometry(1, ...rigs.sphereSegments));
     const counts = wildlifePopulation(level);
     const kinds = ['butterfly', 'bird', 'squirrel', 'rabbit'];
     for (const kind of kinds) {
@@ -107,7 +114,7 @@ export class MeadowNature {
         body = this.batch(
           'birdBody',
           sphere,
-          this.own(new THREE.MeshStandardMaterial({ roughness: 0.94 })),
+          this.own(new THREE.MeshStandardMaterial({ roughness: rigs.roughness })),
           counts.bird * parts.length,
         );
       for (let i = 0; i < counts.bird; i++)
@@ -115,7 +122,7 @@ export class MeadowNature {
       this.batch(
         'birdWing',
         this.own(birdWingGeometry()),
-        this.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 })),
+        this.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rigs.roughness })),
         counts.bird * 2,
       );
     }
@@ -123,17 +130,17 @@ export class MeadowNature {
       this.batch(
         'butterflyBody',
         sphere,
-        this.own(new THREE.MeshStandardMaterial({ color: '#65523f', roughness: 1 })),
+        this.own(new THREE.MeshStandardMaterial({ color: butterfly.body.color, roughness: butterfly.roughness })),
         counts.butterfly,
       );
       const wings = this.batch(
         'butterflyWing',
         sphere,
-        this.own(new THREE.MeshStandardMaterial({ roughness: 1 })),
+        this.own(new THREE.MeshStandardMaterial({ roughness: butterfly.roughness })),
         counts.butterfly * 2,
       );
       // Shuffle once per meadow on a separate stream so colors do not alter wildlife placement.
-      const palette = [...butterflyColors];
+      const palette = [...butterfly.colors];
       const colorRandom = seeded((level.seed ?? 42) ^ 0x42555454);
       for (let i = palette.length - 1; i > 0; i--) {
         const j = Math.floor(colorRandom() * (i + 1));
@@ -153,14 +160,14 @@ export class MeadowNature {
       this.batch(
         `${kind}Body`,
         this.own(wildlifeBodyGeometry(kind)),
-        this.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 })),
+        this.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rigs.roughness })),
         count,
       );
-      const pawColor = kind === 'squirrel' ? '#74503b' : '#b09b7c';
+      const pawColor = wildlifeParts[kind].find((part) => part.part === 'paw').color;
       this.batch(
         `${kind}Paw`,
         sphere,
-        this.own(new THREE.MeshStandardMaterial({ color: pawColor, roughness: 0.94 })),
+        this.own(new THREE.MeshStandardMaterial({ color: pawColor, roughness: rigs.roughness })),
         count * wildlifeParts[kind].filter((part) => part.part === 'paw').length,
       );
     }
@@ -196,19 +203,19 @@ export class MeadowNature {
       state === 'forage'
         ? 0
         : state === 'takeoff'
-          ? clamp((a.birdStateTime || 0) / 0.18, 0, 1)
+          ? clamp((a.birdStateTime || 0) / takeoff.spreadTime, 0, 1)
           : state === 'landing'
-            ? clamp((1 - landing) * 4, 0, 1)
+            ? clamp((1 - landing) * landingPose.foldRate, 0, 1)
             : 1;
     const y = terrainHeight(this.level, a.x, a.z) + (a.altitude || 0) + (a.hopHeight || 0),
       pitch =
         state === 'forage'
-          ? (a.peck || 0) * 0.76
+          ? (a.peck || 0) * peck.pitch
           : state === 'takeoff'
-            ? -0.18 * flight
+            ? takeoff.pitch * flight
             : state === 'landing'
-              ? -0.12 * flight
-              : -0.035;
+              ? landingPose.pitch * flight
+              : flightPose.pitch;
     const t = this.transform;
     t.position.set(a.x, y, a.z);
     t.rotation.set(0, a.heading || 0, 0);
@@ -246,11 +253,16 @@ export class MeadowNature {
     }
     for (let j = 0; j < 2; j++) {
       const side = j ? 1 : -1,
-        flap = 0.18 + Math.sin(now * 13 + a.phase) * 0.7;
+        flap = wingFlap.bias + Math.sin(now * wingFlap.frequency + a.phase) * wingFlap.amplitude;
       // Geometry begins at its shoulder. Mirrored, bounded hinge rotations lift
       // both tips together and fold them back along the body on dry ground.
-      t.position.set(side * 0.105, 0.28, 0);
-      t.rotation.set(0, side * (1 - flight) * 1.35, (j ? 0 : Math.PI) + side * ((1 - flight) * -0.11 + flight * flap));
+      const [wingX, wingY, wingZ] = birdWing.pivot;
+      t.position.set(side * wingX, wingY, wingZ);
+      t.rotation.set(
+        0,
+        side * (1 - flight) * wingFlap.foldYaw,
+        (j ? 0 : Math.PI) + side * ((1 - flight) * wingFlap.foldRoll + flight * flap),
+      );
       t.scale.setScalar(1);
       t.updateMatrix();
       this.partMatrix.multiplyMatrices(this.birdRoot, t.matrix);
@@ -278,23 +290,23 @@ export class MeadowNature {
         squirrel = a.kind === 'squirrel',
         rabbit = a.kind === 'rabbit';
       const gaitPhase = (((a.gait || 0) % 1) + 1) % 1,
-        airborne = gaitPhase < 0.54,
-        hop =
+        airborne = gaitPhase < hop.airborneFraction,
+        hopHeight =
           rabbit && a.moving && airborne
-            ? Math.sin((gaitPhase / 0.54) * Math.PI) * 0.24
+            ? Math.sin((gaitPhase / hop.airborneFraction) * Math.PI) * hop.height
             : squirrel && a.moving
-              ? Math.abs(Math.sin(gaitPhase * Math.PI * 2)) * 0.1
+              ? Math.abs(Math.sin(gaitPhase * Math.PI * 2)) * scurry.bounce
               : 0,
         visibility = Math.max(0.06, 1 - (a.shelter || 0) * 0.94),
         y =
-          (squirrel ? 0.12 : rabbit ? 0.04 : flying ? 3.2 : 1) +
+          (squirrel ? scurry.baseHeight : rabbit ? hop.baseHeight : flying ? flutter.baseHeight : 1) +
           terrainHeight(this.level, a.x, a.z) +
-          (flying ? Math.sin(now * 2 + a.phase) * 0.28 : hop) +
+          (flying ? Math.sin(now * flutter.bobFrequency + a.phase) * flutter.bobAmplitude : hopHeight) +
           (a.alert ? 0.08 : 0);
       if (squirrel || rabbit) {
-        const crouch = rabbit && !airborne ? 0.9 : 1,
-          hopPitch = rabbit && airborne ? -0.14 * Math.sin((gaitPhase / 0.54) * Math.PI) : 0;
-        const bodyRoll = squirrel && a.moving ? Math.sin(gaitPhase * Math.PI * 2) * 0.06 : 0;
+        const crouch = rabbit && !airborne ? hop.crouch : 1,
+          hopPitch = rabbit && airborne ? hop.pitch * Math.sin((gaitPhase / hop.airborneFraction) * Math.PI) : 0;
+        const bodyRoll = squirrel && a.moving ? Math.sin(gaitPhase * Math.PI * 2) * scurry.roll : 0;
         this.pose(
           this.batches[`${a.kind}Body`],
           a.slot,
@@ -313,8 +325,8 @@ export class MeadowNature {
           const p = paws[j],
             gait = a.moving
               ? rabbit && airborne
-                ? Math.sin((gaitPhase / 0.54) * Math.PI) * 0.08
-                : Math.sin(gaitPhase * Math.PI * 2 + [0, Math.PI, Math.PI, 0][j]) * 0.07
+                ? Math.sin((gaitPhase / hop.airborneFraction) * Math.PI) * hop.pawLift
+                : Math.sin(gaitPhase * Math.PI * 2 + walk.phase[j]) * walk.pawLift
               : 0,
             localX = p.at[0] * visibility,
             localZ = p.at[2] * visibility,
@@ -333,22 +345,23 @@ export class MeadowNature {
           );
         }
       } else {
-        const size = 0.75 * visibility;
+        const size = butterfly.scale * visibility;
         this.pose(
           this.batches[`${a.kind}Body`],
           a.slot,
           a.x,
           y,
           a.z,
-          0.075 * size,
-          0.06 * size,
-          0.12 * size,
+          butterfly.body.scale[0] * size,
+          butterfly.body.scale[1] * size,
+          butterfly.body.scale[2] * size,
           a.heading,
         );
-        const flap = 0.25 + Math.sin(now * 18 + a.phase) * 0.8;
-        const wingLength = 0.22 * size;
-        const hingeX = 0.054 * size;
-        const hingeY = y + 0.025 * size;
+        const flap = flutter.flapBias + Math.sin(now * flutter.flapFrequency + a.phase) * flutter.flapAmplitude;
+        const wingLength = butterfly.wing.scale[0] * size;
+        const hingeX = butterfly.wing.pivot[0] * size;
+        const hingeY = y + butterfly.wing.pivot[1] * size;
+        const hingeZ = butterfly.wing.pivot[2] * size;
         const reach = hingeX + Math.cos(flap) * wingLength;
         const yawX = Math.cos(a.heading);
         const yawZ = -Math.sin(a.heading);
@@ -358,12 +371,12 @@ export class MeadowNature {
           this.pose(
             this.batches.butterflyWing,
             a.slot * 2 + side,
-            a.x + sign * yawX * reach,
+            a.x + sign * yawX * reach - yawZ * hingeZ,
             hingeY + Math.sin(flap) * wingLength,
-            a.z + sign * yawZ * reach,
+            a.z + sign * yawZ * reach + yawX * hingeZ,
             wingLength,
-            0.025 * size,
-            0.16 * size,
+            butterfly.wing.scale[1] * size,
+            butterfly.wing.scale[2] * size,
             a.heading,
             sign * flap,
           );

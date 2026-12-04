@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "maxGzipBytes": 16384,
+  "licenses": {
+    "flock-original": {
+      "rightsHolder": "Flock project contributors",
+      "origin": "Existing Flock 3D content at 08bc1a977a00d9e1a59cd779e20ef4938e88477d",
+      "terms": "Repository-origin content under its existing terms"
+    }
+  },
+  "assets": [
+    {
+      "id": "cloud",
+      "source": "src/assets/environment/cloud.json",
+      "consumers": [
+        "src/rendering/weather/atmosphere.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 1024,
+      "dormant": true
+    },
+    {
+      "id": "dog-motion",
+      "source": "src/assets/actors/dog-motion.json",
+      "consumers": [
+        "src/rendering/animation/pip-motion.js",
+        "src/rendering/dog-preview.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 3072,
+      "dependencies": [
+        "dog-rig"
+      ]
+    },
+    {
+      "id": "dog-preview",
+      "source": "src/assets/actors/dog-preview.json",
+      "consumers": [
+        "src/rendering/dog-preview.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 1024,
+      "dependencies": [
+        "dog-motion",
+        "dog-rig"
+      ]
+    },
+    {
+      "id": "dog-rig",
+      "source": "src/assets/actors/dog-rig.json",
+      "consumers": [
+        "src/rendering/animation/pip-motion.js",
+        "src/rendering/border-collie.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 5120
+    },
+    {
+      "id": "feedback",
+      "source": "src/assets/environment/feedback.json",
+      "consumers": [
+        "src/rendering/render.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 1024
+    },
+    {
+      "id": "gates",
+      "source": "src/assets/environment/gates.json",
+      "consumers": [
+        "src/rendering/gate-view.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 2048
+    },
+    {
+      "id": "legacy-robot-effects",
+      "source": "src/assets/actors/legacy-robot-effects.json",
+      "consumers": [
+        "src/rendering/animation/tail-light.js",
+        "src/rendering/animation/thruster-glow.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 1024,
+      "dormant": true
+    },
+    {
+      "id": "livestock-motion",
+      "source": "src/assets/actors/livestock-motion.json",
+      "consumers": [
+        "src/rendering/animation/animal-turn.js",
+        "src/rendering/animation/grazing.js",
+        "src/rendering/animation/herd-pose.js",
+        "src/rendering/models.js",
+        "src/rendering/render.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 2048,
+      "dependencies": [
+        "livestock-rigs"
+      ]
+    },
+    {
+      "id": "livestock-rigs",
+      "source": "src/assets/actors/livestock-rigs.json",
+      "consumers": [
+        "src/rendering/models.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 15360,
+      "dependencies": [
+        "materials"
+      ]
+    },
+    {
+      "id": "materials",
+      "source": "src/assets/environment/materials.json",
+      "consumers": [
+        "src/rendering/models.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 2048
+    },
+    {
+      "id": "meadow",
+      "source": "src/assets/environment/meadow.json",
+      "consumers": [
+        "src/rendering/cutaway.js",
+        "src/rendering/goal-view.js",
+        "src/rendering/render.js",
+        "src/rendering/surfaces.js",
+        "src/rendering/terrain-view.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 4096,
+      "dependencies": [
+        "scenery",
+        "pasture",
+        "plant-clumps",
+        "water"
+      ]
+    },
+    {
+      "id": "pasture",
+      "source": "src/assets/environment/pasture.json",
+      "consumers": [
+        "src/rendering/pasture-view.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 1024
+    },
+    {
+      "id": "plant-clumps",
+      "source": "src/assets/environment/plant-clumps.json",
+      "consumers": [
+        "src/rendering/environment/plant-clumps.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 1024
+    },
+    {
+      "id": "rain",
+      "source": "src/assets/environment/rain.json",
+      "consumers": [
+        "src/rendering/weather/rain-view.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 1024
+    },
+    {
+      "id": "scenery",
+      "source": "src/assets/environment/scenery.json",
+      "consumers": [
+        "src/rendering/models.js",
+        "src/rendering/render.js",
+        "src/rendering/surfaces.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 5120,
+      "dependencies": [
+        "materials",
+        "tree-wood"
+      ]
+    },
+    {
+      "id": "tree-wood",
+      "source": "src/assets/environment/tree-wood.json",
+      "consumers": [
+        "src/rendering/environment/tree-geometry.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 1024
+    },
+    {
+      "id": "water",
+      "source": "src/assets/environment/water.json",
+      "consumers": [
+        "src/rendering/water/pool-geometry.js",
+        "src/rendering/water/river-details.js",
+        "src/rendering/water/water-effects.js",
+        "src/rendering/water/water-vegetation.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 3072
+    },
+    {
+      "id": "wildlife-motion",
+      "source": "src/assets/actors/wildlife-motion.json",
+      "consumers": [
+        "src/rendering/environment/nature.js",
+        "src/rendering/environment/wildlife.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 2048,
+      "dependencies": [
+        "wildlife-rigs"
+      ]
+    },
+    {
+      "id": "wildlife-rigs",
+      "source": "src/assets/actors/wildlife-rigs.json",
+      "consumers": [
+        "src/rendering/environment/nature.js",
+        "src/rendering/environment/wildlife-models.js"
+      ],
+      "license": "flock-original",
+      "maxBytes": 5120
+    }
+  ]
+}

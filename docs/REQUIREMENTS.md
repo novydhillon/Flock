@@ -6,6 +6,8 @@ All 3D models and authored animation data must come from versioned, replaceable 
 
 The migration covers the [F-ASSET-001 asset inventory and replacement contract](ISSUES.md#f-asset-001--inventory-3d-assets-and-define-the-replacement-contract), [F-ASSET-002 build pipeline](ISSUES.md#f-asset-002--build-and-validate-3d-assets-for-dev-and-production), [F-ASSET-003 animated actors](ISSUES.md#f-asset-003--move-animated-actors-and-their-clips-into-replaceable-files), [F-ASSET-004 environment assets](ISSUES.md#f-asset-004--move-scenery-props-and-effects-into-replaceable-files) and [F-ASSET-005 cutover verification](ISSUES.md#f-asset-005--verify-asset-swaps-and-retire-embedded-3d-content).
 
+See the [3D asset inventory and compatibility contract](ASSETS.md) for versioned source formats, ownership and cutover checks.
+
 ## Dog kennel and meadow lineups — 26 November 2026
 
 This is the next P1 gameplay initiative. The [kennel stories](ISSUES_CLOSED.md#f-kennel-001--start-with-buddy-and-buy-meadow-slots) are open for planning. The kennel replaces the Workshop marketplace. The campaign still awards bones through its existing reward ledger, and players spend them on slot openings, adoptions and individual dog upgrades.

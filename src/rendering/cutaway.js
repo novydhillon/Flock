@@ -1,9 +1,14 @@
+import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import { animalRadius, animalScale } from '../simulation/animal-size.js';
 import * as THREE from 'three';
 
 // Visual only: world collision and delivery continue to use world.js geometry.
 export class StructureCutaway {
-  constructor(target, meshes, { halfExtent = target.radius + 1.4, opacity = 0.7 } = {}) {
+  constructor(
+    target,
+    meshes,
+    { halfExtent = target.radius + 1.4, opacity = meadowAsset.destination.barn.cutawayOpacity } = {},
+  ) {
     this.target = target;
     this.halfExtent = halfExtent;
     this.opacity = opacity;
@@ -49,7 +54,7 @@ export class StructureCutaway {
         inside.push({ actor, radius });
       } else this.covered.delete(actor);
     }
-    const blend = -Math.expm1(-12 * Math.min(dt, 0.25));
+    const blend = -Math.expm1(-meadowAsset.destination.barn.cutawayBlendRate * Math.min(dt, 0.25));
     for (const part of this.parts) {
       const { mesh, material } = part;
       const occludes = inside.length > 0 && (mesh.userData.coverKind === 'roof' || sides.has(mesh.userData.coverSide));

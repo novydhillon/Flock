@@ -7,6 +7,7 @@ Run commands from the repository root with Node.js 22+ and locked dependencies i
 | Task | Entry point | Inputs and outputs | Side effects and verification |
 |---|---|---|---|
 | Checked build | `npm run build:checked:dev` or `npm run build:checked:production` | Target selects final artifact mode | Runs docs checks, all tests, release build/guard and (for dev) QA build/guard; replaces `dist/`. No publication |
+| 3D asset validation | `npm run assets:check` | Editable recipes and contract files | Validates IDs, dependencies, consumer imports, provenance, shape and payload budgets. Both Vite game builds also emit a runtime manifest. See the [asset runbook](../docs/ASSETS.md). |
 | Documentation refresh | `npm run docs:build`, then `npm run docs:check` | Markdown pages listed in `scripts/docs/build.mjs` | Replaces `docs/html/`; checks deterministic output, links, tracker lifecycle and DOM behavior. Commit generated files with sources |
 | Build dependency validation | `validateBuild(directory)` from `scripts/validate-build.mjs` | Artifact directory; throws on invalid dependencies | Read-only shared validation used by the planner |
 | QA artifact guard | `node scripts/check-build-mode.mjs release` or `development` | Existing `dist/` | Read-only check of QA exclusion/inclusion |

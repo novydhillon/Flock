@@ -1,9 +1,15 @@
+import asset from '../../assets/environment/tree-wood.json' with { type: 'json' };
 import * as THREE from 'three';
 
 const cache = new Map();
-const sides = 10;
+const { trunk, branches, grain } = asset;
+const sides = trunk.sides;
 const v = (a) => new THREE.Vector3(...a);
-const centerAt = (y) => [0.07 * Math.sin(y * 1.8), y, 0.055 * Math.sin(y * 2.1)];
+const centerAt = (y) => [
+  trunk.centerX[0] * Math.sin(y * trunk.centerX[1]),
+  y,
+  trunk.centerZ[0] * Math.sin(y * trunk.centerZ[1]),
+];
 
 // Width affects offsets from a continuous skeleton, never branch reach. Normal
 // coefficients are the exact area-weighted face cross-products for p = c + f*r.
@@ -65,31 +71,33 @@ export function createTreeWood(variant = 0) {
     return id;
   };
   const tri = (a, b, c) => indices.push(a, b, c);
-  const specifications = [
-    { y: -0.06, r: 0.62 },
-    { y: 0.16, r: 0.57 },
-    { y: 0.6, r: 0.49 },
-    { y: 1.08, r: 0.4 },
-  ];
-  let parentRadius = 0.34;
-  for (let i = 0; i < 4; i++) {
-    const y = 1.56 + 0.35 * i,
-      branchRadius = parentRadius * 0.6,
-      continuingRadius = parentRadius * 0.8;
+  const specifications = [...trunk.baseProfile];
+  let parentRadius = branches.firstParentRadius;
+  for (let i = 0; i < branches.count; i++) {
+    const y = branches.firstHeight + branches.stepHeight * i,
+      branchRadius = parentRadius * branches.branchRatio,
+      continuingRadius = parentRadius * branches.trunkRatio;
     const lower = specifications.length;
-    specifications.push({ y: y - 0.12, r: parentRadius }, { y: y + 0.12, r: continuingRadius });
+    specifications.push(
+      { y: y - branches.lipOffset, r: parentRadius },
+      { y: y + branches.lipOffset, r: continuingRadius },
+    );
     const sector = (i * 4 + variant) % sides;
     forks.push({ point: centerAt(y), parentRadius, childRadii: [continuingRadius, branchRadius], lower, sector });
-    parentRadius = continuingRadius * 0.89;
+    parentRadius = continuingRadius * branches.parentRatio;
   }
-  specifications.push({ y: 2.94, r: 0.075 }, { y: 3.12, r: 0.025 });
+  specifications.push(...trunk.topProfile);
   for (const { y, r } of specifications) {
     const center = centerAt(y),
       ring = [];
     for (let j = 0; j < sides; j++) {
       const angle = (j * 2 * Math.PI) / sides;
       // The root buttress belongs to the same surface and closes below soil.
-      const radius = r + Math.max(0, 1 - (y + 0.06) / 0.3) * 0.14 * Math.pow(Math.cos(angle * 2 + variant * 0.2), 4);
+      const radius =
+        r +
+        Math.max(0, 1 - (y - trunk.baseProfile[0].y) / trunk.buttressHeight) *
+          trunk.buttressRadius *
+          Math.pow(Math.cos(angle * 2 + variant * 0.2), 4);
       ring.push(add([center[0] + radius * Math.cos(angle), y, center[2] + radius * Math.sin(angle)], center));
     }
     rings.push(ring);
@@ -107,7 +115,7 @@ export function createTreeWood(variant = 0) {
       tri(b, c, d);
     }
   const bottom = add(centerAt(specifications[0].y), centerAt(specifications[0].y));
-  const top = add(centerAt(3.15), centerAt(3.15));
+  const top = add(centerAt(trunk.capHeight), centerAt(trunk.capHeight));
   for (let j = 0; j < sides; j++) {
     tri(rings[0][j], rings[0][(j + 1) % sides], bottom);
     tri(rings.at(-1)[(j + 1) % sides], rings.at(-1)[j], top);
@@ -121,33 +129,33 @@ export function createTreeWood(variant = 0) {
     const angle = ((sector + 1.5) * 2 * Math.PI) / sides;
     const outward = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     const side = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
-    const endY = 2.48 + (point[1] - 1.56) * 0.48;
+    const endY = branches.firstTipHeight + (point[1] - branches.firstHeight) * branches.riseRatio;
     // Keep the first circular section beyond the upper trunk lip: placing it
     // too close folds the transition inward and flips its smoothed corner normals.
-    const startCenter = v(point).addScaledVector(outward, 0.54);
-    startCenter.y += 0.08;
-    const endCenter = v(point).addScaledVector(outward, 1.08);
+    const startCenter = v(point).addScaledVector(outward, branches.startReach);
+    startCenter.y += branches.startLift;
+    const endCenter = v(point).addScaledVector(outward, branches.endReach);
     endCenter.y = endY;
     let previous = ring;
     fork.branchRings = [];
     fork.parentRing = rings[lower];
     fork.continuingRing = rings[lower + 1];
-    for (let k = 0; k < 4; k++) {
-      const t = k / 3,
+    for (let k = 0; k < branches.sectionCount; k++) {
+      const t = k / (branches.sectionCount - 1),
         center = startCenter
           .clone()
           .lerp(endCenter, t)
-          .addScaledVector(side, 0.065 * Math.sin(t * Math.PI));
-      center.y -= 0.09 * Math.sin(t * Math.PI);
+          .addScaledVector(side, branches.sideBend * Math.sin(t * Math.PI));
+      center.y -= branches.drop * Math.sin(t * Math.PI);
       const tangent = endCenter
         .clone()
         .sub(startCenter)
-        .addScaledVector(side, 0.065 * Math.PI * Math.cos(t * Math.PI));
-      tangent.y -= 0.09 * Math.PI * Math.cos(t * Math.PI);
+        .addScaledVector(side, branches.sideBend * Math.PI * Math.cos(t * Math.PI));
+      tangent.y -= branches.drop * Math.PI * Math.cos(t * Math.PI);
       tangent.normalize();
       const across = side.clone(),
         vertical = across.clone().cross(tangent).normalize();
-      const radius = childRadii[1] * (1 - 0.78 * t),
+      const radius = childRadii[1] * (1 - branches.taper * t),
         next = [];
       // Corresponding boundary order traverses lower arc then upper arc.
       for (let j = 0; j < 8; j++) {
@@ -172,7 +180,7 @@ export function createTreeWood(variant = 0) {
       previous = next;
     }
     const end = add(
-      endCenter.clone().addScaledVector(endCenter.clone().sub(startCenter).normalize(), 0.025).toArray(),
+      endCenter.clone().addScaledVector(endCenter.clone().sub(startCenter).normalize(), branches.capLength).toArray(),
       endCenter.toArray(),
     );
     for (let j = 0; j < 8; j++) tri(previous[(j + 1) % 8], previous[j], end);
@@ -185,7 +193,10 @@ export function createTreeWood(variant = 0) {
     const x = positions[i - (i % 3)],
       y = positions[i - (i % 3) + 1],
       z = positions[i - (i % 3) + 2];
-    return 0.94 + 0.035 * Math.sin(x * 16 + Math.sin(y * 2) + z * 11);
+    return (
+      grain.brightness +
+      grain.contrast * Math.sin(x * grain.frequency[0] + Math.sin(y * grain.frequency[1]) + z * grain.frequency[2])
+    );
   });
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);

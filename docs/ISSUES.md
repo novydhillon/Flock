@@ -29,11 +29,11 @@ Priority: P0 highest; P1 correctness/gameplay foundation; P2 planned features/po
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
 | F-KENNEL-008 | P1 | Validation | Verify the kennel progression loop | Open | F-KENNEL-001–007 |
-| F-ASSET-001 | P2 | Production/asset inventory | Inventory 3D assets and define the replacement contract | Open | Current rendering and content |
-| F-ASSET-002 | P2 | Tooling/CI | Build and validate 3D assets for Dev and production | Open | F-ASSET-001 |
-| F-ASSET-003 | P2 | Character art/animation | Move animated actors and their clips into replaceable files | Open | F-ASSET-001; F-ASSET-002 |
-| F-ASSET-004 | P2 | Environment art/animation | Move scenery, props and effects into replaceable files | Open | F-ASSET-001; F-ASSET-002 |
-| F-ASSET-005 | P2 | Validation/cutover | Verify asset swaps and retire embedded 3D content | Open | F-ASSET-003; F-ASSET-004 |
+| F-ASSET-001 | P2 | Production/asset inventory | Inventory 3D assets and define the replacement contract | Review | Current rendering and content |
+| F-ASSET-002 | P2 | Tooling/CI | Build and validate 3D assets for Dev and production | Review | F-ASSET-001 |
+| F-ASSET-003 | P2 | Character art/animation | Move animated actors and their clips into replaceable files | Review | F-ASSET-001; F-ASSET-002 |
+| F-ASSET-004 | P2 | Environment art/animation | Move scenery, props and effects into replaceable files | Review | F-ASSET-001; F-ASSET-002 |
+| F-ASSET-005 | P2 | Validation/cutover | Verify asset swaps and retire embedded 3D content | In progress | F-ASSET-003; F-ASSET-004 |
 | F-DOG-002 | P2 | Gameplay/progression | Add ten dog breeds with distinct abilities, upgrades and boosts | Open | F-KENNEL-006; existing progression |
 | F-QA-CAMERA-001 | P2 | QA/camera | Add paused camera orbit controls | Open | QA menu and gameplay camera |
 | F-AUDIO-002 | P3 | Audio investigation | Soften existing saturated bolt voice stealing without delaying onset | Open | Existing six-call cap |
@@ -82,9 +82,9 @@ As a player, I want the kennel and lineup to work consistently through the campa
 
 ### F-ASSET-001 — Inventory 3D assets and define the replacement contract
 
-**Status:** Open. Owner unassigned.
+**Status:** Review. Owner Codex.
 
-**Branch:** Unassigned
+**Branch:** `feat/replaceable-3d-assets`
 
 **Accept when:**
 
@@ -92,11 +92,13 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - Define editable source and runtime formats, units, axes, pivots, sockets, rig and clip names, level-of-detail rules, variants, and licensing metadata. Specify which meshes are built from replaceable source data, including procedural terrain and water templates.
 - Document the contract between presentation assets and simulation, including collision, navigation, attachment points and animation events.
 
+**3 December 2026.** The [inventory and replacement contract](ASSETS.md) maps renderer inputs, consumers, pivots, poses, dependencies and simulation boundaries.
+
 ### F-ASSET-002 — Build and validate 3D assets for Dev and production
 
-**Status:** Open. Owner unassigned.
+**Status:** Review. Owner Codex.
 
-**Branch:** Unassigned
+**Branch:** `feat/replaceable-3d-assets`
 
 **Accept when:**
 
@@ -104,11 +106,13 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - Pin tool versions and validate IDs, dependencies, licenses, material references, required clips, pivots, sockets and mobile size budgets. Report errors against the editable source.
 - Verify clean and incremental builds, content-hashed outputs and correct packaging under both Dev and production paths. Document how to swap an asset, preview the result and roll back.
 
+**3 December 2026.** The validated JSON-to-Vite pipeline and the [swap runbook](ASSETS.md#swap-preview-and-rollback) cover both build modes, with source errors and a compiled manifest.
+
 ### F-ASSET-003 — Move animated actors and their clips into replaceable files
 
-**Status:** Open. Owner unassigned.
+**Status:** Review. Owner Codex.
 
-**Branch:** Unassigned
+**Branch:** `feat/replaceable-3d-assets`
 
 **Accept when:**
 
@@ -116,11 +120,13 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - Connect clips to current gait, turn, idle, bark, grazing and wildlife states. Preserve blending, foot contact, event timing, coat variants, preview choreography and reduced-motion behavior. Move editable pose curves, timing and motion templates into asset files. Keep state selection and runtime adjustments such as foot placement in gameplay and animation logic.
 - Verify that changing a compatible model or clip requires only an asset replacement and a rebuild.
 
+**3 December 2026.** Versioned actor recipes drive the meadow rigs, procedural clips and kennel and crew previews. Sampled base and migrated rig buffers and pose transforms were compared.
+
 ### F-ASSET-004 — Move scenery, props and effects into replaceable files
 
-**Status:** Open. Owner unassigned.
+**Status:** Review. Owner Codex.
 
-**Branch:** Unassigned
+**Branch:** `feat/replaceable-3d-assets`
 
 **Accept when:**
 
@@ -128,17 +134,21 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - Source authored geometry and motion from files or file-backed templates while retaining seeded placement, terrain conformity, weather response, collisions and navigation. Preserve the existing baked and dynamic shadow behavior.
 - Verify that replacing a compatible scenery asset or moving prop requires only an asset replacement and a rebuild.
 
+**3 December 2026.** Versioned scenery and effects recipes drive terrain, water, gates, vegetation, structures and reusable feedback while the seeded world and renderer retain their existing responsibilities.
+
 ### F-ASSET-005 — Verify asset swaps and retire embedded 3D content
 
-**Status:** Open. Owner unassigned.
+**Status:** In progress. Owner Codex.
 
-**Branch:** Unassigned
+**Branch:** `feat/replaceable-3d-assets`
 
 **Accept when:**
 
 - Account for every entry in the inventory. Demonstrate an independent model swap, animation swap and scenery swap from editable files through Dev and release builds.
 - Before cutover, record the baseline revision, representative devices and meadows, and permitted changes in frame pacing, memory, startup, draw calls and download size. Verify the replacement build meets those limits and preserves appearance, animation timing, collisions and gameplay on those devices.
 - Remove superseded in-code model and animation definitions after parity checks. Verify that a missing or invalid dependency fails the build with a useful error.
+
+**3 December 2026.** The [cutover comparison](ASSETS.md#cutover-comparison) defines the baseline, scenarios and tolerances. The three isolated model, clip and scenery swaps changed both Dev and release artifacts. Physical iOS and Android observations are pending.
 
 ### F-DOG-002 — Ten additional dog breeds and progression
 

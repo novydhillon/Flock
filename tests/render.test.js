@@ -1,3 +1,7 @@
+import actorMotion from '../src/assets/actors/livestock-motion.json' with { type: 'json' };
+import feedback from '../src/assets/environment/feedback.json' with { type: 'json' };
+import meadowAsset from '../src/assets/environment/meadow.json' with { type: 'json' };
+import sceneryAsset from '../src/assets/environment/scenery.json' with { type: 'json' };
 import { pastureGrassSites, PASTURE } from '../src/world/pasture.js';
 import { pastureClumpGeometry, pastureRockGeometry } from '../src/rendering/pasture-view.js';
 import {
@@ -236,6 +240,8 @@ function setup({ width = 390, height = 844, pixelRatio = 2, treeYaw = true, sett
     treeYaw ? 'tree.rotation.y=treeRotation()*Math.PI*2;' : 'tree.rotation.y=0;',
   );
   const context = {
+    meadowAsset,
+    sceneryAsset,
     installSlopeSoil,
     installTerrainRelief,
     pastureGrassSites,
@@ -279,6 +285,8 @@ function setup({ width = 390, height = 844, pixelRatio = 2, treeYaw = true, sett
     WaterEffects,
     generateBushClusters,
     MeadowNature,
+    feedback,
+    actorMotion,
     ribbon,
     roadNetwork,
     createRoadMaterial,

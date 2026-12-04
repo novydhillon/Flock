@@ -1,0 +1,159 @@
+{
+  "clips": {
+    "stand": {
+      "blend": 0.38
+    },
+    "sit": {
+      "duration": 3.8,
+      "hold": [2, 5],
+      "height": 0.22,
+      "pitch": -0.53,
+      "tailPitch": 0.55,
+      "foreReach": 0.1,
+      "hindReach": 0.18,
+      "stanceWidth": 0.035
+    },
+    "playBow": {
+      "duration": 2.15,
+      "hold": [2, 5],
+      "height": 0.177,
+      "pitch": 0.49,
+      "tailPitch": 0.29,
+      "tailFlair": 0.15,
+      "earRoll": 0.11,
+      "foreReach": 0.052,
+      "hindReach": -0.07,
+      "aimGain": 2,
+      "aimSmoothing": 0.085
+    },
+    "lie": {
+      "duration": 4.4,
+      "hold": [3, 8],
+      "height": 0.4,
+      "headPitch": 0.24,
+      "foreReach": 0.075,
+      "hindReach": 0.13,
+      "stanceWidth": 0.035
+    },
+    "scratch": {
+      "duration": 2.8,
+      "hold": [1, 3],
+      "frequency": 21,
+      "headDrop": 0.09,
+      "headBack": 0.16,
+      "headYaw": 1.42,
+      "headRoll": -0.46,
+      "pawUp": -0.07,
+      "pawUpAmplitude": 0.055,
+      "pawForward": 0.62,
+      "pawForwardAmplitude": 0.06,
+      "pawOut": 0.1
+    },
+    "roll": {
+      "duration": 3.45,
+      "hold": [2, 5],
+      "height": 0.255,
+      "heightArc": 0.125,
+      "foldThreshold": 0.7,
+      "headDrop": 0.16,
+      "headPitch": 0.94,
+      "headYaw": 0.4,
+      "earRoll": 0.23,
+      "pawOut": 0.055,
+      "pawDrop": -0.22,
+      "foreReach": -0.09,
+      "hindReach": 0.17,
+      "pawPitch": 0.6
+    },
+    "walk": {
+      "stride": 0.97,
+      "rightOffset": 0.5,
+      "foreOffset": 0.75,
+      "stance": 0.63,
+      "lift": 0.13,
+      "bounce": 0.019
+    },
+    "gallop": {
+      "stride": 2.4,
+      "rightOffset": 0.09,
+      "foreOffset": 0.5,
+      "stance": 0.32,
+      "foreLift": 0.28,
+      "hindLift": 0.38,
+      "bounce": 0.049,
+      "extensionPhase": 0.4,
+      "backScale": [-0.08, 0.18],
+      "shoulderDrop": 0.11,
+      "rockPitch": 0.085,
+      "headDrop": 0.12,
+      "headDipExtension": 0.06,
+      "headForward": 0.105,
+      "headPitch": 0.16,
+      "jawPitch": 0.16,
+      "tailPitch": 0.12,
+      "earPitch": -0.18,
+      "followThrough": -0.33,
+      "blendStart": 0.42,
+      "blendSpan": 0.58
+    },
+    "bark": {
+      "jawBias": 0.55,
+      "jawAmplitude": 0.45,
+      "frequency": 22,
+      "smoothing": 0.039,
+      "headPitch": -0.3,
+      "jawPitch": 0.73,
+      "earPitch": 0.12
+    }
+  },
+  "idle": {
+    "poseBlend": 0.52,
+    "puppyHoldScale": 0.82,
+    "adultDelay": 1.7,
+    "puppyDelay": 0.75,
+    "arrivalBowChance": 0.35,
+    "headSwayFrequency": 1.7,
+    "headSwayAmplitude": 0.07,
+    "tailFrequency": {
+      "adult": 5.6,
+      "puppy": 9.8
+    },
+    "tailAmplitude": {
+      "adult": 0.29,
+      "puppy": 0.48
+    }
+  },
+  "rig": {
+    "height": 0.736,
+    "footHeight": 0.074,
+    "jawPitch": 0.045,
+    "tailPitch": -0.12,
+    "headPitchFollow": 0.66,
+    "earBounce": 0.17,
+    "earPhase": 0.29
+  },
+  "turn": {
+    "pivotStrideRate": 0.27,
+    "normalizedRate": 4,
+    "leanSpeed": 4,
+    "leanAmount": 0.25,
+    "headYaw": 0.44,
+    "tailYaw": 0.17,
+    "insideStride": 0.22
+  },
+  "contactRecovery": {
+    "duration": 0.105,
+    "stanceAllowance": 0.23,
+    "lift": 0.1
+  },
+  "preview": {
+    "walkOnSpeed": 5.8,
+    "crewSpacing": 1.43,
+    "offscreenMargin": 1.3,
+    "startingHeading": 0.28,
+    "standingHeadingBias": 0.29,
+    "standingYawLimit": 0.5235987755982988,
+    "turnSmoothing": 12,
+    "walkHeadingThreshold": 0.2
+  }
+}
