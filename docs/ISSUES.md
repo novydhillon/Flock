@@ -29,8 +29,6 @@ Priority: P0 highest; P1 correctness/gameplay foundation; P2 planned features/po
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
 | F-KENNEL-008 | P1 | Validation | Verify the kennel progression loop | Open | F-KENNEL-001–007 |
-| F-ASSET-001 | P2 | Production/asset inventory | Inventory 3D assets and define the replacement contract | Review | Current rendering and content |
-| F-ASSET-002 | P2 | Tooling/CI | Build and validate 3D assets for Dev and production | Review | F-ASSET-001 |
 | F-ASSET-003 | P2 | Character art/animation | Move animated actors and their clips into replaceable files | In progress | F-ASSET-001; F-ASSET-002 |
 | F-ASSET-004 | P2 | Environment art/animation | Move scenery, props and effects into replaceable files | In progress | F-ASSET-001; F-ASSET-002 |
 | F-ASSET-005 | P2 | Validation/cutover | Verify asset swaps and retire embedded 3D content | In progress | F-ASSET-003; F-ASSET-004 |
@@ -79,38 +77,6 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - Verify the economy with attainable bolt earnings and mixed purchase paths. Playtest split herds, gates, bridges, goal admission, movement and bark behavior at baseline and max tiers.
 - With two helpers active, run a seeded narrow bridge and gate scenario. Lead the flock through each crossing and record herding and obstruction outcomes, including a pause and restart. The lead dog and flock can clear both passages with helpers yielding or rerouting, and only normal goal admission advances delivery.
 - Run focused and full regressions, checked Dev and release builds, and the project blind review. On representative phones, verify layout, transitions, animation and frame pacing with three dogs and a late-game flock. Record any pending device evidence separately from source checks.
-
-### F-ASSET-001 — Inventory 3D assets and define the replacement contract
-
-**Status:** Review. Owner Codex.
-
-**Branch:** `feat/replaceable-3d-assets`
-
-**Accept when:**
-
-- Inventory every 3D model, material dependency and animation across gameplay, previews, wildlife, scenery and effects, including pose curves, timing and templates embedded in procedural animation code. Map each to a stable asset ID, current source, consumers and migration ticket.
-- Define the Blender/DCC authoring and standard interchange contract for meshes, rigs and clips. Specify the runtime format, units, axes, pivots, sockets, rig and clip names, level-of-detail rules, variants, and licensing metadata. Specify which meshes are built from replaceable source data, including procedural terrain and water templates.
-- Document the contract between presentation assets and simulation, including collision, navigation, attachment points and animation events.
-
-**3 December 2026.** The [inventory and replacement contract](ASSETS.md) maps renderer inputs, consumers, pivots, poses, dependencies and simulation boundaries.
-
-**4 December 2026.** The [DCC authoring contract](ASSETS.md) defines Blender or another DCC as the authoring tool, glTF 2.0 Separate as interchange, and baked GLB as the game format.
-
-### F-ASSET-002 — Build and validate 3D assets for Dev and production
-
-**Status:** Review. Owner Codex.
-
-**Branch:** `feat/replaceable-3d-assets`
-
-**Accept when:**
-
-- Provide a repeatable local and CI command that bakes versioned DCC exports into self-contained game assets and a manifest. Document Blender authoring, export and replacement without renderer edits for compatible assets.
-- Pin tool versions and validate IDs, dependencies, licenses, material references, required clips, pivots, sockets and mobile size budgets. Report errors against the editable source.
-- Verify clean and incremental builds, content-hashed outputs and correct packaging under both Dev and production paths. Document how to swap an asset, preview the result and roll back.
-
-**3 December 2026.** The validated JSON-to-Vite pipeline and the [swap runbook](ASSETS.md#swap-preview-and-rollback) cover both build modes, with source errors and a compiled manifest.
-
-**4 December 2026.** The build validates and bakes named slots into content-hashed, self-contained GLBs in both modes. The runbook includes Blender export and rollback.
 
 ### F-ASSET-003 — Move animated actors and their clips into replaceable files
 
