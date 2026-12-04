@@ -158,7 +158,7 @@ As a player, I want the kennel and lineup to work consistently through the campa
 
 **3 December 2026.** The [cutover comparison](ASSETS.md#cutover-comparison) defines the baseline, scenarios and tolerances. The three isolated model, clip and scenery swaps changed both Dev and release artifacts. Physical iOS and Android observations are pending.
 
-**4 December 2026.** The previous source parity record applies to the recipe-based build. The DCC branch exceeds the transfer budget and still requires device comparison after migration.
+**4 December 2026.** Novy approved the measured transfer increase for the DCC build. Pages published source `bbe6abdd6d34` to [Flock Dev](https://novydhillon.github.io/Flock/dev/), and all 45 served files matched the checked build. The previous source parity record applies to the recipe-based build. DCC physical-device comparison remains pending. [Dev publication record](validation/F-ASSET-005-dev-publication.json)
 
 ### F-DOG-002 — Ten additional dog breeds and progression
 
