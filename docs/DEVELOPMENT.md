@@ -1,5 +1,9 @@
 # Development, QA and release context
 
+## Landscape orientation smoke check — 4 December 2026
+
+For F-UI-019, cold-launch in portrait in Safari, an iOS Home Screen install and Chrome on Android. The rotate graphic should cover loading, errors and game screens. Rotate in either direction, then check that the landing actions, map, tips, joystick, bark, pause, crew selector and kennel fit within the phone's safe areas. Rotate mid-drag and during the final roundup. Verify that held input releases, the timer stays fixed while in portrait and rotation restores the same meadow. Repeat from a menu and check that it stays open. Compare dog, sheep and cow size to the previous portrait build on the same device and browser. Native orientation, appearance and touch checks are pending.
+
 ## Kennel exit animation smoke check — 29 November 2026
 
 On a phone, open the kennel in portrait and landscape. Select another portrait during the play bow, sit, lie down, scratch and roll over. Check that the outgoing dog straightens in place before turning and running to the right. Tap several portraits during the transition to check that the last selected dog enters from the left. Enable reduced motion and check that selections swap directly to a standing dog. Phone observation is pending.

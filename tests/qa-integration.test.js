@@ -27,6 +27,7 @@ function launch({ music = false } = {}) {
       url: 'https://example.test/Flock/dev2/',
     }),
     document = dom.window.document;
+  dom.window.matchMedia = () => ({ matches: false, addEventListener() {} });
   const initial = JSON.stringify({
       version: 1,
       points: 315,

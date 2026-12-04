@@ -907,9 +907,7 @@ export class MeadowRenderer {
     this.staticShadows.bake(this.renderer, this.scene, this.camera, this.sun, this.terrain);
     this.center.set(
       level.spawn.x +
-        (this.aspect < PRESENTATION.camera.portraitAspect
-          ? PRESENTATION.camera.previewPortraitOffsetX
-          : PRESENTATION.camera.previewLandscapeOffsetX),
+        (this.aspect <= 1 ? PRESENTATION.camera.previewPortraitOffsetX : PRESENTATION.camera.previewLandscapeOffsetX),
       0,
       level.spawn.z + PRESENTATION.camera.previewOffsetZ,
     );
@@ -1232,22 +1230,17 @@ export class MeadowRenderer {
     this.destinationSign.visible = this.destinationSign.material.opacity > 0;
     const showcase = preview && level.showcase;
     const bounds = level.bounds;
-    const viewHeight = preview
-      ? this.aspect < PRESENTATION.camera.portraitAspect
-        ? PRESENTATION.camera.previewPortraitHeight
-        : PRESENTATION.camera.previewLandscapeHeight
-      : this.aspect < PRESENTATION.camera.portraitAspect
-        ? PRESENTATION.camera.playPortraitHeight
-        : PRESENTATION.camera.playLandscapeHeight;
-    const half = viewHeight / 2,
-      halfWidth = half * this.aspect;
+    const referenceHeight = preview
+      ? PRESENTATION.camera.previewPortraitHeight
+      : PRESENTATION.camera.playPortraitHeight;
+    // Preserve CSS pixels per world unit when the handset's axes swap.
+    const half = referenceHeight / (2 * Math.max(1, this.aspect));
+    const halfWidth = half * this.aspect;
     // Center on Pip independently of distant livestock or the goal. The follow
     // offset cancels the camera ground look-at offset in every travel direction.
     let desiredX = preview
       ? level.spawn.x +
-        (this.aspect < PRESENTATION.camera.portraitAspect
-          ? PRESENTATION.camera.previewPortraitOffsetX
-          : PRESENTATION.camera.previewLandscapeOffsetX)
+        (this.aspect <= 1 ? PRESENTATION.camera.previewPortraitOffsetX : PRESENTATION.camera.previewLandscapeOffsetX)
       : dog.x;
     let desiredZ = preview
       ? level.spawn.z + PRESENTATION.camera.previewOffsetZ

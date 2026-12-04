@@ -2085,14 +2085,14 @@ test('presentation settings reach the real renderer budget, exposure and camera 
   const settings = structuredClone(presentationSettings);
   settings.renderer.renderScale.value = 0.45;
   settings.renderer.exposure.value = 1.3;
-  settings.camera.playLandscapeHeight.value = 40;
+  settings.camera.playPortraitHeight.value = 40;
   const renderer = setup({ width: 844, height: 390, settings }),
     level = createLevel(0);
   renderer.setLevel(level);
   renderer.update(level, level.dog, 0, false);
   assert.equal(renderer.renderer.pixelRatio, 0.9);
   assert.equal(renderer.renderer.toneMappingExposure, 1.3);
-  assert.equal(renderer.camera.top - renderer.camera.bottom, 40);
+  assert.equal(renderer.camera.top - renderer.camera.bottom, 40 / (844 / 390));
 });
 
 test('a 1080 by 1920 native viewport renders at half width and height with the existing shadow sizes', () => {
@@ -2207,7 +2207,7 @@ test('zero environment saturation remains idempotent across reused surfaces and 
   }
 });
 
-test('landing camera retains original scale and scans occupied points slowly without zooming to map bounds', () => {
+test('landing camera preserves phone actor scale and scans occupied points slowly without zooming to map bounds', () => {
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 844, height: 390 },
@@ -2216,12 +2216,8 @@ test('landing camera retains original scale and scans occupied points slowly wit
       { level, dog } = createShowcase(defaultProfile(), 725);
     assert.ok(level.terrain.enabled, 'landing fixture scans real rolling ground');
     renderer.setLevel(level);
-    const height =
-      viewport.width / viewport.height < presentationSettings.camera.portraitAspect.value
-        ? presentationSettings.camera.previewPortraitHeight.value
-        : presentationSettings.camera.previewLandscapeHeight.value;
-    assert.equal(height, viewport.width < viewport.height ? 50 : 44);
-    assert.equal(renderer.camera.top - renderer.camera.bottom, height);
+    const height = renderer.camera.top - renderer.camera.bottom;
+    assert.ok(Math.abs(viewport.height / height - 844 / 50) < 1e-9);
     const start = renderer.center.clone(),
       direction = renderer.camera.getWorldDirection(new THREE.Vector3()),
       supportHeights = [];
@@ -2435,24 +2431,16 @@ test('camera stays at a fixed world height over hills and elevated bridges throu
       dog = { ...level.dog };
     renderer.setLevel(level);
     const settings = resolveConfig(presentationSettings, 'presentation', CONFIG_CONTRACTS.presentation).camera;
-    const portrait = viewport.width / viewport.height < settings.portraitAspect;
     const direction = new THREE.Vector3(
       0,
       -settings.positionY,
       settings.lookOffsetZ - settings.positionOffsetZ,
     ).normalize();
     const check = (preview = false) => {
-      const height = preview
-        ? portrait
-          ? settings.previewPortraitHeight
-          : settings.previewLandscapeHeight
-        : portrait
-          ? settings.playPortraitHeight
-          : settings.playLandscapeHeight;
-      assert.equal(
-        renderer.camera.top - renderer.camera.bottom,
-        height,
-        'terrain never changes the existing orthographic scale',
+      const referenceHeight = preview ? settings.previewPortraitHeight : settings.playPortraitHeight;
+      assert.ok(
+        Math.abs(viewport.height / (renderer.camera.top - renderer.camera.bottom) - 844 / referenceHeight) < 1e-9,
+        'the same phone keeps its projected scale and terrain never changes it',
       );
       assert.equal(
         renderer.camera.position.y,
@@ -2484,7 +2472,7 @@ test('camera stays at a fixed world height over hills and elevated bridges throu
           renderer.update(level, dog, 1 / 60, preview);
           check(preview);
           if (!preview) {
-            const half = (portrait ? settings.playPortraitHeight : settings.playLandscapeHeight) / 2;
+            const half = renderer.camera.top;
             assert.ok(
               Math.abs(renderer.center.x - dog.x) <= half * renderer.aspect * settings.lagFraction + 1e-9,
               'horizontal follow keeps its bounded lag',

@@ -49,15 +49,18 @@ let disposeModalContent;
 const audio = new FarmAudio(),
   input = { x: 0, z: 0 },
   keys = new Set();
+const portraitViewport = window.matchMedia('(orientation: portrait)');
 let pageFocused = true,
   pageWasHidden = document.hidden;
 audio.setMuted(!profile.music);
 audio.setGameplayPaused(true);
 function activateMusic(gesture = false) {
-  return profile.music && !document.hidden && pageFocused ? audio.start({ gesture }) : Promise.resolve(false);
+  return profile.music && !portraitViewport.matches && !document.hidden && pageFocused
+    ? audio.start({ gesture })
+    : Promise.resolve(false);
 }
 function activateFromGesture(event) {
-  if (document.hidden) return;
+  if (portraitViewport.matches || document.hidden) return;
   pageFocused = true;
   if (!event.target?.closest?.('#sound, #menu-sound')) void activateMusic(true);
 }
@@ -223,7 +226,8 @@ function setTip(text) {
   $('tip').querySelector('.tip-number').textContent = `0${tipStep + 1}`;
 }
 function bark() {
-  if (mode !== 'playing' || !triggerBark(barkState, dog.trainingEffects.barkCharges)) return;
+  if (portraitViewport.matches || mode !== 'playing' || !triggerBark(barkState, dog.trainingEffects.barkCharges))
+    return;
   updateBark();
   audio.play('bark', dog.model);
   renderer.bark();
@@ -516,6 +520,7 @@ let pointer = null,
 function pointerStart(e) {
   activateFromGesture(e);
   if (
+    portraitViewport.matches ||
     mode !== 'playing' ||
     pointer !== null ||
     e.isPrimary === false ||
@@ -534,7 +539,7 @@ function pointerStart(e) {
   e.target.setPointerCapture?.(pointer);
 }
 function pointerMove(e) {
-  if (e.pointerId !== pointer) return;
+  if (portraitViewport.matches || e.pointerId !== pointer) return;
   const dx = e.clientX - origin.x;
   const dy = e.clientY - origin.y;
   const distance = Math.hypot(dx, dy);
@@ -554,7 +559,7 @@ function pointerMove(e) {
 }
 function pointerEnd(e) {
   if (e.type === 'pointerup') activateFromGesture(e);
-  if (e.pointerId !== pointer) return;
+  if (portraitViewport.matches || e.pointerId !== pointer) return;
   e.preventDefault();
   if (e.type === 'pointerup' && !moved) {
     const now = performance.now(),
@@ -594,7 +599,7 @@ const gameSurface = (target) => target === $('world') || Boolean(target.closest(
 document.addEventListener(
   'touchstart',
   (e) => {
-    if (mode === 'playing' && gameSurface(e.target)) e.preventDefault();
+    if (!portraitViewport.matches && mode === 'playing' && gameSurface(e.target)) e.preventDefault();
   },
   { passive: false },
 );
@@ -602,7 +607,7 @@ document.addEventListener(
   'touchend',
   (e) => {
     activateFromGesture(e);
-    if (mode === 'playing' && gameSurface(e.target)) {
+    if (!portraitViewport.matches && mode === 'playing' && gameSurface(e.target)) {
       e.preventDefault();
       if (e.target.closest('#bark')) {
         lastTouchBark = performance.now();
@@ -615,25 +620,26 @@ document.addEventListener(
 document.addEventListener(
   'gesturestart',
   (e) => {
-    if (mode === 'playing') e.preventDefault();
+    if (!portraitViewport.matches && mode === 'playing') e.preventDefault();
   },
   { passive: false },
 );
 document.addEventListener(
   'gesturechange',
   (e) => {
-    if (mode === 'playing') e.preventDefault();
+    if (!portraitViewport.matches && mode === 'playing') e.preventDefault();
   },
   { passive: false },
 );
 document.addEventListener(
   'dblclick',
   (e) => {
-    if (mode === 'playing' && gameSurface(e.target)) e.preventDefault();
+    if (!portraitViewport.matches && mode === 'playing' && gameSurface(e.target)) e.preventDefault();
   },
   { passive: false },
 );
 document.addEventListener('keydown', (e) => {
+  if (portraitViewport.matches) return;
   activateFromGesture(e);
   if (
     mode === 'playing' &&
@@ -642,8 +648,10 @@ document.addEventListener('keydown', (e) => {
     !(e.key === ' ' && e.target.closest('button'))
   ) {
     e.preventDefault();
-    keys.add(e.key.toLowerCase());
-    if (e.key === ' ' && !e.repeat) bark();
+    if (!e.repeat) {
+      keys.add(e.key.toLowerCase());
+      if (e.key === ' ') bark();
+    }
   }
   if (e.key === 'Escape') {
     e.preventDefault();
@@ -704,6 +712,12 @@ window.addEventListener('pageshow', () => {
     void activateMusic();
   }
 });
+portraitViewport.addEventListener('change', ({ matches }) => {
+  resetInput();
+  last = performance.now();
+  if (matches) audio.pause({ stopEffects: true });
+  else void activateMusic();
+});
 window.addEventListener('resize', () => {
   resetInput();
   renderer?.resize();
@@ -743,7 +757,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, CONTROLS.frame.maxDeltaSeconds);
   last = now;
-  if (!renderer || !level) return;
+  if (portraitViewport.matches || !renderer || !level) return;
   if (mode === 'playing') {
     elapsed += dt;
     stepBark(barkState, dt, dog.trainingEffects.barkCharges);
@@ -868,6 +882,7 @@ async function initializeDevelopmentQA() {
       const qa = installQA({
         getRenderer: () => renderer,
         getMode: () => mode,
+        isPortrait: () => portraitViewport.matches,
         getState: () => ({ level, dog, profile, elapsed }),
         enterSession: async () => {
           if (!qaSession) {

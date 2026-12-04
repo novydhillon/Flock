@@ -28,6 +28,7 @@ Priority: P0 highest; P1 correctness/gameplay foundation; P2 planned features/po
 
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
+| F-UI-019 | P2 | UI/camera | Require landscape and preserve animal scale | Review | Game viewport and camera |
 | F-KENNEL-008 | P1 | Validation | Verify the kennel progression loop | Open | F-KENNEL-001–007 |
 | F-ASSET-001 | P2 | Production/asset inventory | Inventory 3D assets and define the replacement contract | Open | Current rendering and content |
 | F-ASSET-002 | P2 | Tooling/CI | Build and validate 3D assets for Dev and production | Open | F-ASSET-001 |
@@ -63,6 +64,14 @@ Priority: P0 highest; P1 correctness/gameplay foundation; P2 planned features/po
 ## Acceptance criteria and planned work
 
 F-KENNEL-008 tracks remaining kennel progression validation. See the [design and delivery plan](REQUIREMENTS.md#dog-kennel-and-meadow-lineups--26-november-2026) for proposed defaults and open decisions.
+
+### F-UI-019 — Require landscape and preserve animal scale
+
+**Status:** Review. **Owner:** Codex. **Branch:** `feat/landscape-mode`.
+
+**Accept when:** The app opens and plays in either landscape direction. Portrait displays only a rotate-phone cue based on the supplied reference and the game palette. Rotating during play cancels held controls, freezes gameplay and audio, and returns to the same meadow or menu in landscape. The landscape camera zoom preserves the apparent size of dogs and livestock for the same phone rotated from portrait, including the landing meadow.
+
+**4 December 2026:** Implemented the rotate cue, orientation pause and landscape projection. Focused regression checks and Chromium WebGL use emulated viewports. Physical phone and installed-app checks and user acceptance are pending. See [the quality record](QUALITY.md#f-ui-019--landscape-orientation--4-december-2026).
 
 ### F-KENNEL-008 — Verify the kennel progression loop
 

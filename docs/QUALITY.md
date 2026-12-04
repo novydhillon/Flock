@@ -1,5 +1,11 @@
 # Flock revision quality record
 
+## F-UI-019 — Landscape orientation — 4 December 2026
+
+Branch `feat/landscape-mode` from `08bc1a9`. The implementation and independent review used the session model, identifier not recorded; the session does not expose the identifier or effort. The installed manifest requests landscape. The responsive portrait cue covers platforms that leave orientation to the browser. Orthographic projection adjusts for the swapped viewport dimensions so actor size is preserved without moving the camera target.
+
+The first blind pass found outstanding reward-note audio, missing QA test support for the media query, and held keyboard repeats. The follow-up scored 9.5/10 after those fixes, with no material blocker. Controller, QA, audio and projection tests cover the gameplay and rotation contracts. Chromium with software WebGL exercised the portrait launch, landscape play, a short landscape viewport, and portrait round trips during play and pause. Native orientation enforcement, touch handling and playback are pending on physical phones.
+
 ## F-KENNEL-010 — Stand before kennel preview exit — 29 November 2026
 
 Branch `fix/kennel-preview-standing-exit`, from main `378c3a7`. Session model and effort identifiers were unavailable. Renderer-double tests drove the real animation rig through all five idle poses, confirmed standing before translation, and exercised rapid selection and reduced motion. Phone rendering remains pending.

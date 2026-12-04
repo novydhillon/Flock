@@ -310,11 +310,8 @@ export const CONFIG_CONTRACTS = freeze({
       shadowNormalBias: 'number',
     },
     camera: {
-      portraitAspect: 'number',
       previewPortraitHeight: 'number',
-      previewLandscapeHeight: 'number',
       playPortraitHeight: 'number',
-      playLandscapeHeight: 'number',
       previewPortraitOffsetX: 'number',
       previewLandscapeOffsetX: 'number',
       previewOffsetZ: 'number',

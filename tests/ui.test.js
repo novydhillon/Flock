@@ -28,6 +28,7 @@ const root = process.env.FLOCK_UI_TEST_ROOT || fileURLToPath(new URL('../', impo
 // and WebAudio are the only substitutes; navigation and rewards are real code.
 function launch({
   deniedStorage = false,
+  portrait = false,
   points = 0,
   highestLevel = 0,
   upgrades = {},
@@ -43,6 +44,10 @@ function launch({
   const elements = new Map();
   const documentEvents = new Map(),
     windowEvents = new Map();
+  const orientation = {
+    matches: portrait,
+    addEventListener: (event, handler) => windowEvents.set(`orientation-${event}`, handler),
+  };
   const audioEvents = [],
     audioActors = [],
     audioFrames = [];
@@ -180,7 +185,10 @@ function launch({
     mountMeadowParty,
     prepareMeadowLineup,
     document,
-    window: { addEventListener: (event, handler) => windowEvents.set(event, handler) },
+    window: {
+      matchMedia: () => orientation,
+      addEventListener: (event, handler) => windowEvents.set(event, handler),
+    },
     navigator: {},
     performance: { now: () => clock },
     MeadowRenderer,
@@ -271,11 +279,67 @@ function launch({
     audioActors,
     audioFrames,
     windowEvents,
+    rotate: (portrait) => {
+      orientation.matches = portrait;
+      windowEvents.get('orientation-change')?.(orientation);
+      windowEvents.get('resize')?.();
+    },
     storage,
     document,
     settleAudioStart: () => resolveAudioStart?.(),
   };
 }
+
+test('portrait freezes the meadow, cancels held input and resumes the same session in landscape', async () => {
+  const ui = launch({ portrait: true });
+  const intro = ui.app.state().level;
+  const landingTime = intro.time;
+  ui.tick();
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.app.state().mode, 'intro');
+  assert.equal(intro.time, landingTime);
+  assert.ok(!ui.audioEvents.includes('start'));
+
+  ui.rotate(false);
+  await ui.enter();
+  ui.emit('pointerdown', { pointerId: 1, clientX: 50, clientY: 100 });
+  ui.emit('pointermove', { pointerId: 1, clientX: 110, clientY: 100 });
+  ui.emit('keydown', { key: 'd' });
+  ui.tick();
+  const { level, dog } = ui.app.state();
+  const time = level.time;
+  const audioFrameCount = ui.audioFrames.length;
+  assert.equal(ui.app.state().pointer, 1);
+  assert.equal(ui.app.state().keyCount, 1);
+
+  ui.rotate(true);
+  assert.equal(ui.audioEvents.at(-1), 'pause');
+  assert.equal(ui.app.state().pointer, null);
+  assert.equal(ui.app.state().input.x, 0);
+  assert.equal(ui.app.state().keyCount, 0);
+  ui.emit('pointerup', { pointerId: 1, clientX: 110, clientY: 100 });
+  ui.emit('keydown', { key: ' ' });
+  ui.emit('keydown', { key: 'Escape' });
+  ui.advance(2);
+  assert.equal(level.time, time);
+  assert.equal(ui.audioFrames.length, audioFrameCount);
+  assert.equal(ui.app.state().mode, 'playing');
+
+  ui.rotate(false);
+  assert.equal(ui.audioEvents.at(-1), 'start');
+  ui.emit('keydown', { key: 'd', repeat: true });
+  assert.equal(ui.app.state().keyCount, 0);
+  ui.tick();
+  assert.equal(ui.app.state().level, level);
+  assert.equal(ui.app.state().dog, dog);
+  assert.ok(level.time > time && level.time - time < 0.02);
+
+  ui.app.menu();
+  ui.rotate(true);
+  ui.rotate(false);
+  ui.tick();
+  assert.equal(ui.app.state().mode, 'paused');
+});
 
 test('party purchases and role swaps reach gameplay and storage only when confirmed', async () => {
   const ui = launch({

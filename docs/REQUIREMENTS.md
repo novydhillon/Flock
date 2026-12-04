@@ -1,5 +1,9 @@
 # Flock product requirements
 
+## Landscape orientation — 4 December 2026
+
+F-UI-019 requires landscape for every game screen. In portrait, show a full-screen rotate-phone cue in the game palette and suspend play until the viewport returns to landscape. Preserve the on-screen size of dogs and livestock relative to the former portrait framing when the same device is rotated.
+
 ## Replaceable 3D assets and animation — 27 November 2026
 
 All 3D models and authored animation data must come from versioned, replaceable files. Assets should have editable sources and validated runtime outputs for both Dev and production. Compatible asset swaps require only replacing files and rebuilding. Gameplay still controls when motions play, how actors respond to input and where generated scenery appears. The migration must preserve visual, gameplay and mobile performance budgets.
