@@ -60,7 +60,7 @@
 <td>P2</td>
 <td>Character art/animation</td>
 <td>Move animated actors and their clips into replaceable files</td>
-<td>Review</td>
+<td>In progress</td>
 <td>F-ASSET-001; F-ASSET-002</td>
 </tr>
 <tr>
@@ -68,7 +68,7 @@
 <td>P2</td>
 <td>Environment art/animation</td>
 <td>Move scenery, props and effects into replaceable files</td>
-<td>Review</td>
+<td>In progress</td>
 <td>F-ASSET-001; F-ASSET-002</td>
 </tr>
 <tr>
@@ -300,22 +300,24 @@
 <p><strong>Accept when:</strong></p>
 <ul>
 <li>Inventory every 3D model, material dependency and animation across gameplay, previews, wildlife, scenery and effects, including pose curves, timing and templates embedded in procedural animation code. Map each to a stable asset ID, current source, consumers and migration ticket.</li>
-<li>Define editable source and runtime formats, units, axes, pivots, sockets, rig and clip names, level-of-detail rules, variants, and licensing metadata. Specify which meshes are built from replaceable source data, including procedural terrain and water templates.</li>
+<li>Define the Blender/DCC authoring and standard interchange contract for meshes, rigs and clips. Specify the runtime format, units, axes, pivots, sockets, rig and clip names, level-of-detail rules, variants, and licensing metadata. Specify which meshes are built from replaceable source data, including procedural terrain and water templates.</li>
 <li>Document the contract between presentation assets and simulation, including collision, navigation, attachment points and animation events.</li>
 </ul>
 <p><strong>3 December 2026.</strong> The <a href="assets.html">inventory and replacement contract</a> maps renderer inputs, consumers, pivots, poses, dependencies and simulation boundaries.</p>
+<p><strong>4 December 2026.</strong> The <a href="assets.html">DCC authoring contract</a> defines Blender or another DCC as the authoring tool, glTF 2.0 Separate as interchange, and baked GLB as the game format.</p>
 <h3 id="f-asset-002--build-and-validate-3d-assets-for-dev-and-production">F-ASSET-002 — Build and validate 3D assets for Dev and production<a class="heading-link" href="#f-asset-002--build-and-validate-3d-assets-for-dev-and-production" aria-label="Link to F-ASSET-002 — Build and validate 3D assets for Dev and production">#</a></h3>
 <p><strong>Status:</strong> Review. Owner Codex.</p>
 <p><strong>Branch:</strong> <code>feat/replaceable-3d-assets</code></p>
 <p><strong>Accept when:</strong></p>
 <ul>
-<li>Provide a repeatable local and CI command that converts versioned editable sources into runtime assets and a manifest. Evaluate Blender and glTF/GLB and record the chosen formats.</li>
+<li>Provide a repeatable local and CI command that bakes versioned DCC exports into self-contained game assets and a manifest. Document Blender authoring, export and replacement without renderer edits for compatible assets.</li>
 <li>Pin tool versions and validate IDs, dependencies, licenses, material references, required clips, pivots, sockets and mobile size budgets. Report errors against the editable source.</li>
 <li>Verify clean and incremental builds, content-hashed outputs and correct packaging under both Dev and production paths. Document how to swap an asset, preview the result and roll back.</li>
 </ul>
 <p><strong>3 December 2026.</strong> The validated JSON-to-Vite pipeline and the <a href="assets.html#swap-preview-and-rollback">swap runbook</a> cover both build modes, with source errors and a compiled manifest.</p>
+<p><strong>4 December 2026.</strong> The build validates and bakes named slots into content-hashed, self-contained GLBs in both modes. The runbook includes Blender export and rollback.</p>
 <h3 id="f-asset-003--move-animated-actors-and-their-clips-into-replaceable-files">F-ASSET-003 — Move animated actors and their clips into replaceable files<a class="heading-link" href="#f-asset-003--move-animated-actors-and-their-clips-into-replaceable-files" aria-label="Link to F-ASSET-003 — Move animated actors and their clips into replaceable files">#</a></h3>
-<p><strong>Status:</strong> Review. Owner Codex.</p>
+<p><strong>Status:</strong> In progress. Owner Codex.</p>
 <p><strong>Branch:</strong> <code>feat/replaceable-3d-assets</code></p>
 <p><strong>Accept when:</strong></p>
 <ul>
@@ -324,8 +326,9 @@
 <li>Verify that changing a compatible model or clip requires only an asset replacement and a rebuild.</li>
 </ul>
 <p><strong>3 December 2026.</strong> Versioned actor recipes drive the meadow rigs, procedural clips and kennel and crew previews. Sampled base and migrated rig buffers and pose transforms were compared.</p>
+<p><strong>4 December 2026.</strong> The butterfly mesh, hinge and Flutter clip use a Blender export in the game. Pip, Buddy, livestock and the remaining wildlife still need migration.</p>
 <h3 id="f-asset-004--move-scenery-props-and-effects-into-replaceable-files">F-ASSET-004 — Move scenery, props and effects into replaceable files<a class="heading-link" href="#f-asset-004--move-scenery-props-and-effects-into-replaceable-files" aria-label="Link to F-ASSET-004 — Move scenery, props and effects into replaceable files">#</a></h3>
-<p><strong>Status:</strong> Review. Owner Codex.</p>
+<p><strong>Status:</strong> In progress. Owner Codex.</p>
 <p><strong>Branch:</strong> <code>feat/replaceable-3d-assets</code></p>
 <p><strong>Accept when:</strong></p>
 <ul>
@@ -334,6 +337,7 @@
 <li>Verify that replacing a compatible scenery asset or moving prop requires only an asset replacement and a rebuild.</li>
 </ul>
 <p><strong>3 December 2026.</strong> Versioned scenery and effects recipes drive terrain, water, gates, vegetation, structures and reusable feedback while the seeded world and renderer retain their existing responsibilities.</p>
+<p><strong>4 December 2026.</strong> Pasture rocks and meadow bushes use Blender-exported geometry. The remaining scenery and effects migration is in progress.</p>
 <h3 id="f-asset-005--verify-asset-swaps-and-retire-embedded-3d-content">F-ASSET-005 — Verify asset swaps and retire embedded 3D content<a class="heading-link" href="#f-asset-005--verify-asset-swaps-and-retire-embedded-3d-content" aria-label="Link to F-ASSET-005 — Verify asset swaps and retire embedded 3D content">#</a></h3>
 <p><strong>Status:</strong> In progress. Owner Codex.</p>
 <p><strong>Branch:</strong> <code>feat/replaceable-3d-assets</code></p>
@@ -344,6 +348,7 @@
 <li>Remove superseded in-code model and animation definitions after parity checks. Verify that a missing or invalid dependency fails the build with a useful error.</li>
 </ul>
 <p><strong>3 December 2026.</strong> The <a href="assets.html#cutover-comparison">cutover comparison</a> defines the baseline, scenarios and tolerances. The three isolated model, clip and scenery swaps changed both Dev and release artifacts. Physical iOS and Android observations are pending.</p>
+<p><strong>4 December 2026.</strong> The previous source parity record applies to the recipe-based build. The DCC branch exceeds the transfer budget and still requires device comparison after migration.</p>
 <h3 id="f-dog-002--ten-additional-dog-breeds-and-progression">F-DOG-002 — Ten additional dog breeds and progression<a class="heading-link" href="#f-dog-002--ten-additional-dog-breeds-and-progression" aria-label="Link to F-DOG-002 — Ten additional dog breeds and progression">#</a></h3>
 <p><strong>Status:</strong> Open. Owner: Unassigned.</p>
 <p><strong>Branch:</strong> <code>unassigned</code></p>

@@ -1,3 +1,4 @@
+import { getModelAsset, getModelNode } from './model-assets.js';
 import materialAsset from '../assets/environment/materials.json' with { type: 'json' };
 import scenery from '../assets/environment/scenery.json' with { type: 'json' };
 import * as THREE from 'three';
@@ -808,11 +809,26 @@ export function createFlowerPatch(seed = 0, count = 5) {
 export function createBush(variant = 0) {
   const asset = scenery.bush;
   variant = Math.abs(Math.floor(variant)) % asset.materialVariants.length;
-  const key = `bush:${variant}`;
+  const model = getModelAsset('meadow-bush');
+  const key = `${model ? 'gltf-bush' : 'bush'}:${variant}`;
   if (modelCache.has(key)) return modelCache.get(key).clone();
   const m = createMaterials();
   const bush = new THREE.Group();
   const leaf = m[asset.materialVariants[variant]];
+  if (model) {
+    model.scene.updateMatrixWorld(true);
+    const materialParts = [
+      ['BushBark', m[asset.stem.material]],
+      [`BushLeaves${variant}`, leaf],
+    ];
+    for (const [name, material] of materialParts) {
+      const source = getModelNode(model, name);
+      const piece = new THREE.Mesh(source.geometry, material);
+      piece.applyMatrix4(source.matrixWorld);
+      bush.add(piece);
+    }
+    return cachedModel(key, bush);
+  }
   const { stem, leaves } = asset;
   cylinder(bush, m[stem.material], stem.position, stem.radius, stem.height);
   for (const mound of asset.mounds) sculptedSphere(bush, leaf, mound.position, mound.size, asset.moundSculpt);

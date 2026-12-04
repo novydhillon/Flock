@@ -2,27 +2,59 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="description" content="FLOCK development documentation: 3D asset pipeline"><title>3D asset pipeline · FLOCK docs</title><link rel="stylesheet" href="assets/docs.css"><script defer src="assets/search-index.js"></script><script defer src="assets/mermaid.min.js"></script><script defer src="assets/docs.js"></script></head>
 <body><a class="skip-link" href="#content">Skip to content</a><header class="top"><a class="wordmark" href="index.html">FLOCK <span>FIELD GUIDE</span></a><div class="header-actions"><button id="open-search" type="button">Search docs <kbd>/</kbd></button><button id="theme-toggle" type="button" aria-label="Toggle dark appearance">Appearance</button></div></header>
 <div class="layout"><aside class="sidebar"><nav aria-label="Documentation"><span class="nav-group">Overview</span><a href="index.html" >Start here</a><span class="nav-group">Product</span><a href="requirements.html" >Requirements</a><span class="nav-group">Systems</span><a href="architecture.html" >Architecture</a><a href="assets.html" aria-current="page">3D asset pipeline</a><a href="gameplay.html" >Gameplay &amp; progression</a><a href="world.html" >World &amp; navigation</a><a href="presentation.html" >Rendering, nature &amp; audio</a><span class="nav-group">Delivery</span><a href="development.html" >Development &amp; release</a><a href="p0-p1-validation.html" >P0 / P1 validation</a><a href="issues.html" >Issue tracker</a><a href="issues-closed.html" >Closed issues</a><a href="quality.html" >Quality record</a><a href="review.html" >Documentation reviews</a><span class="nav-group">Reference</span><a href="project.html" >Project README</a></nav><p class="sidebar-note">Markdown is the source.<br>HTML is generated locally.</p></aside><div class="reading"><details class="mobile-navigation"><summary>Browse documentation</summary><nav aria-label="Mobile documentation"><span class="nav-group">Overview</span><a href="index.html" >Start here</a><span class="nav-group">Product</span><a href="requirements.html" >Requirements</a><span class="nav-group">Systems</span><a href="architecture.html" >Architecture</a><a href="assets.html" aria-current="page">3D asset pipeline</a><a href="gameplay.html" >Gameplay &amp; progression</a><a href="world.html" >World &amp; navigation</a><a href="presentation.html" >Rendering, nature &amp; audio</a><span class="nav-group">Delivery</span><a href="development.html" >Development &amp; release</a><a href="p0-p1-validation.html" >P0 / P1 validation</a><a href="issues.html" >Issue tracker</a><a href="issues-closed.html" >Closed issues</a><a href="quality.html" >Quality record</a><a href="review.html" >Documentation reviews</a><span class="nav-group">Reference</span><a href="project.html" >Project README</a></nav></details><div class="page-meta">Systems <span>Documentation · 14 October 2026</span></div><main id="content" tabindex="-1"><h1 id="3d-asset-inventory-and-replacement">3D asset inventory and replacement<a class="heading-link" href="#3d-asset-inventory-and-replacement" aria-label="Link to 3D asset inventory and replacement">#</a></h1>
-<p>The <a href="../../src/assets/catalog.json">asset catalog</a> assigns stable IDs to the versioned files, identifies each renderer consumer and records provenance, dependencies and size limits. The <a href="../../src/assets/contracts.json">structural contracts</a> pin the keys, tuple sizes and value types consumers expect. The F-ASSET tracker records migration and cutover status.</p>
 <h2 id="formats-and-build">Formats and build<a class="heading-link" href="#formats-and-build" aria-label="Link to Formats and build">#</a></h2>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>
-<th>Option</th>
-<th>Fit for Flock</th>
+<th>Stage</th>
+<th>File or tool</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Blender with glTF/GLB export</td>
-<td>A good match for artist-authored mesh, skeletal rig and sampled clip interchange. Flock&#39;s accepted content also uses live foot placement, vertex-colored primitive assemblies, merged livestock batches, terrain-draped geometry and seeded topology. A GLB round trip would require a new exporter and renderer adapters to preserve those behaviors.</td>
+<td>Author</td>
+<td>Blender <code>.blend</code> or the native project in another DCC. Blender can import an FBX handed off from another tool.</td>
 </tr>
 <tr>
-<td>Versioned JSON recipes compiled by Vite</td>
-<td>Keeps the current Three.js geometry, batching, materials and procedural animation. An editor can change transforms, colors, shapes and timing in a text diff. Node tests use the same files as the browser. This is the format for this migration.</td>
+<td>Source in Flock</td>
+<td>glTF 2.0 Separate (<code>.gltf</code>, its adjacent <code>.bin</code>, and adjacent PNG/JPEG textures). Keep the export together in its own folder under <code>art/models/</code>.</td>
+</tr>
+<tr>
+<td>Game</td>
+<td>A self-contained, content-hashed <code>.glb</code> under <code>dist/assets/</code>, shared by Dev and release. Three.js loads it through GLTFLoader.</td>
+</tr>
+<tr>
+<td>Metadata</td>
+<td><a href="../../art/catalog.json">Model catalog</a> for binding names, required attributes and clips, provenance and budgets. Procedural coefficients and migration-era asset data remain in <a href="../../src/assets/catalog.json">src/assets</a>.</td>
 </tr>
 </tbody></table></div>
-<p>Node uses the repository&#39;s supported 22.12 or newer toolchain. The lockfile pins Vite 7.1.9, Three.js 0.180.0 and Rollup 4.64.5. Both game builds validate the editable inputs before bundling compact runtime data into content-hashed JavaScript. <code>dist/assets/flock-3d-manifest.json</code> records asset IDs, canonical data hashes, licenses and emitted chunk paths. The game imports the data with its renderer code and makes no additional request for the manifest. The Dev/QA and release builds share the same asset data and use their existing relative base URLs. Deferred inputs are validated and may have an empty output list.</p>
+<p>The game build packs and embeds dependencies without Blender at CI time. The compiler uses Node 22.12 or newer and the pinned Khronos glTF Validator from the lockfile. The manifest <code>dist/assets/flock-model-manifest.json</code> records source/dependency paths, triangle counts, sizes, hashes and runtime GLBs. Vite serves the same baked GLBs in local Dev and starts a full refresh after a valid export.</p>
+<h2 id="live-dcc-assets">Live DCC assets<a class="heading-link" href="#live-dcc-assets" aria-label="Link to Live DCC assets">#</a></h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Slot</th>
+<th>Blender file</th>
+<th>Export and runtime contract</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>butterfly</code></td>
+<td><a href="../../art/blender/butterfly.blend">butterfly.blend</a></td>
+<td><code>Butterfly</code> root, <code>ButterflyBody</code> centered at origin, <code>WingHinge</code> and its child <code>ButterflyWing</code>. Model the right wing pointed along +X with its local center offset along +X. Export the looping <code>Flutter</code> action as local Z rotation on <code>WingHinge</code>. The renderer mirrors the wing and uses its existing instance palette.</td>
+</tr>
+<tr>
+<td><code>pasture-rock</code></td>
+<td><a href="../../art/blender/pasture-rock.blend">pasture-rock.blend</a></td>
+<td><code>PastureRock</code> mesh root with normals and vertex colors. Keep it grounded and inside the unit XZ disk so it matches the world collision footprint.</td>
+</tr>
+<tr>
+<td><code>meadow-bush</code></td>
+<td>Import the <a href="../../art/models/environment/meadow-bush/meadow-bush.gltf">bush glTF</a> into Blender</td>
+<td><code>MeadowBush</code> root with <code>BushBark</code> and <code>BushLeaves0</code>, <code>BushLeaves1</code>, <code>BushLeaves2</code>. Keep the names and UVs for the shared Flock materials and retain its base at ground level.</td>
+</tr>
+</tbody></table></div>
 <h2 id="inventory">Inventory<a class="heading-link" href="#inventory" aria-label="Link to Inventory">#</a></h2>
-<p>A catalog ID identifies one source file. The keys under that ID identify its interchangeable parts, poses or variants.</p>
+<p>The inventory below tracks the full migration. The registered DCC slots above are active in the game. Pip, Buddy, livestock, the remaining wildlife, and the other scenery and effects still use legacy recipe data or procedural generation.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>
@@ -143,16 +175,21 @@
 <td>Shared tree and livestock resources still use the renderer&#39;s cache. Preview rigs and per-level water, shadow and scenery buffers follow their existing disposal paths. Changing an authored value must preserve the appropriate instance and batching budgets.</td>
 </tr>
 </tbody></table></div>
-<p>The recipes accept value changes within the declared shape. A new rig interface, material key or list cardinality needs a contract revision and consumer review. For shared materials, check all listed consumers before changing the palette. Changing a recipe does not edit saved profiles, gameplay collision or world generation parameters.</p>
+<p>Keep the registered root, mesh, socket, material and clip bindings stable. Instanced assets use one triangle primitive per bound mesh. A new binding or a new asset slot requires renderer integration. Keep character roots at the ground origin and export metres, +Y up and +Z forward. Avoid external URLs and required glTF extensions.</p>
 <h2 id="swap-preview-and-rollback">Swap, preview and rollback<a class="heading-link" href="#swap-preview-and-rollback" aria-label="Link to Swap, preview and rollback">#</a></h2>
 <ol>
-<li>Find the asset ID and editable source in the catalog. Change the compatible data and keep its filename, key names and declared pivots and attachments.</li>
-<li>Run <code>npm run assets:check</code>. Source diagnostics identify the file and the offending key or dependency.</li>
-<li>Run <code>npm run dev</code>. Open the relevant meadow, weather setting or kennel preview and check motion and framing. Run <code>npm run build:dev</code> and <code>npm run build</code> for the packaged checks. The commands replace <code>dist/</code>; preserve each output separately when comparing them.</li>
-<li>Compare the asset hash and output chunk in the new manifest. To roll back, restore the editable file from the last accepted source revision and rebuild. Restore the catalog and contract in the same change if the revision changed either.</li>
+<li><p>Open the matching Blender file or import the slot&#39;s glTF into your DCC. Edit the mesh, materials or keyframes while keeping the slot contract. For an FBX handoff, import the FBX into Blender, then normalize names, pivots and orientation before export.</p>
+</li>
+<li><p>Export <strong>File → Export → glTF 2.0</strong> with <strong>glTF Separate</strong>, <strong>+Y Up</strong>, and animations enabled for animated assets. Export a single active asset scene and include the adjacent binary and image files. Keep the catalogued path. For repeated exports, use the checked-in Blender script. Blender 4.3.2 was used to verify the samples.</p>
+<div class="code-block"><div class="code-tools"><span>sh</span><button class="copy-code" type="button">Copy code</button></div><pre><code class="language-sh">blender --background art/blender/butterfly.blend --python-exit-code 1 \
+  --python scripts/export-gltf.py -- art/models/actors/butterfly/butterfly.gltf</code></pre></div></li>
+<li><p>Run <code>npm run assets:check</code>, then <code>npm run dev</code> and preview the asset in the meadow. Use <code>npm run build:dev</code> or <code>npm run build</code> to package and verify the output. Check the GLB path and digest in the model manifest. The recipe manifest continues to cover procedural and migration-era inputs.</p>
+</li>
+<li><p>Commit the exported file and its dependencies together. To roll back, restore that set from the last accepted revision and rebuild.</p>
+</li>
 </ol>
 <h2 id="cutover-comparison">Cutover comparison<a class="heading-link" href="#cutover-comparison" aria-label="Link to Cutover comparison">#</a></h2>
 <p>Compare against <code>08bc1a977a00d9e1a59cd779e20ef4938e88477d</code>. Use public meadows 1, 6, 20, 32, 50 and 100 with campaign seeds, then exercise the kennel and crew screens with adult Pip, Buddy and a variant coat. Check a flat meadow, rolling terrain, a bridge, wood gates, a barn and rainy water. Use meadow 32 for an operable stone gate in rain. Exercise a bark, idle-to-gait transition, grazing, bird movement, butterfly flap, gate motion, weather and a meadow restart.</p>
 <p>Use an iPhone 13-class iOS Safari device and a Pixel 6-class Android Chrome device in portrait and landscape. Compare the same viewport, level, seed and input sequence with three warm runs and three cold loads per build. Allow up to 5% increase in p95 frame interval and peak memory, 10% in median time to interactive, and 5% in transfer bytes. Identical scenes should retain draw call, triangle, geometry and texture counts. Check that silhouettes, contact points, animation timing and traversable boundaries match. A software-rendered desktop comparison provides separate evidence. Native-device observations are required before cutover acceptance.</p>
-</main><footer><a href="../ASSETS.md">Markdown source</a><a href="index.html">Documentation home</a><a href="#content">Back to top ↑</a></footer></div><aside class="toc"><nav aria-label="On this page"><h2>On this page</h2><a class="toc-level-2" href="#formats-and-build">Formats and build</a><a class="toc-level-2" href="#inventory">Inventory</a><a class="toc-level-2" href="#compatibility-contract">Compatibility contract</a><a class="toc-level-2" href="#swap-preview-and-rollback">Swap, preview and rollback</a><a class="toc-level-2" href="#cutover-comparison">Cutover comparison</a></nav></aside></div>
+</main><footer><a href="../ASSETS.md">Markdown source</a><a href="index.html">Documentation home</a><a href="#content">Back to top ↑</a></footer></div><aside class="toc"><nav aria-label="On this page"><h2>On this page</h2><a class="toc-level-2" href="#formats-and-build">Formats and build</a><a class="toc-level-2" href="#live-dcc-assets">Live DCC assets</a><a class="toc-level-2" href="#inventory">Inventory</a><a class="toc-level-2" href="#compatibility-contract">Compatibility contract</a><a class="toc-level-2" href="#swap-preview-and-rollback">Swap, preview and rollback</a><a class="toc-level-2" href="#cutover-comparison">Cutover comparison</a></nav></aside></div>
 <dialog id="search-dialog" aria-labelledby="search-title"><form method="dialog" class="search-top"><h2 id="search-title">Search documentation</h2><button aria-label="Close search">×</button></form><label for="search-input">Find a system, requirement, issue ID or code symbol</label><input id="search-input" type="search" placeholder="Try bridge, F-025, or saveProfile" autocomplete="off"><p id="search-count" role="status">Type to search all documents.</p><ul id="search-results"></ul></dialog><div id="copy-status" role="status" class="sr-only"></div><noscript><p class="no-script">JavaScript is off: navigation, text and code still work. Use your browser’s Find for this page; diagram source is available beneath each diagram.</p></noscript></body></html>

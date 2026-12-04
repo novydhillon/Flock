@@ -1,8 +1,8 @@
 # Development, QA and release context
 
-## 3D asset validation — 3 December 2026
+## 3D asset validation — 4 December 2026
 
-Run `npm run assets:check` to validate editable 3D recipes. Both game builds perform the same validation and emit an asset manifest. Follow the [asset swap and device comparison runbook](ASSETS.md) for preview, rollback and cutover.
+Run `npm run assets:check` to validate and bake the DCC exports in memory. Both game builds produce content-hashed GLBs and a model manifest. The Blender export script uses the active asset scene. Follow the [asset swap and device comparison runbook](ASSETS.md) for preview, rollback and cutover.
 
 ## Kennel exit animation smoke check — 29 November 2026
 

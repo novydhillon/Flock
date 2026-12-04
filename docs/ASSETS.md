@@ -1,19 +1,27 @@
 # 3D asset inventory and replacement
 
-The [asset catalog](../src/assets/catalog.json) assigns stable IDs to the versioned files, identifies each renderer consumer and records provenance, dependencies and size limits. The [structural contracts](../src/assets/contracts.json) pin the keys, tuple sizes and value types consumers expect. The F-ASSET tracker records migration and cutover status.
-
 ## Formats and build
 
-| Option | Fit for Flock |
+| Stage | File or tool |
 |---|---|
-| Blender with glTF/GLB export | A good match for artist-authored mesh, skeletal rig and sampled clip interchange. Flock's accepted content also uses live foot placement, vertex-colored primitive assemblies, merged livestock batches, terrain-draped geometry and seeded topology. A GLB round trip would require a new exporter and renderer adapters to preserve those behaviors. |
-| Versioned JSON recipes compiled by Vite | Keeps the current Three.js geometry, batching, materials and procedural animation. An editor can change transforms, colors, shapes and timing in a text diff. Node tests use the same files as the browser. This is the format for this migration. |
+| Author | Blender `.blend` or the native project in another DCC. Blender can import an FBX handed off from another tool. |
+| Source in Flock | glTF 2.0 Separate (`.gltf`, its adjacent `.bin`, and adjacent PNG/JPEG textures). Keep the export together in its own folder under `art/models/`. |
+| Game | A self-contained, content-hashed `.glb` under `dist/assets/`, shared by Dev and release. Three.js loads it through GLTFLoader. |
+| Metadata | [Model catalog](../art/catalog.json) for binding names, required attributes and clips, provenance and budgets. Procedural coefficients and migration-era asset data remain in [src/assets](../src/assets/catalog.json). |
 
-Node uses the repository's supported 22.12 or newer toolchain. The lockfile pins Vite 7.1.9, Three.js 0.180.0 and Rollup 4.64.5. Both game builds validate the editable inputs before bundling compact runtime data into content-hashed JavaScript. `dist/assets/flock-3d-manifest.json` records asset IDs, canonical data hashes, licenses and emitted chunk paths. The game imports the data with its renderer code and makes no additional request for the manifest. The Dev/QA and release builds share the same asset data and use their existing relative base URLs. Deferred inputs are validated and may have an empty output list.
+The game build packs and embeds dependencies without Blender at CI time. The compiler uses Node 22.12 or newer and the pinned Khronos glTF Validator from the lockfile. The manifest `dist/assets/flock-model-manifest.json` records source/dependency paths, triangle counts, sizes, hashes and runtime GLBs. Vite serves the same baked GLBs in local Dev and starts a full refresh after a valid export.
+
+## Live DCC assets
+
+| Slot | Blender file | Export and runtime contract |
+|---|---|---|
+| `butterfly` | [butterfly.blend](../art/blender/butterfly.blend) | `Butterfly` root, `ButterflyBody` centered at origin, `WingHinge` and its child `ButterflyWing`. Model the right wing pointed along +X with its local center offset along +X. Export the looping `Flutter` action as local Z rotation on `WingHinge`. The renderer mirrors the wing and uses its existing instance palette. |
+| `pasture-rock` | [pasture-rock.blend](../art/blender/pasture-rock.blend) | `PastureRock` mesh root with normals and vertex colors. Keep it grounded and inside the unit XZ disk so it matches the world collision footprint. |
+| `meadow-bush` | Import the [bush glTF](../art/models/environment/meadow-bush/meadow-bush.gltf) into Blender | `MeadowBush` root with `BushBark` and `BushLeaves0`, `BushLeaves1`, `BushLeaves2`. Keep the names and UVs for the shared Flock materials and retain its base at ground level. |
 
 ## Inventory
 
-A catalog ID identifies one source file. The keys under that ID identify its interchangeable parts, poses or variants.
+The inventory below tracks the full migration. The registered DCC slots above are active in the game. Pip, Buddy, livestock, the remaining wildlife, and the other scenery and effects still use legacy recipe data or procedural generation.
 
 | Catalog ID or existing source | Content | Main consumers | Ticket |
 |---|---|---|---|
@@ -44,14 +52,20 @@ The renderer builds the active barn and fences from generated meadow dimensions.
 | Materials and rights | Preserve material and palette IDs, transparency semantics, shadow ownership and shared texture dependencies. Catalog records project-origin material under the repository's existing terms. Add provenance and applicable license terms for any external asset before including it. |
 | Resource ownership | Shared tree and livestock resources still use the renderer's cache. Preview rigs and per-level water, shadow and scenery buffers follow their existing disposal paths. Changing an authored value must preserve the appropriate instance and batching budgets. |
 
-The recipes accept value changes within the declared shape. A new rig interface, material key or list cardinality needs a contract revision and consumer review. For shared materials, check all listed consumers before changing the palette. Changing a recipe does not edit saved profiles, gameplay collision or world generation parameters.
+Keep the registered root, mesh, socket, material and clip bindings stable. Instanced assets use one triangle primitive per bound mesh. A new binding or a new asset slot requires renderer integration. Keep character roots at the ground origin and export metres, +Y up and +Z forward. Avoid external URLs and required glTF extensions.
 
 ## Swap, preview and rollback
 
-1. Find the asset ID and editable source in the catalog. Change the compatible data and keep its filename, key names and declared pivots and attachments.
-2. Run `npm run assets:check`. Source diagnostics identify the file and the offending key or dependency.
-3. Run `npm run dev`. Open the relevant meadow, weather setting or kennel preview and check motion and framing. Run `npm run build:dev` and `npm run build` for the packaged checks. The commands replace `dist/`; preserve each output separately when comparing them.
-4. Compare the asset hash and output chunk in the new manifest. To roll back, restore the editable file from the last accepted source revision and rebuild. Restore the catalog and contract in the same change if the revision changed either.
+1. Open the matching Blender file or import the slot's glTF into your DCC. Edit the mesh, materials or keyframes while keeping the slot contract. For an FBX handoff, import the FBX into Blender, then normalize names, pivots and orientation before export.
+2. Export **File → Export → glTF 2.0** with **glTF Separate**, **+Y Up**, and animations enabled for animated assets. Export a single active asset scene and include the adjacent binary and image files. Keep the catalogued path. For repeated exports, use the checked-in Blender script. Blender 4.3.2 was used to verify the samples.
+
+   ```sh
+   blender --background art/blender/butterfly.blend --python-exit-code 1 \
+     --python scripts/export-gltf.py -- art/models/actors/butterfly/butterfly.gltf
+   ```
+
+3. Run `npm run assets:check`, then `npm run dev` and preview the asset in the meadow. Use `npm run build:dev` or `npm run build` to package and verify the output. Check the GLB path and digest in the model manifest. The recipe manifest continues to cover procedural and migration-era inputs.
+4. Commit the exported file and its dependencies together. To roll back, restore that set from the last accepted revision and rebuild.
 
 ## Cutover comparison
 

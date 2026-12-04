@@ -2,7 +2,7 @@
 
 ## Replaceable 3D assets and animation — 27 November 2026
 
-All 3D models and authored animation data must come from versioned, replaceable files. Assets should have editable sources and validated runtime outputs for both Dev and production. Compatible asset swaps require only replacing files and rebuilding. Gameplay still controls when motions play, how actors respond to input and where generated scenery appears. The migration must preserve visual, gameplay and mobile performance budgets.
+All 3D models and authored animation data must come from versioned, replaceable files. Authored meshes, rigs, materials, and keyframed clips use standard Blender/DCC interchange exports. Both Dev and production bake those glTF exports into self-contained GLB files. Compatible asset swaps require only replacing files and rebuilding. Gameplay still controls when motions play, how actors respond to input and where generated scenery appears. The migration must preserve visual, gameplay and mobile performance budgets.
 
 The migration covers the [F-ASSET-001 asset inventory and replacement contract](ISSUES.md#f-asset-001--inventory-3d-assets-and-define-the-replacement-contract), [F-ASSET-002 build pipeline](ISSUES.md#f-asset-002--build-and-validate-3d-assets-for-dev-and-production), [F-ASSET-003 animated actors](ISSUES.md#f-asset-003--move-animated-actors-and-their-clips-into-replaceable-files), [F-ASSET-004 environment assets](ISSUES.md#f-asset-004--move-scenery-props-and-effects-into-replaceable-files) and [F-ASSET-005 cutover verification](ISSUES.md#f-asset-005--verify-asset-swaps-and-retire-embedded-3d-content).
 

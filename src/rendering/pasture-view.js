@@ -1,3 +1,4 @@
+import { getModelAsset, getModelNode } from './model-assets.js';
 import asset from '../assets/environment/pasture.json' with { type: 'json' };
 import * as THREE from 'three';
 
@@ -59,6 +60,12 @@ export function pastureClumpGeometry(blades = 7) {
 
 /** A flattened irregular clay outcrop; the horizontal unit disk is a hard bound. */
 export function pastureRockGeometry() {
+  const model = getModelAsset('pasture-rock');
+  if (model) {
+    model.scene.updateMatrixWorld(true);
+    const rock = getModelNode(model, 'PastureRock');
+    return rock.geometry.clone().applyMatrix4(rock.matrixWorld);
+  }
   const { rock } = asset;
   const geometry = new THREE.IcosahedronGeometry(...rock.geometry),
     p = geometry.attributes.position;

@@ -1,3 +1,4 @@
+import { getModelAsset, getModelNode } from '../model-assets.js';
 import * as THREE from 'three';
 import rigs from '../../assets/actors/wildlife-rigs.json' with { type: 'json' };
 import motion from '../../assets/actors/wildlife-motion.json' with { type: 'json' };
@@ -18,6 +19,20 @@ function seeded(seed) {
   return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 export { weatherForLevel, stepWildlife, wildlifePositionSafe as safeWildlifePosition };
+
+function mirroredWing(source) {
+  const geometry = source.clone().scale(-1, 1, 1);
+  const index = geometry.index;
+  const count = index?.count ?? geometry.attributes.position.count;
+  const indices = [];
+  for (let i = 0; i < count; i += 3) {
+    indices.push(index?.getX(i) ?? i, index?.getX(i + 2) ?? i + 2, index?.getX(i + 1) ?? i + 1);
+  }
+  geometry.setIndex(indices);
+  const tangents = geometry.getAttribute('tangent');
+  if (tangents) for (let i = 0; i < tangents.count; i++) tangents.setW(i, -tangents.getW(i));
+  return geometry;
+}
 
 /** Wildlife is instanced by anatomical part so even the detailed ground fauna
  * costs a fixed handful of draws. Weather state is shared with the atmosphere. */
@@ -126,19 +141,39 @@ export class MeadowNature {
         counts.bird * 2,
       );
     }
+    this.butterflyModel = null;
     if (counts.butterfly) {
+      const model = getModelAsset('butterfly');
+      if (model) {
+        const body = getModelNode(model, 'ButterflyBody');
+        const wing = getModelNode(model, 'ButterflyWing');
+        const hinge = getModelNode(model, 'WingHinge');
+        const clip = model.animations.find(({ name }) => name === 'Flutter');
+        const track = clip.tracks.find(({ name }) => name === `${hinge.name}.quaternion`);
+        this.butterflyModel = { body, wing, hinge, duration: clip.duration, flap: track.createInterpolant() };
+      }
       this.batch(
         'butterflyBody',
-        sphere,
-        this.own(new THREE.MeshStandardMaterial({ color: butterfly.body.color, roughness: butterfly.roughness })),
+        this.butterflyModel?.body.geometry ?? sphere,
+        this.own(
+          this.butterflyModel?.body.material.clone() ??
+            new THREE.MeshStandardMaterial({ color: butterfly.body.color, roughness: butterfly.roughness }),
+        ),
         counts.butterfly,
+      );
+      const wingModel = this.butterflyModel?.wing;
+      const wingMaterial = this.own(
+        wingModel?.material.clone() ?? new THREE.MeshStandardMaterial({ roughness: butterfly.roughness }),
       );
       const wings = this.batch(
         'butterflyWing',
-        sphere,
-        this.own(new THREE.MeshStandardMaterial({ roughness: butterfly.roughness })),
-        counts.butterfly * 2,
+        wingModel?.geometry ?? sphere,
+        wingMaterial,
+        wingModel ? counts.butterfly : counts.butterfly * 2,
       );
+      const leftWings =
+        wingModel &&
+        this.batch('butterflyWingLeft', this.own(mirroredWing(wingModel.geometry)), wingMaterial, counts.butterfly);
       // Shuffle once per meadow on a separate stream so colors do not alter wildlife placement.
       const palette = [...butterfly.colors];
       const colorRandom = seeded((level.seed ?? 42) ^ 0x42555454);
@@ -149,10 +184,16 @@ export class MeadowNature {
       const tint = new THREE.Color();
       for (let i = 0; i < counts.butterfly; i++) {
         tint.set(palette[i % palette.length]);
-        wings.setColorAt(i * 2, tint);
-        wings.setColorAt(i * 2 + 1, tint);
+        if (leftWings) {
+          leftWings.setColorAt(i, tint);
+          wings.setColorAt(i, tint);
+        } else {
+          wings.setColorAt(i * 2, tint);
+          wings.setColorAt(i * 2 + 1, tint);
+        }
       }
       wings.instanceColor.needsUpdate = true;
+      if (leftWings) leftWings.instanceColor.needsUpdate = true;
     }
     for (const kind of ['squirrel', 'rabbit']) {
       const count = counts[kind] || 0;
@@ -187,7 +228,12 @@ export class MeadowNature {
       const stride = a.kind === 'bird' ? wildlifeParts.bird.length : 1;
       for (let k = 0; k < stride; k++)
         this.pose(this.batches[`${a.kind}Body`], a.slot * stride + k, 0, -100, 0, 0, 0, 0);
-      for (let k = 0; k < 2; k++) this.pose(this.batches[`${a.kind}Wing`], a.slot * 2 + k, 0, -100, 0, 0, 0, 0);
+      if (a.kind === 'butterfly' && this.butterflyModel) {
+        this.pose(this.batches.butterflyWing, a.slot, 0, -100, 0, 0, 0, 0);
+        this.pose(this.batches.butterflyWingLeft, a.slot, 0, -100, 0, 0, 0, 0);
+      } else {
+        for (let k = 0; k < 2; k++) this.pose(this.batches[`${a.kind}Wing`], a.slot * 2 + k, 0, -100, 0, 0, 0, 0);
+      }
     } else {
       this.pose(this.batches[`${a.kind}Body`], a.slot, 0, -100, 0, 0, 0, 0);
       const stride = wildlifeParts[a.kind].filter((part) => part.part === 'paw').length;
@@ -345,38 +391,49 @@ export class MeadowNature {
           );
         }
       } else {
-        const size = butterfly.scale * visibility;
+        const model = this.butterflyModel;
+        const body = model?.body.scale;
+        const wing = model?.wing.scale;
+        const hinge = model?.hinge.position;
         this.pose(
           this.batches[`${a.kind}Body`],
           a.slot,
           a.x,
           y,
           a.z,
-          butterfly.body.scale[0] * size,
-          butterfly.body.scale[1] * size,
-          butterfly.body.scale[2] * size,
+          (body?.x ?? butterfly.body.scale[0] * butterfly.scale) * visibility,
+          (body?.y ?? butterfly.body.scale[1] * butterfly.scale) * visibility,
+          (body?.z ?? butterfly.body.scale[2] * butterfly.scale) * visibility,
           a.heading,
         );
-        const flap = flutter.flapBias + Math.sin(now * flutter.flapFrequency + a.phase) * flutter.flapAmplitude;
-        const wingLength = butterfly.wing.scale[0] * size;
-        const hingeX = butterfly.wing.pivot[0] * size;
-        const hingeY = y + butterfly.wing.pivot[1] * size;
-        const hingeZ = butterfly.wing.pivot[2] * size;
-        const reach = hingeX + Math.cos(flap) * wingLength;
+        let flap;
+        if (model) {
+          const elapsed = now + (a.phase * model.duration) / (2 * Math.PI);
+          const rotation = model.flap.evaluate(((elapsed % model.duration) + model.duration) % model.duration);
+          flap = 2 * Math.atan2(rotation[2], rotation[3]);
+        } else {
+          flap = flutter.flapBias + Math.sin(now * flutter.flapFrequency + a.phase) * flutter.flapAmplitude;
+        }
+        const wingLength = (wing?.x ?? butterfly.wing.scale[0] * butterfly.scale) * visibility;
+        const wingOffset = (model?.wing.position.x ?? butterfly.wing.scale[0] * butterfly.scale) * visibility;
+        const hingeX = (hinge?.x ?? butterfly.wing.pivot[0] * butterfly.scale) * visibility;
+        const hingeY = y + (hinge?.y ?? butterfly.wing.pivot[1] * butterfly.scale) * visibility;
+        const hingeZ = (hinge?.z ?? butterfly.wing.pivot[2] * butterfly.scale) * visibility;
+        const reach = hingeX + Math.cos(flap) * wingOffset;
         const yawX = Math.cos(a.heading);
         const yawZ = -Math.sin(a.heading);
         for (let side = 0; side < 2; side++) {
           const sign = side === 0 ? -1 : 1;
           // Rotate each wing about its inner edge in body space, then apply flight heading.
           this.pose(
-            this.batches.butterflyWing,
-            a.slot * 2 + side,
+            model && side === 0 ? this.batches.butterflyWingLeft : this.batches.butterflyWing,
+            model ? a.slot : a.slot * 2 + side,
             a.x + sign * yawX * reach - yawZ * hingeZ,
-            hingeY + Math.sin(flap) * wingLength,
+            hingeY + Math.sin(flap) * wingOffset,
             a.z + sign * yawZ * reach + yawX * hingeZ,
             wingLength,
-            butterfly.wing.scale[1] * size,
-            butterfly.wing.scale[2] * size,
+            (wing?.y ?? butterfly.wing.scale[1] * butterfly.scale) * visibility,
+            (wing?.z ?? butterfly.wing.scale[2] * butterfly.scale) * visibility,
             a.heading,
             sign * flap,
           );

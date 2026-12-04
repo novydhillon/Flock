@@ -31,8 +31,8 @@ Priority: P0 highest; P1 correctness/gameplay foundation; P2 planned features/po
 | F-KENNEL-008 | P1 | Validation | Verify the kennel progression loop | Open | F-KENNEL-001–007 |
 | F-ASSET-001 | P2 | Production/asset inventory | Inventory 3D assets and define the replacement contract | Review | Current rendering and content |
 | F-ASSET-002 | P2 | Tooling/CI | Build and validate 3D assets for Dev and production | Review | F-ASSET-001 |
-| F-ASSET-003 | P2 | Character art/animation | Move animated actors and their clips into replaceable files | Review | F-ASSET-001; F-ASSET-002 |
-| F-ASSET-004 | P2 | Environment art/animation | Move scenery, props and effects into replaceable files | Review | F-ASSET-001; F-ASSET-002 |
+| F-ASSET-003 | P2 | Character art/animation | Move animated actors and their clips into replaceable files | In progress | F-ASSET-001; F-ASSET-002 |
+| F-ASSET-004 | P2 | Environment art/animation | Move scenery, props and effects into replaceable files | In progress | F-ASSET-001; F-ASSET-002 |
 | F-ASSET-005 | P2 | Validation/cutover | Verify asset swaps and retire embedded 3D content | In progress | F-ASSET-003; F-ASSET-004 |
 | F-DOG-002 | P2 | Gameplay/progression | Add ten dog breeds with distinct abilities, upgrades and boosts | Open | F-KENNEL-006; existing progression |
 | F-QA-CAMERA-001 | P2 | QA/camera | Add paused camera orbit controls | Open | QA menu and gameplay camera |
@@ -89,10 +89,12 @@ As a player, I want the kennel and lineup to work consistently through the campa
 **Accept when:**
 
 - Inventory every 3D model, material dependency and animation across gameplay, previews, wildlife, scenery and effects, including pose curves, timing and templates embedded in procedural animation code. Map each to a stable asset ID, current source, consumers and migration ticket.
-- Define editable source and runtime formats, units, axes, pivots, sockets, rig and clip names, level-of-detail rules, variants, and licensing metadata. Specify which meshes are built from replaceable source data, including procedural terrain and water templates.
+- Define the Blender/DCC authoring and standard interchange contract for meshes, rigs and clips. Specify the runtime format, units, axes, pivots, sockets, rig and clip names, level-of-detail rules, variants, and licensing metadata. Specify which meshes are built from replaceable source data, including procedural terrain and water templates.
 - Document the contract between presentation assets and simulation, including collision, navigation, attachment points and animation events.
 
 **3 December 2026.** The [inventory and replacement contract](ASSETS.md) maps renderer inputs, consumers, pivots, poses, dependencies and simulation boundaries.
+
+**4 December 2026.** The [DCC authoring contract](ASSETS.md) defines Blender or another DCC as the authoring tool, glTF 2.0 Separate as interchange, and baked GLB as the game format.
 
 ### F-ASSET-002 — Build and validate 3D assets for Dev and production
 
@@ -102,15 +104,17 @@ As a player, I want the kennel and lineup to work consistently through the campa
 
 **Accept when:**
 
-- Provide a repeatable local and CI command that converts versioned editable sources into runtime assets and a manifest. Evaluate Blender and glTF/GLB and record the chosen formats.
+- Provide a repeatable local and CI command that bakes versioned DCC exports into self-contained game assets and a manifest. Document Blender authoring, export and replacement without renderer edits for compatible assets.
 - Pin tool versions and validate IDs, dependencies, licenses, material references, required clips, pivots, sockets and mobile size budgets. Report errors against the editable source.
 - Verify clean and incremental builds, content-hashed outputs and correct packaging under both Dev and production paths. Document how to swap an asset, preview the result and roll back.
 
 **3 December 2026.** The validated JSON-to-Vite pipeline and the [swap runbook](ASSETS.md#swap-preview-and-rollback) cover both build modes, with source errors and a compiled manifest.
 
+**4 December 2026.** The build validates and bakes named slots into content-hashed, self-contained GLBs in both modes. The runbook includes Blender export and rollback.
+
 ### F-ASSET-003 — Move animated actors and their clips into replaceable files
 
-**Status:** Review. Owner Codex.
+**Status:** In progress. Owner Codex.
 
 **Branch:** `feat/replaceable-3d-assets`
 
@@ -122,9 +126,11 @@ As a player, I want the kennel and lineup to work consistently through the campa
 
 **3 December 2026.** Versioned actor recipes drive the meadow rigs, procedural clips and kennel and crew previews. Sampled base and migrated rig buffers and pose transforms were compared.
 
+**4 December 2026.** The butterfly mesh, hinge and Flutter clip use a Blender export in the game. Pip, Buddy, livestock and the remaining wildlife still need migration.
+
 ### F-ASSET-004 — Move scenery, props and effects into replaceable files
 
-**Status:** Review. Owner Codex.
+**Status:** In progress. Owner Codex.
 
 **Branch:** `feat/replaceable-3d-assets`
 
@@ -135,6 +141,8 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - Verify that replacing a compatible scenery asset or moving prop requires only an asset replacement and a rebuild.
 
 **3 December 2026.** Versioned scenery and effects recipes drive terrain, water, gates, vegetation, structures and reusable feedback while the seeded world and renderer retain their existing responsibilities.
+
+**4 December 2026.** Pasture rocks and meadow bushes use Blender-exported geometry. The remaining scenery and effects migration is in progress.
 
 ### F-ASSET-005 — Verify asset swaps and retire embedded 3D content
 
@@ -149,6 +157,8 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - Remove superseded in-code model and animation definitions after parity checks. Verify that a missing or invalid dependency fails the build with a useful error.
 
 **3 December 2026.** The [cutover comparison](ASSETS.md#cutover-comparison) defines the baseline, scenarios and tolerances. The three isolated model, clip and scenery swaps changed both Dev and release artifacts. Physical iOS and Android observations are pending.
+
+**4 December 2026.** The previous source parity record applies to the recipe-based build. The DCC branch exceeds the transfer budget and still requires device comparison after migration.
 
 ### F-DOG-002 — Ten additional dog breeds and progression
 

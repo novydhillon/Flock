@@ -1,5 +1,13 @@
 # Flock revision quality record
 
+## F-ASSET-001 and F-ASSET-002 — Blender export and GLB build — 4 December 2026
+
+Branch `feat/replaceable-3d-assets`, based on `8828cb8537f58438b9c29a02bb96266464090dbb`. Session model and effort identifiers were unavailable. The artist workflow uses Blender or another DCC, glTF 2.0 Separate as the versioned interchange export, and Khronos-validated, content-hashed GLB as the game format. Blender 4.3.2 reproduced the two tracked Blender exports byte-for-byte and opened and re-exported the bush. Source-only edits changed the target hash and left other GLB hashes stable. A missing sidecar names the source and dependency in the diagnostic, and restoring it refreshes the Dev model URL.
+
+Independent review scored 7.5, 8.8 and 9.2 out of 10. It found Three.js name collisions, missing wing reflection and stale local Dev after a sidecar was restored. Fixes match authored names through the active scene associations, validate a single scene per export, reflect the other wing with corrected triangle winding, and handle Vite dependency create/update/delete events. The butterfly keeps separate instanced batches for each wing side, adding a draw when visible.
+
+The butterfly, pasture rock and meadow bush use three baked GLBs totalling 95,652 bytes. Local build and dependency checks covered both Dev and release, and the browser smoke exercised asset requests at the expected Pages paths. Compared with the preceding recipe build, the combined gzip size of HTML, CSS, JS and GLB increased about 19% in Dev and 20% in release. This exceeds the 5% transfer allowance for cutover. Further asset migration, optimization and physical-device measurements remain open under F-ASSET-003–005.
+
 ## F-ASSET-001–005 — Replaceable 3D assets — 3 December 2026
 
 Branch `feat/replaceable-3d-assets`, from main `08bc1a977a00d9e1a59cd779e20ef4938e88477d`. Session model and effort identifiers were unavailable. Parallel implementation preserved the existing Three.js meshes and procedural pose algorithms through versioned JSON recipes. The [asset runbook](ASSETS.md) records the inventory, compatibility rules, pipeline format decision and native-device cutover tolerances. Dev and release emit 17 active asset IDs and retain source validation for two dormant IDs. The gzip-compressed active recipe data is 10,589 bytes.

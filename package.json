@@ -29,6 +29,7 @@
     "three": "0.180.0"
   },
   "devDependencies": {
+    "gltf-validator": "2.0.0-dev.3.10",
     "jsdom": "26.1.0",
     "marked": "17.0.1",
     "mermaid": "11.12.1",

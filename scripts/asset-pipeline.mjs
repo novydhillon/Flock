@@ -1,3 +1,4 @@
+import { bakeModelAssets } from './model-assets.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -274,5 +275,8 @@ export function flockAssets(mode) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { assets, gzipBytes } = validateAssets();
-  console.log(`Validated ${assets.length} 3D asset sources (${gzipBytes} compressed bytes).`);
+  const baked = await bakeModelAssets();
+  console.log(
+    `Baked ${baked.models.length} models (${baked.bytes} bytes) and validated ${assets.length} procedural sources (${gzipBytes} compressed bytes).`,
+  );
 }
