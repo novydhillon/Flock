@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "licenses": {
+    "flock-original": {
+      "rightsHolder": "Flock project contributors",
+      "origin": "Existing Flock models and animation",
+      "terms": "Repository-origin content under its existing terms"
+    }
+  },
+  "bytes": 95652,
+  "models": [
+    {
+      "id": "butterfly",
+      "source": "art/models/actors/butterfly/butterfly.gltf",
+      "root": "Butterfly",
+      "sockets": [
+        "WingHinge"
+      ],
+      "clips": [
+        "Flutter"
+      ],
+      "license": "flock-original",
+      "dependencies": [
+        "art/models/actors/butterfly/butterfly.gltf",
+        "art/models/actors/butterfly/butterfly.bin"
+      ],
+      "triangles": 280,
+      "sha256": "6df89b78208f479d9e6ee2e32bf18e268263403e90449d3d8c99af3147c006da",
+      "bytes": 14760,
+      "output": "assets/butterfly-6df89b78208f.glb"
+    },
+    {
+      "id": "pasture-rock",
+      "source": "art/models/environment/pasture-rock/pasture-rock.gltf",
+      "root": "PastureRock",
+      "sockets": [],
+      "clips": [],
+      "license": "flock-original",
+      "dependencies": [
+        "art/models/environment/pasture-rock/pasture-rock.gltf",
+        "art/models/environment/pasture-rock/pasture-rock.bin"
+      ],
+      "triangles": 80,
+      "sha256": "fd59aba393c0eb3bd5069216972cf5c71f711e84139dfaa264e380dfb85a4292",
+      "bytes": 12252,
+      "output": "assets/pasture-rock-fd59aba393c0.glb"
+    },
+    {
+      "id": "meadow-bush",
+      "source": "art/models/environment/meadow-bush/meadow-bush.gltf",
+      "root": "MeadowBush",
+      "sockets": [],
+      "clips": [],
+      "license": "flock-original",
+      "dependencies": [
+        "art/models/environment/meadow-bush/meadow-bush.gltf",
+        "art/models/environment/meadow-bush/meadow-bush.bin"
+      ],
+      "triangles": 2440,
+      "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4",
+      "bytes": 68640,
+      "output": "assets/meadow-bush-a2eb29122591.glb"
+    }
+  ]
+}
