@@ -1,7 +1,7 @@
 {
   "environment": "dev",
   "branch": "feat/landscape-mode",
-  "sourceSha": "f118e2271277f3b9404a40b1bf1504119f64a1cc",
+  "sourceSha": "8240f3a658c5dc1da07d9baaf3e708809fc3d6bb",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
@@ -47,35 +47,35 @@
     },
     {
       "path": "dev/assets/flock-3d-manifest.json",
-      "sha256": "dfaa85a496d9f10f793eed410e1a25941c72ebfba91ee9e69dd906319416ac76"
+      "sha256": "cca0ac37fa5c0711469bb94c5d967225e5937b352e99192452ce51c754b38bb1"
     },
     {
       "path": "dev/assets/flock-model-manifest.json",
       "sha256": "d043f0fee7489d0dc7438bdd18a611b150b6ac2f7cd762cd86e846b25ceb226d"
     },
     {
+      "path": "dev/assets/index-BKVY6c0C.js",
+      "sha256": "3d0d924228820a34ae499d5505050d48468eee356826e1010269259662f606cc"
+    },
+    {
       "path": "dev/assets/index-Dc98lgwP.css",
       "sha256": "2d07f1f6eaa7d4eeba6bf772f23631f21e5a4d3d314566ac903210d2ea0500c7"
     },
     {
-      "path": "dev/assets/index-fb0DMnR3.js",
-      "sha256": "4a819081429801acd35e5c979f62f0ffb38b3964d8e9d6941b27b987f699a45f"
+      "path": "dev/assets/main-GNGaYKXI.css",
+      "sha256": "4d4a7e71882fb2839daccbeec43aaa01368d1d614257b19d5bfe35c0f87baa20"
     },
     {
-      "path": "dev/assets/main-B9vHBss9.css",
-      "sha256": "f51e81f04ee0d30de811b825690b3f14b1a0ec8251c1c4c85d8b310ecc9a4187"
-    },
-    {
-      "path": "dev/assets/main-BQzKWn4E.js",
-      "sha256": "cd32f214538b15441120b2d09de000258c734ee94379259b55bc66c0b0215926"
+      "path": "dev/assets/main-MoXe-qKR.js",
+      "sha256": "0b8dbd5014aa36539be6da15c0378c2e8c2e34e40dbbecc8bcf5597a639b3f8b"
     },
     {
       "path": "dev/assets/meadow-bush-a2eb29122591.glb",
       "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4"
     },
     {
-      "path": "dev/assets/model-assets-CPNDFnDE.js",
-      "sha256": "9cb5cefc8bd6bb708e921f5fa158917a5e5fbca0407ba2154f2fc9f3eb2e5175"
+      "path": "dev/assets/model-assets-BaVmX862.js",
+      "sha256": "4cd74a9f7a6ebd9a8f30758cc538836e4508ed60b7df8574b2266e380add6581"
     },
     {
       "path": "dev/assets/outfit-latin-600-normal-B7SfZ07L.woff2",
@@ -110,8 +110,8 @@
       "sha256": "57ef5a5c448592435c04d907a4c3e0be2ede331a34c0884af2ff8d8ef6ad9c2c"
     },
     {
-      "path": "dev/assets/qa-d9S2oDiv.js",
-      "sha256": "f2a1b83d2c017bb9efe795ea9be0ddf154c0b63b052ff9e377d35e6c8f3e18c9"
+      "path": "dev/assets/qa-FsjDG9mm.js",
+      "sha256": "355351939ab55d6c667f6dca0d86feef723be92941d9f9426738cefe4c58ecfb"
     },
     {
       "path": "dev/audio/CREDITS.md",
@@ -179,7 +179,7 @@
     },
     {
       "path": "dev/index.html",
-      "sha256": "7525680f2d3e0c163178ac6df198cfa9c314f575e46a20bdd4166030ffd26672"
+      "sha256": "34a2947fed527e897d64064f41e16c8a4e8e610fe7097ab601d4d36b2e2b5f99"
     },
     {
       "path": "dev/site.webmanifest",
