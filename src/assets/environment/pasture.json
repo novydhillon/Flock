@@ -1,0 +1,28 @@
+{
+  "clump": {
+    "rootColor": "#697b48",
+    "tipColor": "#a5ad73",
+    "angleStep": 2.399963,
+    "height": 0.44,
+    "heightJitter": 0.065,
+    "reach": 0.29,
+    "reachJitter": 0.07,
+    "bend": 0.64,
+    "rootOffset": 0.055,
+    "widths": [0.025, 0.07, 0],
+    "ridgeHeight": 0.65,
+    "colorBlend": 0.76
+  },
+  "rock": {
+    "geometry": [1, 1],
+    "darkColor": "#7e8378",
+    "lightColor": "#afb09a",
+    "grainFrequency": [9, 4, 7],
+    "pinch": 0.84,
+    "pinchVariation": 0.12,
+    "height": 0.5,
+    "baseTint": 0.25,
+    "grainTint": 0.5,
+    "heightTint": 0.2
+  }
+}

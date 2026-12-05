@@ -1,9 +1,10 @@
+import asset from '../assets/environment/meadow.json' with { type: 'json' };
 import * as THREE from 'three';
 import { targetFootprint, targetWorldPoint } from '../world/world.js';
 
 // World-space vertices keep the floor, highlight and map on the same physical
 // enclosure corners without relying on plane/Euler rotation conventions.
-export function goalSurface(target, y = 0.033) {
+export function goalSurface(target, y = asset.destination.surfaceOffset) {
   const geometry = new THREE.BufferGeometry(),
     corners = targetFootprint(target).corners;
   geometry.setAttribute(
@@ -13,13 +14,13 @@ export function goalSurface(target, y = 0.033) {
       3,
     ),
   );
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(asset.destination.surfaceUv, 2));
+  geometry.setIndex(asset.destination.surfaceIndices);
   geometry.computeVertexNormals();
   return geometry;
 }
 
-export function goalOutline(target, width = 0.26, y = 0.04) {
+export function goalOutline(target, width = asset.destination.outlineWidth, y = asset.destination.outlineOffset) {
   const shape = targetFootprint(target),
     u = Math.max(0, shape.halfLength - width),
     v = Math.max(0, shape.halfWidth - width);
@@ -49,8 +50,8 @@ export function goalOutline(target, width = 0.26, y = 0.04) {
 
 export function drawGoalMap(ctx, target, project) {
   const corners = targetFootprint(target).corners;
-  ctx.fillStyle = '#f9e7a2';
-  ctx.strokeStyle = '#fff0b5';
+  ctx.fillStyle = asset.destination.mapFill;
+  ctx.strokeStyle = asset.destination.outlineColor;
   ctx.lineWidth = 1;
   ctx.beginPath();
   corners.forEach((p, i) => {

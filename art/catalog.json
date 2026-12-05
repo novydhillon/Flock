@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "maxBytes": 196608,
+  "licenses": {
+    "flock-original": {
+      "rightsHolder": "Flock project contributors",
+      "origin": "Existing Flock models and animation",
+      "terms": "Repository-origin content under its existing terms"
+    }
+  },
+  "assets": [
+    {
+      "id": "butterfly",
+      "source": "art/models/actors/butterfly/butterfly.gltf",
+      "root": "Butterfly",
+      "sockets": [
+        "WingHinge"
+      ],
+      "clips": [
+        "Flutter"
+      ],
+      "meshes": {
+        "ButterflyBody": [
+          "POSITION",
+          "NORMAL"
+        ],
+        "ButterflyWing": [
+          "POSITION",
+          "NORMAL"
+        ]
+      },
+      "clipBindings": {
+        "Flutter": [
+          {
+            "node": "WingHinge",
+            "path": "rotation"
+          }
+        ]
+      },
+      "maxBytes": 32768,
+      "maxTriangles": 600,
+      "license": "flock-original"
+    },
+    {
+      "id": "pasture-rock",
+      "source": "art/models/environment/pasture-rock/pasture-rock.gltf",
+      "root": "PastureRock",
+      "meshes": {
+        "PastureRock": [
+          "POSITION",
+          "NORMAL",
+          "COLOR_0"
+        ]
+      },
+      "maxBytes": 24576,
+      "maxTriangles": 240,
+      "license": "flock-original"
+    },
+    {
+      "id": "meadow-bush",
+      "source": "art/models/environment/meadow-bush/meadow-bush.gltf",
+      "root": "MeadowBush",
+      "meshes": {
+        "BushBark": [
+          "POSITION",
+          "NORMAL",
+          "TEXCOORD_0"
+        ],
+        "BushLeaves0": [
+          "POSITION",
+          "NORMAL",
+          "TEXCOORD_0"
+        ],
+        "BushLeaves1": [
+          "POSITION",
+          "NORMAL",
+          "TEXCOORD_0"
+        ],
+        "BushLeaves2": [
+          "POSITION",
+          "NORMAL",
+          "TEXCOORD_0"
+        ]
+      },
+      "maxBytes": 98304,
+      "maxTriangles": 2600,
+      "license": "flock-original"
+    }
+  ]
+}

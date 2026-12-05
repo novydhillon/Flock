@@ -1,17 +1,13 @@
-const IDLE_COLOR = '#9ceeff';
-const IDLE_EMISSIVE = '#39bfe8';
-const BARK_COLOR = '#ff7062';
-const BARK_EMISSIVE = '#ff241b';
+import legacy from '../../assets/actors/legacy-robot-effects.json' with { type: 'json' };
 
 /** Set one dog's dedicated tail light from simulation-time bark state. */
 export function setTailLightBarking(dogOrParts, barking) {
   const parts = dogOrParts?.userData?.parts || dogOrParts;
   const material = parts?.tailLight?.material;
   if (!material) return false;
-  const color = barking ? BARK_COLOR : IDLE_COLOR;
-  const emissive = barking ? BARK_EMISSIVE : IDLE_EMISSIVE;
+  const { color, emissive, intensity } = barking ? legacy.tailLight.bark : legacy.tailLight.idle;
   if (material.color?.set) material.color.set(color);
   if (material.emissive?.set) material.emissive.set(emissive);
-  material.emissiveIntensity = barking ? 1.9 : 1.25;
+  material.emissiveIntensity = intensity;
   return true;
 }

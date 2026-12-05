@@ -1,0 +1,4777 @@
+{
+  "cloud": {
+    "shape": {
+      "texture": {
+        "size": "number",
+        "blobs": [
+          ["number", "number", "number"],
+          ["number", "number", "number"],
+          ["number", "number", "number"],
+          ["number", "number", "number"]
+        ],
+        "falloff": "number",
+        "edgeFade": "number"
+      },
+      "grid": {
+        "columns": "number",
+        "rows": "number",
+        "plane": ["number", "number"],
+        "height": "number",
+        "sizeScale": "number"
+      },
+      "cloud": {
+        "color": "string",
+        "coveredColor": "string",
+        "opacity": "number",
+        "coverageOpacity": "number"
+      },
+      "shadow": {
+        "color": "string",
+        "opacity": "number",
+        "coverageOpacity": "number",
+        "sunProbe": ["number", "number"],
+        "sunDirection": ["number", "number", "number"],
+        "scale": "number",
+        "elevation": "number"
+      },
+      "motion": {
+        "scaleStart": "number",
+        "scaleSpread": "number",
+        "defaultCoverage": "number",
+        "baseSpeed": "number",
+        "windFactor": "number",
+        "crosswindFactor": "number",
+        "bobRate": "number",
+        "bobHeight": "number"
+      }
+    },
+    "bindings": {
+      "vectors": [["shadow", "sunDirection"]],
+      "limits": [
+        {
+          "path": ["texture", "size"],
+          "min": 1,
+          "max": 64,
+          "integer": true
+        },
+        {
+          "path": ["grid", "columns"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["grid", "rows"],
+          "min": 1,
+          "max": 6,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "dog-motion": {
+    "shape": {
+      "clips": {
+        "stand": {
+          "blend": "number"
+        },
+        "sit": {
+          "duration": "number",
+          "hold": ["number", "number"],
+          "height": "number",
+          "pitch": "number",
+          "tailPitch": "number",
+          "foreReach": "number",
+          "hindReach": "number",
+          "stanceWidth": "number"
+        },
+        "playBow": {
+          "duration": "number",
+          "hold": ["number", "number"],
+          "height": "number",
+          "pitch": "number",
+          "tailPitch": "number",
+          "tailFlair": "number",
+          "earRoll": "number",
+          "foreReach": "number",
+          "hindReach": "number",
+          "aimGain": "number",
+          "aimSmoothing": "number"
+        },
+        "lie": {
+          "duration": "number",
+          "hold": ["number", "number"],
+          "height": "number",
+          "headPitch": "number",
+          "foreReach": "number",
+          "hindReach": "number",
+          "stanceWidth": "number"
+        },
+        "scratch": {
+          "duration": "number",
+          "hold": ["number", "number"],
+          "frequency": "number",
+          "headDrop": "number",
+          "headBack": "number",
+          "headYaw": "number",
+          "headRoll": "number",
+          "pawUp": "number",
+          "pawUpAmplitude": "number",
+          "pawForward": "number",
+          "pawForwardAmplitude": "number",
+          "pawOut": "number"
+        },
+        "roll": {
+          "duration": "number",
+          "hold": ["number", "number"],
+          "height": "number",
+          "heightArc": "number",
+          "foldThreshold": "number",
+          "headDrop": "number",
+          "headPitch": "number",
+          "headYaw": "number",
+          "earRoll": "number",
+          "pawOut": "number",
+          "pawDrop": "number",
+          "foreReach": "number",
+          "hindReach": "number",
+          "pawPitch": "number"
+        },
+        "walk": {
+          "stride": "number",
+          "rightOffset": "number",
+          "foreOffset": "number",
+          "stance": "number",
+          "lift": "number",
+          "bounce": "number"
+        },
+        "gallop": {
+          "stride": "number",
+          "rightOffset": "number",
+          "foreOffset": "number",
+          "stance": "number",
+          "foreLift": "number",
+          "hindLift": "number",
+          "bounce": "number",
+          "extensionPhase": "number",
+          "backScale": ["number", "number"],
+          "shoulderDrop": "number",
+          "rockPitch": "number",
+          "headDrop": "number",
+          "headDipExtension": "number",
+          "headForward": "number",
+          "headPitch": "number",
+          "jawPitch": "number",
+          "tailPitch": "number",
+          "earPitch": "number",
+          "followThrough": "number",
+          "blendStart": "number",
+          "blendSpan": "number"
+        },
+        "bark": {
+          "jawBias": "number",
+          "jawAmplitude": "number",
+          "frequency": "number",
+          "smoothing": "number",
+          "headPitch": "number",
+          "jawPitch": "number",
+          "earPitch": "number"
+        }
+      },
+      "idle": {
+        "poseBlend": "number",
+        "puppyHoldScale": "number",
+        "adultDelay": "number",
+        "puppyDelay": "number",
+        "arrivalBowChance": "number",
+        "headSwayFrequency": "number",
+        "headSwayAmplitude": "number",
+        "tailFrequency": {
+          "adult": "number",
+          "puppy": "number"
+        },
+        "tailAmplitude": {
+          "adult": "number",
+          "puppy": "number"
+        }
+      },
+      "rig": {
+        "height": "number",
+        "footHeight": "number",
+        "jawPitch": "number",
+        "tailPitch": "number",
+        "headPitchFollow": "number",
+        "earBounce": "number",
+        "earPhase": "number"
+      },
+      "turn": {
+        "pivotStrideRate": "number",
+        "normalizedRate": "number",
+        "leanSpeed": "number",
+        "leanAmount": "number",
+        "headYaw": "number",
+        "tailYaw": "number",
+        "insideStride": "number"
+      },
+      "contactRecovery": {
+        "duration": "number",
+        "stanceAllowance": "number",
+        "lift": "number"
+      },
+      "preview": {
+        "walkOnSpeed": "number",
+        "crewSpacing": "number",
+        "offscreenMargin": "number",
+        "startingHeading": "number",
+        "standingHeadingBias": "number",
+        "standingYawLimit": "number",
+        "turnSmoothing": "number",
+        "walkHeadingThreshold": "number"
+      }
+    },
+    "bindings": {
+      "positive": [
+        ["clips", "stand", "blend"],
+        ["clips", "sit", "duration"],
+        ["clips", "sit", "hold", 0],
+        ["clips", "sit", "hold", 1],
+        ["clips", "playBow", "duration"],
+        ["clips", "playBow", "hold", 0],
+        ["clips", "playBow", "hold", 1],
+        ["clips", "lie", "duration"],
+        ["clips", "lie", "hold", 0],
+        ["clips", "lie", "hold", 1],
+        ["clips", "scratch", "duration"],
+        ["clips", "scratch", "hold", 0],
+        ["clips", "scratch", "hold", 1],
+        ["clips", "scratch", "frequency"],
+        ["clips", "roll", "duration"],
+        ["clips", "roll", "hold", 0],
+        ["clips", "roll", "hold", 1],
+        ["clips", "walk", "stride"],
+        ["clips", "gallop", "stride"],
+        ["clips", "bark", "frequency"],
+        ["idle", "poseBlend"],
+        ["contactRecovery", "duration"]
+      ]
+    }
+  },
+  "dog-preview": {
+    "shape": {
+      "camera": {
+        "position": ["number", "number", "number"],
+        "target": ["number", "number", "number"],
+        "minimumSoloSpan": "number",
+        "minimumCrewSpan": "number",
+        "spanPerAspectRatio": "number"
+      },
+      "sun": {
+        "color": "string",
+        "intensity": "number",
+        "position": ["number", "number", "number"]
+      },
+      "ambient": {
+        "sky": "string",
+        "ground": "string",
+        "intensity": "number"
+      },
+      "shadow": {
+        "circle": ["number", "number"],
+        "color": "string",
+        "opacity": "number",
+        "width": "number",
+        "length": "number"
+      }
+    },
+    "bindings": {
+      "vectors": [
+        ["camera", "position"],
+        ["sun", "position"]
+      ],
+      "limits": [
+        {
+          "path": ["shadow", "circle", 1],
+          "min": 3,
+          "max": 28,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "dog-rig": {
+    "shape": {
+      "material": {
+        "roughness": "number",
+        "palette": {
+          "coat": "string",
+          "cheek": "string",
+          "muzzle": "string",
+          "cream": "string",
+          "eyeWhite": "string",
+          "ivory": "string",
+          "brow": "string",
+          "leather": "string",
+          "eye": "string",
+          "ear": "string",
+          "tongue": "string"
+        }
+      },
+      "coats": {
+        "blonde-white": ["string", "string"],
+        "brown-white": ["string", "string"],
+        "auburn-white": ["string", "string"],
+        "black-blonde": ["string", "string", "string"],
+        "black-brown-white": ["string", "string"],
+        "blonde-auburn": ["string", "string", "string"],
+        "brown-auburn": ["string", "string", "string"],
+        "black-auburn-white": ["string", "string"]
+      },
+      "detail": {
+        "threshold": "number",
+        "gameplay": {
+          "large": ["number", "number"],
+          "small": ["number", "number"]
+        },
+        "preview": {
+          "large": ["number", "number"],
+          "small": ["number", "number"]
+        }
+      },
+      "grain": {
+        "frequency": ["number", "number", "number", "number"],
+        "surface": "number",
+        "color": "number"
+      },
+      "sculpts": {
+        "blaze": {
+          "minDepth": "number",
+          "shift": "number",
+          "width": "number",
+          "height": "number"
+        },
+        "muzzle": {
+          "rise": "number",
+          "narrow": "number"
+        },
+        "nose": {
+          "flare": "number"
+        },
+        "cheek": {
+          "sweep": "number",
+          "tilt": "number",
+          "width": "number",
+          "flare": "number"
+        },
+        "brow": {
+          "tilt": "number"
+        },
+        "ear": {
+          "insideDepth": "number",
+          "insideHeight": ["number", "number"],
+          "insideWidth": "number",
+          "width": "number",
+          "taper": "number",
+          "splay": "number",
+          "rightFold": "number",
+          "puppyLeftFold": "number",
+          "foldDrop": "number",
+          "foldBend": "number"
+        },
+        "upperLeg": {
+          "width": "number",
+          "depth": "number"
+        },
+        "lowerLeg": {
+          "foreSock": "number",
+          "hindSock": "number",
+          "seamTilt": "number",
+          "hindSweep": "number"
+        },
+        "paw": {
+          "sole": "number",
+          "flare": "number"
+        },
+        "waist": {
+          "strength": "number",
+          "center": "number",
+          "spread": "number",
+          "rise": "number",
+          "patchDepth": "number",
+          "patchTilt": "number",
+          "patchHeight": "number"
+        },
+        "ruff": {
+          "tilt": "number",
+          "width": "number",
+          "flare": "number"
+        },
+        "breast": {
+          "width": "number",
+          "flare": "number"
+        },
+        "feather": {
+          "sweep": "number",
+          "width": "number",
+          "flare": "number"
+        },
+        "tail": {
+          "curl": "number",
+          "curlSlope": "number",
+          "taper": "number",
+          "tip": "number",
+          "tipTilt": "number"
+        }
+      },
+      "body": {
+        "name": "string",
+        "pivot": ["number", "number", "number"],
+        "pieces": [
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string",
+            "puppyDepth": "number"
+          },
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string"
+          },
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string"
+          }
+        ],
+        "pair": [
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string"
+          }
+        ]
+      },
+      "head": {
+        "name": "string",
+        "pivot": ["number", "number", "number"],
+        "pieces": [
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string"
+          },
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string",
+            "puppyDepth": "number"
+          },
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string",
+            "puppyZ": "number"
+          }
+        ],
+        "puppyScale": "number",
+        "pair": [
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string"
+          },
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"]
+          },
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sideOffset": "number"
+          },
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sideOffset": "number"
+          },
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "offsetX": "number"
+          },
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string"
+          }
+        ]
+      },
+      "ear": {
+        "name": "string",
+        "pivot": ["number", "number", "number"],
+        "pieces": [
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string"
+          }
+        ],
+        "rightName": "string"
+      },
+      "jaw": {
+        "name": "string",
+        "pivot": ["number", "number", "number"],
+        "pieces": [
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "puppyDepth": "number"
+          },
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"]
+          }
+        ]
+      },
+      "tail": {
+        "name": "string",
+        "pivot": ["number", "number", "number"],
+        "pieces": [
+          {
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "sculpt": "string",
+            "puppyDepth": "number"
+          }
+        ]
+      },
+      "leg": {
+        "upper": {
+          "name": "string",
+          "pivot": ["number", "number", "number"],
+          "pieces": [
+            {
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "sculpt": "string",
+              "hindScale": ["number", "number", "number"]
+            }
+          ],
+          "hindName": "string",
+          "hindZ": "number"
+        },
+        "lower": {
+          "name": "string",
+          "pivot": ["number", "number", "number"],
+          "pieces": [
+            {
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "sculpt": "string"
+            }
+          ],
+          "hindName": "string"
+        },
+        "paw": {
+          "name": "string",
+          "pivot": ["number", "number", "number"],
+          "pieces": [
+            {
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "sculpt": "string"
+            }
+          ]
+        }
+      }
+    },
+    "bindings": {
+      "vectors": [
+        ["body", "pivot"],
+        ["body", "pieces", 0, "at"],
+        ["body", "pieces", 1, "at"],
+        ["body", "pieces", 2, "at"],
+        ["body", "pair", 0, "at"],
+        ["head", "pivot"],
+        ["head", "pieces", 0, "at"],
+        ["head", "pieces", 1, "at"],
+        ["head", "pieces", 2, "at"],
+        ["head", "pair", 0, "at"],
+        ["head", "pair", 1, "at"],
+        ["head", "pair", 2, "at"],
+        ["head", "pair", 3, "at"],
+        ["head", "pair", 4, "at"],
+        ["head", "pair", 5, "at"],
+        ["ear", "pivot"],
+        ["ear", "pieces", 0, "at"],
+        ["jaw", "pivot"],
+        ["jaw", "pieces", 0, "at"],
+        ["jaw", "pieces", 1, "at"],
+        ["tail", "pivot"],
+        ["tail", "pieces", 0, "at"],
+        ["leg", "upper", "pivot"],
+        ["leg", "upper", "pieces", 0, "at"],
+        ["leg", "lower", "pivot"],
+        ["leg", "lower", "pieces", 0, "at"],
+        ["leg", "paw", "pivot"],
+        ["leg", "paw", "pieces", 0, "at"]
+      ],
+      "references": [
+        {
+          "allowed": [
+            "coat",
+            "cheek",
+            "muzzle",
+            "cream",
+            "eyeWhite",
+            "ivory",
+            "brow",
+            "leather",
+            "eye",
+            "ear",
+            "tongue"
+          ],
+          "values": [
+            ["body", "pieces", 0, "material"],
+            ["body", "pieces", 1, "material"],
+            ["body", "pieces", 2, "material"],
+            ["body", "pair", 0, "material"],
+            ["head", "pieces", 0, "material"],
+            ["head", "pieces", 1, "material"],
+            ["head", "pieces", 2, "material"],
+            ["head", "pair", 0, "material"],
+            ["head", "pair", 1, "material"],
+            ["head", "pair", 2, "material"],
+            ["head", "pair", 3, "material"],
+            ["head", "pair", 4, "material"],
+            ["head", "pair", 5, "material"],
+            ["ear", "pieces", 0, "material"],
+            ["jaw", "pieces", 0, "material"],
+            ["jaw", "pieces", 1, "material"],
+            ["tail", "pieces", 0, "material"],
+            ["leg", "upper", "pieces", 0, "material"],
+            ["leg", "lower", "pieces", 0, "material"],
+            ["leg", "paw", "pieces", 0, "material"]
+          ]
+        },
+        {
+          "allowed": [
+            "blaze",
+            "muzzle",
+            "nose",
+            "cheek",
+            "brow",
+            "ear",
+            "upperLeg",
+            "lowerLeg",
+            "paw",
+            "waist",
+            "ruff",
+            "breast",
+            "feather",
+            "tail"
+          ],
+          "values": [
+            ["body", "pieces", 0, "sculpt"],
+            ["body", "pieces", 1, "sculpt"],
+            ["body", "pieces", 2, "sculpt"],
+            ["body", "pair", 0, "sculpt"],
+            ["head", "pieces", 0, "sculpt"],
+            ["head", "pieces", 1, "sculpt"],
+            ["head", "pieces", 2, "sculpt"],
+            ["head", "pair", 0, "sculpt"],
+            ["head", "pair", 5, "sculpt"],
+            ["ear", "pieces", 0, "sculpt"],
+            ["tail", "pieces", 0, "sculpt"],
+            ["leg", "upper", "pieces", 0, "sculpt"],
+            ["leg", "lower", "pieces", 0, "sculpt"],
+            ["leg", "paw", "pieces", 0, "sculpt"]
+          ]
+        }
+      ],
+      "limits": [
+        {
+          "path": ["detail", "gameplay", "large", 0],
+          "min": 1,
+          "max": 16,
+          "integer": true
+        },
+        {
+          "path": ["detail", "gameplay", "large", 1],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["detail", "gameplay", "small", 0],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["detail", "gameplay", "small", 1],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["detail", "preview", "large", 0],
+          "min": 1,
+          "max": 32,
+          "integer": true
+        },
+        {
+          "path": ["detail", "preview", "large", 1],
+          "min": 1,
+          "max": 24,
+          "integer": true
+        },
+        {
+          "path": ["detail", "preview", "small", 0],
+          "min": 1,
+          "max": 20,
+          "integer": true
+        },
+        {
+          "path": ["detail", "preview", "small", 1],
+          "min": 1,
+          "max": 16,
+          "integer": true
+        },
+        {
+          "path": ["leg", "lower", "pivot", 1],
+          "min": -0.8,
+          "max": -0.05
+        },
+        {
+          "path": ["leg", "paw", "pivot", 1],
+          "min": -0.8,
+          "max": -0.05
+        }
+      ],
+      "equal": [
+        [
+          ["leg", "lower", "pivot", 1],
+          ["leg", "paw", "pivot", 1]
+        ]
+      ]
+    }
+  },
+  "feedback": {
+    "shape": {
+      "halo": {
+        "ring": ["number", "number", "number"],
+        "color": "string",
+        "opacity": "number",
+        "elevation": "number"
+      },
+      "goalPointer": {
+        "points": [
+          ["number", "number"],
+          ["number", "number"],
+          ["number", "number"]
+        ]
+      },
+      "bark": {
+        "color": "string"
+      },
+      "confetti": {
+        "box": ["number", "number", "number"],
+        "colors": ["string", "string", "string", "string"],
+        "spawnHeight": "number",
+        "spinSpeed": "number",
+        "spread": "number",
+        "phaseStep": "number",
+        "upwardSpeed": "number",
+        "upwardVariants": "number"
+      },
+      "goalPulse": {
+        "opacity": "number",
+        "frequency": "number",
+        "amplitude": "number"
+      }
+    },
+    "bindings": {
+      "limits": [
+        {
+          "path": ["halo", "ring", 2],
+          "min": 3,
+          "max": 40,
+          "integer": true
+        },
+        {
+          "path": ["confetti", "upwardVariants"],
+          "min": 1,
+          "max": 5,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "gates": {
+    "shape": {
+      "gate": {
+        "materials": {
+          "wood": {
+            "color": "string",
+            "roughness": "number"
+          },
+          "metal": {
+            "color": "string",
+            "roughness": "number"
+          },
+          "closed": {
+            "color": "string",
+            "toneMapped": "boolean"
+          },
+          "open": {
+            "color": "string",
+            "toneMapped": "boolean"
+          },
+          "core": {
+            "color": "string",
+            "toneMapped": "boolean"
+          },
+          "bezel": {
+            "color": "string",
+            "metalness": "number",
+            "roughness": "number"
+          }
+        },
+        "post": {
+          "height": "number",
+          "width": "number",
+          "depth": "number",
+          "y": "number"
+        },
+        "panel": {
+          "span": "number",
+          "railY": ["number", "number"],
+          "railHeight": "number",
+          "railDepth": "number",
+          "upright": {
+            "y": "number",
+            "size": ["number", "number", "number"]
+          },
+          "latch": {
+            "edgeInset": "number",
+            "y": "number",
+            "size": ["number", "number", "number"]
+          }
+        },
+        "switch": {
+          "bezelGeometry": ["number", "number", "number", "number"],
+          "domeGeometry": ["number", "number", "number"],
+          "plateScale": ["number", "number", "number"],
+          "bezelScale": ["number", "number", "number"],
+          "bezelPosition": ["number", "number", "number"],
+          "buttonScale": ["number", "number", "number"],
+          "buttonPosition": ["number", "number", "number"],
+          "coreScale": ["number", "number", "number"],
+          "corePosition": ["number", "number", "number"],
+          "halo": {
+            "size": "number",
+            "falloff": "number",
+            "opacity": "number",
+            "scale": ["number", "number", "number"]
+          }
+        }
+      },
+      "stoneWall": {
+        "shape": {
+          "bevel": "number",
+          "halfExtent": "number",
+          "wear": "number",
+          "wearFrequency": ["number", "number", "number", "number"],
+          "wedge": "number",
+          "dent": "number",
+          "dentFrequency": ["number", "number", "number", "number"]
+        },
+        "material": {
+          "color": "string",
+          "roughness": "number",
+          "vertexColors": "boolean"
+        },
+        "palette": ["string", "string", "string", "string", "string", "string", "string", "string"],
+        "tint": {
+          "light": "string",
+          "moss": "string",
+          "neutral": "string"
+        },
+        "rows": {
+          "base": {
+            "nominalWidth": "number",
+            "height": "number",
+            "heightVariation": "number",
+            "depth": "number"
+          },
+          "fill": {
+            "nominalWidth": "number",
+            "centerY": "number",
+            "centerYStep": "number",
+            "centerVariation": "number",
+            "depthStep": "number"
+          },
+          "coping": {
+            "nominalWidth": "number",
+            "height": "number",
+            "heightVariation": "number",
+            "centerY": "number",
+            "centerVariation": "number",
+            "depth": "number"
+          }
+        }
+      }
+    },
+    "bindings": {
+      "limits": [
+        {
+          "path": ["gate", "switch", "bezelGeometry", 3],
+          "min": 3,
+          "max": 16,
+          "integer": true
+        },
+        {
+          "path": ["gate", "switch", "domeGeometry", 1],
+          "min": 3,
+          "max": 16,
+          "integer": true
+        },
+        {
+          "path": ["gate", "switch", "domeGeometry", 2],
+          "min": 2,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["gate", "switch", "halo", "size"],
+          "min": 1,
+          "max": 32,
+          "integer": true
+        },
+        {
+          "path": ["gate", "panel", "span"],
+          "min": 1,
+          "max": 2.4
+        },
+        {
+          "path": ["stoneWall", "shape", "halfExtent"],
+          "min": 0.4,
+          "max": 0.5
+        },
+        {
+          "path": ["stoneWall", "shape", "bevel"],
+          "min": 0.1,
+          "max": 0.34
+        },
+        {
+          "path": ["stoneWall", "rows", "base", "nominalWidth"],
+          "min": 0.4,
+          "max": 2.5
+        },
+        {
+          "path": ["stoneWall", "rows", "fill", "nominalWidth"],
+          "min": 0.4,
+          "max": 2.5
+        },
+        {
+          "path": ["stoneWall", "rows", "coping", "nominalWidth"],
+          "min": 0.4,
+          "max": 2.5
+        }
+      ]
+    }
+  },
+  "legacy-robot-effects": {
+    "shape": {
+      "groundGlow": {
+        "hiddenCenter": ["number", "number", "number"],
+        "radius": "number",
+        "buddyRadius": "number",
+        "buddyDefaultScale": "number",
+        "strength": "number",
+        "color": "string",
+        "heightFalloff": ["number", "number"],
+        "gradeFalloff": ["number", "number"]
+      },
+      "tailLight": {
+        "idle": {
+          "color": "string",
+          "emissive": "string",
+          "intensity": "number"
+        },
+        "bark": {
+          "color": "string",
+          "emissive": "string",
+          "intensity": "number"
+        }
+      }
+    },
+    "bindings": {
+      "vectors": [["groundGlow", "hiddenCenter"]]
+    }
+  },
+  "livestock-motion": {
+    "shape": {
+      "livestock": {
+        "sampleRate": "number",
+        "clips": {
+          "turn": {
+            "sheepRate": "number",
+            "cowRate": "number",
+            "pivotGaitCap": "number"
+          },
+          "walk": {
+            "limbPhase": ["number", "number", "number", "number"],
+            "frequency": "number",
+            "phasePerAnimal": "number",
+            "amplitude": "number",
+            "maxPitch": "number",
+            "bobFrequency": "number",
+            "bobAmplitude": "number",
+            "bobCap": "number",
+            "rollFrequency": "number",
+            "rollAmplitude": "number",
+            "rollCap": "number"
+          },
+          "graze": {
+            "riseRate": "number",
+            "recoverRate": "number",
+            "drop": "number",
+            "pitch": "number",
+            "wobbleFrequency": "number",
+            "wobblePerAnimal": "number",
+            "wobbleAmplitude": "number"
+          },
+          "alert": {
+            "yawLimit": "number",
+            "yawRate": "number",
+            "anticipation": "number",
+            "headLift": "number",
+            "shift": "number"
+          },
+          "earFlick": {
+            "period": "number",
+            "jitter": "number",
+            "duration": "number",
+            "amplitude": "number"
+          },
+          "tailSwish": {
+            "period": "number",
+            "jitter": "number",
+            "duration": "number",
+            "phase": "number",
+            "frequency": "number",
+            "phaseFrequency": "number",
+            "cowAmplitude": "number",
+            "sheepAmplitude": "number"
+          },
+          "blink": {
+            "period": "number",
+            "jitter": "number",
+            "duration": "number",
+            "phase": "number",
+            "amplitude": "number"
+          },
+          "chew": {
+            "period": "number",
+            "jitter": "number",
+            "duration": "number",
+            "phase": "number",
+            "frequency": "number",
+            "phaseFrequency": "number",
+            "amplitude": "number"
+          }
+        }
+      },
+      "drone": {
+        "clips": {
+          "hover": {
+            "height": "number",
+            "frequency": "number",
+            "amplitude": "number"
+          },
+          "rotor": {
+            "speed": "number"
+          }
+        }
+      }
+    },
+    "bindings": {
+      "positive": [
+        ["livestock", "clips", "walk", "frequency"],
+        ["livestock", "clips", "earFlick", "duration"],
+        ["livestock", "clips", "tailSwish", "duration"],
+        ["livestock", "clips", "tailSwish", "frequency"],
+        ["livestock", "clips", "blink", "duration"],
+        ["livestock", "clips", "chew", "duration"],
+        ["livestock", "clips", "chew", "frequency"],
+        ["drone", "clips", "hover", "frequency"]
+      ]
+    }
+  },
+  "livestock-rigs": {
+    "shape": {
+      "cow": {
+        "name": "string",
+        "scale": "number",
+        "materials": {
+          "pink": "string",
+          "nostril": "string",
+          "ivory": "string"
+        },
+        "torso": [
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number",
+            "sculpt": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number",
+            "rotation": ["number", "number", "number"],
+            "gesture": {
+              "kind": "string",
+              "pivot": ["number", "number", "number"],
+              "side": "number"
+            }
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number",
+            "gesture": {
+              "kind": "string",
+              "pivot": ["number", "number", "number"],
+              "side": "number"
+            }
+          }
+        ],
+        "head": {
+          "pivot": ["number", "number", "number"],
+          "pieces": [
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "sculpt": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "sculpt": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "rotation": ["number", "number", "number"],
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "rotation": ["number", "number", "number"],
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "rotation": ["number", "number", "number"]
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "radii": ["number", "number"],
+              "height": "number",
+              "segments": ["number", "number"],
+              "bend": ["number", "number", "number"]
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "rotation": ["number", "number", "number"],
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "rotation": ["number", "number", "number"],
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "rotation": ["number", "number", "number"]
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "radii": ["number", "number"],
+              "height": "number",
+              "segments": ["number", "number"],
+              "bend": ["number", "number", "number"]
+            }
+          ]
+        },
+        "legs": {
+          "pivots": [
+            ["number", "number", "number"],
+            ["number", "number", "number"],
+            ["number", "number", "number"],
+            ["number", "number", "number"]
+          ],
+          "pieces": [
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            }
+          ]
+        }
+      },
+      "sheep": {
+        "name": "string",
+        "scale": "number",
+        "torso": [
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number",
+            "sculpt": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number",
+            "sculpt": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number",
+            "sculpt": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number",
+            "sculpt": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "radius": "number",
+            "height": "number",
+            "rotation": ["number", "number", "number"]
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number",
+            "gesture": {
+              "kind": "string",
+              "pivot": ["number", "number", "number"],
+              "side": "number"
+            }
+          }
+        ],
+        "head": {
+          "pivot": ["number", "number", "number"],
+          "pieces": [
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "rotation": ["number", "number", "number"],
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "rotation": ["number", "number", "number"],
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number",
+              "gesture": {
+                "kind": "string",
+                "pivot": ["number", "number", "number"],
+                "side": "number"
+              }
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            }
+          ]
+        },
+        "legs": {
+          "pivots": [
+            ["number", "number", "number"],
+            ["number", "number", "number"],
+            ["number", "number", "number"],
+            ["number", "number", "number"]
+          ],
+          "pieces": [
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "radius": "number",
+              "height": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            }
+          ]
+        }
+      },
+      "drone": {
+        "name": "string",
+        "body": [
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "detail": "number"
+          }
+        ],
+        "arms": [
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "radius": "number",
+            "height": "number",
+            "rotation": ["number", "number", "number"]
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "radius": "number",
+            "height": "number",
+            "rotation": ["number", "number", "number"]
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "radius": "number",
+            "height": "number",
+            "rotation": ["number", "number", "number"]
+          },
+          {
+            "primitive": "string",
+            "material": "string",
+            "at": ["number", "number", "number"],
+            "radius": "number",
+            "height": "number",
+            "rotation": ["number", "number", "number"]
+          }
+        ],
+        "propeller": {
+          "pivots": [
+            ["number", "number", "number"],
+            ["number", "number", "number"],
+            ["number", "number", "number"],
+            ["number", "number", "number"]
+          ],
+          "pieces": [
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            },
+            {
+              "primitive": "string",
+              "material": "string",
+              "at": ["number", "number", "number"],
+              "scale": ["number", "number", "number"],
+              "detail": "number"
+            }
+          ]
+        }
+      },
+      "cowCoat": {
+        "patches": [
+          [
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"]
+          ],
+          [
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"]
+          ],
+          [
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"]
+          ],
+          [
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"]
+          ]
+        ],
+        "resolution": ["number", "number"],
+        "dark": ["number", "number", "number"],
+        "light": ["number", "number", "number"],
+        "roughness": "number",
+        "rim": ["number", "number"],
+        "wave": ["number", "number", "number", "number"],
+        "grain": ["number", "number", "number", "number"]
+      }
+    },
+    "bindings": {
+      "vectors": [
+        ["cow", "torso", 0, "at"],
+        ["cow", "torso", 1, "at"],
+        ["cow", "torso", 2, "at"],
+        ["cow", "torso", 3, "at"],
+        ["cow", "torso", 4, "at"],
+        ["cow", "torso", 5, "at"],
+        ["cow", "torso", 6, "at"],
+        ["cow", "torso", 6, "rotation"],
+        ["cow", "torso", 6, "gesture", "pivot"],
+        ["cow", "torso", 7, "at"],
+        ["cow", "torso", 7, "gesture", "pivot"],
+        ["cow", "head", "pivot"],
+        ["cow", "head", "pieces", 0, "at"],
+        ["cow", "head", "pieces", 1, "at"],
+        ["cow", "head", "pieces", 2, "at"],
+        ["cow", "head", "pieces", 3, "at"],
+        ["cow", "head", "pieces", 4, "at"],
+        ["cow", "head", "pieces", 5, "at"],
+        ["cow", "head", "pieces", 5, "gesture", "pivot"],
+        ["cow", "head", "pieces", 6, "at"],
+        ["cow", "head", "pieces", 6, "gesture", "pivot"],
+        ["cow", "head", "pieces", 7, "at"],
+        ["cow", "head", "pieces", 7, "gesture", "pivot"],
+        ["cow", "head", "pieces", 8, "at"],
+        ["cow", "head", "pieces", 8, "gesture", "pivot"],
+        ["cow", "head", "pieces", 9, "at"],
+        ["cow", "head", "pieces", 10, "at"],
+        ["cow", "head", "pieces", 10, "rotation"],
+        ["cow", "head", "pieces", 10, "gesture", "pivot"],
+        ["cow", "head", "pieces", 11, "at"],
+        ["cow", "head", "pieces", 11, "rotation"],
+        ["cow", "head", "pieces", 11, "gesture", "pivot"],
+        ["cow", "head", "pieces", 12, "at"],
+        ["cow", "head", "pieces", 12, "rotation"],
+        ["cow", "head", "pieces", 13, "at"],
+        ["cow", "head", "pieces", 14, "at"],
+        ["cow", "head", "pieces", 15, "at"],
+        ["cow", "head", "pieces", 15, "gesture", "pivot"],
+        ["cow", "head", "pieces", 16, "at"],
+        ["cow", "head", "pieces", 16, "gesture", "pivot"],
+        ["cow", "head", "pieces", 17, "at"],
+        ["cow", "head", "pieces", 17, "gesture", "pivot"],
+        ["cow", "head", "pieces", 18, "at"],
+        ["cow", "head", "pieces", 19, "at"],
+        ["cow", "head", "pieces", 19, "rotation"],
+        ["cow", "head", "pieces", 19, "gesture", "pivot"],
+        ["cow", "head", "pieces", 20, "at"],
+        ["cow", "head", "pieces", 20, "rotation"],
+        ["cow", "head", "pieces", 20, "gesture", "pivot"],
+        ["cow", "head", "pieces", 21, "at"],
+        ["cow", "head", "pieces", 21, "rotation"],
+        ["cow", "head", "pieces", 22, "at"],
+        ["cow", "head", "pieces", 23, "at"],
+        ["cow", "legs", "pivots", 0],
+        ["cow", "legs", "pivots", 1],
+        ["cow", "legs", "pivots", 2],
+        ["cow", "legs", "pivots", 3],
+        ["cow", "legs", "pieces", 0, "at"],
+        ["cow", "legs", "pieces", 1, "at"],
+        ["cow", "legs", "pieces", 2, "at"],
+        ["sheep", "torso", 0, "at"],
+        ["sheep", "torso", 1, "at"],
+        ["sheep", "torso", 2, "at"],
+        ["sheep", "torso", 3, "at"],
+        ["sheep", "torso", 4, "at"],
+        ["sheep", "torso", 5, "at"],
+        ["sheep", "torso", 6, "at"],
+        ["sheep", "torso", 7, "at"],
+        ["sheep", "torso", 8, "at"],
+        ["sheep", "torso", 9, "at"],
+        ["sheep", "torso", 10, "at"],
+        ["sheep", "torso", 11, "at"],
+        ["sheep", "torso", 11, "rotation"],
+        ["sheep", "torso", 12, "at"],
+        ["sheep", "torso", 12, "gesture", "pivot"],
+        ["sheep", "head", "pivot"],
+        ["sheep", "head", "pieces", 0, "at"],
+        ["sheep", "head", "pieces", 1, "at"],
+        ["sheep", "head", "pieces", 1, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 2, "at"],
+        ["sheep", "head", "pieces", 2, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 3, "at"],
+        ["sheep", "head", "pieces", 3, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 4, "at"],
+        ["sheep", "head", "pieces", 4, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 5, "at"],
+        ["sheep", "head", "pieces", 5, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 6, "at"],
+        ["sheep", "head", "pieces", 6, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 7, "at"],
+        ["sheep", "head", "pieces", 7, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 8, "at"],
+        ["sheep", "head", "pieces", 8, "rotation"],
+        ["sheep", "head", "pieces", 8, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 9, "at"],
+        ["sheep", "head", "pieces", 9, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 10, "at"],
+        ["sheep", "head", "pieces", 10, "rotation"],
+        ["sheep", "head", "pieces", 10, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 11, "at"],
+        ["sheep", "head", "pieces", 11, "gesture", "pivot"],
+        ["sheep", "head", "pieces", 12, "at"],
+        ["sheep", "legs", "pivots", 0],
+        ["sheep", "legs", "pivots", 1],
+        ["sheep", "legs", "pivots", 2],
+        ["sheep", "legs", "pivots", 3],
+        ["sheep", "legs", "pieces", 0, "at"],
+        ["sheep", "legs", "pieces", 1, "at"],
+        ["sheep", "legs", "pieces", 2, "at"],
+        ["sheep", "legs", "pieces", 3, "at"],
+        ["drone", "body", 0, "at"],
+        ["drone", "body", 1, "at"],
+        ["drone", "body", 2, "at"],
+        ["drone", "body", 3, "at"],
+        ["drone", "body", 4, "at"],
+        ["drone", "body", 5, "at"],
+        ["drone", "body", 6, "at"],
+        ["drone", "body", 7, "at"],
+        ["drone", "arms", 0, "at"],
+        ["drone", "arms", 0, "rotation"],
+        ["drone", "arms", 1, "at"],
+        ["drone", "arms", 1, "rotation"],
+        ["drone", "arms", 2, "at"],
+        ["drone", "arms", 2, "rotation"],
+        ["drone", "arms", 3, "at"],
+        ["drone", "arms", 3, "rotation"],
+        ["drone", "propeller", "pivots", 0],
+        ["drone", "propeller", "pivots", 1],
+        ["drone", "propeller", "pivots", 2],
+        ["drone", "propeller", "pivots", 3],
+        ["drone", "propeller", "pieces", 0, "at"],
+        ["drone", "propeller", "pieces", 1, "at"],
+        ["drone", "propeller", "pieces", 2, "at"],
+        ["drone", "propeller", "pieces", 3, "at"]
+      ],
+      "references": [
+        {
+          "allowed": ["sphere"],
+          "values": [
+            ["cow", "torso", 0, "primitive"],
+            ["cow", "torso", 1, "primitive"],
+            ["cow", "torso", 2, "primitive"],
+            ["cow", "torso", 3, "primitive"],
+            ["cow", "torso", 4, "primitive"],
+            ["cow", "torso", 5, "primitive"],
+            ["cow", "torso", 6, "primitive"],
+            ["cow", "torso", 7, "primitive"],
+            ["cow", "head", "pieces", 0, "primitive"],
+            ["cow", "head", "pieces", 1, "primitive"],
+            ["cow", "head", "pieces", 2, "primitive"],
+            ["cow", "head", "pieces", 3, "primitive"],
+            ["cow", "head", "pieces", 4, "primitive"],
+            ["cow", "head", "pieces", 5, "primitive"],
+            ["cow", "head", "pieces", 6, "primitive"],
+            ["cow", "head", "pieces", 7, "primitive"],
+            ["cow", "head", "pieces", 8, "primitive"],
+            ["cow", "head", "pieces", 9, "primitive"],
+            ["cow", "head", "pieces", 10, "primitive"],
+            ["cow", "head", "pieces", 11, "primitive"],
+            ["cow", "head", "pieces", 12, "primitive"],
+            ["cow", "head", "pieces", 13, "primitive"],
+            ["cow", "head", "pieces", 15, "primitive"],
+            ["cow", "head", "pieces", 16, "primitive"],
+            ["cow", "head", "pieces", 17, "primitive"],
+            ["cow", "head", "pieces", 18, "primitive"],
+            ["cow", "head", "pieces", 19, "primitive"],
+            ["cow", "head", "pieces", 20, "primitive"],
+            ["cow", "head", "pieces", 21, "primitive"],
+            ["cow", "head", "pieces", 22, "primitive"],
+            ["cow", "legs", "pieces", 0, "primitive"],
+            ["cow", "legs", "pieces", 1, "primitive"],
+            ["cow", "legs", "pieces", 2, "primitive"],
+            ["sheep", "torso", 0, "primitive"],
+            ["sheep", "torso", 1, "primitive"],
+            ["sheep", "torso", 2, "primitive"],
+            ["sheep", "torso", 3, "primitive"],
+            ["sheep", "torso", 4, "primitive"],
+            ["sheep", "torso", 5, "primitive"],
+            ["sheep", "torso", 6, "primitive"],
+            ["sheep", "torso", 7, "primitive"],
+            ["sheep", "torso", 8, "primitive"],
+            ["sheep", "torso", 9, "primitive"],
+            ["sheep", "torso", 10, "primitive"],
+            ["sheep", "torso", 12, "primitive"],
+            ["sheep", "head", "pieces", 0, "primitive"],
+            ["sheep", "head", "pieces", 1, "primitive"],
+            ["sheep", "head", "pieces", 2, "primitive"],
+            ["sheep", "head", "pieces", 3, "primitive"],
+            ["sheep", "head", "pieces", 4, "primitive"],
+            ["sheep", "head", "pieces", 5, "primitive"],
+            ["sheep", "head", "pieces", 6, "primitive"],
+            ["sheep", "head", "pieces", 7, "primitive"],
+            ["sheep", "head", "pieces", 8, "primitive"],
+            ["sheep", "head", "pieces", 9, "primitive"],
+            ["sheep", "head", "pieces", 10, "primitive"],
+            ["sheep", "head", "pieces", 11, "primitive"],
+            ["sheep", "head", "pieces", 12, "primitive"],
+            ["sheep", "legs", "pieces", 0, "primitive"],
+            ["sheep", "legs", "pieces", 2, "primitive"],
+            ["sheep", "legs", "pieces", 3, "primitive"],
+            ["drone", "body", 0, "primitive"],
+            ["drone", "body", 1, "primitive"],
+            ["drone", "body", 2, "primitive"],
+            ["drone", "body", 3, "primitive"],
+            ["drone", "body", 4, "primitive"],
+            ["drone", "body", 5, "primitive"],
+            ["drone", "body", 6, "primitive"],
+            ["drone", "body", 7, "primitive"],
+            ["drone", "propeller", "pieces", 0, "primitive"],
+            ["drone", "propeller", "pieces", 1, "primitive"],
+            ["drone", "propeller", "pieces", 2, "primitive"],
+            ["drone", "propeller", "pieces", 3, "primitive"]
+          ]
+        },
+        {
+          "allowed": [
+            "wood",
+            "paleWood",
+            "bark",
+            "leaves",
+            "leavesLight",
+            "leavesDark",
+            "roof",
+            "barn",
+            "barnTrim",
+            "flowerPink",
+            "flowerYellow",
+            "flowerWhite",
+            "flowerCenter",
+            "stem",
+            "stone",
+            "cream",
+            "white",
+            "dark",
+            "orange",
+            "dogCream",
+            "rust",
+            "mint",
+            "black",
+            "brass",
+            "cyan",
+            "eye",
+            "pupil",
+            "coat",
+            "pink",
+            "nostril",
+            "ivory"
+          ],
+          "values": [
+            ["cow", "torso", 0, "material"],
+            ["cow", "torso", 1, "material"],
+            ["cow", "torso", 2, "material"],
+            ["cow", "torso", 3, "material"],
+            ["cow", "torso", 4, "material"],
+            ["cow", "torso", 5, "material"],
+            ["cow", "torso", 6, "material"],
+            ["cow", "torso", 7, "material"],
+            ["cow", "head", "pieces", 0, "material"],
+            ["cow", "head", "pieces", 1, "material"],
+            ["cow", "head", "pieces", 2, "material"],
+            ["cow", "head", "pieces", 3, "material"],
+            ["cow", "head", "pieces", 4, "material"],
+            ["cow", "head", "pieces", 5, "material"],
+            ["cow", "head", "pieces", 6, "material"],
+            ["cow", "head", "pieces", 7, "material"],
+            ["cow", "head", "pieces", 8, "material"],
+            ["cow", "head", "pieces", 9, "material"],
+            ["cow", "head", "pieces", 10, "material"],
+            ["cow", "head", "pieces", 11, "material"],
+            ["cow", "head", "pieces", 12, "material"],
+            ["cow", "head", "pieces", 13, "material"],
+            ["cow", "head", "pieces", 14, "material"],
+            ["cow", "head", "pieces", 15, "material"],
+            ["cow", "head", "pieces", 16, "material"],
+            ["cow", "head", "pieces", 17, "material"],
+            ["cow", "head", "pieces", 18, "material"],
+            ["cow", "head", "pieces", 19, "material"],
+            ["cow", "head", "pieces", 20, "material"],
+            ["cow", "head", "pieces", 21, "material"],
+            ["cow", "head", "pieces", 22, "material"],
+            ["cow", "head", "pieces", 23, "material"],
+            ["cow", "legs", "pieces", 0, "material"],
+            ["cow", "legs", "pieces", 1, "material"],
+            ["cow", "legs", "pieces", 2, "material"]
+          ]
+        },
+        {
+          "allowed": ["tail"],
+          "values": [
+            ["cow", "torso", 6, "gesture", "kind"],
+            ["cow", "torso", 7, "gesture", "kind"],
+            ["sheep", "torso", 12, "gesture", "kind"]
+          ]
+        },
+        {
+          "allowed": ["chew"],
+          "values": [
+            ["cow", "head", "pieces", 5, "gesture", "kind"],
+            ["sheep", "head", "pieces", 1, "gesture", "kind"]
+          ]
+        },
+        {
+          "allowed": ["blink"],
+          "values": [
+            ["cow", "head", "pieces", 6, "gesture", "kind"],
+            ["cow", "head", "pieces", 7, "gesture", "kind"],
+            ["cow", "head", "pieces", 8, "gesture", "kind"],
+            ["cow", "head", "pieces", 15, "gesture", "kind"],
+            ["cow", "head", "pieces", 16, "gesture", "kind"],
+            ["cow", "head", "pieces", 17, "gesture", "kind"],
+            ["sheep", "head", "pieces", 2, "gesture", "kind"],
+            ["sheep", "head", "pieces", 3, "gesture", "kind"],
+            ["sheep", "head", "pieces", 4, "gesture", "kind"],
+            ["sheep", "head", "pieces", 5, "gesture", "kind"],
+            ["sheep", "head", "pieces", 6, "gesture", "kind"],
+            ["sheep", "head", "pieces", 7, "gesture", "kind"]
+          ]
+        },
+        {
+          "allowed": ["ear"],
+          "values": [
+            ["cow", "head", "pieces", 10, "gesture", "kind"],
+            ["cow", "head", "pieces", 11, "gesture", "kind"],
+            ["cow", "head", "pieces", 19, "gesture", "kind"],
+            ["cow", "head", "pieces", 20, "gesture", "kind"],
+            ["sheep", "head", "pieces", 8, "gesture", "kind"],
+            ["sheep", "head", "pieces", 9, "gesture", "kind"],
+            ["sheep", "head", "pieces", 10, "gesture", "kind"],
+            ["sheep", "head", "pieces", 11, "gesture", "kind"]
+          ]
+        },
+        {
+          "allowed": ["bentHorn"],
+          "values": [
+            ["cow", "head", "pieces", 14, "primitive"],
+            ["cow", "head", "pieces", 23, "primitive"]
+          ]
+        },
+        {
+          "allowed": [
+            "wood",
+            "paleWood",
+            "bark",
+            "leaves",
+            "leavesLight",
+            "leavesDark",
+            "roof",
+            "barn",
+            "barnTrim",
+            "flowerPink",
+            "flowerYellow",
+            "flowerWhite",
+            "flowerCenter",
+            "stem",
+            "stone",
+            "cream",
+            "white",
+            "dark",
+            "orange",
+            "dogCream",
+            "rust",
+            "mint",
+            "black",
+            "brass",
+            "cyan",
+            "eye",
+            "pupil"
+          ],
+          "values": [
+            ["sheep", "torso", 0, "material"],
+            ["sheep", "torso", 1, "material"],
+            ["sheep", "torso", 2, "material"],
+            ["sheep", "torso", 3, "material"],
+            ["sheep", "torso", 4, "material"],
+            ["sheep", "torso", 5, "material"],
+            ["sheep", "torso", 6, "material"],
+            ["sheep", "torso", 7, "material"],
+            ["sheep", "torso", 8, "material"],
+            ["sheep", "torso", 9, "material"],
+            ["sheep", "torso", 10, "material"],
+            ["sheep", "torso", 11, "material"],
+            ["sheep", "torso", 12, "material"],
+            ["sheep", "head", "pieces", 0, "material"],
+            ["sheep", "head", "pieces", 1, "material"],
+            ["sheep", "head", "pieces", 2, "material"],
+            ["sheep", "head", "pieces", 3, "material"],
+            ["sheep", "head", "pieces", 4, "material"],
+            ["sheep", "head", "pieces", 5, "material"],
+            ["sheep", "head", "pieces", 6, "material"],
+            ["sheep", "head", "pieces", 7, "material"],
+            ["sheep", "head", "pieces", 8, "material"],
+            ["sheep", "head", "pieces", 9, "material"],
+            ["sheep", "head", "pieces", 10, "material"],
+            ["sheep", "head", "pieces", 11, "material"],
+            ["sheep", "head", "pieces", 12, "material"],
+            ["sheep", "legs", "pieces", 0, "material"],
+            ["sheep", "legs", "pieces", 1, "material"],
+            ["sheep", "legs", "pieces", 2, "material"],
+            ["sheep", "legs", "pieces", 3, "material"],
+            ["drone", "body", 0, "material"],
+            ["drone", "body", 1, "material"],
+            ["drone", "body", 2, "material"],
+            ["drone", "body", 3, "material"],
+            ["drone", "body", 4, "material"],
+            ["drone", "body", 5, "material"],
+            ["drone", "body", 6, "material"],
+            ["drone", "body", 7, "material"],
+            ["drone", "arms", 0, "material"],
+            ["drone", "arms", 1, "material"],
+            ["drone", "arms", 2, "material"],
+            ["drone", "arms", 3, "material"],
+            ["drone", "propeller", "pieces", 0, "material"],
+            ["drone", "propeller", "pieces", 1, "material"],
+            ["drone", "propeller", "pieces", 2, "material"],
+            ["drone", "propeller", "pieces", 3, "material"]
+          ]
+        },
+        {
+          "allowed": ["cylinder"],
+          "values": [
+            ["sheep", "torso", 11, "primitive"],
+            ["sheep", "legs", "pieces", 1, "primitive"],
+            ["drone", "arms", 0, "primitive"],
+            ["drone", "arms", 1, "primitive"],
+            ["drone", "arms", 2, "primitive"],
+            ["drone", "arms", 3, "primitive"]
+          ]
+        }
+      ],
+      "limits": [
+        {
+          "path": ["cow", "torso", 0, "detail"],
+          "min": 1,
+          "max": 20,
+          "integer": true
+        },
+        {
+          "path": ["cow", "torso", 1, "detail"],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["cow", "torso", 2, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["cow", "torso", 3, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["cow", "torso", 4, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["cow", "torso", 5, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["cow", "torso", 6, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "torso", 7, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 0, "detail"],
+          "min": 1,
+          "max": 16,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 1, "detail"],
+          "min": 1,
+          "max": 16,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 2, "detail"],
+          "min": 1,
+          "max": 16,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 3, "detail"],
+          "min": 1,
+          "max": 16,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 4, "detail"],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 5, "detail"],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 6, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 7, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 8, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 9, "detail"],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 10, "detail"],
+          "min": 1,
+          "max": 14,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 11, "detail"],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 12, "detail"],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 13, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 14, "segments", 0],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 14, "segments", 1],
+          "min": 1,
+          "max": 4,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 15, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 16, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 17, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 18, "detail"],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 19, "detail"],
+          "min": 1,
+          "max": 14,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 20, "detail"],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 21, "detail"],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 22, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 23, "segments", 0],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "head", "pieces", 23, "segments", 1],
+          "min": 1,
+          "max": 4,
+          "integer": true
+        },
+        {
+          "path": ["cow", "legs", "pieces", 0, "detail"],
+          "min": 1,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["cow", "legs", "pieces", 1, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cow", "legs", "pieces", 2, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 0, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 1, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 2, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 3, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 4, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 5, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 6, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 7, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 8, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 9, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 10, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "torso", 12, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 0, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 1, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 2, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 3, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 4, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 5, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 6, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 7, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 8, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 9, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 10, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 11, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "head", "pieces", 12, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "legs", "pieces", 0, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "legs", "pieces", 2, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sheep", "legs", "pieces", 3, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["drone", "body", 0, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["drone", "body", 1, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["drone", "body", 2, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["drone", "body", 3, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["drone", "body", 4, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["drone", "body", 5, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["drone", "body", 6, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["drone", "body", 7, "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["drone", "propeller", "pieces", 0, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["drone", "propeller", "pieces", 1, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["drone", "propeller", "pieces", 2, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["drone", "propeller", "pieces", 3, "detail"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["cowCoat", "resolution", 0],
+          "min": 1,
+          "max": 256,
+          "integer": true
+        },
+        {
+          "path": ["cowCoat", "resolution", 1],
+          "min": 1,
+          "max": 128,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "materials": {
+    "shape": {
+      "profiles": {
+        "clay": {
+          "roughness": "number"
+        },
+        "enamel": {
+          "roughness": "number",
+          "metalness": "number"
+        },
+        "brass": {
+          "color": "string",
+          "roughness": "number",
+          "metalness": "number"
+        },
+        "cyan": {
+          "color": "string",
+          "emissive": "string",
+          "emissiveIntensity": "number",
+          "roughness": "number"
+        }
+      },
+      "clay": {
+        "wood": "string",
+        "paleWood": "string",
+        "bark": "string",
+        "leaves": "string",
+        "leavesLight": "string",
+        "leavesDark": "string",
+        "roof": "string",
+        "barn": "string",
+        "barnTrim": "string",
+        "flowerPink": "string",
+        "flowerYellow": "string",
+        "flowerWhite": "string",
+        "flowerCenter": "string",
+        "stem": "string",
+        "stone": "string"
+      },
+      "enamel": {
+        "cream": "string",
+        "white": "string",
+        "dark": "string",
+        "orange": "string",
+        "dogCream": "string",
+        "rust": "string",
+        "mint": "string",
+        "black": "string"
+      },
+      "textures": {
+        "clay": {
+          "size": "number",
+          "repeat": ["number", "number"],
+          "brightness": "number",
+          "grainRange": "number"
+        },
+        "wood": {
+          "size": "number",
+          "brightness": "number",
+          "grainDepth": "number",
+          "knotDepth": "number",
+          "knotPosition": ["number", "number"],
+          "knotShape": "number",
+          "knotFrequency": "number",
+          "grainFrequency": "number",
+          "grainDrift": "number",
+          "grainBend": "number"
+        },
+        "bark": {
+          "size": "number",
+          "repeat": ["number", "number"],
+          "bumpScale": "number",
+          "brightness": "number",
+          "grooves": [
+            ["number", "number", "number", "number"],
+            ["number", "number", "number", "number"]
+          ],
+          "scarPosition": ["number", "number"],
+          "scarShape": "number",
+          "scarFrequency": "number",
+          "scarDepth": "number"
+        },
+        "foliage": {
+          "size": "number",
+          "palette": [
+            ["number", "number", "number"],
+            ["number", "number", "number"],
+            ["number", "number", "number"],
+            ["number", "number", "number"],
+            ["number", "number", "number"]
+          ],
+          "grainRange": "number",
+          "tile": ["number", "number"]
+        }
+      }
+    },
+    "bindings": {
+      "limits": [
+        {
+          "path": ["textures", "clay", "size"],
+          "min": 1,
+          "max": 128,
+          "integer": true
+        },
+        {
+          "path": ["textures", "wood", "size"],
+          "min": 1,
+          "max": 128,
+          "integer": true
+        },
+        {
+          "path": ["textures", "bark", "size"],
+          "min": 1,
+          "max": 128,
+          "integer": true
+        },
+        {
+          "path": ["textures", "foliage", "size"],
+          "min": 1,
+          "max": 128,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "meadow": {
+    "shape": {
+      "terrain": {
+        "apronSize": "number",
+        "textureRepeatMetres": "number",
+        "verge": "number",
+        "exteriorSpacing": "number",
+        "maxCellSubdivisions": "number",
+        "errorMetres": "number",
+        "boundaryOffset": "number",
+        "lowColor": ["number", "number", "number"],
+        "riseColor": ["number", "number", "number"],
+        "hill": {
+          "geometry": ["number", "number", "number"],
+          "palette": ["string", "string", "string"],
+          "groundInset": "number"
+        },
+        "surfaceUvLength": "number"
+      },
+      "groundMaterials": {
+        "grass": {
+          "color": "string",
+          "vertexColors": "boolean",
+          "roughness": "number",
+          "bumpScale": "number"
+        },
+        "path": {
+          "color": "string",
+          "roughness": "number",
+          "bumpScale": "number"
+        },
+        "shoulder": {
+          "color": "string",
+          "roughness": "number",
+          "transparent": "boolean",
+          "opacity": "number",
+          "depthWrite": "boolean"
+        },
+        "water": {
+          "color": "string",
+          "roughness": "number",
+          "metalness": "number"
+        },
+        "bank": {
+          "color": "string",
+          "roughness": "number"
+        }
+      },
+      "surfaceTile": {
+        "size": "number",
+        "broadCount": "number",
+        "broadRadius": ["number", "number"],
+        "broadOval": "number",
+        "broadAlpha": "number",
+        "detailCount": "number",
+        "detailAlpha": ["number", "number"],
+        "detailWidth": ["number", "number"],
+        "bump": {
+          "background": "string",
+          "broad": ["string", "string", "string"],
+          "detail": ["string", "string", "string"]
+        },
+        "grass": {
+          "seed": "number",
+          "background": "string",
+          "broad": ["string", "string", "string", "string"],
+          "detail": ["string", "string", "string", "string"],
+          "detailHeight": ["number", "number"]
+        },
+        "path": {
+          "seed": "number",
+          "background": "string",
+          "broad": ["string", "string", "string"],
+          "detail": ["string", "string", "string"],
+          "detailHeight": ["number", "number"]
+        }
+      },
+      "road": {
+        "coreOffset": "number",
+        "shoulderOffset": "number",
+        "shoulderWidthExtra": "number",
+        "shoulderSeedOffset": "number",
+        "defaultOffset": "number",
+        "terminalFade": "number",
+        "capSegments": "number",
+        "raggedFrequency": "number",
+        "raggedAmplitude": "number",
+        "edgeJitter": "number",
+        "roundReversalAngle": "number",
+        "roundOuterAngle": "number",
+        "sampleError": "number",
+        "sampleSpan": "number"
+      },
+      "river": {
+        "bankWidthExtra": "number",
+        "bankOffset": "number",
+        "flatSurfaceOffset": "number",
+        "ribbonSegments": "number"
+      },
+      "destination": {
+        "surfaceMaterial": {
+          "color": "string",
+          "transparent": "boolean",
+          "opacity": "number",
+          "depthWrite": "boolean"
+        },
+        "surfaceOffset": "number",
+        "outlineOffset": "number",
+        "outlineWidth": "number",
+        "outlineColor": "string",
+        "mapFill": "string",
+        "surfaceUv": ["number", "number", "number", "number", "number", "number", "number", "number"],
+        "surfaceIndices": ["number", "number", "number", "number", "number", "number"],
+        "barn": {
+          "wallSpan": "number",
+          "wallHeight": "number",
+          "wallThickness": "number",
+          "wallTrimHeight": "number",
+          "wallTrimThickness": "number",
+          "wallTrimY": "number",
+          "floorOffset": "number",
+          "roofOverhang": "number",
+          "roofRowWidth": "number",
+          "roofGrooveWidth": "number",
+          "roofGrooveDepth": "number",
+          "roofRidgeBase": "number",
+          "roofPitch": "number",
+          "cutawayOpacity": "number",
+          "cutawayBlendRate": "number",
+          "materials": {
+            "wall": "string",
+            "trim": "string",
+            "roof": "string"
+          }
+        },
+        "field": {
+          "hedgeSpacing": "number",
+          "hedgeScale": "number"
+        },
+        "sign": {
+          "scale": ["number", "number", "number"],
+          "frontOffset": "number",
+          "height": "number"
+        }
+      },
+      "grass": {
+        "geometry": ["number", "number"],
+        "color": "string",
+        "material": {
+          "color": "string",
+          "roughness": "number",
+          "transparent": "boolean",
+          "opacity": "number",
+          "depthWrite": "boolean"
+        }
+      },
+      "bankReed": {
+        "geometry": ["number", "number"],
+        "material": {
+          "color": "string",
+          "roughness": "number"
+        },
+        "lean": "number"
+      },
+      "barkMark": {
+        "segments": "number",
+        "innerRadius": "number",
+        "outerRadius": "number",
+        "flatY": "number",
+        "supportClearance": "number",
+        "boundHeight": "number",
+        "boundPadding": "number"
+      }
+    },
+    "bindings": {
+      "references": [
+        {
+          "allowed": [
+            "wood",
+            "paleWood",
+            "bark",
+            "leaves",
+            "leavesLight",
+            "leavesDark",
+            "roof",
+            "barn",
+            "barnTrim",
+            "flowerPink",
+            "flowerYellow",
+            "flowerWhite",
+            "flowerCenter",
+            "stem",
+            "stone",
+            "cream",
+            "white",
+            "dark",
+            "orange",
+            "dogCream",
+            "rust",
+            "mint",
+            "black",
+            "brass",
+            "cyan",
+            "eye",
+            "pupil"
+          ],
+          "values": [
+            ["destination", "barn", "materials", "wall"],
+            ["destination", "barn", "materials", "trim"],
+            ["destination", "barn", "materials", "roof"]
+          ]
+        }
+      ],
+      "positive": [
+        ["terrain", "textureRepeatMetres"],
+        ["terrain", "exteriorSpacing"],
+        ["terrain", "maxCellSubdivisions"]
+      ],
+      "limits": [
+        {
+          "path": ["terrain", "maxCellSubdivisions"],
+          "min": 1,
+          "max": 16,
+          "integer": true
+        },
+        {
+          "path": ["surfaceTile", "size"],
+          "min": 1,
+          "max": 512,
+          "integer": true
+        },
+        {
+          "path": ["surfaceTile", "broadCount"],
+          "min": 1,
+          "max": 90,
+          "integer": true
+        },
+        {
+          "path": ["surfaceTile", "detailCount"],
+          "min": 1,
+          "max": 7200,
+          "integer": true
+        },
+        {
+          "path": ["terrain", "hill", "geometry", 1],
+          "min": 3,
+          "max": 20,
+          "integer": true
+        },
+        {
+          "path": ["terrain", "hill", "geometry", 2],
+          "min": 2,
+          "max": 12,
+          "integer": true
+        },
+        {
+          "path": ["road", "capSegments"],
+          "min": 4,
+          "max": 24,
+          "integer": true
+        },
+        {
+          "path": ["river", "ribbonSegments"],
+          "min": 3,
+          "max": 20,
+          "integer": true
+        },
+        {
+          "path": ["barkMark", "segments"],
+          "min": 3,
+          "max": 64,
+          "integer": true
+        },
+        {
+          "path": ["terrain", "apronSize"],
+          "min": 1,
+          "max": 90
+        },
+        {
+          "path": ["terrain", "exteriorSpacing"],
+          "min": 2.4,
+          "max": 6
+        },
+        {
+          "path": ["destination", "barn", "wallSpan"],
+          "min": 3,
+          "max": 6
+        },
+        {
+          "path": ["destination", "barn", "roofRowWidth"],
+          "min": 2.4,
+          "max": 6
+        },
+        {
+          "path": ["destination", "field", "hedgeSpacing"],
+          "min": 1.4,
+          "max": 4
+        },
+        {
+          "path": ["road", "sampleSpan"],
+          "min": 1,
+          "max": 5
+        },
+        {
+          "path": ["road", "sampleError"],
+          "min": 0.015,
+          "max": 0.05
+        },
+        {
+          "path": ["terrain", "errorMetres"],
+          "min": 0.024,
+          "max": 0.1
+        }
+      ]
+    }
+  },
+  "pasture": {
+    "shape": {
+      "clump": {
+        "rootColor": "string",
+        "tipColor": "string",
+        "angleStep": "number",
+        "height": "number",
+        "heightJitter": "number",
+        "reach": "number",
+        "reachJitter": "number",
+        "bend": "number",
+        "rootOffset": "number",
+        "widths": ["number", "number", "number"],
+        "ridgeHeight": "number",
+        "colorBlend": "number"
+      },
+      "rock": {
+        "geometry": ["number", "number"],
+        "darkColor": "string",
+        "lightColor": "string",
+        "grainFrequency": ["number", "number", "number"],
+        "pinch": "number",
+        "pinchVariation": "number",
+        "height": "number",
+        "baseTint": "number",
+        "grainTint": "number",
+        "heightTint": "number"
+      }
+    },
+    "bindings": {
+      "limits": [
+        {
+          "path": ["rock", "geometry", 1],
+          "min": 0,
+          "max": 1,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "plant-clumps": {
+    "shape": {
+      "blade": {
+        "heightBase": "number",
+        "heightVariation": "number",
+        "radialSegments": "number",
+        "radiusMultiplier": "number",
+        "variationSequence": "number",
+        "variationCountWeight": "number"
+      }
+    },
+    "bindings": {
+      "limits": [
+        {
+          "path": ["blade", "radialSegments"],
+          "min": 3,
+          "max": 3,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "rain": {
+    "shape": {
+      "tiers": {
+        "light": {
+          "count": "number",
+          "speed": "number",
+          "length": "number",
+          "opacity": "number"
+        },
+        "heavy": {
+          "count": "number",
+          "speed": "number",
+          "length": "number",
+          "opacity": "number"
+        },
+        "storm": {
+          "count": "number",
+          "speed": "number",
+          "length": "number",
+          "opacity": "number"
+        }
+      },
+      "material": {
+        "color": "string",
+        "transparent": "boolean",
+        "opacity": "number",
+        "depthWrite": "boolean",
+        "depthTest": "boolean"
+      },
+      "screenMargin": "number",
+      "windScale": "number",
+      "stormMinimumWind": "number",
+      "stormWindScale": "number"
+    },
+    "bindings": {
+      "limits": [
+        {
+          "path": ["tiers", "light", "count"],
+          "min": 1,
+          "max": 96,
+          "integer": true
+        },
+        {
+          "path": ["tiers", "heavy", "count"],
+          "min": 1,
+          "max": 176,
+          "integer": true
+        },
+        {
+          "path": ["tiers", "storm", "count"],
+          "min": 1,
+          "max": 256,
+          "integer": true
+        },
+        {
+          "path": ["tiers", "light", "speed"],
+          "min": 1,
+          "max": 40
+        },
+        {
+          "path": ["tiers", "light", "length"],
+          "min": 0.1,
+          "max": 3
+        },
+        {
+          "path": ["tiers", "heavy", "speed"],
+          "min": 1,
+          "max": 40
+        },
+        {
+          "path": ["tiers", "heavy", "length"],
+          "min": 0.1,
+          "max": 3
+        },
+        {
+          "path": ["tiers", "storm", "speed"],
+          "min": 1,
+          "max": 40
+        },
+        {
+          "path": ["tiers", "storm", "length"],
+          "min": 0.1,
+          "max": 3
+        }
+      ]
+    }
+  },
+  "scenery": {
+    "shape": {
+      "tree": {
+        "centralCrowns": [
+          ["number", "number", "number"],
+          ["number", "number", "number"],
+          ["number", "number", "number"]
+        ],
+        "extraCrowns": [
+          ["number", "number", "number"],
+          ["number", "number", "number"],
+          ["number", "number", "number"],
+          ["number", "number", "number"]
+        ],
+        "crownCount": ["number", "number", "number"],
+        "materialVariants": ["string", "string", "string"],
+        "radius": "number",
+        "radialTaper": "number",
+        "maxTaperRadius": "number",
+        "jitter": "number",
+        "stretch": ["number", "number", "number", "number"],
+        "sculpt": "number",
+        "detail": "number",
+        "marksPerCrown": "number",
+        "markGeometry": ["number", "number", "number"],
+        "markSize": ["number", "number", "number"],
+        "trunkWidth": {
+          "minScale": "number",
+          "maxScale": "number",
+          "widthAtMin": "number",
+          "widthGrowth": "number"
+        }
+      },
+      "barn": {
+        "walls": [
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          },
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          },
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          }
+        ],
+        "floor": {
+          "position": ["number", "number", "number"],
+          "size": ["number", "number", "number"]
+        },
+        "roof": {
+          "parameters": ["number", "number", "number", "number", "number", "boolean", "number"],
+          "position": ["number", "number", "number"],
+          "size": ["number", "number", "number"],
+          "pitch": "number"
+        },
+        "sideTrim": [
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          },
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          }
+        ],
+        "door": {
+          "pivot": ["number", "number", "number"],
+          "yaw": "number",
+          "board": {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          },
+          "brace": {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"],
+            "roll": "number"
+          },
+          "knob": {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"],
+            "detail": "number"
+          }
+        },
+        "frontTrim": [
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          },
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          },
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          }
+        ],
+        "window": {
+          "position": ["number", "number", "number"],
+          "size": ["number", "number", "number"]
+        },
+        "chimney": {
+          "position": ["number", "number", "number"],
+          "radius": "number",
+          "height": "number"
+        },
+        "materials": {
+          "walls": "string",
+          "floor": "string",
+          "roof": "string",
+          "trim": "string",
+          "board": "string",
+          "knob": "string",
+          "window": "string",
+          "chimney": "string"
+        }
+      },
+      "fence": {
+        "span": "number",
+        "post": {
+          "radius": "number",
+          "height": "number",
+          "centerY": "number",
+          "segments": "number",
+          "capPosition": "number",
+          "capSize": ["number", "number", "number"],
+          "capDetail": "number",
+          "capGeometry": ["number", "number", "number"]
+        },
+        "rail": {
+          "heights": ["number", "number"],
+          "overhang": "number",
+          "height": "number",
+          "depth": "number"
+        },
+        "materials": {
+          "post": "string",
+          "rails": "string"
+        }
+      },
+      "bridge": {
+        "deck": {
+          "spacing": "number",
+          "thickness": "number",
+          "gap": "number",
+          "rise": "number",
+          "drapeSpacing": "number"
+        },
+        "bolt": {
+          "inset": "number",
+          "clearance": "number",
+          "size": ["number", "number", "number"],
+          "detail": "number"
+        },
+        "post": {
+          "count": "number",
+          "radius": "number",
+          "height": "number",
+          "supportedY": "number",
+          "flatY": "number"
+        },
+        "rail": {
+          "drapeSpacing": "number",
+          "flatOverhang": "number",
+          "jointOverlap": "number",
+          "upper": {
+            "size": ["number", "number"],
+            "flatY": "number",
+            "supportedY": "number"
+          },
+          "lower": {
+            "size": ["number", "number"],
+            "flatY": "number",
+            "supportedY": "number"
+          }
+        },
+        "materials": {
+          "deck": ["string", "string", "string"],
+          "bolt": "string",
+          "post": "string",
+          "upperRail": "string",
+          "lowerRail": "string"
+        }
+      },
+      "flowers": {
+        "typeCount": "number",
+        "radius": "number",
+        "stem": {
+          "height": "number",
+          "heightStep": "number",
+          "radiiCount": "number",
+          "radius": "number"
+        },
+        "petal": {
+          "count": "number",
+          "radius": "number",
+          "size": ["number", "number", "number"],
+          "detail": "number",
+          "materials": ["string", "string", "string"]
+        },
+        "center": {
+          "offset": "number",
+          "size": ["number", "number", "number"],
+          "detail": "number",
+          "material": "string"
+        },
+        "stemMaterial": "string"
+      },
+      "bush": {
+        "materialVariants": ["string", "string", "string"],
+        "stem": {
+          "position": ["number", "number", "number"],
+          "radius": "number",
+          "height": "number",
+          "material": "string"
+        },
+        "mounds": [
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          },
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          },
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          },
+          {
+            "position": ["number", "number", "number"],
+            "size": ["number", "number", "number"]
+          }
+        ],
+        "moundSculpt": "number",
+        "leaves": {
+          "count": "number",
+          "phase": "number",
+          "reach": ["number", "number"],
+          "height": "number",
+          "alternateRise": "number",
+          "size": ["number", "number", "number"],
+          "sculpt": "number"
+        }
+      }
+    },
+    "bindings": {
+      "vectors": [
+        ["barn", "walls", 0, "position"],
+        ["barn", "walls", 1, "position"],
+        ["barn", "walls", 2, "position"],
+        ["barn", "floor", "position"],
+        ["barn", "roof", "position"],
+        ["barn", "sideTrim", 0, "position"],
+        ["barn", "sideTrim", 1, "position"],
+        ["barn", "door", "pivot"],
+        ["barn", "door", "board", "position"],
+        ["barn", "door", "brace", "position"],
+        ["barn", "door", "knob", "position"],
+        ["barn", "frontTrim", 0, "position"],
+        ["barn", "frontTrim", 1, "position"],
+        ["barn", "frontTrim", 2, "position"],
+        ["barn", "window", "position"],
+        ["barn", "chimney", "position"],
+        ["bush", "stem", "position"],
+        ["bush", "mounds", 0, "position"],
+        ["bush", "mounds", 1, "position"],
+        ["bush", "mounds", 2, "position"],
+        ["bush", "mounds", 3, "position"]
+      ],
+      "references": [
+        {
+          "allowed": [
+            "wood",
+            "paleWood",
+            "bark",
+            "leaves",
+            "leavesLight",
+            "leavesDark",
+            "roof",
+            "barn",
+            "barnTrim",
+            "flowerPink",
+            "flowerYellow",
+            "flowerWhite",
+            "flowerCenter",
+            "stem",
+            "stone",
+            "cream",
+            "white",
+            "dark",
+            "orange",
+            "dogCream",
+            "rust",
+            "mint",
+            "black",
+            "brass",
+            "cyan",
+            "eye",
+            "pupil"
+          ],
+          "values": [
+            ["tree", "materialVariants", 0],
+            ["tree", "materialVariants", 1],
+            ["tree", "materialVariants", 2],
+            ["barn", "materials", "walls"],
+            ["barn", "materials", "floor"],
+            ["barn", "materials", "roof"],
+            ["barn", "materials", "trim"],
+            ["barn", "materials", "board"],
+            ["barn", "materials", "knob"],
+            ["barn", "materials", "window"],
+            ["barn", "materials", "chimney"],
+            ["fence", "materials", "post"],
+            ["fence", "materials", "rails"],
+            ["bridge", "materials", "deck", 0],
+            ["bridge", "materials", "deck", 1],
+            ["bridge", "materials", "deck", 2],
+            ["bridge", "materials", "bolt"],
+            ["bridge", "materials", "post"],
+            ["bridge", "materials", "upperRail"],
+            ["bridge", "materials", "lowerRail"],
+            ["flowers", "petal", "materials", 0],
+            ["flowers", "petal", "materials", 1],
+            ["flowers", "petal", "materials", 2],
+            ["flowers", "center", "material"],
+            ["flowers", "stemMaterial"],
+            ["bush", "materialVariants", 0],
+            ["bush", "materialVariants", 1],
+            ["bush", "materialVariants", 2],
+            ["bush", "stem", "material"]
+          ]
+        }
+      ],
+      "positive": [
+        ["fence", "span"],
+        ["bridge", "deck", "spacing"],
+        ["bridge", "deck", "drapeSpacing"],
+        ["bridge", "rail", "drapeSpacing"]
+      ],
+      "limits": [
+        {
+          "path": ["tree", "crownCount", 0],
+          "min": 1,
+          "max": 7,
+          "integer": true
+        },
+        {
+          "path": ["tree", "crownCount", 1],
+          "min": 1,
+          "max": 9,
+          "integer": true
+        },
+        {
+          "path": ["tree", "crownCount", 2],
+          "min": 1,
+          "max": 11,
+          "integer": true
+        },
+        {
+          "path": ["tree", "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["tree", "marksPerCrown"],
+          "min": 1,
+          "max": 2,
+          "integer": true
+        },
+        {
+          "path": ["barn", "door", "knob", "detail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["fence", "post", "segments"],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["fence", "post", "capDetail"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["bridge", "deck", "thickness"],
+          "min": 0.18,
+          "max": 0.18
+        },
+        {
+          "path": ["bridge", "deck", "rise"],
+          "min": 0.12,
+          "max": 0.12
+        },
+        {
+          "path": ["bridge", "bolt", "detail"],
+          "min": 1,
+          "max": 6,
+          "integer": true
+        },
+        {
+          "path": ["bridge", "post", "count"],
+          "min": 2,
+          "max": 4,
+          "integer": true
+        },
+        {
+          "path": ["flowers", "petal", "count"],
+          "min": 1,
+          "max": 5,
+          "integer": true
+        },
+        {
+          "path": ["flowers", "petal", "detail"],
+          "min": 1,
+          "max": 6,
+          "integer": true
+        },
+        {
+          "path": ["flowers", "center", "detail"],
+          "min": 1,
+          "max": 6,
+          "integer": true
+        },
+        {
+          "path": ["bush", "leaves", "count"],
+          "min": 1,
+          "max": 4,
+          "integer": true
+        },
+        {
+          "path": ["tree", "markGeometry", 1],
+          "min": 3,
+          "max": 6,
+          "integer": true
+        },
+        {
+          "path": ["tree", "markGeometry", 2],
+          "min": 2,
+          "max": 3,
+          "integer": true
+        },
+        {
+          "path": ["fence", "post", "capGeometry", 1],
+          "min": 3,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["fence", "post", "capGeometry", 2],
+          "min": 2,
+          "max": 6,
+          "integer": true
+        },
+        {
+          "path": ["flowers", "typeCount"],
+          "min": 1,
+          "max": 6,
+          "integer": true
+        },
+        {
+          "path": ["flowers", "stem", "radiiCount"],
+          "min": 1,
+          "max": 4,
+          "integer": true
+        },
+        {
+          "path": ["fence", "span"],
+          "min": 1.8,
+          "max": 3.6
+        },
+        {
+          "path": ["bridge", "deck", "spacing"],
+          "min": 0.3,
+          "max": 0.6
+        },
+        {
+          "path": ["bridge", "deck", "drapeSpacing"],
+          "min": 0.6,
+          "max": 1.2
+        },
+        {
+          "path": ["bridge", "rail", "drapeSpacing"],
+          "min": 0.6,
+          "max": 1.2
+        }
+      ]
+    }
+  },
+  "tree-wood": {
+    "shape": {
+      "trunk": {
+        "sides": "number",
+        "centerX": ["number", "number"],
+        "centerZ": ["number", "number"],
+        "baseProfile": [
+          {
+            "y": "number",
+            "r": "number"
+          },
+          {
+            "y": "number",
+            "r": "number"
+          },
+          {
+            "y": "number",
+            "r": "number"
+          },
+          {
+            "y": "number",
+            "r": "number"
+          }
+        ],
+        "buttressHeight": "number",
+        "buttressRadius": "number",
+        "topProfile": [
+          {
+            "y": "number",
+            "r": "number"
+          },
+          {
+            "y": "number",
+            "r": "number"
+          }
+        ],
+        "capHeight": "number"
+      },
+      "branches": {
+        "count": "number",
+        "firstHeight": "number",
+        "stepHeight": "number",
+        "firstParentRadius": "number",
+        "branchRatio": "number",
+        "trunkRatio": "number",
+        "parentRatio": "number",
+        "lipOffset": "number",
+        "startReach": "number",
+        "startLift": "number",
+        "endReach": "number",
+        "firstTipHeight": "number",
+        "riseRatio": "number",
+        "sectionCount": "number",
+        "sideBend": "number",
+        "drop": "number",
+        "taper": "number",
+        "capLength": "number"
+      },
+      "grain": {
+        "brightness": "number",
+        "contrast": "number",
+        "frequency": ["number", "number", "number"]
+      }
+    },
+    "bindings": {
+      "limits": [
+        {
+          "path": ["trunk", "sides"],
+          "min": 3,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["branches", "count"],
+          "min": 1,
+          "max": 4,
+          "integer": true
+        },
+        {
+          "path": ["branches", "sectionCount"],
+          "min": 2,
+          "max": 4,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "water": {
+    "shape": {
+      "riverRock": {
+        "geometry": ["number", "number"],
+        "material": {
+          "color": "string",
+          "roughness": "number"
+        },
+        "size": ["number", "number"],
+        "verticalOffset": "number",
+        "tilt": ["number", "number"],
+        "scaleY": "number",
+        "scaleZ": "number"
+      },
+      "wake": {
+        "footingRadius": "number",
+        "verticalOffset": "number",
+        "length": "number",
+        "width": "number",
+        "radiusLength": "number",
+        "start": "number",
+        "startWidth": "number",
+        "color": ["number", "number", "number"],
+        "phaseAlong": "number",
+        "phaseAcross": "number",
+        "phaseSpeed": "number",
+        "crestShape": "number",
+        "edgeFade": "number",
+        "startFade": "number",
+        "strength": "number",
+        "weatherStrength": "number",
+        "speedCap": "number",
+        "speedBaseline": "number",
+        "speedStrength": "number"
+      },
+      "vegetation": {
+        "grass": {
+          "geometry": ["number", "number", "number"],
+          "color": "string",
+          "bladeSpread": ["number", "number"]
+        },
+        "reed": {
+          "geometry": ["number", "number", "number", "number"],
+          "curvedGeometry": ["number", "number", "number", "number", "number"],
+          "color": "string",
+          "bladeSpread": ["number", "number"],
+          "curveReach": "number",
+          "curvedInterval": "number"
+        },
+        "head": {
+          "geometry": ["number", "number", "number", "number"],
+          "color": "string",
+          "height": "number"
+        },
+        "rootDepth": "number"
+      },
+      "flow": {
+        "material": {
+          "color": "string",
+          "transparent": "boolean",
+          "opacity": "number",
+          "depthWrite": "boolean",
+          "toneMapped": "boolean"
+        },
+        "texture": {
+          "size": "number",
+          "color": ["number", "number", "number"],
+          "baseRepeat": ["number", "number"],
+          "overlayRepeat": ["number", "number"],
+          "primaryPeriod": "number",
+          "primaryBends": ["number", "number"],
+          "secondaryPeriod": "number",
+          "secondaryBend": "number",
+          "crestPowers": ["number", "number"],
+          "crestGains": ["number", "number"],
+          "gapRange": ["number", "number"],
+          "bankStart": "number",
+          "bankFade": "number"
+        },
+        "uvLength": "number",
+        "fallbackWidth": "number",
+        "verticalOffset": "number",
+        "speed": "number",
+        "sunMultiplier": "number",
+        "weatherMultiplier": "number",
+        "opacity": ["number", "number", "number"]
+      },
+      "puddle": {
+        "geometry": ["number", "number"],
+        "pool": {
+          "segments": "number",
+          "rings": "number",
+          "growthSteps": "number"
+        },
+        "flattening": "number",
+        "material": {
+          "color": "string",
+          "transparent": "boolean",
+          "opacity": "number",
+          "depthWrite": "boolean"
+        },
+        "opacity": ["number", "number"],
+        "visibilityDepth": "number",
+        "verticalOffset": "number"
+      },
+      "splash": {
+        "geometry": ["number", "number", "number", "number"],
+        "material": {
+          "color": "string",
+          "transparent": "boolean",
+          "opacity": "number",
+          "depthWrite": "boolean"
+        },
+        "fadeRate": "number",
+        "spawnScale": "number",
+        "baseScale": "number",
+        "scaleGain": "number",
+        "spawnYOffset": "number",
+        "yOffset": "number",
+        "yTravel": "number"
+      },
+      "wetness": {
+        "grassColor": "string",
+        "pathColor": "string",
+        "grassBlend": "number",
+        "pathBlend": "number",
+        "surfaceMinRoughness": "number",
+        "surfaceRoughnessReduction": "number",
+        "waterTintReduction": "number",
+        "waterMinRoughness": "number",
+        "waterRoughnessReduction": "number"
+      }
+    },
+    "bindings": {
+      "limits": [
+        {
+          "path": ["riverRock", "geometry", 1],
+          "min": 0,
+          "max": 0,
+          "integer": true
+        },
+        {
+          "path": ["vegetation", "grass", "geometry", 2],
+          "min": 3,
+          "max": 4,
+          "integer": true
+        },
+        {
+          "path": ["vegetation", "reed", "geometry", 3],
+          "min": 3,
+          "max": 4,
+          "integer": true
+        },
+        {
+          "path": ["vegetation", "reed", "curvedGeometry", 3],
+          "min": 3,
+          "max": 4,
+          "integer": true
+        },
+        {
+          "path": ["vegetation", "reed", "curvedGeometry", 4],
+          "min": 1,
+          "max": 6,
+          "integer": true
+        },
+        {
+          "path": ["vegetation", "reed", "curvedInterval"],
+          "min": 1,
+          "max": 3,
+          "integer": true
+        },
+        {
+          "path": ["vegetation", "head", "geometry", 3],
+          "min": 3,
+          "max": 5,
+          "integer": true
+        },
+        {
+          "path": ["flow", "texture", "size"],
+          "min": 1,
+          "max": 128,
+          "integer": true
+        },
+        {
+          "path": ["puddle", "geometry", 1],
+          "min": 3,
+          "max": 20,
+          "integer": true
+        },
+        {
+          "path": ["puddle", "pool", "segments"],
+          "min": 3,
+          "max": 32,
+          "integer": true
+        },
+        {
+          "path": ["puddle", "pool", "rings"],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        },
+        {
+          "path": ["puddle", "pool", "growthSteps"],
+          "min": 1,
+          "max": 128,
+          "integer": true
+        },
+        {
+          "path": ["splash", "geometry", 2],
+          "min": 3,
+          "max": 4,
+          "integer": true
+        },
+        {
+          "path": ["splash", "geometry", 3],
+          "min": 3,
+          "max": 12,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "wildlife-motion": {
+    "shape": {
+      "bird": {
+        "clips": {
+          "wingFlap": {
+            "frequency": "number",
+            "bias": "number",
+            "amplitude": "number",
+            "foldYaw": "number",
+            "foldRoll": "number"
+          },
+          "peck": {
+            "pitch": "number",
+            "duration": "number",
+            "exponent": "number",
+            "recovery": "number",
+            "recoveryJitter": "number"
+          },
+          "hop": {
+            "duration": "number",
+            "lift": "number",
+            "recovery": "number",
+            "recoveryJitter": "number"
+          },
+          "forage": {
+            "duration": "number",
+            "durationJitter": "number",
+            "gestureDelay": "number",
+            "gestureJitter": "number"
+          },
+          "takeoff": {
+            "spreadTime": "number",
+            "pitch": "number",
+            "duration": "number",
+            "initialSpeed": "number",
+            "speedGain": "number"
+          },
+          "flight": {
+            "pitch": "number",
+            "cruiseAltitude": "number",
+            "altitudeJitter": "number",
+            "altitudeRate": "number",
+            "duration": "number",
+            "durationJitter": "number"
+          },
+          "landing": {
+            "foldRate": "number",
+            "pitch": "number",
+            "minDuration": "number",
+            "distanceTimeScale": "number",
+            "approachSpeed": "number",
+            "travelExponent": "number"
+          }
+        }
+      },
+      "rabbit": {
+        "clips": {
+          "hop": {
+            "airborneFraction": "number",
+            "frequency": "number",
+            "height": "number",
+            "baseHeight": "number",
+            "crouch": "number",
+            "pitch": "number",
+            "pawLift": "number"
+          }
+        }
+      },
+      "squirrel": {
+        "clips": {
+          "scurry": {
+            "frequency": "number",
+            "bounce": "number",
+            "baseHeight": "number",
+            "roll": "number"
+          }
+        }
+      },
+      "butterfly": {
+        "clips": {
+          "flutter": {
+            "baseHeight": "number",
+            "bobFrequency": "number",
+            "bobAmplitude": "number",
+            "flapFrequency": "number",
+            "flapBias": "number",
+            "flapAmplitude": "number"
+          }
+        }
+      },
+      "quadruped": {
+        "clips": {
+          "walk": {
+            "phase": ["number", "number", "number", "number"],
+            "pawLift": "number",
+            "fleeFrequency": "number",
+            "driftFrequency": "number"
+          }
+        }
+      }
+    },
+    "bindings": {
+      "positive": [
+        ["bird", "clips", "wingFlap", "frequency"],
+        ["bird", "clips", "peck", "duration"],
+        ["bird", "clips", "hop", "duration"],
+        ["bird", "clips", "forage", "duration"],
+        ["bird", "clips", "takeoff", "duration"],
+        ["bird", "clips", "flight", "duration"],
+        ["rabbit", "clips", "hop", "frequency"],
+        ["squirrel", "clips", "scurry", "frequency"]
+      ]
+    }
+  },
+  "wildlife-rigs": {
+    "shape": {
+      "sphereSegments": ["number", "number"],
+      "roughness": "number",
+      "bird": [
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string",
+          "tilt": "number"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        }
+      ],
+      "squirrel": [
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string",
+          "tilt": "number"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        }
+      ],
+      "rabbit": [
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        },
+        {
+          "part": "string",
+          "at": ["number", "number", "number"],
+          "scale": ["number", "number", "number"],
+          "color": "string"
+        }
+      ],
+      "birdWing": {
+        "pivot": ["number", "number", "number"],
+        "pieces": [
+          {
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "color": "string"
+          },
+          {
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "color": "string",
+            "tilt": "number"
+          },
+          {
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "color": "string",
+            "tilt": "number"
+          },
+          {
+            "at": ["number", "number", "number"],
+            "scale": ["number", "number", "number"],
+            "color": "string",
+            "tilt": "number"
+          }
+        ]
+      },
+      "butterfly": {
+        "scale": "number",
+        "roughness": "number",
+        "body": {
+          "color": "string",
+          "scale": ["number", "number", "number"]
+        },
+        "wing": {
+          "pivot": ["number", "number", "number"],
+          "scale": ["number", "number", "number"]
+        },
+        "colors": ["string", "string", "string", "string", "string"]
+      }
+    },
+    "bindings": {
+      "vectors": [
+        ["bird", 0, "at"],
+        ["bird", 1, "at"],
+        ["bird", 2, "at"],
+        ["bird", 3, "at"],
+        ["bird", 4, "at"],
+        ["bird", 5, "at"],
+        ["bird", 6, "at"],
+        ["bird", 7, "at"],
+        ["bird", 8, "at"],
+        ["bird", 9, "at"],
+        ["bird", 10, "at"],
+        ["squirrel", 0, "at"],
+        ["squirrel", 1, "at"],
+        ["squirrel", 2, "at"],
+        ["squirrel", 3, "at"],
+        ["squirrel", 4, "at"],
+        ["squirrel", 5, "at"],
+        ["squirrel", 6, "at"],
+        ["squirrel", 7, "at"],
+        ["squirrel", 8, "at"],
+        ["squirrel", 9, "at"],
+        ["squirrel", 10, "at"],
+        ["rabbit", 0, "at"],
+        ["rabbit", 1, "at"],
+        ["rabbit", 2, "at"],
+        ["rabbit", 3, "at"],
+        ["rabbit", 4, "at"],
+        ["rabbit", 5, "at"],
+        ["rabbit", 6, "at"],
+        ["rabbit", 7, "at"],
+        ["rabbit", 8, "at"],
+        ["rabbit", 9, "at"],
+        ["rabbit", 10, "at"],
+        ["rabbit", 11, "at"],
+        ["birdWing", "pivot"],
+        ["birdWing", "pieces", 0, "at"],
+        ["birdWing", "pieces", 1, "at"],
+        ["birdWing", "pieces", 2, "at"],
+        ["birdWing", "pieces", 3, "at"],
+        ["butterfly", "wing", "pivot"]
+      ],
+      "references": [
+        {
+          "allowed": ["body"],
+          "values": [
+            ["bird", 0, "part"],
+            ["squirrel", 0, "part"],
+            ["rabbit", 0, "part"]
+          ]
+        },
+        {
+          "allowed": ["breast"],
+          "values": [["bird", 1, "part"]]
+        },
+        {
+          "allowed": ["head"],
+          "values": [
+            ["bird", 2, "part"],
+            ["squirrel", 1, "part"],
+            ["rabbit", 2, "part"]
+          ]
+        },
+        {
+          "allowed": ["beak"],
+          "values": [["bird", 3, "part"]]
+        },
+        {
+          "allowed": ["tail"],
+          "values": [
+            ["bird", 4, "part"],
+            ["squirrel", 2, "part"],
+            ["rabbit", 5, "part"]
+          ]
+        },
+        {
+          "allowed": ["eye"],
+          "values": [
+            ["bird", 5, "part"],
+            ["bird", 6, "part"],
+            ["squirrel", 9, "part"],
+            ["squirrel", 10, "part"],
+            ["rabbit", 10, "part"],
+            ["rabbit", 11, "part"]
+          ]
+        },
+        {
+          "allowed": ["leg"],
+          "values": [
+            ["bird", 7, "part"],
+            ["bird", 8, "part"]
+          ]
+        },
+        {
+          "allowed": ["foot"],
+          "values": [
+            ["bird", 9, "part"],
+            ["bird", 10, "part"]
+          ]
+        },
+        {
+          "allowed": ["ear"],
+          "values": [
+            ["squirrel", 3, "part"],
+            ["squirrel", 4, "part"],
+            ["rabbit", 3, "part"],
+            ["rabbit", 4, "part"]
+          ]
+        },
+        {
+          "allowed": ["paw"],
+          "values": [
+            ["squirrel", 5, "part"],
+            ["squirrel", 6, "part"],
+            ["squirrel", 7, "part"],
+            ["squirrel", 8, "part"],
+            ["rabbit", 6, "part"],
+            ["rabbit", 7, "part"],
+            ["rabbit", 8, "part"],
+            ["rabbit", 9, "part"]
+          ]
+        },
+        {
+          "allowed": ["haunch"],
+          "values": [["rabbit", 1, "part"]]
+        }
+      ],
+      "limits": [
+        {
+          "path": ["sphereSegments", 0],
+          "min": 1,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "path": ["sphereSegments", 1],
+          "min": 1,
+          "max": 8,
+          "integer": true
+        }
+      ]
+    }
+  }
+}

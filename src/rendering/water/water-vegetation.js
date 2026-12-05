@@ -1,3 +1,4 @@
+import asset from '../../assets/environment/water.json' with { type: 'json' };
 import { oddBladeCount, plantBladeHeight } from '../environment/plant-clumps.js';
 import { waterCurrentDirection } from './river-details.js';
 import * as THREE from 'three';
@@ -7,6 +8,7 @@ import { CONFIG_CONTRACTS } from '../../config/contracts.js';
 
 const SETTINGS = resolveConfig(presentationSettings, 'presentation', CONFIG_CONTRACTS.presentation).waterVegetation;
 const CLUMP_RADIUS = 0.28;
+const { grass: grassModel, reed, head, rootDepth } = asset.vegetation;
 
 // This local sequence never consumes level generation or simulation randomness.
 function randomSequence(seed) {
@@ -131,14 +133,19 @@ export class WaterVegetation {
       site.bladeCount = oddBladeCount(detailRandom);
       for (let blade = 0; blade < site.bladeCount; blade++) {
         const angle = site.rotation + (blade * Math.PI * 2) / site.bladeCount;
-        const spread = blade === 0 ? 0 : site.reed ? 0.06 + detailRandom() * 0.03 : 0.11 + detailRandom() * 0.04;
+        const spread =
+          blade === 0
+            ? 0
+            : site.reed
+              ? reed.bladeSpread[0] + detailRandom() * reed.bladeSpread[1]
+              : grassModel.bladeSpread[0] + detailRandom() * grassModel.bladeSpread[1];
         const height =
           (site.reed ? SETTINGS.reedHeight : SETTINGS.grassHeight) * site.scale * plantBladeHeight(detailRandom);
         const x = site.x + Math.cos(angle) * spread,
           z = site.z + Math.sin(angle) * spread;
-        const pose = { clump, x, z, y: site.y - 0.06 + height / 2, height, angle };
+        const pose = { clump, x, z, y: site.y - rootDepth + height / 2, height, angle };
         if (site.reed) {
-          const bent = (clump + blade) % 3 === 0;
+          const bent = (clump + blade) % reed.curvedInterval === 0;
           const direction = waterCurrentDirection(water, site);
           const flowAngle = Math.atan2(direction.x, direction.z);
           if (bent) bentStems.push({ ...pose, angle: flowAngle });
@@ -146,28 +153,28 @@ export class WaterVegetation {
           if (blade % 2 === 0)
             heads.push({
               ...pose,
-              x: x + (bent ? direction.x * 0.1 : 0),
-              z: z + (bent ? direction.z * 0.1 : 0),
-              y: site.y - 0.06 + height,
-              height: 0.19 * site.scale,
+              x: x + (bent ? direction.x * reed.curveReach : 0),
+              z: z + (bent ? direction.z * reed.curveReach : 0),
+              y: site.y - rootDepth + height,
+              height: head.height * site.scale,
               angle: bent ? flowAngle : angle,
-              tilt: bent ? Math.atan(0.2 / height) : 0,
+              tilt: bent ? Math.atan((reed.curveReach * 2) / height) : 0,
             });
         } else grass.push(pose);
       }
     }
-    this.addBatch(grass, new THREE.ConeGeometry(0.024, 1, 4), 0x66864b);
-    this.addBatch(stems, new THREE.CylinderGeometry(0.018, 0.025, 1, 4), 0x627b43);
+    this.addBatch(grass, new THREE.ConeGeometry(...grassModel.geometry), grassModel.color);
+    this.addBatch(stems, new THREE.CylinderGeometry(...reed.geometry), reed.color);
     // Quadratic displacement fixes the base while gently bending the upper stem.
-    const curved = new THREE.CylinderGeometry(0.018, 0.025, 1, 4, 6);
+    const curved = new THREE.CylinderGeometry(...reed.curvedGeometry);
     const positions = curved.attributes.position;
     for (let i = 0; i < positions.count; i++) {
       const t = positions.getY(i) + 0.5;
-      positions.setZ(i, positions.getZ(i) + 0.1 * t * t);
+      positions.setZ(i, positions.getZ(i) + reed.curveReach * t * t);
     }
     curved.computeVertexNormals();
-    this.addBatch(bentStems, curved, 0x627b43);
-    this.addBatch(heads, new THREE.CylinderGeometry(0.045, 0.045, 1, 5), 0x72513a);
+    this.addBatch(bentStems, curved, reed.color);
+    this.addBatch(heads, new THREE.CylinderGeometry(...head.geometry), head.color);
   }
 
   addBatch(poses, geometry, color) {

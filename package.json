@@ -20,7 +20,8 @@
     "build:checked:tracker": "node scripts/build-checked-tracker.mjs",
     "build:checked:dev_performance": "node scripts/build-checked.mjs dev_performance",
     "format": "node scripts/format.mjs --write",
-    "format:check": "node scripts/format.mjs --check"
+    "format:check": "node scripts/format.mjs --check",
+    "assets:check": "node scripts/asset-pipeline.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.0",
@@ -28,6 +29,7 @@
     "three": "0.180.0"
   },
   "devDependencies": {
+    "gltf-validator": "2.0.0-dev.3.10",
     "jsdom": "26.1.0",
     "marked": "17.0.1",
     "mermaid": "11.12.1",

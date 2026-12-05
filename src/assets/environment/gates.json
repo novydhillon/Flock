@@ -1,0 +1,114 @@
+{
+  "gate": {
+    "materials": {
+      "wood": {
+        "color": "#a97640",
+        "roughness": 0.9
+      },
+      "metal": {
+        "color": "#4e594b",
+        "roughness": 0.7
+      },
+      "closed": {
+        "color": "#ff382b",
+        "toneMapped": false
+      },
+      "open": {
+        "color": "#32f56a",
+        "toneMapped": false
+      },
+      "core": {
+        "color": "#fff5cf",
+        "toneMapped": false
+      },
+      "bezel": {
+        "color": "#d1d5bd",
+        "metalness": 0.3,
+        "roughness": 0.6
+      }
+    },
+    "post": {
+      "height": 1.7,
+      "width": 0.22,
+      "depth": 0.3,
+      "y": 0.85
+    },
+    "panel": {
+      "span": 1.2,
+      "railY": [0.45, 1.2],
+      "railHeight": 0.15,
+      "railDepth": 0.22,
+      "upright": {
+        "y": 0.82,
+        "size": [0.14, 1.05, 0.19]
+      },
+      "latch": {
+        "edgeInset": 0.35,
+        "y": 0.85,
+        "size": [0.24, 0.28, 0.3]
+      }
+    },
+    "switch": {
+      "bezelGeometry": [0.21, 0.21, 0.09, 16],
+      "domeGeometry": [0.25, 16, 10],
+      "plateScale": [0.64, 0.78, 0.14],
+      "bezelScale": [1.34, 1, 1.34],
+      "bezelPosition": [0, 0.12, 0.1],
+      "buttonScale": [1, 1, 0.8],
+      "buttonPosition": [0, 0.12, 0.2],
+      "coreScale": [0.3, 0.3, 0.3],
+      "corePosition": [-0.055, 0.27, 0.31],
+      "halo": {
+        "size": 32,
+        "falloff": 2,
+        "opacity": 0.45,
+        "scale": [0.95, 0.95, 1]
+      }
+    }
+  },
+  "stoneWall": {
+    "shape": {
+      "bevel": 0.34,
+      "halfExtent": 0.5,
+      "wear": 0.13,
+      "wearFrequency": [11, 7, 9, 2.7],
+      "wedge": 0.16,
+      "dent": 0.06,
+      "dentFrequency": [8, 5, 7, 2.3]
+    },
+    "material": {
+      "color": "#ffffff",
+      "roughness": 1,
+      "vertexColors": true
+    },
+    "palette": ["#aba595", "#c2b59d", "#8b9189", "#c5bfac", "#969d97", "#aaa99b", "#858c7d", "#b4a28d"],
+    "tint": {
+      "light": "#eee7d5",
+      "moss": "#68785a",
+      "neutral": "#ffffff"
+    },
+    "rows": {
+      "base": {
+        "nominalWidth": 1.24,
+        "height": 0.29,
+        "heightVariation": 0.105,
+        "depth": 0.59
+      },
+      "fill": {
+        "nominalWidth": 0.98,
+        "centerY": 0.175,
+        "centerYStep": 0.325,
+        "centerVariation": 0.04,
+        "depthStep": 0.055
+      },
+      "coping": {
+        "nominalWidth": 0.48,
+        "height": 0.19,
+        "heightVariation": 0.2,
+        "centerY": 1.1,
+        "centerVariation": 0.055,
+        "depth": 0.43
+      }
+    }
+  }
+}

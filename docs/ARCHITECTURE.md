@@ -1,5 +1,9 @@
 # Architecture and system contracts
 
+## 3D asset boundary — 4 December 2026
+
+The browser preloads the baked GLB assets before scene initialization. Renderers use cached templates for named models and clips, clone geometry before modifying or disposing it, and retain instancing and shadow ownership. Procedural geometry and assets awaiting migration continue to use the existing presentation parameters. Simulation and world generation continue to determine motion state, collision, placement and trigger events. The [asset inventory and compatibility contract](ASSETS.md) describes which parameters each side controls.
+
 ## Source system folders - 10 November 2026
 
 F-ARCH-002 relocates modules with direct explicit imports; there are no compatibility shims, barrel re-exports, aliases or extra startup modules. The HTML entry is `src/app/bootstrap.js`. The dependency graph is unchanged; folders describe current responsibility, not newly enforced layering. Existing mixed responsibilities (gate DOM helper, pure grazing queries alongside animation, weather state alongside effects) remain documented follow-up extraction candidates rather than behavior changes in this move.

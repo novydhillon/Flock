@@ -1,8 +1,7 @@
+import asset from '../../assets/environment/rain.json' with { type: 'json' };
 import * as THREE from 'three';
 
-const RAIN_COUNTS = { light: 96, heavy: 176, storm: 256 };
-const RAIN_SPEEDS = { light: 16, heavy: 23, storm: 30 };
-const SCREEN_MARGIN = 1.25;
+const SCREEN_MARGIN = asset.screenMargin;
 
 /** Camera-local rain curtain. Its spawn and wrap bounds are outside the viewport. */
 export class RainView {
@@ -12,13 +11,7 @@ export class RainView {
     scene.add(this.root);
     this.geometry = new THREE.BufferGeometry();
     // This foreground weather curtain must not disappear behind distant terrain.
-    this.material = new THREE.LineBasicMaterial({
-      color: '#e5f2f4',
-      transparent: true,
-      opacity: 0.62,
-      depthWrite: false,
-      depthTest: false,
-    });
+    this.material = new THREE.LineBasicMaterial(asset.material);
     this.lines = new THREE.LineSegments(this.geometry, this.material);
     this.lines.frustumCulled = false;
     this.lines.renderOrder = 20;
@@ -63,17 +56,20 @@ export class RainView {
           : kind === 'rain' && intensity > 0.02
             ? 'light'
             : null;
-    this.resize(tier ? RAIN_COUNTS[tier] : 0);
+    const profile = asset.tiers[tier];
+    this.resize(profile?.count ?? 0);
     if (!this.active) return;
-    this.material.opacity = tier === 'light' ? 0.48 : tier === 'heavy' ? 0.6 : 0.7;
+    this.material.opacity = profile.opacity;
     const step = paused ? 0 : Math.min(0.1, Math.max(0, Number(dt) || 0));
     const requestedWind = Math.max(-8, Math.min(8, weather.windIntensity ?? weather.wind ?? 0));
-    const speed = RAIN_SPEEDS[tier];
+    const { speed, length } = profile;
     // Storm wind is visibly slanted even with the normalized 0..1 weather input.
     const wind =
-      tier === 'storm' ? (requestedWind < 0 ? -1 : 1) * Math.max(10, Math.abs(requestedWind) * 16) : requestedWind * 3;
+      tier === 'storm'
+        ? (requestedWind < 0 ? -1 : 1) *
+          Math.max(asset.stormMinimumWind, Math.abs(requestedWind) * asset.stormWindScale)
+        : requestedWind * asset.windScale;
     const velocity = this.velocity.set(wind, -speed, 0);
-    const length = tier === 'light' ? 0.8 : tier === 'heavy' ? 1.3 : 1.8;
     camera.updateMatrixWorld(true);
     const origin = this.origin.set(0, 0, 0).unproject(camera);
     const projectedVelocity = this.projectedVelocity.copy(origin).add(velocity).project(camera);

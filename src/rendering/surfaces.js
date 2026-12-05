@@ -1,6 +1,9 @@
+import sceneryAsset from '../assets/environment/scenery.json' with { type: 'json' };
+import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import * as THREE from 'three';
 import { terrainHeight, groundHeight, bridgeSurfaceHeight } from '../world/world.js';
 
+const { road: roadAsset, river: riverAsset, terrain: terrainAsset } = meadowAsset;
 const EPS = 1e-9;
 const cross = (a, b) => a.x * b.z - a.z * b.x;
 const sub = (a, b) => ({ x: a.x - b.x, z: a.z - b.z });
@@ -59,7 +62,7 @@ export function unionSurface(polygons, y = 0) {
     if (area > 0) [b, c] = [c, b];
     for (const p of [a, b, c]) {
       positions.push(p.x, y, p.z);
-      uvs.push(p.x / 4, p.z / 4);
+      uvs.push(p.x / terrainAsset.surfaceUvLength, p.z / terrainAsset.surfaceUvLength);
     }
   };
   let open = new Map();
@@ -128,13 +131,20 @@ export function unionSurface(polygons, y = 0) {
   return geometry;
 }
 
-export function ribbon(points, width, { ragged = false, y = 0.008, seed = 1, roundCaps = false } = {}) {
+export function ribbon(
+  points,
+  width,
+  { ragged = false, y = roadAsset.defaultOffset, seed = 1, roundCaps = false } = {},
+) {
   let state = seed,
     distance = 0;
   const offsets = points.map((p, i) => {
     if (i) distance += Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z);
     state = (state * 1664525 + 1013904223) >>> 0;
-    return ragged ? Math.sin(distance * 0.72) * 0.11 + (state / 4294967296 - 0.5) * 0.17 : 0;
+    return ragged
+      ? Math.sin(distance * roadAsset.raggedFrequency) * roadAsset.raggedAmplitude +
+          (state / 4294967296 - 0.5) * roadAsset.edgeJitter
+      : 0;
   });
   const polygons = [],
     ends = [];
@@ -161,9 +171,9 @@ export function ribbon(points, width, { ragged = false, y = 0.008, seed = 1, rou
   if (roundCaps && polygons.length)
     for (const p of [points[0], points[points.length - 1]])
       polygons.push(
-        Array.from({ length: 20 }, (_, i) => ({
-          x: p.x + (Math.cos((i * Math.PI) / 10) * width) / 2,
-          z: p.z + (Math.sin((i * Math.PI) / 10) * width) / 2,
+        Array.from({ length: riverAsset.ribbonSegments }, (_, i) => ({
+          x: p.x + (Math.cos((i * Math.PI) / (riverAsset.ribbonSegments / 2)) * width) / 2,
+          z: p.z + (Math.sin((i * Math.PI) / (riverAsset.ribbonSegments / 2)) * width) / 2,
         })),
       );
   return unionSurface(polygons, y);
@@ -197,8 +207,8 @@ function roadSamples(points) {
         index = i;
       }
     }
-    if (maximum > 0.025 ** 2 || length2 > 2.5 ** 2) {
-      if (maximum <= 0.025 ** 2) index = Math.floor((first + last) / 2);
+    if (maximum > roadAsset.sampleError ** 2 || length2 > roadAsset.sampleSpan ** 2) {
+      if (maximum <= roadAsset.sampleError ** 2) index = Math.floor((first + last) / 2);
       keep.add(index);
       visit(first, index);
       visit(index, last);
@@ -213,16 +223,19 @@ function roadStroke(points, width, { ragged = false, seed = 1 } = {}) {
   const offsets = points.map((p, i) => {
     if (i) distance += Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z);
     state = (state * 1664525 + 1013904223) >>> 0;
-    return ragged ? Math.sin(distance * 0.72) * 0.11 + (state / 4294967296 - 0.5) * 0.17 : 0;
+    return ragged
+      ? Math.sin(distance * roadAsset.raggedFrequency) * roadAsset.raggedAmplitude +
+          (state / 4294967296 - 0.5) * roadAsset.edgeJitter
+      : 0;
   });
   const sampled = roadSamples(points),
     polygons = [],
     radius = width / 2;
   let previous = null;
   const disk = (p, offset, nx, nz) =>
-    Array.from({ length: 24 }, (_, i) => ({
-      x: p.x + nx * offset + Math.cos((i * Math.PI) / 12) * radius,
-      z: p.z + nz * offset + Math.sin((i * Math.PI) / 12) * radius,
+    Array.from({ length: roadAsset.capSegments }, (_, i) => ({
+      x: p.x + nx * offset + Math.cos((i * Math.PI) / (roadAsset.capSegments / 2)) * radius,
+      z: p.z + nz * offset + Math.sin((i * Math.PI) / (roadAsset.capSegments / 2)) * radius,
     }));
   for (let j = 1; j < sampled.length; j++) {
     const ai = sampled[j - 1],
@@ -245,14 +258,14 @@ function roadStroke(points, width, { ragged = false, seed = 1 } = {}) {
     if (previous) {
       polygons.push([a, previous.end[0], start[0]], [a, previous.end[1], start[1]]);
       const turn = Math.atan2(previous.dx * dz - previous.dz * dx, previous.dx * dx + previous.dz * dz);
-      if (Math.abs(turn) > 2.8) polygons.push(disk(a, 0, 0, 0));
-      else if (Math.abs(turn) > 0.16) {
+      if (Math.abs(turn) > roadAsset.roundReversalAngle) polygons.push(disk(a, 0, 0, 0));
+      else if (Math.abs(turn) > roadAsset.roundOuterAngle) {
         const side = turn > 0 ? -1 : 1,
           from = previous.end[side > 0 ? 1 : 0],
           to = start[side > 0 ? 1 : 0],
           angle = Math.atan2(from.z - a.z, from.x - a.x),
           sweep = turn,
-          steps = Math.ceil(Math.abs(sweep) / (Math.PI / 12));
+          steps = Math.ceil(Math.abs(sweep) / (Math.PI / (roadAsset.capSegments / 2)));
         const r0 = Math.hypot(from.x - a.x, from.z - a.z),
           r1 = Math.hypot(to.x - a.x, to.z - a.z);
         const arc = [a];
@@ -273,7 +286,10 @@ function roadStroke(points, width, { ragged = false, seed = 1 } = {}) {
 
 // One disjoint surface for the full network: shared starts, endings and
 // crossings cannot leave separate square nubs or stacked terminal layers.
-export function roadNetwork(roads, { widthExtra = 0, ragged = false, y = 0.008, seed = 1, fadeLength = 2.4 } = {}) {
+export function roadNetwork(
+  roads,
+  { widthExtra = 0, ragged = false, y = roadAsset.defaultOffset, seed = 1, fadeLength = roadAsset.terminalFade } = {},
+) {
   const polygons = [],
     segments = [],
     terminals = [],
@@ -413,7 +429,7 @@ export function roadNetwork(roads, { widthExtra = 0, ragged = false, y = 0.008, 
       if (area > 0) [b, c] = [c, b];
       for (const p of [a, b, c]) {
         positions.push(p.x, y, p.z);
-        uvs.push(p.x / 4, p.z / 4);
+        uvs.push(p.x / terrainAsset.surfaceUvLength, p.z / terrainAsset.surfaceUvLength);
         opacities.push(opacity(p));
       }
     }
@@ -476,23 +492,32 @@ function splitPolygon(polygon, distance) {
   return [positive, negative].filter((p) => p.length >= 3);
 }
 export function barkSurface(level, origin, scale = 1, geometry = new THREE.BufferGeometry()) {
+  const mark = meadowAsset.barkMark;
   const bridges = (level.rivers || [])
     .flatMap((r) => r.bridges)
-    .filter((b) => Math.hypot(b.x - origin.x, b.z - origin.z) < b.length / 2 + b.width / 2 + 1.1 * scale);
+    .filter((b) => Math.hypot(b.x - origin.x, b.z - origin.z) < b.length / 2 + b.width / 2 + mark.outerRadius * scale);
+  const deckProfile = sceneryAsset.bridge.deck;
   const frames = bridges.map((b) => ({
     ...b,
     s: Math.sin(b.heading),
     c: Math.cos(b.heading),
-    planks: Math.ceil(b.length / 0.3),
+    planks: Math.ceil(b.length / deckProfile.spacing),
   }));
   const local = (p, b) => ({ x: (p.x - b.x) * b.c - (p.z - b.z) * b.s, z: (p.x - b.x) * b.s + (p.z - b.z) * b.c });
   const positions = [];
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < mark.segments; i++) {
     const point = (j, r) => ({
-      x: origin.x + Math.cos((j / 64) * Math.PI * 2) * r * scale,
-      z: origin.z + Math.sin((j / 64) * Math.PI * 2) * r * scale,
+      x: origin.x + Math.cos((j / mark.segments) * Math.PI * 2) * r * scale,
+      z: origin.z + Math.sin((j / mark.segments) * Math.PI * 2) * r * scale,
     });
-    let pieces = [[point(i, 0.9), point(i + 1, 0.9), point(i + 1, 1.1), point(i, 1.1)]];
+    let pieces = [
+      [
+        point(i, mark.innerRadius),
+        point(i + 1, mark.innerRadius),
+        point(i + 1, mark.outerRadius),
+        point(i, mark.outerRadius),
+      ],
+    ];
     for (const b of frames) {
       const lines = [(p) => local(p, b).x - b.width / 2, (p) => local(p, b).x + b.width / 2];
       for (let j = 0; j <= b.planks; j++)
@@ -504,12 +529,17 @@ export function barkSurface(level, origin, scale = 1, geometry = new THREE.Buffe
         x: 0,
         z: 0,
       });
-      let height = 0.055;
+      let height = mark.flatY;
       for (const b of frames) {
         const p = local(center, b);
         if (Math.abs(p.x) <= b.width / 2 + EPS && Math.abs(p.z) < b.length / 2) {
           const plank = Math.min(b.planks - 1, Math.floor((p.z / b.length + 0.5) * b.planks));
-          height = Math.max(height, 0.18 + 0.12 * Math.sin(((plank + 0.5) / b.planks) * Math.PI) + 0.04);
+          height = Math.max(
+            height,
+            deckProfile.thickness +
+              deckProfile.rise * Math.sin(((plank + 0.5) / b.planks) * Math.PI) +
+              mark.supportClearance,
+          );
         }
       }
       // A clipped polygon belongs to one support surface. Classify its interior
@@ -525,7 +555,7 @@ export function barkSurface(level, origin, scale = 1, geometry = new THREE.Buffe
           const support = deck
             ? bridgeSurfaceHeight(level, deck, point.x, point.z)
             : groundHeight(level, point.x, point.z);
-          positions.push(point.x, level.terrain?.enabled ? support + 0.04 : height, point.z);
+          positions.push(point.x, level.terrain?.enabled ? support + mark.supportClearance : height, point.z);
         }
       }
     }
@@ -545,8 +575,8 @@ export function barkSurface(level, origin, scale = 1, geometry = new THREE.Buffe
   attribute.needsUpdate = true;
   geometry.setDrawRange(0, positions.length / 3);
   geometry.boundingSphere = new THREE.Sphere(
-    new THREE.Vector3(origin.x, terrainHeight(level, origin.x, origin.z) + 0.2, origin.z),
-    1.1 * scale + 0.4,
+    new THREE.Vector3(origin.x, terrainHeight(level, origin.x, origin.z) + mark.boundHeight, origin.z),
+    mark.outerRadius * scale + mark.boundPadding,
   );
   return geometry;
 }
