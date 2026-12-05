@@ -28,7 +28,6 @@ Priority: P0 highest; P1 correctness/gameplay foundation; P2 planned features/po
 
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
-| F-UI-019 | P2 | UI/camera | Require landscape and preserve animal scale | Review | Game viewport and camera |
 | F-KENNEL-008 | P1 | Validation | Verify the kennel progression loop | Open | F-KENNEL-001–007 |
 | F-ASSET-003 | P2 | Character art/animation | Move animated actors and their clips into replaceable files | In progress | F-ASSET-001; F-ASSET-002 |
 | F-ASSET-004 | P2 | Environment art/animation | Move scenery, props and effects into replaceable files | In progress | F-ASSET-001; F-ASSET-002 |
@@ -62,14 +61,6 @@ Priority: P0 highest; P1 correctness/gameplay foundation; P2 planned features/po
 ## Acceptance criteria and planned work
 
 F-KENNEL-008 tracks remaining kennel progression validation. See the [design and delivery plan](REQUIREMENTS.md#dog-kennel-and-meadow-lineups--26-november-2026) for proposed defaults and open decisions.
-
-### F-UI-019 — Require landscape and preserve animal scale
-
-**Status:** Review. **Owner:** Codex. **Branch:** `feat/landscape-mode`.
-
-**Accept when:** The app opens and plays in either landscape direction. The splash appears first in either orientation. After loading, portrait displays only a rotate-phone cue based on the supplied reference and the game palette. Rotating during play cancels held controls, freezes gameplay and audio, and returns to the same meadow or menu in landscape. The landscape camera zoom preserves the apparent size of dogs and livestock for the same phone rotated from portrait, including the landing meadow. During gameplay the camera stays within two dog body lengths at every speed and recenters at rest. In landscape the HUD leaves the dog’s center lane clear. The joystick rests at bottom-left, relocates to the movement touch, and returns to bottom-left upon release or cancellation.
-
-**4 December 2026:** Implemented the rotate cue, orientation pause and landscape projection. Focused regression checks and Chromium WebGL use emulated viewports. Physical phone and installed-app checks and user acceptance are pending. See [the quality record](QUALITY.md#f-ui-019--landscape-orientation--4-december-2026).
 
 ### F-KENNEL-008 — Verify the kennel progression loop
 

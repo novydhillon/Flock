@@ -8,6 +8,7 @@ Archived 18 October 2026 (America/Creston), from planning branch revision `2358b
 
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
+| ~~F-UI-019~~ | ~~P2~~ | ~~UI/camera~~ | ~~Require landscape and preserve animal scale~~ | ~~Done~~ | ~~Game viewport and camera~~ |
 | ~~F-ASSET-001~~ | ~~P2~~ | ~~Production/asset inventory~~ | ~~Inventory 3D assets and define the replacement contract~~ | ~~Done~~ | ~~Current rendering and content~~ |
 | ~~F-ASSET-002~~ | ~~P2~~ | ~~Tooling/CI~~ | ~~Build and validate 3D assets for Dev and production~~ | ~~Done~~ | ~~F-ASSET-001~~ |
 | ~~F-KENNEL-010~~ | ~~P2~~ | ~~UI/animation~~ | ~~Stand before leaving the kennel preview~~ | ~~Done~~ | ~~F-KENNEL-006~~ |
@@ -2582,4 +2583,18 @@ Merged main `16776d8` into `feat/compact-riverbanks`, retaining accepted vegetat
 **4 December 2026.** The build validates and bakes named slots into content-hashed, self-contained GLBs in both modes. The runbook includes Blender export and rollback.
 
 **Closed:** 4 December 2026. Novy approved the Dev-tested Blender authoring and GLB build workflow and authorized merging it to main. See the [verified Dev publication](validation/F-ASSET-005-dev-publication.json).
+
+
+
+### F-UI-019 — ~~Require landscape and preserve animal scale~~
+
+**Status:** Done. **Owner:** Codex. **Branch:** `feat/landscape-mode`.
+
+**Accept when:** The app opens and plays in either landscape direction. The splash appears first in either orientation. After loading, portrait displays only a rotate-phone cue based on the supplied reference and the game palette. Rotating during play cancels held controls, freezes gameplay and audio, and returns to the same meadow or menu in landscape. The landscape camera zoom preserves the apparent size of dogs and livestock for the same phone rotated from portrait, including the landing meadow. During gameplay the camera stays within two dog body lengths at every speed and recenters at rest. In landscape the HUD leaves the dog’s center lane clear. The joystick rests at bottom-left, relocates to the movement touch, and returns to bottom-left upon release or cancellation.
+
+**4 December 2026:** Implemented the rotate cue, orientation pause and landscape projection. Focused regression checks and Chromium WebGL use emulated viewports. Physical phone and installed-app checks remain pending. See [the quality record](QUALITY.md#f-ui-019--landscape-orientation--4-december-2026).
+
+**Dev verification:** [Landscape](validation/F-UI-019-dev-publication.json), [splash order](validation/F-UI-019-splash-dev-publication.json), [camera follow](validation/F-UI-019-camera-dev-publication.json), and [joystick dock](validation/F-UI-019-joystick-dev-publication.json). The approved Dev build is `cf40b7c`.
+
+**Closed:** 4 December 2026. Novy approved the Dev-tested landscape update and authorized merging to main.
 
