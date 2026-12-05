@@ -2,7 +2,7 @@
 
 ## Landscape orientation and camera scale — 4 December 2026
 
-F-UI-019 supersedes the portrait play layouts and prior fixed landscape view heights below. The installed-app manifest requests landscape in both directions. A portrait viewport displays the rotate cue from first paint and hides all game surfaces, including loading, errors and QA. The controller clears held input, pauses audio and leaves meadow and menu state in place while frame updates are suspended.
+F-UI-019 supersedes the portrait play layouts and prior fixed landscape view heights below. The installed-app manifest requests landscape in both directions. The loading splash is visible in either orientation. In portrait, the splash fades into the rotate cue when the meadow is ready, and all game surfaces stay hidden, including QA. A startup error stays on the splash so the player can retry. The controller clears held input, pauses audio and leaves meadow and menu state in place while frame updates are suspended.
 
 The orthographic camera divides its former portrait view height by the landscape aspect ratio. On the same handset with the viewport dimensions swapped, viewport height and camera view height decrease by the same factor. Dogs and livestock therefore keep the same projected scale in CSS pixels. Landing uses the same rule with its own reference view height. Camera tilt, elevation and meadow navigation remain independent of viewport orientation.
 

@@ -2,7 +2,7 @@
 
 ## Landscape orientation — 4 December 2026
 
-F-UI-019 requires landscape for every game screen. In portrait, show a full-screen rotate-phone cue in the game palette and suspend play until the viewport returns to landscape. Preserve the on-screen size of dogs and livestock relative to the former portrait framing when the same device is rotated.
+F-UI-019 requires landscape for every game screen. Show the splash screen during startup in either orientation. Once loading completes, show a full-screen rotate-phone cue in portrait in the game palette and suspend play until the viewport returns to landscape. Preserve the on-screen size of dogs and livestock relative to the former portrait framing when the same device is rotated.
 
 ## Replaceable 3D assets and animation — 27 November 2026
 

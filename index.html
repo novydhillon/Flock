@@ -19,7 +19,7 @@
     display: none;
   }
   @media (orientation: portrait) {
-    body > :not(#rotate-device) {
+    body > :not(#rotate-device, #loading) {
       display: none !important;
     }
     #rotate-device {
@@ -32,6 +32,9 @@
         max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
       background: #294939;
       color: #faf6e9;
+    }
+    body:has(> #loading:not(.loading-ready)) > #rotate-device {
+      display: none;
     }
     #rotate-device svg {
       width: clamp(96px, 44vmin, 184px);

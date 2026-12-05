@@ -67,7 +67,7 @@ F-KENNEL-008 tracks remaining kennel progression validation. See the [design and
 
 **Status:** Review. **Owner:** Codex. **Branch:** `feat/landscape-mode`.
 
-**Accept when:** The app opens and plays in either landscape direction. Portrait displays only a rotate-phone cue based on the supplied reference and the game palette. Rotating during play cancels held controls, freezes gameplay and audio, and returns to the same meadow or menu in landscape. The landscape camera zoom preserves the apparent size of dogs and livestock for the same phone rotated from portrait, including the landing meadow.
+**Accept when:** The app opens and plays in either landscape direction. The splash appears first in either orientation. After loading, portrait displays only a rotate-phone cue based on the supplied reference and the game palette. Rotating during play cancels held controls, freezes gameplay and audio, and returns to the same meadow or menu in landscape. The landscape camera zoom preserves the apparent size of dogs and livestock for the same phone rotated from portrait, including the landing meadow.
 
 **4 December 2026:** Implemented the rotate cue, orientation pause and landscape projection. Focused regression checks and Chromium WebGL use emulated viewports. Physical phone and installed-app checks and user acceptance are pending. See [the quality record](QUALITY.md#f-ui-019--landscape-orientation--4-december-2026).
 
