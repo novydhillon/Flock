@@ -1,12 +1,18 @@
 {
   "version": 1,
-  "maxBytes": 196608,
+  "maxBytes": 7405568,
   "licenses": {
     "flock-original": {
       "rightsHolder": "Flock project contributors",
       "origin": "Existing Flock models and animation",
       "terms": "Repository-origin content under its existing terms"
     }
+  },
+  "dogs": {
+    "ids": ["buddy", "pip", "dog-3", "dog-4", "dog-5", "dog-6", "dog-7", "dog-8", "dog-9", "dog-10"],
+    "gameplay": { "maxBytes": 196608, "maxTriangles": 2400 },
+    "preview": { "maxBytes": 524288, "maxTriangles": 9000 },
+    "license": "flock-original"
   },
   "assets": [
     {

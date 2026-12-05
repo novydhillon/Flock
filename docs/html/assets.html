@@ -16,7 +16,7 @@
 </tr>
 <tr>
 <td>Source in Flock</td>
-<td>glTF 2.0 Separate (<code>.gltf</code>, its adjacent <code>.bin</code>, and adjacent PNG/JPEG textures). Keep the export together in its own folder under <code>art/models/</code>.</td>
+<td>glTF 2.0 Separate (<code>.gltf</code> with its sidecars) or a self-contained <code>.glb</code> for dog slots. Keep the export together in its own folder under <code>art/models/</code>.</td>
 </tr>
 <tr>
 <td>Game</td>
@@ -53,8 +53,24 @@
 <td><code>MeadowBush</code> root with <code>BushBark</code> and <code>BushLeaves0</code>, <code>BushLeaves1</code>, <code>BushLeaves2</code>. Keep the names and UVs for the shared Flock materials and retain its base at ground level.</td>
 </tr>
 </tbody></table></div>
+<h2 id="dog-export-and-replacement">Dog export and replacement<a class="heading-link" href="#dog-export-and-replacement" aria-label="Link to Dog export and replacement">#</a></h2>
+<p>Each of the ten kennel catalog IDs has two independent DCC exports at <code>art/models/actors/dogs/&lt;catalog-id&gt;/gameplay.glb</code> and <code>art/models/actors/dogs/&lt;catalog-id&gt;/preview.glb</code>. The folder names are <code>buddy</code>, <code>pip</code> and <code>dog-3</code> through <code>dog-10</code>. A new adoption uses the pair for its catalog ID. The current exports are the initial game sculpts. The ten characters vary in silhouette and coat within the current kennel roster.</p>
+<ol>
+<li><p>Import the GLB you want to replace in Blender using <strong>Bone Dir → Blender</strong> to preserve the rig&#39;s local axes and <strong>Merge Vertices</strong> to weld the surface across UV seams. Keep a local <code>.blend</code> as the editable working file. For an FBX handoff, move the replacement surface onto the existing armature and check its weights on the named bones.</p>
+</li>
+<li><p>Keep a single continuous indexed, skinned mesh named <code>DogMesh</code>, with one material and one primitive. The scene root is <code>Dog</code>, with <code>DogMesh</code> and the <code>Rig</code> skeleton as direct children. Use metres, +Y up and local +Z forward in the glTF export. Keep mesh and root transforms at identity and the bones&#39; local rest axes and scales unchanged.</p>
+</li>
+<li><p>Retain <code>Body</code>, <code>Tail</code>, <code>Head</code> and the four <code>ForeLeftUpper</code>, <code>ForeRightUpper</code>, <code>HindLeftUpper</code> and <code>HindRightUpper</code> leg roots under <code>Rig</code>. Keep <code>EarLeft</code>, <code>EarRight</code> and <code>Jaw</code> under <code>Head</code>. Each upper leg has the corresponding <code>Lower</code> child and that bone has the corresponding <code>Paw</code> child. The two links of each leg have equal lengths measured down local −Y. The animator runs the existing motion curves on this hierarchy.</p>
+</li>
+<li><p>Bake the default coat and face and sole details into an embedded PNG albedo on the first UV map. The preview export also needs an embedded fur normal PNG on that UV map and sculpted tail feathers. To support saved alternate coats, set the mesh object&#39;s <code>flockCoatMask</code> custom property to boolean true. The second UV map carries base and patch weights in U and V in the GLB, and the third carries the cream weight in U. Zero weight preserves painted eye, nose and paw-pad color. Blender flips UV V on import and export. Preserve the two secondary maps when reshaping an existing dog.</p>
+</li>
+<li><p>Export <strong>glTF Binary</strong>, <strong>+Y Up</strong>, <strong>Custom Properties</strong>, <strong>Active Scene</strong>, with <strong>Remove Armature Object</strong> off and animations disabled. Replace only the intended file and run <code>npm run assets:check</code>. The checked-in exporter applies the relevant options.</p>
+<div class="code-block"><div class="code-tools"><span>sh</span><button class="copy-code" type="button">Copy code</button></div><pre><code class="language-sh">blender --background my-pip-preview.blend --python-exit-code 1 \
+  --python scripts/export-gltf.py -- art/models/actors/dogs/pip/preview.glb --no-animations</code></pre></div></li>
+</ol>
+<p>The starter exports use 1,790 gameplay triangles and 6,400 preview triangles. The build validates the caps and the binding contract in the <a href="../../art/catalog.json">model catalog</a>. A rebuild updates the content hash for the changed dog and variant. Follow the <a href="../../scripts/README.md">tool catalog</a> if you need to regenerate the starter sculptures.</p>
 <h2 id="inventory">Inventory<a class="heading-link" href="#inventory" aria-label="Link to Inventory">#</a></h2>
-<p>The inventory below tracks the full migration. The registered DCC slots above are active in the game. Pip, Buddy, livestock, the remaining wildlife, and the other scenery and effects still use legacy recipe data or procedural generation.</p>
+<p>The inventory below tracks the full migration. The registered DCC slots above are active in the game. The dogs use the GLBs above with the existing motion data. Livestock, the remaining wildlife, and the other scenery and effects still use legacy recipe data or procedural generation.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>
@@ -66,8 +82,8 @@
 </thead>
 <tbody><tr>
 <td><code>dog-rig</code></td>
-<td>Pip, Buddy, head/ear/jaw/tail and four articulated legs, coat palette and kennel variants, mesh detail and sculpt parameters</td>
-<td>Meadow renderer, kennel and crew previews, dog pose evaluator</td>
+<td>Named pivot reference, coat palette and legacy standalone sculpt parameters</td>
+<td>Dog pose evaluator, coat variants and standalone tooling</td>
 <td>F-ASSET-003</td>
 </tr>
 <tr>
@@ -160,7 +176,7 @@
 </tr>
 <tr>
 <td>LOD and variants</td>
-<td>Dogs use distinct gameplay and preview tessellation settings. Coat IDs follow the kennel model and roster, using the same rig. Livestock keep instancing-compatible mesh layouts. Vegetation uses seeded variant and maturity selection.</td>
+<td>Dogs use independent gameplay and preview exports per kennel catalog ID. Both exports bind the same motion interface. Livestock keep instancing-compatible mesh layouts. Vegetation uses seeded variant and maturity selection.</td>
 </tr>
 <tr>
 <td>World links</td>
@@ -192,5 +208,5 @@
 <p>Compare against <code>08bc1a977a00d9e1a59cd779e20ef4938e88477d</code>. Use public meadows 1, 6, 20, 32, 50 and 100 with campaign seeds, then exercise the kennel and crew screens with adult Pip, Buddy and a variant coat. Check a flat meadow, rolling terrain, a bridge, wood gates, a barn and rainy water. Use meadow 32 for an operable stone gate in rain. Exercise a bark, idle-to-gait transition, grazing, bird movement, butterfly flap, gate motion, weather and a meadow restart.</p>
 <p>Use an iPhone 13-class iOS Safari device and a Pixel 6-class Android Chrome device in portrait and landscape. Compare the same viewport, level, seed and input sequence with three warm runs and three cold loads per build. Allow up to 5% increase in p95 frame interval and peak memory, 10% in median time to interactive, and 5% in transfer bytes. Identical scenes should retain draw call, triangle, geometry and texture counts. Check that silhouettes, contact points, animation timing and traversable boundaries match. A software-rendered desktop comparison provides separate evidence. Native-device observations are required before cutover acceptance.</p>
 <p>On 4 December 2026, Novy approved a transfer allowance of approximately 20% for the DCC build over the recipe-based revision <code>8828cb8537f58438b9c29a02bb96266464090dbb</code>. Measured gzip transfer increased 18.88% in Dev and 19.83% in release across HTML, CSS, JavaScript, and GLB. The physical-device comparison and the other cutover criteria remain open. <a href="../validation/F-ASSET-005-dev-publication.json">Dev publication record</a></p>
-</main><footer><a href="../ASSETS.md">Markdown source</a><a href="index.html">Documentation home</a><a href="#content">Back to top ↑</a></footer></div><aside class="toc"><nav aria-label="On this page"><h2>On this page</h2><a class="toc-level-2" href="#formats-and-build">Formats and build</a><a class="toc-level-2" href="#live-dcc-assets">Live DCC assets</a><a class="toc-level-2" href="#inventory">Inventory</a><a class="toc-level-2" href="#compatibility-contract">Compatibility contract</a><a class="toc-level-2" href="#swap-preview-and-rollback">Swap, preview and rollback</a><a class="toc-level-2" href="#cutover-comparison">Cutover comparison</a></nav></aside></div>
+</main><footer><a href="../ASSETS.md">Markdown source</a><a href="index.html">Documentation home</a><a href="#content">Back to top ↑</a></footer></div><aside class="toc"><nav aria-label="On this page"><h2>On this page</h2><a class="toc-level-2" href="#formats-and-build">Formats and build</a><a class="toc-level-2" href="#live-dcc-assets">Live DCC assets</a><a class="toc-level-2" href="#dog-export-and-replacement">Dog export and replacement</a><a class="toc-level-2" href="#inventory">Inventory</a><a class="toc-level-2" href="#compatibility-contract">Compatibility contract</a><a class="toc-level-2" href="#swap-preview-and-rollback">Swap, preview and rollback</a><a class="toc-level-2" href="#cutover-comparison">Cutover comparison</a></nav></aside></div>
 <dialog id="search-dialog" aria-labelledby="search-title"><form method="dialog" class="search-top"><h2 id="search-title">Search documentation</h2><button aria-label="Close search">×</button></form><label for="search-input">Find a system, requirement, issue ID or code symbol</label><input id="search-input" type="search" placeholder="Try bridge, F-025, or saveProfile" autocomplete="off"><p id="search-count" role="status">Type to search all documents.</p><ul id="search-results"></ul></dialog><div id="copy-status" role="status" class="sr-only"></div><noscript><p class="no-script">JavaScript is off: navigation, text and code still work. Use your browser’s Find for this page; diagram source is available beneath each diagram.</p></noscript></body></html>

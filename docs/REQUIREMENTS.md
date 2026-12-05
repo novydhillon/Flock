@@ -92,6 +92,10 @@ F-KENNEL-009 puts the adoption price in bones at the lower-right of the dog prev
 
 Render the main 3D canvas at 50% of the browser viewport's native pixel width and height. A 1080 × 1920 native viewport renders at 540 × 960. Preserve the CSS viewport layout, camera aspect ratio, and existing real-time and baked shadow map sizes.
 
+## F-ASSET-003 — Dog meshes — 5 December 2026
+
+Give each current kennel dog its own editable gameplay and preview export. Each export has one skinned mesh compatible with the named dog rig. Gameplay uses a lighter model. The preview sculpt includes bushy tail geometry and painted coat, fur, eyes and paw pads. Replacing a compatible export leaves all other dog models, gait and idle behavior, saved coats and training intact. Kennel and crew previews use only preview models, and the meadow uses only gameplay models.
+
 ## F-DOG-001 — 25 November 2026
 
 Idle dogs can move directly from one pose to another. Typical holds last 2–5× the original duration, lying lasts up to 8×, and scratching lasts 1–3× within a sit-to-scratch-to-sit sequence. A livestock animal within eight world units can occasionally invite a play bow. Nearby livestock approach resting dogs, settle with space around them, and respond to herding as soon as control resumes. Dogs use two entry bands scaled from Pip’s reference clearance. Half of the livestock can enter the outer third and a quarter can enter the next third. The innermost third stays clear. Livestock inside their assigned boundary back out, and the dog faces visible livestock during each play bow. The decorative dogs wander in the landing meadow between rests. During play, Pip may walk at 0.8 m/s within three world units of the release point after 60 seconds of released input. The delay is tunable. Joystick, keyboard movement, and bark immediately interrupt the idle walk.

@@ -191,10 +191,24 @@ const tuckedPaw = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), rollPo
 const hip = new Vector3();
 const rootInverse = new Matrix4();
 const localMatrix = new Matrix4();
+const skinVertex = new Vector3();
 
 // During a rollover the support transfers from paws to shoulder, back and ear.
 // Use the lowest sculpted vertex in the dog's own frame for this brief action.
 function groundRoll(dog, rig) {
+  const skin = dog.userData.skin;
+  if (skin) {
+    dog.updateWorldMatrix(true, false);
+    dog.updateMatrixWorld(true);
+    const e = localMatrix.copy(dog.matrixWorld).invert().multiply(skin.matrixWorld).elements;
+    let lowest = Infinity;
+    for (let i = 0; i < skin.geometry.attributes.position.count; i++) {
+      const p = skin.getVertexPosition(i, skinVertex);
+      lowest = Math.min(lowest, e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13]);
+    }
+    rig.position.y -= lowest;
+    return;
+  }
   rig.updateWorldMatrix(true, true);
   rootInverse.copy(dog.matrixWorld).invert();
   let lowest = Infinity;

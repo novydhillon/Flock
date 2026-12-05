@@ -1,5 +1,9 @@
 # Development, QA and release context
 
+## Dog asset smoke check — 5 December 2026
+
+Start with Buddy, then select Pip and late catalog dogs from the kennel. Turn through different headings and wait through standing, play bow, scratching and rollover. Inspect the tail silhouette, iris, fur and paw undersides at head-height framing. Check a saved nondefault adoption coat, rapid selections, reduced motion and closing during a pending preview. Start a meadow with a late-catalog lead and two different helpers, then bark, turn at a gallop, release to idle and replay. Compare startup, frame pacing and resource use to the accepted build on iOS and Android in landscape. The browser can verify asset requests and renders. Native-device comparison and approval remain pending.
+
 ## Landscape orientation smoke check — 4 December 2026
 
 For F-UI-019, cold-launch in portrait in Safari, an iOS Home Screen install and Chrome on Android. The splash appears first. When loading completes in portrait, the rotate graphic appears before any game UI. Rotate during loading and confirm the splash stays visible until ready. A loading error should keep its retry controls visible. Rotate in either direction, then check that the landing actions, map, tips, joystick, bark, pause, crew selector and kennel fit within the phone's safe areas. Rotate mid-drag and during the final roundup. Verify that held input releases, the timer stays fixed while in portrait and rotation restores the same meadow. Repeat from a menu and check that it stays open. Compare dog, sheep and cow size to the previous portrait build on the same device and browser. Native orientation, appearance and touch checks are pending.

@@ -38,10 +38,19 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
   const notice = element('div', 'party-notice');
   notice.setAttribute('role', 'status');
   const actions = element('div', 'party-actions');
-  actions.append(
-    action('secondary', 'Cancel', onCancel),
-    action('primary', 'Enter meadow', () => onConfirm(draft)),
-  );
+  const start = action('primary', 'Enter meadow', async () => {
+    start.disabled = positions.inert = picker.inert = true;
+    notice.textContent = 'Loading your dogs…';
+    try {
+      await onConfirm(structuredClone(draft));
+      notice.textContent = '';
+    } catch {
+      notice.textContent = 'Could not load your team. Try entering the meadow again.';
+    } finally {
+      start.disabled = positions.inert = picker.inert = false;
+    }
+  });
+  actions.append(action('secondary', 'Cancel', onCancel), start);
   panel.append(stage, positions, wallet, picker, notice, actions);
   root.replaceChildren(panel);
   const preview = mountPreview(stage);
@@ -141,7 +150,7 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
     const assigned = kennel.lineup.filter(Boolean).map((id) => {
       const dog = kennel.dogs.find((item) => item.id === id);
       const { model } = KENNEL_CATALOG.find((entry) => entry.id === dog.catalogId);
-      return { id, model, coat: dog.coat };
+      return { id, catalogId: dog.catalogId, model, coat: dog.coat };
     });
     preview.show(assigned);
     positions.replaceChildren(...kennel.lineup.map(positionCard));

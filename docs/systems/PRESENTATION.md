@@ -1,5 +1,11 @@
 # Presentation: renderer, nature and audio
 
+## Dog preview and meadow sculptures — 5 December 2026
+
+Every dog has a single connected skinned mesh in each of two replaceable models. The meadow uses the lighter shape and coat atlas, and the kennel and crew preview use an independent sculpt with shaped tail feathers, a higher-resolution painted coat and a fur normal map. The albedo encodes the coat markings, iris and pupil, nose, mouth line and paw pads. The default color is baked into the export. Saved adoption colors use optional paint-region weights to recolor the coat while preserving those smaller details.
+
+Both models carry matching joint names and inherit the current movement, poses, preview choreography and reduced-motion behavior. Multiple copies of a dog use independent skeletons and share geometry and textures.
+
 ## Landscape orientation and camera scale — 4 December 2026
 
 F-UI-019 supersedes the portrait play layouts and prior fixed landscape view heights below. The installed-app manifest requests landscape in both directions. The loading splash is visible in either orientation. In portrait, the splash fades into the rotate cue when the meadow is ready, and all game surfaces stay hidden, including QA. A startup error stays on the splash so the player can retry. The controller clears held input, pauses audio and leaves meadow and menu state in place while frame updates are suspended.

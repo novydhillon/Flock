@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getModelAsset, loadModelAssets } from '../src/rendering/model-assets.js';
+import { ensureModelAsset, getModelAsset, loadModelAssets } from '../src/rendering/model-assets.js';
 
 test('the scene cache publishes a complete batch and names the asset on a failed load', async () => {
   const original = { scene: {}, animations: [] };
@@ -26,6 +26,43 @@ test('the scene cache publishes a complete batch and names the asset on a failed
   assert.equal(getModelAsset('butterfly'), replaced);
 });
 
+test('deferred previews are fetched only on demand, deduplicated and retryable', async (t) => {
+  const previewId = 'dog-pip-preview';
+  const gameplay = { scene: {}, animations: [] };
+  const preview = { scene: {}, animations: [] };
+  let failPreview;
+  let previewFetches = 0;
+  await loadModelAssets(
+    { 'dog-pip-gameplay': 'gameplay.glb' },
+    {
+      async loadAsync(url) {
+        if (url === 'gameplay.glb') return gameplay;
+        assert.equal(url, 'preview.glb');
+        previewFetches++;
+        if (previewFetches > 1) return preview;
+        return new Promise((_, reject) => (failPreview = reject));
+      },
+    },
+    { [previewId]: 'preview.glb' },
+  );
+  t.after(() => loadModelAssets({}, { loadAsync() {} }));
+  assert.equal(getModelAsset(previewId), undefined);
+  assert.equal(previewFetches, 0);
+  const pending = ensureModelAsset(previewId);
+  const concurrent = ensureModelAsset(previewId);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(previewFetches, 1);
+  const checks = [pending, concurrent].map((request) => assert.rejects(request, /"dog-pip-preview"/));
+  failPreview(new Error('preview connection lost'));
+  await Promise.all(checks);
+  assert.equal(getModelAsset('dog-pip-gameplay'), gameplay);
+  assert.equal(getModelAsset(previewId), undefined);
+  await ensureModelAsset(previewId);
+  assert.equal(ensureModelAsset(previewId), undefined);
+  assert.equal(getModelAsset(previewId), preview);
+  assert.equal(previewFetches, 2);
+});
+
 test('the baked Blender exports drive live batch geometry and wing motion', async (t) => {
   const { bakeModelAssets } = await import('../scripts/model-assets.mjs');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -34,9 +71,10 @@ test('the baked Blender exports drive live batch geometry and wing motion', asyn
   const { pastureRockGeometry } = await import('../src/rendering/pasture-view.js');
   const { createLevel } = await import('../src/world/world.js');
   const { models } = await bakeModelAssets();
-  const files = new Map(models.map((model) => [model.id, model.payload]));
+  const scenery = models.filter(({ id }) => ['butterfly', 'pasture-rock', 'meadow-bush'].includes(id));
+  const files = new Map(scenery.map(({ id, payload }) => [id, payload]));
   const loader = new GLTFLoader();
-  await loadModelAssets(Object.fromEntries(models.map(({ id }) => [id, id])), {
+  await loadModelAssets(Object.fromEntries(scenery.map(({ id }) => [id, id])), {
     loadAsync(id) {
       const bytes = files.get(id);
       return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '');
@@ -117,4 +155,23 @@ test('a DCC export edit changes the baked GLB and missing sidecars name the expo
   assert.ok(gltf.animations[0].tracks.some(({ name }) => name === `${hinge.name}.quaternion`));
   rmSync(join(directory, 'art/models/actors/butterfly', asset.buffers[0].uri));
   await assert.rejects(bakeModelAssets(directory), /butterfly\.gltf:.*butterfly\.bin:.*ENOENT/);
+});
+
+test('a replacement dog export with an incompatible paw joint names the offending source', async (t) => {
+  const { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { bakeModelAssets } = await import('../scripts/model-assets.mjs');
+  const directory = mkdtempSync(join(tmpdir(), 'flock-dog-dcc-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  cpSync(new URL('../art/', import.meta.url), join(directory, 'art'), { recursive: true });
+  const source = join(directory, 'art/models/actors/dogs/buddy/preview.glb');
+  const asset = readFileSync(source);
+  const original = '"ForeLeftPaw"';
+  const offset = asset.subarray(20, 20 + asset.readUInt32LE(12)).indexOf(original);
+  assert.ok(offset >= 0);
+  // Preserve the GLB layout so this is a valid glTF with an incompatible Flock rig.
+  assert.equal(asset.write('"ElseLeftPaw"', 20 + offset), original.length);
+  writeFileSync(source, asset);
+  await assert.rejects(bakeModelAssets(directory), /buddy\/preview\.glb:.*ForeLeftPaw/);
 });

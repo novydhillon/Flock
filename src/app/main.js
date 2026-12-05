@@ -22,6 +22,7 @@ import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-600.css';
 import '@fontsource/dm-sans/latin-700.css';
 import { MeadowRenderer } from '../rendering/render.js';
+import { loadDogModels } from '../rendering/border-collie.js';
 import { FarmAudio } from '../audio/audio.js';
 import { createLevel, stepSimulation, stepSavedRoaming } from '../simulation/simulation.js';
 import { defaultProfile, loadProfile, saveProfile, applyLevelReward } from '../progression/profile.js';
@@ -167,15 +168,22 @@ function updateLevelIntroduction() {
   );
   visible('level-introduction', mode === 'playing' && elapsed < PRESENTATION.introduction.durationSeconds);
 }
-async function begin(index = profile.highestLevel) {
+async function begin(index = profile.highestLevel, { draft, isCurrent = () => true, afterStart } = {}) {
   index = Math.max(0, Math.min(99, Math.floor(Number(index) || 0)));
-  closeModal(false);
-  level = createLevel(index);
-  dog = {
-    ...level.dog,
-    heading: level.dog.heading ?? Math.atan2(level.spawn.x - level.dog.x, level.spawn.z - level.dog.z),
+  const nextLevel = createLevel(index);
+  const nextDog = {
+    ...nextLevel.dog,
+    heading:
+      nextLevel.dog.heading ?? Math.atan2(nextLevel.spawn.x - nextLevel.dog.x, nextLevel.spawn.z - nextLevel.dog.z),
   };
-  prepareMeadowLineup(level, dog, profile);
+  prepareMeadowLineup(nextLevel, nextDog, draft ?? profile);
+  const pending = loadDogModels([nextDog, ...nextLevel.helpers]);
+  if (pending) await pending;
+  if (!isCurrent()) return;
+  if (draft) saveKennel(draft);
+  closeModal(false);
+  level = nextLevel;
+  dog = nextDog;
   elapsed = 0;
   tipStep = 0;
   tipDismissed = false;
@@ -203,6 +211,7 @@ async function begin(index = profile.highestLevel) {
   setTip(tipsFor(index)[0]);
   audio.setGameplayPaused(false);
   audio.setMuted(!profile.music);
+  afterStart?.();
   await activateMusic();
   updateWallet();
 }
@@ -289,15 +298,16 @@ function chooseParty(index, onCancel) {
     'party',
   );
   $('close').onclick = onCancel;
-  disposeModalContent = mountMeadowParty($('party-content'), {
+  const content = $('party-content');
+  disposeModalContent = mountMeadowParty(content, {
     profile: kennelProfile(index),
     onCancel,
-    onConfirm: (draft) => {
-      if (mode !== 'party') return;
-      saveKennel(draft);
-      void begin(index);
-      $('world').focus();
-    },
+    onConfirm: (draft) =>
+      begin(index, {
+        draft,
+        isCurrent: () => mode === 'party' && $('party-content') === content && !$('modal').classList.contains('hidden'),
+        afterStart: () => $('world').focus(),
+      }),
   });
 }
 function startFromLanding() {
@@ -874,10 +884,8 @@ async function initializeDevelopmentQA() {
         visible('controls', false);
       };
       const jump = async (index) => {
-        const pending = begin(index);
         pause();
-        await pending;
-        pause();
+        await begin(index, { isCurrent: () => mode === 'qa', afterStart: pause });
       };
       const qa = installQA({
         getRenderer: () => renderer,

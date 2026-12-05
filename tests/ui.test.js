@@ -12,6 +12,7 @@ import { JSDOM } from 'jsdom';
 import { mountKennel } from '../src/ui/kennel-ui.js';
 import { mountMeadowParty } from '../src/ui/meadow-party.js';
 import { prepareMeadowLineup } from '../src/progression/meadow-lineup.js';
+import { loadDogModels } from '../src/rendering/border-collie.js';
 import * as simulationAPI from '../src/simulation/simulation.js';
 import * as progressionAPI from '../src/progression/progression.js';
 import * as gatesAPI from '../src/simulation/gates.js';
@@ -37,6 +38,7 @@ function launch({
   music = true,
   deferAudioStart = false,
   audioInstance = null,
+  loadDogs = loadDogModels,
   settings = controlsSettings,
 } = {}) {
   const main = stripModuleSyntax(readFileSync(path.join(root, 'src/app/main.js'), 'utf8'));
@@ -184,6 +186,7 @@ function launch({
     mountKennel,
     mountMeadowParty,
     prepareMeadowLineup,
+    loadDogModels: loadDogs,
     document,
     window: {
       matchMedia: () => orientation,
@@ -289,6 +292,65 @@ function launch({
     settleAudioStart: () => resolveAudioStart?.(),
   };
 }
+
+test('a pending or failed dog model load leaves the staged lineup uncommitted until meadow entry succeeds', async () => {
+  const requests = [];
+  const ui = launch({
+    highestLevel: 15,
+    kennel: {
+      openedSlots: 1,
+      dogs: [
+        { id: 'buddy', catalogId: 'buddy' },
+        { id: 'daisy-copy', catalogId: 'dog-3' },
+      ],
+      lineup: ['buddy'],
+    },
+    loadDogs: (dogs) => new Promise((resolve, reject) => requests.push({ dogs, resolve, reject })),
+  });
+  const startingSave = ui.storage.get('flock-foundry-v1');
+  const startingLevel = ui.app.state().level;
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  async function stageDaisy() {
+    await ui.click('play');
+    const party = ui.el('party-content');
+    party.querySelector('[data-party-position="1"]').click();
+    party.querySelector('[data-party-dog="daisy-copy"]').click();
+    return party;
+  }
+  const enter = (party) => party.querySelector('.party-actions .primary');
+  const confirm = (party) => {
+    const button = enter(party);
+    button.click();
+    assert.equal(button.disabled, true);
+    assert.equal(requests.at(-1).dogs[0].catalogId, 'dog-3');
+    assert.equal(ui.storage.get('flock-foundry-v1'), startingSave);
+    assert.equal(ui.app.state().level, startingLevel);
+  };
+
+  const canceled = await stageDaisy();
+  confirm(canceled);
+  canceled.querySelector('.party-actions .secondary').click();
+  requests.at(-1).resolve();
+  await settle();
+  assert.equal(ui.app.state().mode, 'intro');
+  assert.equal(ui.storage.get('flock-foundry-v1'), startingSave);
+
+  const retrying = await stageDaisy();
+  confirm(retrying);
+  requests.at(-1).reject(new Error('dog model connection lost'));
+  await settle();
+  assert.equal(ui.app.state().mode, 'party');
+  assert.match(retrying.querySelector('.party-notice').textContent, /Could not load your team/);
+  assert.equal(enter(retrying).disabled, false);
+  assert.equal(ui.storage.get('flock-foundry-v1'), startingSave);
+
+  confirm(retrying);
+  requests.at(-1).resolve();
+  await settle();
+  assert.equal(ui.app.state().mode, 'playing');
+  assert.equal(ui.app.state().dog.catalogId, 'dog-3');
+  assert.equal(JSON.parse(ui.storage.get('flock-foundry-v1')).kennel.lineup[0], 'daisy-copy');
+});
 
 test('portrait freezes the meadow, cancels held input and resumes the same session in landscape', async () => {
   const ui = launch({ portrait: true });

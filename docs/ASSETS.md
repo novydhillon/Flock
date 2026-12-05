@@ -5,7 +5,7 @@
 | Stage | File or tool |
 |---|---|
 | Author | Blender `.blend` or the native project in another DCC. Blender can import an FBX handed off from another tool. |
-| Source in Flock | glTF 2.0 Separate (`.gltf`, its adjacent `.bin`, and adjacent PNG/JPEG textures). Keep the export together in its own folder under `art/models/`. |
+| Source in Flock | glTF 2.0 Separate (`.gltf` with its sidecars) or a self-contained `.glb` for dog slots. Keep the export together in its own folder under `art/models/`. |
 | Game | A self-contained, content-hashed `.glb` under `dist/assets/`, shared by Dev and release. Three.js loads it through GLTFLoader. |
 | Metadata | [Model catalog](../art/catalog.json) for binding names, required attributes and clips, provenance and budgets. Procedural coefficients and migration-era asset data remain in [src/assets](../src/assets/catalog.json). |
 
@@ -19,13 +19,30 @@ The game build packs and embeds dependencies without Blender at CI time. The com
 | `pasture-rock` | [pasture-rock.blend](../art/blender/pasture-rock.blend) | `PastureRock` mesh root with normals and vertex colors. Keep it grounded and inside the unit XZ disk so it matches the world collision footprint. |
 | `meadow-bush` | Import the [bush glTF](../art/models/environment/meadow-bush/meadow-bush.gltf) into Blender | `MeadowBush` root with `BushBark` and `BushLeaves0`, `BushLeaves1`, `BushLeaves2`. Keep the names and UVs for the shared Flock materials and retain its base at ground level. |
 
+## Dog export and replacement
+
+Each of the ten kennel catalog IDs has two independent DCC exports at `art/models/actors/dogs/<catalog-id>/gameplay.glb` and `art/models/actors/dogs/<catalog-id>/preview.glb`. The folder names are `buddy`, `pip` and `dog-3` through `dog-10`. A new adoption uses the pair for its catalog ID. The current exports are the initial game sculpts. The ten characters vary in silhouette and coat within the current kennel roster.
+
+1. Import the GLB you want to replace in Blender using **Bone Dir → Blender** to preserve the rig's local axes and **Merge Vertices** to weld the surface across UV seams. Keep a local `.blend` as the editable working file. For an FBX handoff, move the replacement surface onto the existing armature and check its weights on the named bones.
+2. Keep a single continuous indexed, skinned mesh named `DogMesh`, with one material and one primitive. The scene root is `Dog`, with `DogMesh` and the `Rig` skeleton as direct children. Use metres, +Y up and local +Z forward in the glTF export. Keep mesh and root transforms at identity and the bones' local rest axes and scales unchanged.
+3. Retain `Body`, `Tail`, `Head` and the four `ForeLeftUpper`, `ForeRightUpper`, `HindLeftUpper` and `HindRightUpper` leg roots under `Rig`. Keep `EarLeft`, `EarRight` and `Jaw` under `Head`. Each upper leg has the corresponding `Lower` child and that bone has the corresponding `Paw` child. The two links of each leg have equal lengths measured down local −Y. The animator runs the existing motion curves on this hierarchy.
+4. Bake the default coat and face and sole details into an embedded PNG albedo on the first UV map. The preview export also needs an embedded fur normal PNG on that UV map and sculpted tail feathers. To support saved alternate coats, set the mesh object's `flockCoatMask` custom property to boolean true. The second UV map carries base and patch weights in U and V in the GLB, and the third carries the cream weight in U. Zero weight preserves painted eye, nose and paw-pad color. Blender flips UV V on import and export. Preserve the two secondary maps when reshaping an existing dog.
+5. Export **glTF Binary**, **+Y Up**, **Custom Properties**, **Active Scene**, with **Remove Armature Object** off and animations disabled. Replace only the intended file and run `npm run assets:check`. The checked-in exporter applies the relevant options.
+
+   ```sh
+   blender --background my-pip-preview.blend --python-exit-code 1 \
+     --python scripts/export-gltf.py -- art/models/actors/dogs/pip/preview.glb --no-animations
+   ```
+
+The starter exports use 1,790 gameplay triangles and 6,400 preview triangles. The build validates the caps and the binding contract in the [model catalog](../art/catalog.json). A rebuild updates the content hash for the changed dog and variant. Follow the [tool catalog](../scripts/README.md) if you need to regenerate the starter sculptures.
+
 ## Inventory
 
-The inventory below tracks the full migration. The registered DCC slots above are active in the game. Pip, Buddy, livestock, the remaining wildlife, and the other scenery and effects still use legacy recipe data or procedural generation.
+The inventory below tracks the full migration. The registered DCC slots above are active in the game. The dogs use the GLBs above with the existing motion data. Livestock, the remaining wildlife, and the other scenery and effects still use legacy recipe data or procedural generation.
 
 | Catalog ID or existing source | Content | Main consumers | Ticket |
 |---|---|---|---|
-| `dog-rig` | Pip, Buddy, head/ear/jaw/tail and four articulated legs, coat palette and kennel variants, mesh detail and sculpt parameters | Meadow renderer, kennel and crew previews, dog pose evaluator | F-ASSET-003 |
+| `dog-rig` | Named pivot reference, coat palette and legacy standalone sculpt parameters | Dog pose evaluator, coat variants and standalone tooling | F-ASSET-003 |
 | `dog-motion`, `dog-preview` | Stand, sit, play bow, lie, scratch, roll, walk, gallop and bark curves and durations. Idle and turn controls, foot-contact recovery, preview entrance/exit, framing, lighting and contact shadow | Meadow dog poses, kennel and crew previews | F-ASSET-003 |
 | `livestock-rigs`, `livestock-motion` | Sheep, cow, drone, generated cow coat maps and horn/profile controls. Leg/head pivots, stepping, turn, grazing, blink, ear, chew, tail, drone hover and rotor curves | Instanced herd, gesture and shadow materials, helper renderer | F-ASSET-003 |
 | `wildlife-rigs`, `wildlife-motion` | Birds, butterflies, squirrels and rabbits. Body pieces and wing shapes, color variants, flight, landing, hops, foraging, flap and gait controls | MeadowNature, wildlife movement and instancing | F-ASSET-003 |
@@ -47,7 +64,7 @@ The renderer builds the active barn and fences from generated meadow dimensions.
 | Space | Metres, +Y up, local +Z forward for character recipes. Rotation and angular motion values use radians unless named or marked otherwise. Mesh parts use local XYZ offsets and existing Euler order. |
 | Pivots and attachments | Keep the dog rig at its ground origin and keep the named body, head, jaw, tail and limb hierarchy. Keep the two dog limb links equal along local −Y for foot placement, wing hinge origins, and the gate panel’s origin at its barrier endpoint. The panel slides along its local X axis by the passage width. Attachment coordinates are presentation transforms. |
 | Pose and timing | Preserve state/address keys and sequence ordering in the contracts. Motion values are evaluated at the current gait phase or elapsed seconds. Gait choice, velocity, idle selection, event dispatch, contact constraints, transition interruption and terrain alignment remain runtime decisions. |
-| LOD and variants | Dogs use distinct gameplay and preview tessellation settings. Coat IDs follow the kennel model and roster, using the same rig. Livestock keep instancing-compatible mesh layouts. Vegetation uses seeded variant and maturity selection. |
+| LOD and variants | Dogs use independent gameplay and preview exports per kennel catalog ID. Both exports bind the same motion interface. Livestock keep instancing-compatible mesh layouts. Vegetation uses seeded variant and maturity selection. |
 | World links | World and simulation own occupancy, route finding, collision sizes, crossing support, gate state and rewards. Scenery render templates use the dimensions, endpoints and terrain samples supplied by those systems. Compatibility requires visual alignment with those footprints. |
 | Materials and rights | Preserve material and palette IDs, transparency semantics, shadow ownership and shared texture dependencies. Catalog records project-origin material under the repository's existing terms. Add provenance and applicable license terms for any external asset before including it. |
 | Resource ownership | Shared tree and livestock resources still use the renderer's cache. Preview rigs and per-level water, shadow and scenery buffers follow their existing disposal paths. Changing an authored value must preserve the appropriate instance and batching budgets. |

@@ -1,10 +1,22 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinnedScene } from 'three/addons/utils/SkeletonUtils.js';
 import { BUDDY_BODY_SCALE, createPipMotionState, applyDogPose } from './animation/pip-motion.js';
+import { ensureModelAsset, getModelAsset, hasDeferredModelAsset } from './model-assets.js';
 import source from '../assets/actors/dog-rig.json' with { type: 'json' };
+import kennel from '../config/kennel.json' with { type: 'json' };
 
-// All colours are baked into the clay, so each moving joint needs one draw.
-const clay = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: source.material.roughness });
+const catalog = new Map(kennel.dogs.map((entry) => [entry.id, entry]));
+const assetId = (dog, variant) => `dog-${dog.catalogId ?? dog.model ?? 'pip'}-${variant}`;
+
+// An undefined return lets a cached team enter the meadow without an async transition.
+export function loadDogModels(dogs, variant = 'gameplay') {
+  const ids = new Set(dogs.map((dog) => assetId(dog, variant)));
+  const requests = [...ids].map(ensureModelAsset).filter(Boolean);
+  if (requests.length) return Promise.all(requests);
+}
+
+let clay;
 const palette = Object.fromEntries(
   Object.entries(source.material.palette).map(([name, color]) => [name, new THREE.Color(color)]),
 );
@@ -28,7 +40,7 @@ function makeSpheres(detail) {
     small: new THREE.SphereGeometry(1, ...detail.small),
   };
 }
-const gameplaySpheres = makeSpheres(source.detail.gameplay);
+let gameplaySpheres;
 let previewSpheres;
 
 // Sculpt operators act on the unit surface, so each authored deformation and
@@ -158,6 +170,7 @@ function attachJoint(parent, recipe, context) {
   }
   const geometry = mergeGeometries(pieces);
   for (const piece of pieces) piece.dispose();
+  clay ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: source.material.roughness });
   const mesh = new THREE.Mesh(geometry, clay);
   const { side = 1, fore = true } = context;
   const [x, y, z] = recipe.pivot;
@@ -175,6 +188,10 @@ function makeLeg(rig, side, fore, context) {
   const upper = attachJoint(rig, source.leg.upper, leg);
   const lower = attachJoint(upper, source.leg.lower, leg);
   const paw = attachJoint(lower, source.leg.paw, leg);
+  return legMotion(upper, lower, paw, side, fore);
+}
+
+function legMotion(upper, lower, paw, side, fore) {
   return {
     upper,
     lower,
@@ -193,7 +210,9 @@ function makeLeg(rig, side, fore, context) {
 
 function borderCollie(puppy, coat, highDetail) {
   const colors = coatPalette(coat);
-  const spheres = highDetail ? (previewSpheres ??= makeSpheres(source.detail.preview)) : gameplaySpheres;
+  const spheres = highDetail
+    ? (previewSpheres ??= makeSpheres(source.detail.preview))
+    : (gameplaySpheres ??= makeSpheres(source.detail.gameplay));
   const context = { colors, spheres, puppy };
   const dog = new THREE.Group();
   dog.name = puppy ? 'Buddy the Border Collie puppy' : 'Pip the Border Collie';
@@ -213,9 +232,104 @@ function borderCollie(puppy, coat, highDetail) {
   return dog;
 }
 
+function applyCoatVariation(material, from, to) {
+  const coatMatrix = (coat) => {
+    const colors = coatPalette(coat);
+    return new THREE.Matrix3().fromArray(
+      ['coat', 'cheek', 'cream'].flatMap((key) => colors[key].clone().convertLinearToSRGB().toArray()),
+    );
+  };
+  const original = coatMatrix(from);
+  const changed = coatMatrix(to);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.dogCoatFrom = { value: original };
+    shader.uniforms.dogCoatTo = { value: changed };
+    shader.vertexShader =
+      `#ifndef USE_UV1
+       attribute vec2 uv1;
+       #endif
+       #ifndef USE_UV2
+       attribute vec2 uv2;
+       #endif
+       varying vec3 vDogCoatMask;\n` +
+      shader.vertexShader.replace(
+        '#include <color_vertex>',
+        '#include <color_vertex>\nvDogCoatMask = vec3(uv1, uv2.x);',
+      );
+    shader.fragmentShader =
+      'uniform mat3 dogCoatFrom, dogCoatTo; varying vec3 vDogCoatMask;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+         // Match the baked atlas blend in sRGB, then transfer the shade in linear light.
+         float coverage = dot(vDogCoatMask, vec3(1.0));
+         vec3 coatWeights = vDogCoatMask / max(coverage, 0.00001);
+         vec3 originalCoat = sRGBTransferEOTF(vec4(dogCoatFrom * coatWeights, 1.0)).rgb;
+         vec3 changedCoat = sRGBTransferEOTF(vec4(dogCoatTo * coatWeights, 1.0)).rgb;
+         diffuseColor.rgb *= mix(vec3(1.0), changedCoat / max(originalCoat, vec3(0.00001)), min(coverage, 1.0));`,
+      );
+  };
+  material.customProgramCacheKey = () => 'flock-dog-coat-mask';
+}
+
+export function createDogModel(dog, { variant = 'gameplay' } = {}) {
+  const entry = catalog.get(dog.catalogId ?? dog.model ?? 'pip');
+  const puppy = (entry?.model ?? dog.model) === 'buddy';
+  const id = assetId(dog, variant);
+  const asset = getModelAsset(id);
+  // Standalone model tools can construct the original rig before a manifest is installed.
+  if (!asset) {
+    if (typeof __FLOCK_REQUIRE_MODEL_ASSETS__ !== 'undefined' || hasDeferredModelAsset(id))
+      throw new Error(`The dog asset "${id}" has not loaded.`);
+    return borderCollie(puppy, dog.coat, variant === 'preview');
+  }
+  const scene = cloneSkinnedScene(asset.scene);
+  const skin = scene.getObjectByName('DogMesh');
+  const bone = (name) => skin.skeleton.getBoneByName(name);
+  const legs = [];
+  for (const fore of [true, false]) {
+    for (const side of [-1, 1]) {
+      const name = `${fore ? 'Fore' : 'Hind'}${side === -1 ? 'Left' : 'Right'}`;
+      legs.push(legMotion(bone(`${name}Upper`), bone(`${name}Lower`), bone(`${name}Paw`), side, fore));
+    }
+  }
+  skin.material = skin.material.clone();
+  skin.userData.ownedMaterial = true;
+  skin.castShadow = skin.receiveShadow = true;
+  // The bind-pose bounds do not cover an extended gallop or a rollover.
+  skin.frustumCulled = false;
+  if (
+    entry &&
+    dog.coat &&
+    dog.coat !== entry.coat &&
+    skin.userData.flockCoatMask === true &&
+    skin.geometry.hasAttribute('uv1') &&
+    skin.geometry.hasAttribute('uv2')
+  )
+    applyCoatVariation(skin.material, entry.coat, dog.coat);
+  const actor = new THREE.Group();
+  actor.name = dog.name ?? entry?.name ?? 'Dog';
+  actor.add(scene);
+  actor.userData.assetId = id;
+  actor.userData.skin = skin;
+  actor.userData.parts = {
+    rig: bone('Rig'),
+    body: bone('Body'),
+    head: bone('Head'),
+    jaw: bone('Jaw'),
+    tail: bone('Tail'),
+    ears: [bone('EarLeft'), bone('EarRight')],
+    legs,
+  };
+  actor.userData.suggestedScale = puppy ? BUDDY_BODY_SCALE : 1;
+  actor.userData.motion = createPipMotionState(puppy);
+  applyDogPose(actor);
+  return actor;
+}
+
 export function createPip(coat, { highDetail = false } = {}) {
-  return borderCollie(false, coat, highDetail);
+  return createDogModel({ model: 'pip', coat }, { variant: highDetail ? 'preview' : 'gameplay' });
 }
 export function createBuddy(coat, { highDetail = false } = {}) {
-  return borderCollie(true, coat, highDetail);
+  return createDogModel({ model: 'buddy', coat }, { variant: highDetail ? 'preview' : 'gameplay' });
 }

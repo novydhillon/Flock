@@ -58,10 +58,9 @@ import { ribbon, roadNetwork, createRoadMaterial, barkSurface } from './surfaces
 import {
   createAnimalGestureDepthMaterial,
   createAnimalGestureGeometry,
-  createPip,
+  createDogModel,
   updatePipPose,
   DOG_SOCIAL_RADIUS,
-  createBuddy,
   createAnimal,
   createCowCoatMaterial,
   cowCoatVariant,
@@ -85,8 +84,7 @@ const DOG_BODY_CENTER_HEIGHT = 0.65;
 const cameraDepth = PRESENTATION.camera.positionOffsetZ - PRESENTATION.camera.lookOffsetZ;
 const screenUpY = cameraDepth / Math.hypot(PRESENTATION.camera.positionY, cameraDepth);
 function assignedDogMesh(actor, fallbackModel) {
-  const factory = (actor?.model ?? fallbackModel) === 'buddy' ? createBuddy : createPip;
-  const mesh = factory(actor?.coat);
+  const mesh = createDogModel({ ...actor, model: actor?.model ?? fallbackModel });
   mesh.scale.setScalar(DOG_MODEL_SCALE * mesh.userData.suggestedScale);
   if (actor?.name) mesh.name = actor.name;
   return mesh;
@@ -383,6 +381,7 @@ export class MeadowRenderer {
           materials.add(o.material);
         }
         if (o.isInstancedMesh) o.dispose();
+        if (o.isSkinnedMesh) o.skeleton.dispose();
       });
     geometries.forEach((g) => g?.dispose());
     materials.forEach((m) => m?.dispose());

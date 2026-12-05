@@ -1,5 +1,13 @@
 # Flock revision quality record
 
+## F-ASSET-003 — Dog meshes — 5 December 2026
+
+Branch `feat/dog-mesh-assets`, based on `0669bf383b6d`. Implementation used the session model, identifier and effort not exposed. Independent review used GPT-6.2 Sol Medium and scored 8/10, then 9.5/10 with no material blockers. The first pass found an overexposed transition between alternate-coat colors and a missing Blender import setting. The recheck verified color correction from blended pigments, unchanged zero-mask details and the **Merge Vertices** import option.
+
+All ten current kennel dogs have separate GLBs for gameplay and preview. Each is a single watertight surface after welding the UV seams, with 1,790 gameplay triangles and 6,400 preview triangles. Gameplay exports are 82,232–86,020 bytes each and preview exports 364,400–385,504 bytes each. Startup fetches only Buddy and Pip gameplay, adding 166,964 bytes of raw dog GLBs. All other dog models load on demand. The approved transfer allowance for the previous cutover refers to its own baseline. Native startup transfer, frame pacing, memory and touch remain unmeasured for this change.
+
+The asset compiler validated all 20 Blender 4.3.2 merge-and-export round trips. Substituting the welded Pip preview changed only its packaged model hash. Chromium with software WebGL 2 rendered five kennel dogs, the three staged crew dogs and Buddy, Daisy and Scout together in meadow 1 at 844 × 390. The Dev browser smoke verified fetch order and returned no errors. An isolated WebGL shader test compared alternate-coat transition and masked-detail pixels. The browser reached meadow 50 gameplay, where the screenshot timed out under software rendering. Independent focused checks covered the real skins, model loading, unsupported file contracts, retry and save behavior. Physical phone tests and user sign-off remain pending.
+
 ## F-UI-019 — Player camera follow
 
 Branch `feat/landscape-mode`. The camera follows the player dog's actual position and movement, so kennel selection and speed upgrades use the same follow rules. Projection follows the dog's body across terrain and bridge decks. The landscape minimap and tips leave a clear center lane.

@@ -168,7 +168,7 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
     const { entry, dog } = selection;
     selectedArt.dataset.coat = chosenCoat;
     selectedArt.dataset.model = entry.model;
-    preview.show([{ id: dog?.id ?? entry.id, model: entry.model, coat: chosenCoat }]);
+    preview.show([{ id: dog?.id ?? entry.id, catalogId: entry.id, model: entry.model, coat: chosenCoat }]);
   }
 
   function renderSelection() {

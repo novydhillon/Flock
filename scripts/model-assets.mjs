@@ -37,23 +37,13 @@ function fail(source, error) {
   return new Error(`${source}: ${error.message}`, { cause: error });
 }
 
-async function bake(entry, projectRoot) {
-  const { id, source, root, maxBytes, maxTriangles, sockets = [], clips = [], meshes = {}, clipBindings = {} } = entry;
-  const path = resolve(projectRoot, source);
-  const folder = realpathSync(dirname(path));
-  assert(
-    realpathSync(path) === join(folder, basename(path)) &&
-      folder.startsWith(realpathSync(join(projectRoot, 'art/models')) + sep),
-    'source must be a regular file within its asset folder',
-  );
+function bakeSeparate(path, folder, projectRoot, source, maxBytes) {
   assert(statSync(path).size <= maxBytes * 4, 'source JSON exceeds size budget');
   const model = JSON.parse(readFileSync(path, 'utf8'));
   assert(
     model.asset?.version === '2.0' && model.buffers?.length === 1,
     'expected glTF 2.0 Separate with one local .bin',
   );
-  assert(model.scenes?.length === 1, 'export a single active asset scene');
-  assert(!model.extensionsRequired?.length, 'required glTF extensions are unsupported');
   const dependencies = [source];
   const resource = (uri, extensions) => {
     assert(
@@ -91,7 +81,158 @@ async function bake(entry, projectRoot) {
   }
   delete model.buffers[0].uri;
   model.buffers[0].byteLength = length;
-  const payload = pack(model, Buffer.concat(pieces));
+  return { model, payload: pack(model, Buffer.concat(pieces)), dependencies };
+}
+
+function readBinary(path, source, maxBytes) {
+  assert(statSync(path).size <= maxBytes, 'GLB source exceeds asset byte budget');
+  const payload = readFileSync(path);
+  assert(
+    payload.length >= 28 &&
+      payload.toString('ascii', 0, 4) === 'glTF' &&
+      payload.readUInt32LE(4) === 2 &&
+      payload.readUInt32LE(8) === payload.length,
+    'expected a GLB 2.0 file',
+  );
+  const jsonLength = payload.readUInt32LE(12);
+  const binHeader = 20 + jsonLength;
+  assert(
+    jsonLength % 4 === 0 &&
+      binHeader + 8 <= payload.length &&
+      payload.toString('ascii', 16, 20) === 'JSON' &&
+      payload.toString('ascii', binHeader + 4, binHeader + 8) === 'BIN\0' &&
+      binHeader + 8 + payload.readUInt32LE(binHeader) === payload.length,
+    'expected one JSON chunk and one embedded BIN chunk',
+  );
+  const model = JSON.parse(payload.toString('utf8', 20, binHeader));
+  assert(
+    model.asset?.version === '2.0' && model.buffers?.length === 1 && model.buffers[0].uri === undefined,
+    'expected glTF 2.0 with one embedded binary buffer',
+  );
+  assert(
+    (model.images ?? []).every((image) => image.uri === undefined && Number.isInteger(image.bufferView)),
+    'GLB images must be embedded',
+  );
+  return { model, payload, dependencies: [source] };
+}
+
+const legRoots = ['ForeLeft', 'ForeRight', 'HindLeft', 'HindRight'];
+const dogSkeleton = {
+  Rig: ['Body', 'Tail', 'Head', ...legRoots.map((leg) => leg + 'Upper')],
+  Head: ['EarLeft', 'EarRight', 'Jaw'],
+  ...Object.fromEntries(
+    legRoots.flatMap((leg) => [
+      [leg + 'Upper', [leg + 'Lower']],
+      [leg + 'Lower', [leg + 'Paw']],
+    ]),
+  ),
+};
+
+const poseClose = (value, expected) => Math.abs(value - expected) < 1e-5;
+const vectorClose = (value, expected) => expected.every((axis, index) => poseClose(value[index], axis));
+
+function validatePoseBasis(named, joints) {
+  for (const name of ['Dog', 'DogMesh', ...joints]) {
+    const { matrix, rotation = [0, 0, 0, 1], scale = [1, 1, 1] } = named.get(name).node;
+    assert(
+      matrix === undefined &&
+        vectorClose(rotation.slice(0, 3), [0, 0, 0]) &&
+        poseClose(Math.abs(rotation[3]), 1) &&
+        vectorClose(scale, [1, 1, 1]),
+      `"${name}" must use neutral local axes and scale at bind pose`,
+    );
+  }
+  for (const name of ['Dog', 'DogMesh']) {
+    assert(
+      vectorClose(named.get(name).node.translation ?? [0, 0, 0], [0, 0, 0]),
+      `"${name}" must be at the ground origin`,
+    );
+  }
+  for (const root of legRoots) {
+    const lower = named.get(root + 'Lower').node.translation;
+    const paw = named.get(root + 'Paw').node.translation;
+    assert(
+      lower?.[1] < 0 && paw && vectorClose(lower, [0, lower[1], 0]) && vectorClose(paw, [0, lower[1], 0]),
+      `"${root}Lower" and "${root}Paw" must be equal-length links along local -Y`,
+    );
+  }
+}
+
+function validateDog(model, named, sceneNodes, variant) {
+  const mesh = named.get('DogMesh')?.node;
+  const skin = model.skins?.[mesh?.skin];
+  assert(
+    model.meshes?.length === 1 &&
+      sceneNodes.filter((node) => node.mesh !== undefined).length === 1 &&
+      model.skins?.length === 1 &&
+      skin &&
+      Number.isInteger(skin.inverseBindMatrices),
+    'DogMesh must be the only mesh and use one skin with inverse bind matrices',
+  );
+  const nodeIndex = (name) => named.get(name)?.index;
+  const joints = ['Rig', ...Object.values(dogSkeleton).flat()];
+  const unbound = joints.filter((joint) => !skin.joints.includes(nodeIndex(joint)));
+  assert(unbound.length === 0, `dog skin must bind the animation joints: ${unbound.join(', ')}`);
+  for (const [parent, children] of Object.entries({ Dog: ['DogMesh', 'Rig'], ...dogSkeleton })) {
+    assert(
+      children.every((child) => named.get(parent)?.node.children?.includes(nodeIndex(child))),
+      `"${parent}" must directly contain ${children.join(', ')}`,
+    );
+  }
+  validatePoseBasis(named, joints);
+  assert((model.animations ?? []).length === 0, 'dog motion uses the runtime rig; export without animation clips');
+  const primitive = model.meshes[mesh.mesh].primitives[0];
+  if (mesh.extras?.flockCoatMask === true) {
+    assert(
+      ['TEXCOORD_1', 'TEXCOORD_2'].every((key) => Object.hasOwn(primitive.attributes, key)),
+      'a recolorable DogMesh must provide its coat mask in UV1 and UV2',
+    );
+  }
+  const material = model.materials?.[primitive.material];
+  const albedo = material?.pbrMetallicRoughness?.baseColorTexture;
+  const normal = material?.normalTexture;
+  function hasEmbeddedAtlas(texture) {
+    const image = model.images?.[model.textures?.[texture?.index]?.source];
+    return image?.mimeType === 'image/png' && (texture.texCoord ?? 0) === 0;
+  }
+  assert(
+    Number.isInteger(primitive.indices) && model.materials?.length === 1 && hasEmbeddedAtlas(albedo),
+    'expected one indexed dog primitive and one material with an embedded PNG color atlas on UV0',
+  );
+  if (variant === 'preview') {
+    assert(
+      hasEmbeddedAtlas(normal) && model.textures[normal.index].source !== model.textures[albedo.index].source,
+      'expected a separate embedded PNG normal atlas on UV0 for the preview dog',
+    );
+  }
+}
+
+async function bake(entry, projectRoot) {
+  const {
+    id,
+    source,
+    root,
+    maxBytes,
+    maxTriangles,
+    sockets = [],
+    clips = [],
+    meshes = {},
+    clipBindings = {},
+    dogVariant,
+  } = entry;
+  const path = resolve(projectRoot, source);
+  const folder = realpathSync(dirname(path));
+  assert(
+    realpathSync(path) === join(folder, basename(path)) &&
+      folder.startsWith(realpathSync(join(projectRoot, 'art/models')) + sep) &&
+      statSync(path).isFile(),
+    'source must be a regular file within its asset folder',
+  );
+  const { model, payload, dependencies } = source.endsWith('.glb')
+    ? readBinary(path, source, maxBytes)
+    : bakeSeparate(path, folder, projectRoot, source, maxBytes);
+  assert(model.scenes?.length === 1, 'export a single active asset scene');
+  assert(!model.extensionsRequired?.length, 'required glTF extensions are unsupported');
   assert(payload.length <= maxBytes, `GLB is ${payload.length} bytes, limit is ${maxBytes}`);
   const validation = await validator.validateBytes(payload, { uri: source, maxIssues: 20 });
   if (validation.issues.numErrors) {
@@ -125,6 +266,7 @@ async function bake(entry, projectRoot) {
       `"${name}" must be a single primitive providing ${attributes.join(', ')}`,
     );
   }
+  if (dogVariant) validateDog(model, named, sceneNodes, dogVariant);
   const animations = model.animations ?? [];
   for (const name of new Set([...clips, ...Object.keys(clipBindings)])) {
     const matches = animations.filter((animation) => animation.name === name);
@@ -157,6 +299,7 @@ async function bake(entry, projectRoot) {
     sockets,
     clips,
     license: entry.license,
+    ...(entry.deferred && { deferred: true }),
     dependencies,
     triangles,
     sha256,
@@ -164,6 +307,27 @@ async function bake(entry, projectRoot) {
     output: `assets/${id}-${sha256.slice(0, 12)}.glb`,
     payload,
   };
+}
+
+function expandDogModels(dogs) {
+  if (!dogs) return [];
+  const { ids, gameplay, preview, license } = dogs;
+  assert(
+    Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === 'string' && identifier.test(id)),
+    `${catalogFile}: invalid dog model IDs`,
+  );
+  return ids.flatMap((id) =>
+    Object.entries({ gameplay, preview }).map(([dogVariant, limits]) => ({
+      ...limits,
+      id: `dog-${id}-${dogVariant}`,
+      source: `art/models/actors/dogs/${id}/${dogVariant}.glb`,
+      root: 'Dog',
+      meshes: { DogMesh: ['POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0'] },
+      dogVariant,
+      deferred: dogVariant === 'preview' || (id !== 'buddy' && id !== 'pip'),
+      license,
+    })),
+  );
 }
 
 export async function bakeModelAssets(projectRoot = project) {
@@ -176,14 +340,17 @@ export async function bakeModelAssets(projectRoot = project) {
       catalog.maxBytes > 0,
     `${catalogFile}: invalid catalog`,
   );
+  const entries = [...catalog.assets, ...expandDogModels(catalog.dogs)];
   const ids = new Set();
-  for (const { id, source, root, license, maxBytes, maxTriangles } of catalog.assets) {
+  const sources = new Set();
+  for (const { id, source, root, license, maxBytes, maxTriangles } of entries) {
     const rights = catalog.licenses?.[license];
     assert(
       typeof id === 'string' &&
         identifier.test(id) &&
         !ids.has(id) &&
-        /^art\/models\/(?:[a-z0-9-]+\/)+[a-z0-9-]+\.gltf$/.test(source) &&
+        /^art\/models\/(?:[a-z0-9-]+\/)+[a-z0-9-]+\.(?:gltf|glb)$/.test(source) &&
+        !sources.has(source) &&
         typeof root === 'string' &&
         root.length &&
         ['rightsHolder', 'origin', 'terms'].every((key) => typeof rights?.[key] === 'string' && rights[key].trim()) &&
@@ -191,15 +358,21 @@ export async function bakeModelAssets(projectRoot = project) {
       `${catalogFile}: invalid declaration for ${id}`,
     );
     ids.add(id);
+    sources.add(source);
   }
   const models = await Promise.all(
-    catalog.assets.map(async (entry) => {
+    entries.map(async (entry) => {
       try {
         return await bake(entry, projectRoot);
       } catch (error) {
         throw fail(entry.source, error);
       }
     }),
+  );
+  const dogModels = models.filter((_, index) => entries[index].dogVariant);
+  assert(
+    new Set(dogModels.map(({ sha256 }) => sha256)).size === dogModels.length,
+    `${catalogFile}: each dog's gameplay and preview export must be a distinct GLB`,
   );
   const bytes = models.reduce((sum, model) => sum + model.bytes, 0);
   assert(
@@ -236,14 +409,16 @@ export function flockModelAssets() {
       if (id !== resolvedId) return;
       this.addWatchFile(join(project, catalogFile));
       for (const model of baked.models) for (const path of model.dependencies) this.addWatchFile(join(project, path));
-      const entries = baked.models.map(({ id, output }) => {
+      const urls = ({ id, output }) => {
         const url =
           config.command === 'build'
             ? `import.meta.ROLLUP_FILE_URL_${refs.get(id)}`
             : JSON.stringify(devPrefix() + output.split('/').at(-1));
         return `${JSON.stringify(id)}: ${url}`;
-      });
-      return `export default { ${entries.join(', ')} };`;
+      };
+      const eager = baked.models.filter((model) => !model.deferred).map(urls);
+      const deferred = baked.models.filter((model) => model.deferred).map(urls);
+      return `export default { ${eager.join(', ')} }; export const deferred = { ${deferred.join(', ')} };`;
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {

@@ -1,13 +1,48 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { createHash } from 'node:crypto';
+import test, { after, before } from 'node:test';
 import { JSDOM } from 'jsdom';
 import * as THREE from 'three';
-import { createBuddy, createPip } from '../src/rendering/border-collie.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bakeModelAssets } from '../scripts/model-assets.mjs';
+import { KENNEL_CATALOG } from '../src/progression/kennel.js';
+import { createDogModel } from '../src/rendering/border-collie.js';
+import { applyDogPose } from '../src/rendering/animation/pip-motion.js';
 import { mountDogPreview } from '../src/rendering/dog-preview.js';
+import { getModelAsset, loadModelAssets } from '../src/rendering/model-assets.js';
 
-const pip = { id: 'pip', model: 'pip', coat: 'black-white' };
-const fern = { id: 'fern', model: 'pip', coat: 'auburn-white' };
-const buddy = { id: 'buddy', model: 'buddy', coat: 'buddy-original' };
+const pip = { id: 'pip', catalogId: 'pip', model: 'pip', coat: 'black-white' };
+const fern = { ...pip, id: 'fern', coat: 'auburn-white' };
+const buddy = { id: 'buddy', catalogId: 'buddy', model: 'buddy', coat: 'buddy-original' };
+const scout = { ...buddy, id: 'adoption-6', catalogId: 'dog-6', coat: 'black-blonde' };
+const assetId = (catalogId, variant) => `dog-${catalogId}-${variant}`;
+
+before(async () => {
+  const { models } = await bakeModelAssets();
+  const files = new Map(models.filter(({ id }) => id.startsWith('dog-')).map(({ id, payload }) => [id, payload]));
+  const loader = new GLTFLoader();
+  // The real loader resolves the embedded image blobs. Node has no native image decoder.
+  globalThis.self = globalThis;
+  globalThis.createImageBitmap = async (blob) => {
+    assert.equal(blob.type, 'image/png');
+    const header = Buffer.from(await blob.slice(0, 24).arrayBuffer());
+    assert.equal(header.toString('hex', 0, 8), '89504e470d0a1a0a');
+    return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
+  };
+  try {
+    await loadModelAssets(Object.fromEntries([...files.keys()].map((id) => [id, id])), {
+      loadAsync(id) {
+        const bytes = files.get(id);
+        return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '');
+      },
+    });
+  } finally {
+    delete globalThis.createImageBitmap;
+    delete globalThis.self;
+  }
+});
+
+after(() => loadModelAssets({}, { loadAsync() {} }));
 
 function fixture(solo, width = 360, height = 160) {
   const { window } = new JSDOM('<main></main>', { pretendToBeVisual: true });
@@ -63,20 +98,91 @@ function fixture(solo, width = 360, height = 160) {
   };
 }
 
-function trianglesByPart(dog) {
-  const triangles = [];
+function dogSkin(dog) {
+  const meshes = [];
   dog.traverse((part) => {
-    if (part.isMesh) triangles.push(part.geometry.index.count / 3);
+    if (part.isMesh) meshes.push(part);
   });
-  return triangles;
+  assert.equal(meshes.length, 1, dog.name);
+  assert.ok(meshes[0].isSkinnedMesh, dog.name);
+  return meshes[0];
 }
 
-test('both previews show the full high-detail models from head height across aspect ratios', (t) => {
-  const gameplay = [trianglesByPart(createPip()), trianglesByPart(createBuddy())];
+function geometrySignature({ geometry }) {
+  const vertices = geometry.getAttribute('position');
+  const positions = new Float32Array(vertices.count * 3);
+  for (let i = 0; i < vertices.count; i++) {
+    positions[3 * i] = vertices.getX(i);
+    positions[3 * i + 1] = vertices.getY(i);
+    positions[3 * i + 2] = vertices.getZ(i);
+  }
+  return createHash('sha256').update(Buffer.from(positions.buffer)).digest('hex');
+}
+
+function* stronglyWeightedVertices(skin, bone) {
+  const joint = skin.skeleton.bones.indexOf(bone);
+  assert.ok(joint >= 0, bone.name);
+  const joints = skin.geometry.getAttribute('skinIndex');
+  const weights = skin.geometry.getAttribute('skinWeight');
+  for (let i = 0; i < joints.count; i++) {
+    for (let slot = 0; slot < 4; slot++) {
+      if (joints.getComponent(i, slot) === joint && weights.getComponent(i, slot) > 0.5) yield i;
+    }
+  }
+}
+
+function jointBounds(skin, joint) {
+  const vertex = new THREE.Vector3();
+  const bounds = new THREE.Box3();
+  for (const index of stronglyWeightedVertices(skin, joint)) {
+    bounds.expandByPoint(skin.getVertexPosition(index, vertex).applyMatrix4(skin.matrixWorld));
+  }
+  return bounds;
+}
+
+test('each kennel entry has separate textured gameplay and preview geometry with a single animated skin', () => {
+  const signatures = new Set();
+  for (const { id, model, coat } of KENNEL_CATALOG) {
+    const selection = { id: 'owned-copy', catalogId: id, model, coat };
+    const gameplay = dogSkin(createDogModel(selection));
+    const preview = dogSkin(createDogModel(selection, { variant: 'preview' }));
+    for (const [variant, skin] of [
+      ['gameplay', gameplay],
+      ['preview', preview],
+    ]) {
+      const instance = `${id} ${variant}`;
+      const expected = dogSkin(getModelAsset(assetId(id, variant)).scene);
+      const signature = geometrySignature(skin);
+      assert.equal(signature, geometrySignature(expected), instance);
+      assert.ok(!signatures.has(signature), `${instance} unexpectedly reuses another dog's geometry`);
+      signatures.add(signature);
+      assert.notEqual(skin.skeleton.bones[0], expected.skeleton.bones[0], instance);
+      assert.ok(skin.geometry.hasAttribute('uv') && skin.material.map?.image.width > 0, instance);
+    }
+    assert.ok(preview.geometry.index.count > gameplay.geometry.index.count, id);
+    assert.ok(preview.material.normalMap?.image.width > 0, id);
+  }
+});
+
+test('the starter preview tails have a wider skinned silhouette than their gameplay counterparts', () => {
+  for (const selection of [pip, buddy]) {
+    const widths = ['gameplay', 'preview'].map((variant) => {
+      const dog = createDogModel(selection, { variant });
+      dog.updateMatrixWorld(true);
+      const bounds = jointBounds(dogSkin(dog), dog.userData.parts.tail);
+      assert.ok(!bounds.isEmpty(), `${selection.id} ${variant}`);
+      return bounds.max.x - bounds.min.x;
+    });
+    assert.ok(widths[1] > widths[0] * 1.2, selection.id);
+  }
+});
+
+test('both previews show the selected preview skin across aspect ratios with Pip and Buddy at head height', (t) => {
   for (const [solo, width, height, selection] of [
     [true, 300, 235, [pip]],
     [true, 600, 135, [buddy]],
-    [false, 300, 168, [pip, fern, buddy, { ...buddy, id: 'second-buddy' }]],
+    [true, 330, 200, [scout]],
+    [false, 300, 168, [pip, fern, buddy, scout]],
     [false, 600, 105, [pip, buddy]],
   ]) {
     const stage = fixture(solo, width, height);
@@ -88,17 +194,25 @@ test('both previews show the full high-detail models from head height across asp
     const direction = camera.getWorldDirection(new THREE.Vector3());
     assert.ok(direction.y < 0 && direction.y > -0.1);
     assert.equal(dogs.length, selection.length);
-    for (const dog of dogs) {
-      const standard = gameplay[Number(dog.userData.motion.puppy)];
-      const preview = trianglesByPart(dog);
-      assert.equal(preview.length, standard.length);
-      assert.ok(preview.every((triangles, index) => triangles >= 3 * standard[index]));
+    for (const [i, dog] of dogs.entries()) {
+      const { catalogId } = selection[i];
+      const skin = dogSkin(dog);
+      const expected = dogSkin(getModelAsset(assetId(catalogId, 'preview')).scene);
+      assert.equal(geometrySignature(skin), geometrySignature(expected), catalogId);
+      dog.updateMatrixWorld(true);
       const { min, max } = new THREE.Box3().setFromObject(dog, true);
-      const head = new THREE.Box3().setFromObject(dog.userData.parts.head, true);
-      assert.ok(camera.position.y >= head.min.y && camera.position.y <= head.max.y, dog.name);
-      const bottomLeft = new THREE.Vector3(min.x, min.y, max.z).project(camera);
-      const topRight = new THREE.Vector3(max.x, max.y, min.z).project(camera);
-      assert.ok(bottomLeft.x > -1 && bottomLeft.y > -1 && topRight.x < 1 && topRight.y < 1, dog.name);
+      if (catalogId === 'pip' || catalogId === 'buddy') {
+        const head = jointBounds(skin, dog.userData.parts.head);
+        assert.ok(camera.position.y >= head.min.y && camera.position.y <= head.max.y, dog.name);
+      }
+      for (const x of [min.x, max.x]) {
+        for (const y of [min.y, max.y]) {
+          for (const z of [min.z, max.z]) {
+            const point = new THREE.Vector3(x, y, z).project(camera);
+            assert.ok(Math.abs(point.x) < 1 && Math.abs(point.y) < 1, dog.name);
+          }
+        }
+      }
     }
   }
 });
@@ -175,6 +289,22 @@ test('crew preview keeps independent rigs, and WebGL loss cleans up and restores
   assert.equal(stage.dogs.length, 3);
   assert.ok(first.position.x < second.position.x && second.position.x < third.position.x);
   assert.ok(third.scale.x < first.scale.x);
+  const firstSkin = dogSkin(first);
+  const secondSkin = dogSkin(second);
+  assert.notEqual(firstSkin.skeleton, secondSkin.skeleton);
+  assert.notEqual(first.userData.parts.jaw, second.userData.parts.jaw);
+  const jawVertex = stronglyWeightedVertices(firstSkin, first.userData.parts.jaw).next().value;
+  assert.ok(Number.isInteger(jawVertex));
+  const positionOf = (dog, skin) => {
+    dog.updateMatrixWorld(true);
+    return skin.getVertexPosition(jawVertex, new THREE.Vector3());
+  };
+  const firstBefore = positionOf(first, firstSkin);
+  const secondBefore = positionOf(second, secondSkin);
+  first.userData.motion.bark = 1;
+  applyDogPose(first);
+  assert.ok(firstBefore.distanceTo(positionOf(first, firstSkin)) > 0.01);
+  assert.deepEqual(secondBefore, positionOf(second, secondSkin));
   stage.tick(10);
   assert.ok(first.userData.motion.time > 0);
   stage.preference.matches = true;
@@ -187,4 +317,40 @@ test('crew preview keeps independent rigs, and WebGL loss cleans up and restores
   stage.preview.show([pip]);
   stage.preview.dispose();
   assert.equal(stage.disposalCount, 1);
+});
+
+test('a late preview model never replaces a newer kennel selection', async (t) => {
+  const pipId = assetId(pip.catalogId, 'preview');
+  const scoutId = assetId(scout.catalogId, 'preview');
+  const assets = new Map([
+    [pipId, getModelAsset(pipId)],
+    [scoutId, getModelAsset(scoutId)],
+  ]);
+  const finish = new Map();
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  await loadModelAssets(
+    {},
+    {
+      async loadAsync(id) {
+        await new Promise((resolve) => finish.set(id, resolve));
+        return assets.get(id);
+      },
+    },
+    { [pipId]: pipId, [scoutId]: scoutId },
+  );
+  const stage = fixture(true);
+  t.after(stage.preview.dispose);
+  stage.preference.matches = true;
+  stage.preview.show([pip]);
+  stage.preview.show([scout]);
+  await settle();
+  finish.get(pipId)();
+  await settle();
+  stage.tick();
+  assert.equal(stage.dogs?.length ?? 0, 0);
+  finish.get(scoutId)();
+  await settle();
+  stage.tick();
+  assert.equal(stage.dogs.length, 1);
+  assert.equal(geometrySignature(dogSkin(stage.dogs[0])), geometrySignature(dogSkin(assets.get(scoutId).scene)));
 });

@@ -6,5 +6,8 @@ import { flockAssets } from './scripts/asset-pipeline.mjs';
 export default defineConfig(({ mode }) => ({
   plugins: [flockAssets(mode), flockModelAssets()],
   build: { minify: mode === 'qa' || mode === 'development' ? false : 'esbuild' },
-  define: { __FLOCK_QA__: JSON.stringify(mode === 'development' || mode === 'qa') },
+  define: {
+    __FLOCK_QA__: JSON.stringify(mode === 'development' || mode === 'qa'),
+    __FLOCK_REQUIRE_MODEL_ASSETS__: 'true',
+  },
 }));

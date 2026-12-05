@@ -94,6 +94,8 @@ As a player, I want the kennel and lineup to work consistently through the campa
 
 **4 December 2026.** The butterfly mesh, hinge and Flutter clip use a Blender export in the game. Pip, Buddy, livestock and the remaining wildlife still need migration.
 
+**5 December 2026.** Dog mesh work on `feat/dog-mesh-assets` is in review. All ten current kennel entries have independently replaceable gameplay and preview GLBs, one connected skinned surface per export, shaped preview tail feathers, and painted coat, fur, eyes and paw pads. Blender export, asset validation and browser smoke checks are complete. Device comparison and acceptance are pending. Livestock and remaining wildlife migration continue under this ticket. [Quality record](QUALITY.md#f-asset-003--dog-meshes--5-december-2026)
+
 ### F-ASSET-004 — Move scenery, props and effects into replaceable files
 
 **Status:** In progress. Owner Codex.
