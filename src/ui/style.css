@@ -83,3 +83,19 @@
     --joystick-radius: 72px;
   }
 }
+
+/* Leave the dog and driving controls a clear center lane in landscape. */
+@media (orientation: landscape) {
+  .map-box,
+  .tip {
+    left: var(--hud-left);
+    transform: none;
+  }
+  .map-box {
+    top: calc(var(--hud-top) + 68px);
+  }
+  .tip {
+    top: calc(var(--hud-top) + 68px + var(--map-diameter) + 10px);
+    width: min(220px, calc(50vw - var(--hud-left) - 64px));
+  }
+}

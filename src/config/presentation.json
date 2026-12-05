@@ -161,16 +161,16 @@
       "max": 30
     },
     "playFollowRate": {
-      "value": 3.5,
-      "_comment": "Gameplay center interpolation rate per second.",
+      "value": 7,
+      "_comment": "Gameplay center exponential follow rate per second.",
       "min": 0.01,
       "max": 30
     },
-    "lagFraction": {
-      "value": 0.12,
-      "_comment": "Maximum camera lag as a fraction of each half-view dimension.",
+    "playLagDogLengths": {
+      "value": 2,
+      "_comment": "Maximum gameplay camera lag measured in player dog body lengths.",
       "min": 0,
-      "max": 0.5
+      "max": 4
     },
     "positionY": {
       "value": 27,

@@ -1,5 +1,11 @@
 # Flock revision quality record
 
+## F-UI-019 — Player camera follow
+
+Branch `feat/landscape-mode`. The camera follows the player dog's actual position and movement, so kennel selection and speed upgrades use the same follow rules. Projection follows the dog's body across terrain and bridge decks. The landscape minimap and tips leave a clear center lane.
+
+The independent review scored 9/10 after checking projected run poses and docking the map across all landscape sizes. Focused renderer tests exercised two dog models, speed changes, reversals, terrain, pause, and recentring. Review and implementation used the session model, identifier not recorded. Native phone testing remains pending.
+
 ## F-UI-019 — Landscape orientation — 4 December 2026
 
 Branch `feat/landscape-mode` from `08bc1a9`. The implementation and independent review used the session model, identifier not recorded; the session does not expose the identifier or effort. The installed manifest requests landscape. The responsive portrait cue covers platforms that leave orientation to the browser. Orthographic projection adjusts for the swapped viewport dimensions so actor size is preserved without moving the camera target.

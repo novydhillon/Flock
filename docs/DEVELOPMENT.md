@@ -4,6 +4,8 @@
 
 For F-UI-019, cold-launch in portrait in Safari, an iOS Home Screen install and Chrome on Android. The splash appears first. When loading completes in portrait, the rotate graphic appears before any game UI. Rotate during loading and confirm the splash stays visible until ready. A loading error should keep its retry controls visible. Rotate in either direction, then check that the landing actions, map, tips, joystick, bark, pause, crew selector and kennel fit within the phone's safe areas. Rotate mid-drag and during the final roundup. Verify that held input releases, the timer stays fixed while in portrait and rotation restores the same meadow. Repeat from a menu and check that it stays open. Compare dog, sheep and cow size to the previous portrait build on the same device and browser. Native orientation, appearance and touch checks are pending.
 
+For camera follow, compare Buddy and Pip at baseline and upgraded speed. Run in each direction, reverse while running, coast down to walking, then stop. Check flat ground, hills and a bridge deck. At rest the dog's body should return to center. The minimap and tip should stay clear of the center at both compact and full landscape sizes. Physical phone validation remains pending.
+
 ## 3D asset validation — 4 December 2026
 
 Run `npm run assets:check` to validate and bake the DCC exports in memory. Both game builds produce content-hashed GLBs and a model manifest. The Blender export script uses the active asset scene. Follow the [asset swap and device comparison runbook](ASSETS.md) for preview, rollback and cutover.

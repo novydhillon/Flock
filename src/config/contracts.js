@@ -318,7 +318,7 @@ export const CONFIG_CONTRACTS = freeze({
       followOffsetZ: 'number',
       previewFollowRate: 'number',
       playFollowRate: 'number',
-      lagFraction: 'number',
+      playLagDogLengths: 'number',
       positionY: 'number',
       positionOffsetZ: 'number',
       lookOffsetZ: 'number',

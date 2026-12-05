@@ -80,6 +80,10 @@ const {
 } = actorMotion.livestock;
 const { hover, rotor } = actorMotion.drone.clips;
 const DOG_MODEL_SCALE = 1.35 * 0.75;
+const DOG_BODY_LENGTH = 1.8;
+const DOG_BODY_CENTER_HEIGHT = 0.65;
+const cameraDepth = PRESENTATION.camera.positionOffsetZ - PRESENTATION.camera.lookOffsetZ;
+const screenUpY = cameraDepth / Math.hypot(PRESENTATION.camera.positionY, cameraDepth);
 function assignedDogMesh(actor, fallbackModel) {
   const factory = (actor?.model ?? fallbackModel) === 'buddy' ? createBuddy : createPip;
   const mesh = factory(actor?.coat);
@@ -1252,6 +1256,7 @@ export class MeadowRenderer {
   }
   update(level, dog, dt, preview = false) {
     this.time += dt;
+    const enteringPlay = this.preview && !preview;
     this.preview = preview;
     // Simulation time advances only during play, so menus freeze this introduction.
     this.destinationSign.material.opacity = preview
@@ -1267,14 +1272,13 @@ export class MeadowRenderer {
         );
     this.destinationSign.visible = this.destinationSign.material.opacity > 0;
     const showcase = preview && level.showcase;
-    const bounds = level.bounds;
     const referenceHeight = preview
       ? PRESENTATION.camera.previewPortraitHeight
       : PRESENTATION.camera.playPortraitHeight;
     // Preserve CSS pixels per world unit when the handset's axes swap.
     const half = referenceHeight / (2 * Math.max(1, this.aspect));
     const halfWidth = half * this.aspect;
-    // Center on Pip independently of distant livestock or the goal. The follow
+    // Follow the player dog independently of distant livestock or the goal. The follow
     // offset cancels the camera ground look-at offset in every travel direction.
     let desiredX = preview
       ? level.spawn.x +
@@ -1311,21 +1315,43 @@ export class MeadowRenderer {
       desiredX = this.center.x;
       desiredZ = this.center.z;
     }
-    const lerp = preview
-      ? Math.min(1, dt * PRESENTATION.camera.previewFollowRate)
-      : Math.min(1, dt * PRESENTATION.camera.playFollowRate);
-    this.center.x += (desiredX - this.center.x) * lerp;
-    this.center.z += (desiredZ - this.center.z) * lerp;
-    if (!preview) {
-      const marginX = halfWidth * PRESENTATION.camera.lagFraction,
-        marginZ = half * PRESENTATION.camera.lagFraction;
-      this.center.x = Math.max(desiredX - marginX, Math.min(desiredX + marginX, this.center.x));
-      this.center.z = Math.max(desiredZ - marginZ, Math.min(desiredZ + marginZ, this.center.z));
+    const dogScale = this.dog.scale.x;
+    if (dt > 0 || enteringPlay) {
+      const follow = preview
+        ? Math.min(1, dt * PRESENTATION.camera.previewFollowRate)
+        : enteringPlay
+          ? 1
+          : -Math.expm1(-dt * PRESENTATION.camera.playFollowRate);
+      let offsetX = (this.center.x - desiredX) * (1 - follow);
+      let offsetZ = (this.center.z - desiredZ) * (1 - follow);
+      if (!preview) {
+        // Remove any lead along the dog's actual travel when it turns back toward the camera.
+        const vx = dog.vx || 0,
+          vz = dog.vz || 0;
+        const forward = offsetX * vx + offsetZ * vz;
+        if (forward > 0) {
+          const lead = forward / (vx * vx + vz * vz);
+          offsetX -= vx * lead;
+          offsetZ -= vz * lead;
+        }
+        const distance = Math.hypot(offsetX, offsetZ);
+        const maxLag = DOG_BODY_LENGTH * dogScale * PRESENTATION.camera.playLagDogLengths;
+        if (distance > maxLag) {
+          offsetX *= maxLag / distance;
+          offsetZ *= maxLag / distance;
+        }
+      }
+      this.center.x = desiredX + offsetX;
+      this.center.z = desiredZ + offsetZ;
     }
+    // Frame the dog's body over hills and bridges without changing camera elevation, tilt, or zoom.
+    const verticalOffset = preview
+      ? 0
+      : (terrainHeight(level, dog.x, dog.z) + DOG_BODY_CENTER_HEIGHT * dogScale) * screenUpY;
     this.camera.left = -halfWidth;
     this.camera.right = halfWidth;
-    this.camera.top = half;
-    this.camera.bottom = -half;
+    this.camera.top = half + verticalOffset;
+    this.camera.bottom = -half + verticalOffset;
     this.camera.updateProjectionMatrix();
     // Terrain moves actors and receiving surfaces, never the camera's world height.
     this.camera.position.set(
