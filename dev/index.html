@@ -13,10 +13,54 @@
 <!-- Keep system status-bar chrome opaque instead of overlaying a translucent fade on play. -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="./site.webmanifest">  <script type="module" crossorigin src="./assets/index-BuHklQr3.js"></script>
+<link rel="manifest" href="./site.webmanifest">
+<style>
+  #rotate-device {
+    display: none;
+  }
+  @media (orientation: portrait) {
+    body > :not(#rotate-device) {
+      display: none !important;
+    }
+    #rotate-device {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: #294939;
+      color: #faf6e9;
+    }
+    #rotate-device svg {
+      width: clamp(96px, 44vmin, 184px);
+      height: auto;
+    }
+    #rotate-device p {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+</style>  <script type="module" crossorigin src="./assets/index-fb0DMnR3.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-Dc98lgwP.css">
 </head>
 <body>
+<main id="rotate-device">
+<svg viewBox="0 0 160 160" width="160" height="160" aria-hidden="true" focusable="false">
+<g transform="rotate(-25 80 80)" fill="none" stroke="currentColor" stroke-width="5.5">
+<rect x="52" y="22" width="56" height="116" rx="7"/>
+<circle cx="80" cy="31" r="2.25" fill="currentColor" stroke="none"/>
+</g>
+<path d="M110 30a55 55 0 0 1 24 61m-24-61 2 11m-2-11 11-3M26 69a55 55 0 0 0 24 61m0 0-2-11m2 11-11 3" fill="none" stroke="#a5bb78" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<p>Rotate your device to play in landscape.</p>
+</main>
 <canvas id="world" tabindex="-1" aria-label="3D robotic animal herding meadow"></canvas>
 <div id="loading" role="region" aria-label="Loading the meadow" aria-busy="true" style="position:fixed;inset:0;z-index:100;background:#f5f1e4;display:flex;align-items:center;justify-content:safe center;flex-direction:column;text-align:center">
 <div class="brand">FLOCK<span>MEADOW MACHINES</span></div>
