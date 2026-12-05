@@ -6,7 +6,7 @@ F-UI-019 supersedes the portrait play layouts and prior fixed landscape view hei
 
 The orthographic camera divides its former portrait view height by the landscape aspect ratio. On the same handset with the viewport dimensions swapped, viewport height and camera view height decrease by the same factor. Dogs and livestock therefore keep the same projected scale in CSS pixels. Landing uses the same rule with its own reference view height. Camera tilt, elevation and meadow navigation remain independent of viewport orientation.
 
-Gameplay framing tracks the active dog's actual position with exponential follow and a radial lag limit of two body lengths at that dog's model scale. On a reversal, the camera drops any lead along the dog's current direction. The orthographic framing corrects for elevation and body height while retaining the fixed camera tilt, elevation, and zoom. Landing retains its showcase camera. Landscape puts the minimap and tip under the mission status, leaving a clear center lane.
+Gameplay framing tracks the active dog's actual position with exponential follow and a radial lag limit of two body lengths at that dog's model scale. On a reversal, the camera drops any lead along the dog's current direction. The orthographic framing corrects for elevation and body height while retaining the fixed camera tilt, elevation, and zoom. Landing retains its showcase camera. Landscape places the resting joystick at bottom-left, beside the gear in Dev. The joystick still moves to the active movement touch. The minimap and tip sit at upper right, keeping the driving and center lanes clear.
 
 ## Kennel preview exits — 29 November 2026
 
