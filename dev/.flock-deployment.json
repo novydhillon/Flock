@@ -1,7 +1,7 @@
 {
   "environment": "dev",
   "branch": "feat/landscape-mode",
-  "sourceSha": "b62c5326103b0ca9f8ab4333cba39253907b448d",
+  "sourceSha": "f118e2271277f3b9404a40b1bf1504119f64a1cc",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
@@ -179,7 +179,7 @@
     },
     {
       "path": "dev/index.html",
-      "sha256": "a66e38e0c389d148a4f3dcd47ff42be102a72c787be923262a347520ab855a8e"
+      "sha256": "7525680f2d3e0c163178ac6df198cfa9c314f575e46a20bdd4166030ffd26672"
     },
     {
       "path": "dev/site.webmanifest",
