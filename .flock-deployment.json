@@ -1,10 +1,25 @@
 {
   "environment": "production",
   "branch": "main",
-  "sourceSha": "08bc1a977a00d9e1a59cd779e20ef4938e88477d",
-  "prefix": "",
+  "sourceSha": "5312e557972a1f35a242e636c7755e9c9db21c2a",
   "url": "https://novydhillon.github.io/Flock/",
   "files": [
+    {
+      "path": "assets/BufferGeometryUtils-_QKvXe00.js",
+      "sha256": "1660c7fd4a838396e6b5b62a98f29b711e3e55669cdac3350f63929462541bf6"
+    },
+    {
+      "path": "assets/GLTFLoader-lR_VBJmq.js",
+      "sha256": "6c7013ee31127ad069ccf8151cc6e14545a084cb66df8fd643564568ad8ce2aa"
+    },
+    {
+      "path": "assets/_virtual_flock-model-assets-DuBQAszO.js",
+      "sha256": "9dfc1ca86eba1658b738fef7695f9fb7398f3bcd82eda5059df2fd0e68a351e0"
+    },
+    {
+      "path": "assets/butterfly-6df89b78208f.glb",
+      "sha256": "6df89b78208f479d9e6ee2e32bf18e268263403e90449d3d8c99af3147c006da"
+    },
     {
       "path": "assets/dm-sans-latin-400-normal-BwCSEQnW.woff",
       "sha256": "38702875fe179437d200e7ba6f7fab4d497ffe48117ef332029b2081751186ad"
@@ -30,20 +45,116 @@
       "sha256": "35c5efa0e5daa52ee5c6500f5be354bf751fb65c4e49e1d6806c6eb5883e8fe9"
     },
     {
+      "path": "assets/dog-buddy-gameplay-6d135747dde3.glb",
+      "sha256": "6d135747dde3e2a54eac9509d0e5e7de4899b18112a9370d324b467f95fddad3"
+    },
+    {
+      "path": "assets/dog-buddy-preview-9967c16b6752.glb",
+      "sha256": "9967c16b6752efb7ba181c7287e26fa8ed623b31715b5f87971108c2a91729ff"
+    },
+    {
+      "path": "assets/dog-dog-10-gameplay-a77ccbe1eed9.glb",
+      "sha256": "a77ccbe1eed99adc6b14cf3a071894900304d1ac6b4f12994bf2af8634a93859"
+    },
+    {
+      "path": "assets/dog-dog-10-preview-8f7fff1b7e3e.glb",
+      "sha256": "8f7fff1b7e3eea5a2a26189a9ccd7a7a1cfaa5e0b86bb7634df1afdc3921d38d"
+    },
+    {
+      "path": "assets/dog-dog-3-gameplay-c5e5dcca4ebf.glb",
+      "sha256": "c5e5dcca4ebf0da1f19c09e42f1f859d5e2aa4addefdbc61339c341a62d78b3b"
+    },
+    {
+      "path": "assets/dog-dog-3-preview-417c4a9b04a1.glb",
+      "sha256": "417c4a9b04a1aef342cb434ec6aefc779c4cdb32ddb7631239012e0024610e61"
+    },
+    {
+      "path": "assets/dog-dog-4-gameplay-8b761fd89b19.glb",
+      "sha256": "8b761fd89b19cf20757fc92b4d3d4392e9134d5f0364ddecce71c9eb1237683d"
+    },
+    {
+      "path": "assets/dog-dog-4-preview-090287d66701.glb",
+      "sha256": "090287d66701150a4b07e7144f1751cf8195ddafbd54c894a3b8561042fab4dc"
+    },
+    {
+      "path": "assets/dog-dog-5-gameplay-688e5f850037.glb",
+      "sha256": "688e5f85003761d2cdc67a98a49557d90ea1c5e88aea5fcdcdce35054ed01cac"
+    },
+    {
+      "path": "assets/dog-dog-5-preview-6df97f81e472.glb",
+      "sha256": "6df97f81e472dd492129c5b100cb798def63ccc1a54b26b8566cb1b42fab2d5e"
+    },
+    {
+      "path": "assets/dog-dog-6-gameplay-34d003bb4ac1.glb",
+      "sha256": "34d003bb4ac1eafa31077bcfc7a64682a349a8fc86ca61a7b7b2a05814fdb96c"
+    },
+    {
+      "path": "assets/dog-dog-6-preview-de39c510e840.glb",
+      "sha256": "de39c510e840a72aba347009bcf4e30c0f3682b312b7e812b5dc4a2f7abb80d8"
+    },
+    {
+      "path": "assets/dog-dog-7-gameplay-d0f7acfddb76.glb",
+      "sha256": "d0f7acfddb76f15de43f9faf25740c971efac3cb6dc696b76e0b2e4cc8d74991"
+    },
+    {
+      "path": "assets/dog-dog-7-preview-92f2d1512d55.glb",
+      "sha256": "92f2d1512d55766e3c09422cffae1d2f0d8fe1d84f39f452273db59fbea93a06"
+    },
+    {
+      "path": "assets/dog-dog-8-gameplay-7db24e243562.glb",
+      "sha256": "7db24e243562871ada7243679fb9a5743f3b49260fafaf6dd61f828ba280717f"
+    },
+    {
+      "path": "assets/dog-dog-8-preview-07c799e2f431.glb",
+      "sha256": "07c799e2f4314b38ee1fe870563e3989a5b27126f55273a730af6be188b16ace"
+    },
+    {
+      "path": "assets/dog-dog-9-gameplay-d0b18c77914f.glb",
+      "sha256": "d0b18c77914fefe0003cd153f78dc13c921cdd31437243ad83a0cc05d0571b83"
+    },
+    {
+      "path": "assets/dog-dog-9-preview-f5bc0211077b.glb",
+      "sha256": "f5bc0211077b07b0fec6cc108981d3c82183126ab43f959a5472b1bbfd0a580c"
+    },
+    {
+      "path": "assets/dog-pip-gameplay-d4ab464d5484.glb",
+      "sha256": "d4ab464d5484f5c5da73963b9cf9d970e54db781a17f43b715d028a340a9287a"
+    },
+    {
+      "path": "assets/dog-pip-preview-26387ff4ba47.glb",
+      "sha256": "26387ff4ba471b222a99dfacfa4012a680326da28b09ce60d7da2d68f8c6d361"
+    },
+    {
+      "path": "assets/flock-3d-manifest.json",
+      "sha256": "6cdf5d58900a4aac0804f597b235c15bed3f10088ecda70f6e50935dca106195"
+    },
+    {
+      "path": "assets/flock-model-manifest.json",
+      "sha256": "2ed2e2e52d403da549cc86b004e48f8eb2113575c246a2eda0a44551e817c1a9"
+    },
+    {
       "path": "assets/index-2H_xG-I6.css",
       "sha256": "8ef959ed6ac5a3af1dcb24106ac0335cc0d56e0aee3ac797dff9f3a2370a0882"
     },
     {
-      "path": "assets/index-2z_1hgYL.js",
-      "sha256": "84a7a026a175166e830f6c8a200199daba068504f492c5ff58140e80f565bd0a"
+      "path": "assets/index-B6HasJWN.js",
+      "sha256": "6e3c73984720f9d77808f424f22060d4e0caf1cbafa22d9cf117372a9b6a306e"
     },
     {
-      "path": "assets/main-Oh8pfRsR.js",
-      "sha256": "faf854dee547b298b526bda266ca09328f4cd93e132ec93dd3ef7974cd865f30"
+      "path": "assets/main-4JmfCuvb.js",
+      "sha256": "1660a383d7aa8325d384f36e2aa011252060fd24200c9d109cfde17c1a2236d8"
     },
     {
-      "path": "assets/main-T1iVZ1MQ.css",
-      "sha256": "d692c971b3e4dd6e1bc49ffdcf7fb62e1fe29868bce5101b83d0caef486ba0ee"
+      "path": "assets/main-BR5YK7i6.css",
+      "sha256": "f6de4a21a862aa148a23c961520862f6a1d7a5d1cdc877fdf3139aa094122c44"
+    },
+    {
+      "path": "assets/meadow-bush-a2eb29122591.glb",
+      "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4"
+    },
+    {
+      "path": "assets/model-assets-DJEleB4y.js",
+      "sha256": "c6a9581438ff51f183741483dc6e622f8e904bdb15e413d8522b1bbc404cce55"
     },
     {
       "path": "assets/outfit-latin-600-normal-B7SfZ07L.woff2",
@@ -68,6 +179,10 @@
     {
       "path": "assets/outfit-latin-900-normal-DBTzQ72N.woff",
       "sha256": "9f85951fad6b4b121f6a36561f78265b0cc37608eb7f42de910aaa7ebf9cdfeb"
+    },
+    {
+      "path": "assets/pasture-rock-fd59aba393c0.glb",
+      "sha256": "fd59aba393c0eb3bd5069216972cf5c71f711e84139dfaa264e380dfb85a4292"
     },
     {
       "path": "audio/CREDITS.md",
@@ -135,11 +250,11 @@
     },
     {
       "path": "index.html",
-      "sha256": "0779b01f07b2814dfb681d854f1620d08e6b454ecfbbe6941491e441475dcc8d"
+      "sha256": "add8833113699f11bb5507eb631a0b066f8d459614cd3666bd6a28de79be51e8"
     },
     {
       "path": "site.webmanifest",
-      "sha256": "3a9f0515c8a5e2a78ea89ebaa72c60710c6cd2a26fbc0c56963528d71ec8cd89"
+      "sha256": "da279bb5cbf1e79797d6d2c0cc5bc08d8d8326d32a4c2ae673dff489bcd84a2f"
     }
   ]
 }
