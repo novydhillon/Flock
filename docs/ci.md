@@ -10,7 +10,7 @@ Read by: anyone changing `.github/workflows/`, debugging a red check, or deployi
 | `tracker-checks.yml` | Flock tracker - checks and standalone build | Push touching tracker files; manual | `npm run build:checked:tracker` for the standalone `tracker/` site |
 | `deploy-pages.yml` | Deploy Flock | Manual only (`environment`: `dev`, `dev_performance` or `production`) | Validates the destination against the branch (`scripts/check-deploy-target.cjs`), runs the checked build, publishes to `gh-pages` and verifies the live hashes. Production needs `main` and `confirm_production=deploy-production` |
 | `deploy-tracker.yml` | Deploy Flock tracker | Manual only | Publishes the tracker site to `/Flock/tracker/` |
-| `deploy-dev.yml` | Flock • check development game | Push to `dev/flock-game`, PRs into `main`; manual | **Legacy.** Checks the old `flock/dev/` layout, which no longer exists. Retirement is tracked in Jira |
+| `deploy-dev.yml` | Flock • check development game | PRs into `main`; manual. Its push trigger names `dev/flock-game`, which was renamed to `dev` on 7 December 2026, so it no longer fires | **Legacy.** Checks the old `flock/dev/` layout, which no longer exists, so it is deliberately not pointed at `dev`. Deletion is FLOCK-44 |
 
 ## Using them from the command line
 
