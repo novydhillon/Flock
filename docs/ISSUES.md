@@ -1,5 +1,43 @@
 # FLOCK — Active issue tracker
 
+## Frozen — moved to Jira on 7 December 2026
+
+**This tracker is frozen history.** Active work is tracked in the Jira project [FLOCK](https://novyd.atlassian.net/jira/software/projects/FLOCK/boards) from 7 December 2026; see [AGENTS.md](../AGENTS.md). Do not add or change items here. The lifecycle rules below are superseded. Each migrated issue carries a `legacy-<ID>` label in Jira.
+
+| Legacy ID | Jira issue |
+|---|---|
+| F-KENNEL-008 | [FLOCK-9](https://novyd.atlassian.net/browse/FLOCK-9) |
+| F-DOG-002 | [FLOCK-10](https://novyd.atlassian.net/browse/FLOCK-10) |
+| F-047 | [FLOCK-11](https://novyd.atlassian.net/browse/FLOCK-11) |
+| F-ASSET-001 | [FLOCK-12](https://novyd.atlassian.net/browse/FLOCK-12) |
+| F-ASSET-002 | [FLOCK-13](https://novyd.atlassian.net/browse/FLOCK-13) |
+| F-ASSET-003 | [FLOCK-14](https://novyd.atlassian.net/browse/FLOCK-14) |
+| F-ASSET-004 | [FLOCK-15](https://novyd.atlassian.net/browse/FLOCK-15) |
+| F-ASSET-005 | [FLOCK-16](https://novyd.atlassian.net/browse/FLOCK-16) |
+| F-BIRD-001 | [FLOCK-17](https://novyd.atlassian.net/browse/FLOCK-17) |
+| F-BIRD-002 | [FLOCK-18](https://novyd.atlassian.net/browse/FLOCK-18) |
+| F-BIRD-003 | [FLOCK-19](https://novyd.atlassian.net/browse/FLOCK-19) |
+| F-BIRD-004 | [FLOCK-20](https://novyd.atlassian.net/browse/FLOCK-20) |
+| F-BIRD-005 | [FLOCK-21](https://novyd.atlassian.net/browse/FLOCK-21) |
+| F-BIRD-006 | [FLOCK-22](https://novyd.atlassian.net/browse/FLOCK-22) |
+| F-BIRD-007 | [FLOCK-23](https://novyd.atlassian.net/browse/FLOCK-23) |
+| F-BIRD-008 | [FLOCK-24](https://novyd.atlassian.net/browse/FLOCK-24) |
+| F-BIRD-009 | [FLOCK-25](https://novyd.atlassian.net/browse/FLOCK-25) |
+| F-BIRD-010 | [FLOCK-26](https://novyd.atlassian.net/browse/FLOCK-26) |
+| F-BIRD-011 | [FLOCK-27](https://novyd.atlassian.net/browse/FLOCK-27) |
+| F-BIRD-012 | [FLOCK-28](https://novyd.atlassian.net/browse/FLOCK-28) |
+| F-BIRD-013 | [FLOCK-29](https://novyd.atlassian.net/browse/FLOCK-29) |
+| F-BIRD-014 | [FLOCK-30](https://novyd.atlassian.net/browse/FLOCK-30) |
+| F-COMP-004 | [FLOCK-31](https://novyd.atlassian.net/browse/FLOCK-31) |
+| F-COMP-005 | [FLOCK-32](https://novyd.atlassian.net/browse/FLOCK-32) |
+| F-COMP-006 | [FLOCK-33](https://novyd.atlassian.net/browse/FLOCK-33) |
+| F-COMP-008 | [FLOCK-34](https://novyd.atlassian.net/browse/FLOCK-34) |
+| F-QA-CAMERA-001 | [FLOCK-35](https://novyd.atlassian.net/browse/FLOCK-35) |
+| F-049 | [FLOCK-36](https://novyd.atlassian.net/browse/FLOCK-36) |
+| F-AUDIO-002 | [FLOCK-37](https://novyd.atlassian.net/browse/FLOCK-37) |
+| F-045 | [FLOCK-38](https://novyd.atlassian.net/browse/FLOCK-38) |
+| F-015 | [FLOCK-39](https://novyd.atlassian.net/browse/FLOCK-39) |
+
 ## Kennel interface and dog preview acceptance — 27 November 2026
 
 The approved kennel interface and dog previews are archived under [F-KENNEL-005 and F-KENNEL-006](ISSUES_CLOSED.md#kennel-interface-and-dog-preview-acceptance--27-november-2026). The remaining campaign, economy and device validation criteria stay in the active tracker.
