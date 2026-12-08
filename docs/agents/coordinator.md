@@ -72,7 +72,7 @@ Pick the tier from the diff (`git diff --numstat <base>...<head>`); any match mo
 | Tier | When | Reviewer | Worker |
 | --- | --- | --- | --- |
 | **T0** docs | Only Markdown or non-executable config, up to 150 changed lines, and no path below | Sonnet, `low` | Sonnet, `high` (or do it yourself) |
-| **T1** standard code | Any code under `src/`, `tests/` or `tracker/`, or `docs/REQUIREMENTS.md`, up to 800 changed lines | Sonnet, `medium` | Sonnet, `high` |
+| **T1** standard code | Any code under `src/` or `tests/`, or `docs/REQUIREMENTS.md`, up to 800 changed lines | Sonnet, `medium` | Sonnet, `high` |
 | **T2** high risk | Delivery and agent paths: `.github/workflows/**`, `scripts/deploy*`, `scripts/check-*`, `scripts/build-checked*`, `vite.config.js`, `package.json`, `AGENTS.md`, `.claude/**`, `.agents/**`, `docs/agents/**`; or 801–2000 changed lines | Sonnet, `high` | Sonnet, `high` |
 | **T3** complex or architectural | The simulation/render contract or shared geometry (`src/world/world.js`, `src/simulation/simulation.js`, navigation), the saved profile or its migration (`src/progression/**`), `docs/ARCHITECTURE.md`, `docs/adr/**`, more than 20 code files, or more than 2000 changed lines | **Opus, `high`** | **Opus, `high`** |
 

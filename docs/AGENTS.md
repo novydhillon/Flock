@@ -36,7 +36,7 @@ These notes add to the root [AGENTS.md](../AGENTS.md). They cover editing `docs/
 ## Tracker workflow — Jira from 7 December 2026
 
 - Active work lives in Jira project **FLOCK**, never in GitHub Issues or these files. See "Work tracking — Jira" in the root [AGENTS.md](../AGENTS.md).
-- `docs/ISSUES.md` and `docs/ISSUES_CLOSED.md` are frozen history. Don't add, move or restate items; a migrated item's Jira issue has a `legacy-<ID>` label. Their structure rules in `docs:check` stay in force until the tracker retirement issue removes them, so don't edit them in ways that break those rules.
+- `docs/ISSUES.md` and `docs/ISSUES_CLOSED.md` are frozen history. Don't add, move or restate items; a migrated item's Jira issue has a `legacy-<ID>` label. `docs:check` no longer enforces their structure (the standalone tracker site and its rules were retired in FLOCK-40); it still checks every local link and anchor in them.
 - Requirements still live in `docs/REQUIREMENTS.md`. New requirement sections cite the FLOCK key instead of an `F-` ID.
 
 ## Keeping records honest
@@ -57,4 +57,4 @@ Follow the root repeatable-work rule: on the fourth occurrence, save or extend a
 
 ## Current delivery and formatting - 10 November 2026
 
-Follow the root readable-source policy: pinned Prettier, readable Dev/QA output, minified production output, independent game/tracker entry points and explicitly authorized `/dev_performance/` staging for F-PERF-002. This supersedes older dense-source guidance. See current DEVELOPMENT.md and scripts/README.md.
+Follow the root readable-source policy: pinned Prettier, readable Dev/QA output, minified production output, the game-only test and format scopes and explicitly authorized `/dev_performance/` staging for F-PERF-002. This supersedes older dense-source guidance. See current DEVELOPMENT.md and scripts/README.md.

@@ -78,7 +78,7 @@ Use Node.js 22.12 or newer (`package.json` `engines`; CI uses 22). Run everythin
 | --- | --- | --- |
 | Dev server (QA enabled) | `npm run dev` | Vite on `0.0.0.0`. WebGL 2 required |
 | Focused tests | `node --test tests/<name>.test.js` | Run these while iterating |
-| Game / tracker / all tests | `npm run test:game`, `npm run test:tracker`, `npm test` | Built-in Node runner, under a minute |
+| Game / all tests | `npm run test:game`, `npm test` | Built-in Node runner, under a minute |
 | Format | `npm run format` / `npm run format:check` | Pinned Prettier 3.6.2 |
 | Docs | `npm run docs:check`; `npm run docs:publish` after a docs change merges into `dev` | Markdown is the source; Confluence holds published copies (see `docs/AGENTS.md`) |
 | Release / dev build | `npm run build` / `npm run build:dev` | `dist/`, relative base. QA only in the dev build |
