@@ -25,7 +25,7 @@ CI runs on **push**, not on `pull_request`, so a PR shows the checks of its head
 
 ## Reproducing CI locally
 
-Run the same entry points CI uses: `npm run build:checked:dev` (or `:production` on `main`) for the game and `npm run build:checked:tracker` for the tracker. A stale `docs/html` fails both; run `npm run docs:build` after editing generated-page Markdown.
+Run the same entry points CI uses: `npm run build:checked:dev` (or `:production` on `main`) for the game and `npm run build:checked:tracker` for the tracker. Broken Markdown links or anchors fail both (`npm run docs:check`).
 
 ## Changing a workflow
 

@@ -67,7 +67,7 @@ Use the project agent types in `.claude/agents/`. Each fixes its model, effort, 
 
 ### Model and effort by tier
 
-Pick the tier from the diff (`git diff --numstat <base>...<head>`); any match moves it up. Generated files (`docs/html/**`), `package-lock.json` and binary assets don't count toward line totals.
+Pick the tier from the diff (`git diff --numstat <base>...<head>`); any match moves it up. `package-lock.json` and binary assets don't count toward line totals.
 
 | Tier | When | Reviewer | Worker |
 | --- | --- | --- | --- |
@@ -101,7 +101,7 @@ NOTES:
 1. **Build the packet** in the scratch directory: a Markdown file with the base, head and merge-base SHAs, the tier and why, the acceptance criteria verbatim, the requirement and architecture sections the change touches, the changed-file list, and the diff without generated files:
 
    ```sh
-   git diff <base>...<head> -- . ':(exclude)docs/html' ':(exclude)package-lock.json'
+   git diff <base>...<head> -- . ':(exclude)package-lock.json'
    ```
 
    Until a packet tool exists (see the `scripts/review-packet.mjs` issue), build it by hand; it is the fourth-occurrence trigger in `AGENTS.md`.
@@ -130,7 +130,7 @@ An issue PR is ready to merge into the epic branch when:
 - A blind review signed off; in-scope findings are fixed and out-of-scope findings are filed as FLOCK issues.
 - The full gate passes locally and CI is green.
 - There are no architectural changes without recorded human approval (an accepted ADR or a Jira comment).
-- `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` or the matching `docs/systems/*.md` page is updated when behaviour or a contract changes, with `docs/html` regenerated. Phone smoke-check steps are added to `docs/DEVELOPMENT.md` when appearance, input or performance changes.
+- `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` or the matching `docs/systems/*.md` page is updated when behaviour or a contract changes. Once merged into `dev`, the changed pages are republished with `npm run docs:publish`. Phone smoke-check steps are added to `docs/DEVELOPMENT.md` when appearance, input or performance changes.
 - `scripts/README.md` is updated for any new or changed tool.
 - No lint, format or check is bypassed without an explaining comment.
 
