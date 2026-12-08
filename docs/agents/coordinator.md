@@ -107,7 +107,7 @@ NOTES:
    It writes the base, head and merge-base SHAs, the tier and why, the criteria, the changed-file list and the diff (excluding `docs/html` and `package-lock.json`), and prints the tier, the reviewer's model and effort, and the reasons. Use its tier unless you raise it with `--min-tier`; it never lowers one. See [`scripts/README.md`](../../scripts/README.md#review-packets-and-tier-selection).
 
 2. **Spawn a fresh `reviewer`** with the packet path and the worktree, with `model` and `effort` set to the tier's. Give it nothing else: not the author's reasoning, not earlier reviews, not the conversation.
-3. **Round 2 and later:** continue the same reviewer (`SendMessage`) with a delta packet (`--base <last reviewed SHA>`, `--findings-file <open findings>`). If the full-diff tier is higher than the reviewer's, start a fresh reviewer at that tier.
+3. **Round 2 and later:** continue the same reviewer (`SendMessage`) with a delta packet (`--base <last reviewed SHA>`, `--findings-file <open findings>`, and `--tier-base <original base>`). Without `--tier-base` the tier is only that of the delta and the packet says so; with it the tier comes from the full change, so a small fix round can't lower it. If that tier is higher than the reviewer's, start a fresh reviewer at that tier.
 4. Fix every finding that concerns the new work, and note in the PR any finding you reject, with the reason. File out-of-scope findings as FLOCK issues.
 
 ## Local builds for review

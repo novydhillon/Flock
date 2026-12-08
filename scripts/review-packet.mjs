@@ -36,6 +36,7 @@ const T2_PATHS = [
   'vite.config.js',
   'package.json',
   'AGENTS.md',
+  '**/AGENTS.md',
   '.claude/**',
   '.agents/**',
   'docs/agents/**',
@@ -122,17 +123,29 @@ export function parseNumstat(output) {
     });
 }
 
-export function buildPacket({ repo = '.', base, head, acceptanceCriteria, findings, minTier }) {
-  const range = `${base}...${head}`;
+// Fixed options keep the diff independent of the user's git config (colour, external diff, prefixes).
+const DIFF_OPTIONS = ['--no-color', '--no-ext-diff', '--no-renames', '--src-prefix=a/', '--dst-prefix=b/'];
+
+export function buildPacket({ repo = '.', base, head, tierBase, acceptanceCriteria, findings, minTier }) {
+  // Run from the top level so the pathspecs and reported paths do not depend on the current directory.
+  const top = git(repo, ['rev-parse', '--show-toplevel']).trim();
   const pathspec = ['--', '.', ...excludeSpecs];
+  const changedFiles = (from) =>
+    parseNumstat(git(top, ['diff', '--numstat', '-z', ...DIFF_OPTIONS, `${from}...${head}`, ...pathspec]));
   const shas = {
-    base: git(repo, ['rev-parse', '--verify', `${base}^{commit}`]).trim(),
-    head: git(repo, ['rev-parse', '--verify', `${head}^{commit}`]).trim(),
+    base: git(top, ['rev-parse', '--verify', `${base}^{commit}`]).trim(),
+    head: git(top, ['rev-parse', '--verify', `${head}^{commit}`]).trim(),
   };
-  shas.mergeBase = git(repo, ['merge-base', base, head]).trim();
-  const files = parseNumstat(git(repo, ['diff', '--numstat', '-z', '--no-renames', range, ...pathspec]));
-  const diff = git(repo, ['diff', '--no-renames', range, ...pathspec]);
-  const result = classify(files, { minTier });
+  shas.mergeBase = git(top, ['merge-base', base, head]).trim();
+  const files = changedFiles(base);
+  const diff = git(top, ['diff', ...DIFF_OPTIONS, `${base}...${head}`, ...pathspec]);
+  // A delta packet is tiered on the full change so a small fix round cannot lower the reviewer's tier.
+  const tierFiles = tierBase === undefined ? files : changedFiles(tierBase);
+  const result = classify(tierFiles, { minTier });
+  const tierSource =
+    tierBase === undefined
+      ? `computed from the diff in this packet (${base}...${head})`
+      : `computed from the full change (${tierBase}...${head}); this packet's diff is the delta since ${base}`;
 
   const fileList = files.length
     ? files.map((file) =>
@@ -148,6 +161,8 @@ export function buildPacket({ repo = '.', base, head, acceptanceCriteria, findin
     `- Excluded from the file list, line counts and diff: ${EXCLUDED_PATHS.join(', ')}`,
     '',
     `## Tier: ${result.tier}`,
+    '',
+    `Tier ${tierSource}.`,
     '',
     `Reviewer: ${REVIEWERS[result.tier]}. Changed lines: ${result.lines}. Code files: ${result.codeFiles}.`,
     '',
@@ -165,10 +180,10 @@ export function buildPacket({ repo = '.', base, head, acceptanceCriteria, findin
 
 const USAGE =
   'Usage: node scripts/review-packet.mjs --base <ref> --head <ref> --ac-file <file> --out <file> ' +
-  '[--min-tier T0|T1|T2|T3] [--findings-file <file>] [--repo <dir>]';
+  '[--min-tier T0|T1|T2|T3] [--tier-base <ref>] [--findings-file <file>] [--repo <dir>]';
 
 export function parseArgs(argv) {
-  const known = new Set(['base', 'head', 'ac-file', 'out', 'min-tier', 'findings-file', 'repo']);
+  const known = new Set(['base', 'head', 'ac-file', 'out', 'min-tier', 'tier-base', 'findings-file', 'repo']);
   const options = {};
   for (let i = 0; i < argv.length; i += 2) {
     const name = argv[i]?.startsWith('--') ? argv[i].slice(2) : undefined;
@@ -188,6 +203,7 @@ export function run(argv, log = console.log) {
     head: options.head,
     acceptanceCriteria: readFileSync(options['ac-file'], 'utf8'),
     findings: options['findings-file'] && readFileSync(options['findings-file'], 'utf8'),
+    tierBase: options['tier-base'],
     minTier: options['min-tier'],
   });
   writeFileSync(options.out, result.packet);

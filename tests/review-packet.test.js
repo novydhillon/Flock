@@ -52,6 +52,7 @@ test('T2 covers each delivery and agent path', () => {
     'vite.config.js',
     'package.json',
     'AGENTS.md',
+    'tests/AGENTS.md',
     '.claude/agents/worker.md',
     '.agents/skills/x.md',
     'docs/agents/coordinator.md',
@@ -60,7 +61,8 @@ test('T2 covers each delivery and agent path', () => {
 });
 
 test('T2 path globs stay anchored and do not leak to similar names', () => {
-  assert.equal(tierOf([change('src/AGENTS.md')]), 'T1');
+  assert.equal(tierOf([change('src/AGENTS.md')]), 'T2');
+  assert.equal(tierOf([change('docs/notAGENTS.md')]), 'T0');
   assert.equal(tierOf([change('docs/agents-overview.md')]), 'T0');
   assert.equal(tierOf([change('scripts/measure-terrain.mjs')]), 'T1');
   assert.equal(tierOf([change('src/rendering/vite.config.js')]), 'T1');
@@ -247,4 +249,49 @@ test('the command writes the packet file and prints the tier with its reasons', 
   assert.match(readFileSync(join(repo, 'packet.md'), 'utf8'), /## Tier: T2/);
   assert.ok(logged.some((line) => line.startsWith('Tier: T2 (reviewer Sonnet, high)')));
   assert.ok(logged.includes('- package.json is a T2 path'));
+});
+
+test('the tool gives the same packet from a subdirectory as from the top level', (t) => {
+  const { repo, commit } = makeRepo();
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const base = commit({ 'src/rendering/a.js': 'one\n', 'README.md': 'a\n' }, 'base');
+  commit({ 'src/rendering/a.js': 'one\ntwo\n', 'README.md': 'a\nb\n' }, 'change');
+  const fromTop = buildPacket({ repo, base, head: 'HEAD', acceptanceCriteria: 'ac' });
+  const fromSub = buildPacket({ repo: join(repo, 'src', 'rendering'), base, head: 'HEAD', acceptanceCriteria: 'ac' });
+  assert.equal(fromSub.tier, 'T1');
+  assert.equal(fromSub.lines, 2);
+  assert.equal(fromSub.packet, fromTop.packet);
+  assert.match(fromSub.packet, /- README\.md \(\+1 -0\)/);
+});
+
+test('--tier-base tiers a delta packet on the full change while the diff stays the delta', (t) => {
+  const { repo, commit } = makeRepo();
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const base = commit({ 'README.md': 'a\n' }, 'base');
+  commit({ 'package.json': '{}\n' }, 'round 1');
+  const round1 = commit({ 'README.md': 'a\nb\n' }, 'round 1b');
+  commit({ 'README.md': 'a\nb\nc\n' }, 'round 2');
+
+  const delta = buildPacket({ repo, base: round1, head: 'HEAD', acceptanceCriteria: 'ac' });
+  assert.equal(delta.tier, 'T0');
+  assert.match(delta.packet, /Tier computed from the diff in this packet/);
+
+  const full = buildPacket({ repo, base: round1, tierBase: base, head: 'HEAD', acceptanceCriteria: 'ac' });
+  assert.equal(full.tier, 'T2');
+  assert.match(full.packet, /Tier computed from the full change .*delta since/);
+  assert.match(full.packet, /^\+c$/m);
+  assert.doesNotMatch(full.packet, /^\+b$/m);
+});
+
+test('the diff ignores colour, external diff and prefix settings in git config', (t) => {
+  const { repo, git, commit } = makeRepo();
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const base = commit({ 'src/a.js': 'one\n' }, 'base');
+  commit({ 'src/a.js': 'one\ntwo\n' }, 'change');
+  git('config', 'color.ui', 'always');
+  git('config', 'diff.noprefix', 'true');
+  git('config', 'diff.external', 'false');
+  const { packet } = buildPacket({ repo, base, head: 'HEAD', acceptanceCriteria: 'ac' });
+  assert.match(packet, /^diff --git a\/src\/a\.js b\/src\/a\.js$/m);
+  assert.doesNotMatch(packet, /\u001b\[/);
 });
