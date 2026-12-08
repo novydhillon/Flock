@@ -1,7 +1,7 @@
 {
   "environment": "dev",
-  "branch": "FLOCK-55-pages-deploy-token",
-  "sourceSha": "b04c020c5e5484071aad12ee8b4c92ede6964fc4",
+  "branch": "dev",
+  "sourceSha": "dd8710ee2785b79d36a22dd096304d436dbedc44",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
