@@ -1,24 +1,12 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { marked } from 'marked';
-import { pages, root, slug } from './pages.mjs';
+import { headings, pages, parentTitle, root } from './pages.mjs';
 
 const errors = [];
 const read = (path) => readFileSync(path, 'utf8');
 
-// Heading IDs as GitHub and Confluence readers reach them: slugged, with -1, -2 … for repeats.
-export function headingIds(markdown) {
-  const seen = new Map(),
-    ids = [];
-  marked.walkTokens(marked.lexer(markdown, { gfm: true }), (token) => {
-    if (token.type !== 'heading') return;
-    const base = slug(marked.parseInline(token.text)) || 'section',
-      n = seen.get(base) || 0;
-    seen.set(base, n + 1);
-    ids.push(base + (n ? '-' + n : ''));
-  });
-  return ids;
-}
+export const headingIds = (markdown) => headings(markdown).map((h) => h.id);
 
 export function localLinks(markdown) {
   const links = [];
@@ -59,6 +47,12 @@ for (const page of pages) {
   }
   diagrams += (markdown.match(/^```mermaid\s*$/gm) || []).length;
 }
+// docs/AGENTS.md carries the page-to-Confluence mapping for readers; keep it in step with pages.mjs.
+const agentsGuide = read(resolve(root, 'docs/AGENTS.md'));
+if (!agentsGuide.includes(`*${parentTitle}*`)) errors.push(`docs/AGENTS.md: name the "${parentTitle}" parent page`);
+for (const page of pages)
+  if (!agentsGuide.includes(`| \`${page.source}\` | ${page.title} |`))
+    errors.push(`docs/AGENTS.md: mapping row missing or stale for ${page.source}`);
 if (diagrams < 5) errors.push('Expected meaningful system diagrams in documentation.');
 const issue = readFileSync(resolve(root, 'docs/ISSUES.md'), 'utf8'),
   req = readFileSync(resolve(root, 'docs/REQUIREMENTS.md'), 'utf8');

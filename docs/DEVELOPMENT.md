@@ -6,7 +6,8 @@ FLOCK-57. The generated HTML site (`docs/html/`, `npm run docs:build`) is retire
 
 - `npm run docs:check` checks the Markdown: local links and heading anchors, Mermaid syntax, the frozen tracker structure, and that every page converts to well-formed Confluence storage format.
 - `npm run docs:publish` creates or updates one Confluence page per Markdown file listed in `scripts/docs/pages.mjs`, skipping pages whose content hasn't changed. It needs `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` (an Atlassian API token) in the environment; `npm run docs:publish -- --dry-run` writes the converted pages to `dist/confluence/` without publishing. Publish from an up-to-date `dev` checkout after a docs change merges.
-- Confluence shows Mermaid diagrams as source code blocks, and links between pages go to the page rather than the heading. Edits made in Confluence are overwritten by the next publish.
+- Confluence shows Mermaid diagrams as source code blocks. `#anchor` links become Confluence heading anchors; an anchor whose heading text repeats on the page lands on the first match. Edits made in Confluence are overwritten by the next publish.
+- A real publish refuses unless the checkout is clean and on the `--ref` branch (default `dev`), so unmerged text never reaches Confluence; `--force` overrides this for a deliberate one-off.
 
 ## Agent process, Jira and git — 7 December 2026
 
@@ -309,7 +310,7 @@ Use the least expensive available model and reasoning effort appropriate to the 
 
 ## Documentation maintenance
 
-Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026" below. The generated `docs/html/` site and `npm run docs:build` are retired.
+Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026" at the top of this guide. The generated `docs/html/` site and `npm run docs:build` are retired.
 
 ## Test map
 

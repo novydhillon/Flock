@@ -130,7 +130,7 @@ An issue PR is ready to merge into the epic branch when:
 - A blind review signed off; in-scope findings are fixed and out-of-scope findings are filed as FLOCK issues.
 - The full gate passes locally and CI is green.
 - There are no architectural changes without recorded human approval (an accepted ADR or a Jira comment).
-- `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` or the matching `docs/systems/*.md` page is updated when behaviour or a contract changes. Once merged into `dev`, the changed pages are republished with `npm run docs:publish`. Phone smoke-check steps are added to `docs/DEVELOPMENT.md` when appearance, input or performance changes.
+- `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` or the matching `docs/systems/*.md` page is updated when behaviour or a contract changes. Changed published pages are listed on the epic's `[Human] Review and merge` task, and are republished with `npm run docs:publish` once the epic reaches `dev` (see `docs/AGENTS.md`). Phone smoke-check steps are added to `docs/DEVELOPMENT.md` when appearance, input or performance changes.
 - `scripts/README.md` is updated for any new or changed tool.
 - No lint, format or check is bypassed without an explaining comment.
 

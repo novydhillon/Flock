@@ -5,8 +5,26 @@ These notes add to the root [AGENTS.md](../AGENTS.md). They cover editing `docs/
 ## Markdown is the source; Confluence holds copies — 7 December 2026
 
 - Edit Markdown only. The generated `docs/html/` site is retired (FLOCK-57). Readable copies are published to the *Flock documentation* page in the Confluence **Flock** space by `npm run docs:publish` (`scripts/docs/publish-confluence.mjs`). Don't edit those pages in Confluence: the next publish overwrites them.
-- The published pages are listed in `pages` in `scripts/docs/pages.mjs`: `docs/README.md`, REQUIREMENTS, ARCHITECTURE, ASSETS, `systems/*.md`, DEVELOPMENT, `validation/P0-P1.md`, ISSUES, ISSUES_CLOSED, QUALITY, REVIEW and the root `README.md`, each with its Confluence title. A new page must be added to that list. The `AGENTS.md` files, their `CLAUDE.md`/`GEMINI.md` import stubs, `docs/agents/` and `docs/adr/` are not published.
-- After a docs change merges into `dev`, publish from an up-to-date `dev` checkout. Publishing needs `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN`; agents without them leave a note on the Jira issue that the pages still need publishing. `npm run docs:publish -- --dry-run` converts without publishing.
+- The published pages are listed in `pages` in `scripts/docs/pages.mjs`. A new page must be added there and to the table below; `docs:check` fails if the two differ. The `AGENTS.md` files, their `CLAUDE.md`/`GEMINI.md` import stubs, `docs/agents/` and `docs/adr/` are not published.
+
+| Markdown source | Confluence page (child of *Flock documentation*) |
+| --- | --- |
+| `docs/README.md` | Flock docs: Start here |
+| `docs/REQUIREMENTS.md` | Flock docs: Requirements |
+| `docs/ARCHITECTURE.md` | Flock docs: Architecture |
+| `docs/ASSETS.md` | Flock docs: 3D asset pipeline |
+| `docs/systems/GAMEPLAY.md` | Flock docs: Gameplay & progression |
+| `docs/systems/WORLD.md` | Flock docs: World & navigation |
+| `docs/systems/PRESENTATION.md` | Flock docs: Rendering, nature & audio |
+| `docs/DEVELOPMENT.md` | Flock docs: Development & release |
+| `docs/validation/P0-P1.md` | Flock docs: P0 / P1 validation |
+| `docs/ISSUES.md` | Flock docs: Issue tracker (frozen) |
+| `docs/ISSUES_CLOSED.md` | Flock docs: Closed issues (frozen) |
+| `docs/QUALITY.md` | Flock docs: Quality record (frozen) |
+| `docs/REVIEW.md` | Flock docs: Documentation reviews (frozen) |
+| `README.md` | Flock docs: Project README |
+
+- Publish after a docs change reaches `dev`, from a clean, up-to-date `dev` checkout; the publisher refuses any other branch or a dirty tree. Publishing needs `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN`. Docs usually reach `dev` through the human's epic → `dev` merge, so the agent that opens that PR lists the changed pages on the epic's `[Human] Review and merge` task; whoever holds the token publishes after the merge. `npm run docs:publish -- --dry-run` converts without publishing.
 
 ## What `docs:check` enforces
 

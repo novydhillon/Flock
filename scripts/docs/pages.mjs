@@ -1,4 +1,5 @@
 import { resolve, dirname } from 'node:path';
+import { marked } from 'marked';
 import { fileURLToPath } from 'node:url';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -24,7 +25,7 @@ export const pages = [
 
 export const parentTitle = 'Flock documentation';
 
-// The heading IDs that GitHub-style anchors in the Markdown point at.
+// Slugs for validating the Markdown's own `#anchor` links; Confluence doesn't use them.
 const plain = (s) =>
   s
     .replace(/<[^>]*>/g, '')
@@ -38,3 +39,18 @@ export const slug = (s) =>
     .replace(/[^a-z0-9\s-]/g, '')
     .trim()
     .replace(/\s/g, '-');
+
+/** The page's headings in order, each with its plain text and unique slug (-1, -2 … for repeats). */
+export function headings(markdown) {
+  const seen = new Map(),
+    found = [];
+  marked.walkTokens(marked.lexer(markdown, { gfm: true }), (token) => {
+    if (token.type !== 'heading') return;
+    const text = plain(marked.parseInline(token.text)).trim(),
+      base = slug(text) || 'section',
+      n = seen.get(base) || 0;
+    seen.set(base, n + 1);
+    found.push({ id: base + (n ? '-' + n : ''), text });
+  });
+  return found;
+}
