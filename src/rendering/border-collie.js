@@ -1,36 +1,27 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinnedScene } from 'three/addons/utils/SkeletonUtils.js';
 import { BUDDY_BODY_SCALE, createPipMotionState, applyDogPose } from './animation/pip-motion.js';
+import { ensureModelAsset, getModelAsset, hasDeferredModelAsset } from './model-assets.js';
+import source from '../assets/actors/dog-rig.json' with { type: 'json' };
+import kennel from '../config/kennel.json' with { type: 'json' };
 
-// All colours are baked into the clay. Each moving joint needs only one draw,
-// even for the eyes, facial markings, white socks and two-tone tail.
-const clay = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93 });
-const palette = {
-  coat: '#35353b',
-  cheek: '#49474a',
-  muzzle: '#757273',
-  cream: '#f4ede1',
-  eyeWhite: '#f4ede1',
-  ivory: '#dbd4c9',
-  brow: '#97918b',
-  leather: '#242225',
-  eye: '#41342e',
-  ear: '#786166',
-  tongue: '#c98889',
-};
-for (const name of Object.keys(palette)) palette[name] = new THREE.Color(palette[name]);
-const coatColors = {
-  'blonde-white': ['#b6894b', '#c7a465'],
-  'brown-white': ['#875840', '#875840'],
-  'auburn-white': ['#a7523b', '#9c4836'],
-  'black-blonde': ['#35353b', '#49474a', '#c7a465'],
-  'black-brown-white': ['#35353b', '#875840'],
-  'blonde-auburn': ['#c7a465', '#b6894b', '#a7523b'],
-  'brown-auburn': ['#875840', '#84553d', '#aa5a44'],
-  'black-auburn-white': ['#35353b', '#a7523b'],
-};
+const catalog = new Map(kennel.dogs.map((entry) => [entry.id, entry]));
+const assetId = (dog, variant) => `dog-${dog.catalogId ?? dog.model ?? 'pip'}-${variant}`;
+
+// An undefined return lets a cached team enter the meadow without an async transition.
+export function loadDogModels(dogs, variant = 'gameplay') {
+  const ids = new Set(dogs.map((dog) => assetId(dog, variant)));
+  const requests = [...ids].map(ensureModelAsset).filter(Boolean);
+  if (requests.length) return Promise.all(requests);
+}
+
+let clay;
+const palette = Object.fromEntries(
+  Object.entries(source.material.palette).map(([name, color]) => [name, new THREE.Color(color)]),
+);
 function coatPalette(coat) {
-  const colors = coatColors[coat];
+  const colors = source.coats[coat];
   if (!colors) return palette;
   const [base, patch, light] = colors.map((color) => new THREE.Color(color));
   return {
@@ -43,34 +34,118 @@ function coatPalette(coat) {
     ivory: light ?? palette.ivory,
   };
 }
-const gameplaySpheres = {
-  large: new THREE.SphereGeometry(1, 16, 12),
-  small: new THREE.SphereGeometry(1, 10, 8),
-};
+function makeSpheres(detail) {
+  return {
+    large: new THREE.SphereGeometry(1, ...detail.large),
+    small: new THREE.SphereGeometry(1, ...detail.small),
+  };
+}
+let gameplaySpheres;
 let previewSpheres;
 
-// Sculpt a soft ellipsoid in joint-local space. Deformations operate on the
-// unit surface, so markings and tapered tips stay attached as joints move.
-function clayForm(colorsByName, spheres, tint, position, size, sculpt, rotation = 0) {
-  const geometry = (Math.max(...size) < 0.235 ? spheres.small : spheres.large).clone();
+// Sculpt operators act on the unit surface, so each authored deformation and
+// marking remains in joint-local space as the rig moves.
+const sculpts = {
+  blaze(p, a) {
+    if (p.z > a.minDepth && Math.abs(p.x + a.shift) < a.width * (a.height - p.y)) return 'muzzle';
+  },
+  muzzle(p, a) {
+    p.y += a.rise * p.z;
+    p.x *= 1 - a.narrow * p.z;
+  },
+  nose(p, a) {
+    p.x *= 1 + a.flare * p.y;
+  },
+  cheek(p, a, { side }) {
+    p.x -= side * a.sweep * p.y;
+    p.z += a.tilt * p.y;
+    p.x *= a.width + a.flare * p.y;
+  },
+  brow(p, a, { side }) {
+    p.y -= side * a.tilt * p.x;
+  },
+  ear(p, a, { side, puppy }) {
+    const h = (p.y + 1) / 2;
+    const inside =
+      p.z > a.insideDepth && h > a.insideHeight[0] && h < a.insideHeight[1] && Math.abs(p.x) < a.insideWidth;
+    p.x = p.x * (a.width - a.taper * h) + side * h * a.splay;
+    if (side > 0 || puppy) {
+      const fold = Math.max(0, h - (side > 0 ? a.rightFold : a.puppyLeftFold));
+      p.y -= fold * a.foldDrop;
+      p.z += fold * a.foldBend;
+    }
+    if (inside) return 'ear';
+  },
+  upperLeg(p, a) {
+    p.x *= 1 + a.width * p.y;
+    p.z *= 1 + a.depth * p.y;
+  },
+  lowerLeg(p, a, { fore }) {
+    const dark = p.y > (fore ? a.foreSock : a.hindSock) + a.seamTilt * p.x;
+    if (!fore) p.z -= a.hindSweep * (1 - p.y * p.y);
+    return dark ? 'coat' : 'cream';
+  },
+  paw(p, a) {
+    p.y = Math.max(a.sole, p.y);
+    p.x *= 1 + a.flare * p.z;
+  },
+  waist(p, a, { variant }) {
+    const waist = 1 - a.strength * Math.exp(-((p.z - a.center) ** 2) / a.spread);
+    p.x *= waist;
+    p.y = p.y * waist + a.rise * (1 - waist);
+    if (variant && p.z < a.patchDepth + p.x * a.patchTilt && p.y > a.patchHeight) return 'cheek';
+  },
+  ruff(p, a) {
+    p.z += a.tilt * p.y;
+    p.x *= a.width + p.y * a.flare;
+  },
+  breast(p, a) {
+    p.x *= a.width + a.flare * p.y;
+  },
+  feather(p, a, { side }) {
+    p.x -= side * a.sweep * p.y;
+    p.x *= a.width + a.flare * p.y;
+  },
+  tail(p, a) {
+    const tip = (1 - p.z) / 2;
+    p.y += a.curl * tip ** 2 - a.curlSlope * tip;
+    p.x *= 1 - a.taper * tip;
+    if (tip > a.tip + a.tipTilt * p.y) return 'cream';
+  },
+};
+
+function clayForm(piece, { colors, spheres, puppy, side, mirror = false, fore }) {
+  const [x, y, z] = piece.at;
+  const position = [
+    (mirror ? side * x : x) + (piece.sideOffset ? side * piece.sideOffset : 0) + (piece.offsetX || 0),
+    y,
+    puppy ? (piece.puppyZ ?? z) : z,
+  ];
+  const scale = !fore && piece.hindScale ? piece.hindScale : piece.scale;
+  const size = puppy && piece.puppyDepth !== undefined ? [scale[0], scale[1], piece.puppyDepth] : scale;
+  const geometry = (Math.max(...size) < source.detail.threshold ? spheres.small : spheres.large).clone();
   const points = geometry.attributes.position;
-  const colors = [];
+  const vertexColors = [];
   const point = new THREE.Vector3();
+  const sculpt = sculpts[piece.sculpt];
+  const sculptParameters = source.sculpts[piece.sculpt];
+  const context = { puppy, side, fore, variant: colors !== palette };
+  const [ax, az, by, bx] = source.grain.frequency;
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i),
       y = points.getY(i),
       z = points.getZ(i);
     point.set(x, y, z);
-    const shade = sculpt?.(point) || tint;
-    const grain = Math.sin(7 * x + 3 * z) * Math.cos(6 * y - 2 * x);
-    const press = 1 + 0.014 * grain;
+    const shade = sculpt?.(point, sculptParameters, context) || piece.material;
+    const grain = Math.sin(ax * x + az * z) * Math.cos(by * y + bx * x);
+    const press = 1 + source.grain.surface * grain;
     points.setXYZ(i, point.x * size[0] * press, point.y * size[1] * press, point.z * size[2] * press);
-    const color = colorsByName[shade],
-      value = 1 + 0.035 * grain;
-    colors.push(color.r * value, color.g * value, color.b * value);
+    const color = colors[shade],
+      value = 1 + source.grain.color * grain;
+    vertexColors.push(color.r * value, color.g * value, color.b * value);
   }
   geometry.computeVertexNormals();
-  // Average coincident pole/seam normals after sculpting to avoid a visible mould line.
+  // Average coincident pole/seam normals after sculpting.
   const normals = geometry.attributes.normal;
   const { widthSegments, heightSegments } = geometry.parameters;
   const sum = new THREE.Vector3();
@@ -82,135 +157,48 @@ function clayForm(colorsByName, spheres, tint, position, size, sculpt, rotation 
     sum.normalize();
     for (let col = 0; col <= widthSegments; col += step) normals.setXYZ(first + col, sum.x, sum.y, sum.z);
   }
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.rotateX(rotation);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(vertexColors, 3));
+  geometry.rotateX(piece.rotation ?? 0);
   geometry.translate(...position);
   return geometry;
 }
 
-function joint(parent, name, position, pieces) {
+function attachJoint(parent, recipe, context) {
+  const pieces = recipe.pieces.map((piece) => clayForm(piece, context));
+  for (const side of [-1, 1]) {
+    for (const piece of recipe.pair || []) pieces.push(clayForm(piece, { ...context, side, mirror: true }));
+  }
   const geometry = mergeGeometries(pieces);
   for (const piece of pieces) piece.dispose();
+  clay ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: source.material.roughness });
   const mesh = new THREE.Mesh(geometry, clay);
-  mesh.name = name;
-  mesh.position.set(...position);
+  const { side = 1, fore = true } = context;
+  const [x, y, z] = recipe.pivot;
+  mesh.name = (side === 1 && recipe.rightName) || (!fore && recipe.hindName) || recipe.name;
+  mesh.position.set(side * x, y, fore ? z : (recipe.hindZ ?? z));
+  if (context.puppy && recipe.puppyScale) mesh.scale.setScalar(recipe.puppyScale);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.userData.ownedGeometry = true;
   parent.add(mesh);
   return mesh;
 }
 
-function makeHead(rig, puppy, form) {
-  const skull = [
-    form('coat', [0, 0.18, 0.06], [0.295, 0.285, 0.28], (p) => {
-      if (p.z > 0.45 && Math.abs(p.x + 0.035) < 0.16 * (1.12 - p.y)) return 'muzzle';
-    }),
-    form('muzzle', [0, 0.09, 0.31], [0.191, 0.126, puppy ? 0.195 : 0.24], (p) => {
-      p.y += 0.1 * p.z;
-      p.x *= 1 - 0.19 * p.z;
-    }),
-    form('leather', [0, 0.118, puppy ? 0.47 : 0.512], [0.104, 0.078, 0.068], (p) => {
-      p.x *= 1 + 0.2 * p.y;
-    }),
-  ];
-  for (const side of [-1, 1]) {
-    // Cheek feathers fall away from the muzzle, framing the tapered collie face.
-    skull.push(
-      form('cheek', [side * 0.206, 0.065, 0.057], [0.089, 0.155, 0.147], (p) => {
-        p.x -= side * 0.32 * p.y;
-        p.z += 0.24 * p.y;
-        p.x *= 0.82 + 0.25 * p.y;
-      }),
-    );
-    const x = side * 0.145;
-    skull.push(form('eyeWhite', [x, 0.239, 0.277], [0.078, 0.086, 0.052]));
-    skull.push(form('eye', [x + side * 0.008, 0.237, 0.312], [0.054, 0.065, 0.029]));
-    skull.push(form('leather', [x + side * 0.007, 0.237, 0.334], [0.032, 0.048, 0.014]));
-    skull.push(form('eyeWhite', [x - 0.009, 0.26, 0.348], [0.014, 0.017, 0.008]));
-    skull.push(
-      form('brow', [side * 0.152, 0.336, 0.22], [0.074, 0.026, 0.038], (p) => {
-        p.y -= side * 0.52 * p.x;
-      }),
-    );
-  }
-  const head = joint(rig, 'Head', [0, 0.245, 0.42], skull);
-  if (puppy) head.scale.setScalar(1.1);
-  const ears = [-1, 1].map((side) =>
-    joint(
-      head,
-      side < 0 ? 'Pricked ear' : 'Tipped ear',
-      [side * 0.172, 0.374, 0.012],
-      [
-        form('coat', [0, 0.101, 0], [0.11, 0.19, 0.065], (p) => {
-          const h = (p.y + 1) / 2;
-          const inside = p.z > 0.62 && h > 0.28 && h < 0.88 && Math.abs(p.x) < 0.56;
-          p.x = p.x * (1.2 - 0.83 * h) + side * h * 0.75;
-          if (side > 0 || puppy) {
-            const fold = Math.max(0, h - (side > 0 ? 0.55 : 0.8));
-            p.y -= fold * 3.1;
-            p.z += fold * 4.8;
-          }
-          if (inside) return 'ear';
-        }),
-      ],
-    ),
-  );
-  const jaw = joint(
-    head,
-    'Jaw',
-    [0, 0.018, 0.192],
-    [
-      form('cheek', [0, -0.014, 0.128], [0.15, 0.058, puppy ? 0.148 : 0.175]),
-      form('tongue', [0, 0.022, 0.155], [0.11, 0.031, 0.13]),
-    ],
-  );
-  return { head, ears, jaw };
+function makeLeg(rig, side, fore, context) {
+  const leg = { ...context, side, fore };
+  const upper = attachJoint(rig, source.leg.upper, leg);
+  const lower = attachJoint(upper, source.leg.lower, leg);
+  const paw = attachJoint(lower, source.leg.paw, leg);
+  return legMotion(upper, lower, paw, side, fore);
 }
 
-function makeLeg(rig, side, fore, form) {
-  const upperLength = 0.385,
-    lowerLength = 0.385;
-  const upper = joint(
-    rig,
-    fore ? 'Shoulder' : 'Haunch',
-    [side * 0.202, 0, fore ? 0.376 : -0.405],
-    [
-      form('coat', [0, -0.127, 0], [fore ? 0.105 : 0.158, 0.286, fore ? 0.135 : 0.204], (p) => {
-        p.x *= 1 + 0.27 * p.y;
-        p.z *= 1 + 0.24 * p.y;
-      }),
-    ],
-  );
-  const lower = joint(
-    upper,
-    fore ? 'Foreleg' : 'Hock',
-    [0, -upperLength, 0],
-    [
-      form('ivory', [0, -0.171, 0], [0.081, 0.232, 0.086], (p) => {
-        const dark = p.y > (fore ? 0.66 : -0.25) + 0.07 * p.x;
-        if (!fore) p.z -= 0.7 * (1 - p.y * p.y);
-        return dark ? 'coat' : 'cream';
-      }),
-    ],
-  );
-  const paw = joint(
-    lower,
-    'Paw',
-    [0, -lowerLength, 0],
-    [
-      form('cream', [0, -0.006, 0.038], [0.102, 0.077, 0.148], (p) => {
-        p.y = Math.max(-0.86, p.y);
-        p.x *= 1 + 0.13 * p.z;
-      }),
-    ],
-  );
+function legMotion(upper, lower, paw, side, fore) {
   return {
     upper,
     lower,
     paw,
     restZ: upper.position.z,
-    upperLength,
-    lowerLength,
+    upperLength: -lower.position.y,
+    lowerLength: -paw.position.y,
     side,
     fore,
     target: new THREE.Vector3(),
@@ -223,65 +211,125 @@ function makeLeg(rig, side, fore, form) {
 function borderCollie(puppy, coat, highDetail) {
   const colors = coatPalette(coat);
   const spheres = highDetail
-    ? (previewSpheres ??= {
-        large: new THREE.SphereGeometry(1, 32, 24),
-        small: new THREE.SphereGeometry(1, 20, 16),
-      })
-    : gameplaySpheres;
-  const form = clayForm.bind(null, colors, spheres);
+    ? (previewSpheres ??= makeSpheres(source.detail.preview))
+    : (gameplaySpheres ??= makeSpheres(source.detail.gameplay));
+  const context = { colors, spheres, puppy };
   const dog = new THREE.Group();
   dog.name = puppy ? 'Buddy the Border Collie puppy' : 'Pip the Border Collie';
   const rig = new THREE.Group();
   dog.add(rig);
-  const torso = [
-    form('coat', [0, 0.026, -0.035], [0.274, 0.278, puppy ? 0.605 : 0.657], (p) => {
-      const waist = 1 - 0.12 * Math.exp(-((p.z + 0.23) ** 2) / 0.055);
-      p.x *= waist;
-      p.y = p.y * waist + 0.075 * (1 - waist);
-      if (colors !== palette && p.z < -0.25 + p.x * 0.25 && p.y > -0.25) return 'cheek';
-    }),
-    form('cream', [0, 0.152, 0.361], [0.273, 0.326, 0.245], (p) => {
-      p.z += 0.33 * p.y;
-      p.x *= 0.94 + p.y * 0.15;
-    }),
-    form('cream', [0, 0.062, 0.519], [0.16, 0.247, 0.113], (p) => {
-      p.x *= 0.95 + 0.37 * p.y;
-    }),
-  ];
-  for (const side of [-1, 1]) {
-    torso.push(
-      form('ivory', [side * 0.174, 0.144, 0.396], [0.107, 0.218, 0.125], (p) => {
-        p.x -= side * 0.32 * p.y;
-        p.x *= 0.85 + 0.27 * p.y;
-      }),
-    );
-  }
-  const body = joint(rig, 'Coat and ruff', [0, 0, 0], torso);
-  const tail = joint(
-    rig,
-    'Brush tail',
-    [0, 0.082, -0.54],
-    [
-      form('coat', [0, -0.069, -0.332], [0.14, 0.146, puppy ? 0.312 : 0.392], (p) => {
-        const tip = (1 - p.z) / 2;
-        p.y += 2.5 * tip ** 2 - 1.5 * tip;
-        p.x *= 1 - 0.25 * tip;
-        if (tip > 0.76 + 0.045 * p.y) return 'cream';
-      }),
-    ],
-  );
+  const body = attachJoint(rig, source.body, context);
+  const tail = attachJoint(rig, source.tail, context);
   const legs = [];
-  for (const fore of [true, false]) for (const side of [-1, 1]) legs.push(makeLeg(rig, side, fore, form));
-  dog.userData.parts = { rig, body, tail, legs, ...makeHead(rig, puppy, form) };
+  for (const fore of [true, false]) for (const side of [-1, 1]) legs.push(makeLeg(rig, side, fore, context));
+  const head = attachJoint(rig, source.head, context);
+  const ears = [-1, 1].map((side) => attachJoint(head, source.ear, { ...context, side }));
+  const jaw = attachJoint(head, source.jaw, context);
+  dog.userData.parts = { rig, body, tail, legs, head, ears, jaw };
   dog.userData.suggestedScale = puppy ? BUDDY_BODY_SCALE : 1;
   dog.userData.motion = createPipMotionState(puppy);
   applyDogPose(dog);
   return dog;
 }
 
+function applyCoatVariation(material, from, to) {
+  const coatMatrix = (coat) => {
+    const colors = coatPalette(coat);
+    return new THREE.Matrix3().fromArray(
+      ['coat', 'cheek', 'cream'].flatMap((key) => colors[key].clone().convertLinearToSRGB().toArray()),
+    );
+  };
+  const original = coatMatrix(from);
+  const changed = coatMatrix(to);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.dogCoatFrom = { value: original };
+    shader.uniforms.dogCoatTo = { value: changed };
+    shader.vertexShader =
+      `#ifndef USE_UV1
+       attribute vec2 uv1;
+       #endif
+       #ifndef USE_UV2
+       attribute vec2 uv2;
+       #endif
+       varying vec3 vDogCoatMask;\n` +
+      shader.vertexShader.replace(
+        '#include <color_vertex>',
+        '#include <color_vertex>\nvDogCoatMask = vec3(uv1, uv2.x);',
+      );
+    shader.fragmentShader =
+      'uniform mat3 dogCoatFrom, dogCoatTo; varying vec3 vDogCoatMask;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+         // Match the baked atlas blend in sRGB, then transfer the shade in linear light.
+         float coverage = dot(vDogCoatMask, vec3(1.0));
+         vec3 coatWeights = vDogCoatMask / max(coverage, 0.00001);
+         vec3 originalCoat = sRGBTransferEOTF(vec4(dogCoatFrom * coatWeights, 1.0)).rgb;
+         vec3 changedCoat = sRGBTransferEOTF(vec4(dogCoatTo * coatWeights, 1.0)).rgb;
+         diffuseColor.rgb *= mix(vec3(1.0), changedCoat / max(originalCoat, vec3(0.00001)), min(coverage, 1.0));`,
+      );
+  };
+  material.customProgramCacheKey = () => 'flock-dog-coat-mask';
+}
+
+export function createDogModel(dog, { variant = 'gameplay' } = {}) {
+  const entry = catalog.get(dog.catalogId ?? dog.model ?? 'pip');
+  const puppy = (entry?.model ?? dog.model) === 'buddy';
+  const id = assetId(dog, variant);
+  const asset = getModelAsset(id);
+  // Standalone model tools can construct the original rig before a manifest is installed.
+  if (!asset) {
+    if (typeof __FLOCK_REQUIRE_MODEL_ASSETS__ !== 'undefined' || hasDeferredModelAsset(id))
+      throw new Error(`The dog asset "${id}" has not loaded.`);
+    return borderCollie(puppy, dog.coat, variant === 'preview');
+  }
+  const scene = cloneSkinnedScene(asset.scene);
+  const skin = scene.getObjectByName('DogMesh');
+  const bone = (name) => skin.skeleton.getBoneByName(name);
+  const legs = [];
+  for (const fore of [true, false]) {
+    for (const side of [-1, 1]) {
+      const name = `${fore ? 'Fore' : 'Hind'}${side === -1 ? 'Left' : 'Right'}`;
+      legs.push(legMotion(bone(`${name}Upper`), bone(`${name}Lower`), bone(`${name}Paw`), side, fore));
+    }
+  }
+  skin.material = skin.material.clone();
+  skin.userData.ownedMaterial = true;
+  skin.castShadow = skin.receiveShadow = true;
+  // The bind-pose bounds do not cover an extended gallop or a rollover.
+  skin.frustumCulled = false;
+  if (
+    entry &&
+    dog.coat &&
+    dog.coat !== entry.coat &&
+    skin.userData.flockCoatMask === true &&
+    skin.geometry.hasAttribute('uv1') &&
+    skin.geometry.hasAttribute('uv2')
+  )
+    applyCoatVariation(skin.material, entry.coat, dog.coat);
+  const actor = new THREE.Group();
+  actor.name = dog.name ?? entry?.name ?? 'Dog';
+  actor.add(scene);
+  actor.userData.assetId = id;
+  actor.userData.skin = skin;
+  actor.userData.parts = {
+    rig: bone('Rig'),
+    body: bone('Body'),
+    head: bone('Head'),
+    jaw: bone('Jaw'),
+    tail: bone('Tail'),
+    ears: [bone('EarLeft'), bone('EarRight')],
+    legs,
+  };
+  actor.userData.suggestedScale = puppy ? BUDDY_BODY_SCALE : 1;
+  actor.userData.motion = createPipMotionState(puppy);
+  applyDogPose(actor);
+  return actor;
+}
+
 export function createPip(coat, { highDetail = false } = {}) {
-  return borderCollie(false, coat, highDetail);
+  return createDogModel({ model: 'pip', coat }, { variant: highDetail ? 'preview' : 'gameplay' });
 }
 export function createBuddy(coat, { highDetail = false } = {}) {
-  return borderCollie(true, coat, highDetail);
+  return createDogModel({ model: 'buddy', coat }, { variant: highDetail ? 'preview' : 'gameplay' });
 }

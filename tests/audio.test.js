@@ -79,6 +79,29 @@ test('dog bark uses a cached finite voiced buffer and mute prevents it', async (
   });
 });
 
+test('orientation audio pause cancels scheduled game effects and blocks new sounds until resume', async () => {
+  await withAudio(async (audio) => {
+    await audio.start();
+    const context = audio.context;
+    const existingOscillators = context.oscillators.length;
+    audio.play('completed');
+    const phrase = context.oscillators.slice(existingOscillators);
+    assert.ok(phrase.some((note) => note.startTime > context.currentTime + 0.1));
+
+    audio.pause({ stopEffects: true });
+    assert.ok(phrase.every((note) => note.disconnected && note.connections[0].disconnected));
+    assert.ok(phrase.every((note) => !audio.active.has(note)));
+    const pausedCount = context.oscillators.length;
+    audio.play('saved');
+    assert.equal(context.oscillators.length, pausedCount);
+
+    await audio.start();
+    audio.play('saved');
+    assert.ok(context.oscillators.length > pausedCount);
+    assert.ok(phrase.every((note) => note.disconnected));
+  });
+});
+
 test('shared storm lightning flashes before its paired reverberant thunder starts', async () => {
   await withAudio(async (audio) => {
     await audio.start();

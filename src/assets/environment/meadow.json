@@ -1,0 +1,173 @@
+{
+  "terrain": {
+    "apronSize": 90,
+    "textureRepeatMetres": 15,
+    "verge": 2,
+    "exteriorSpacing": 2.4,
+    "maxCellSubdivisions": 16,
+    "errorMetres": 0.024,
+    "boundaryOffset": -0.025,
+    "lowColor": [0.9, 0.94, 0.88],
+    "riseColor": [0.14, 0.09, 0.1],
+    "hill": {
+      "geometry": [1, 20, 12],
+      "palette": ["#799552", "#6f914e", "#93a75d"],
+      "groundInset": 0.3
+    },
+    "surfaceUvLength": 4
+  },
+  "groundMaterials": {
+    "grass": {
+      "color": "#ffffff",
+      "vertexColors": true,
+      "roughness": 0.96,
+      "bumpScale": 0.12
+    },
+    "path": {
+      "color": "#fff1d3",
+      "roughness": 0.95,
+      "bumpScale": 0.08
+    },
+    "shoulder": {
+      "color": "#a99261",
+      "roughness": 1,
+      "transparent": true,
+      "opacity": 0.36,
+      "depthWrite": false
+    },
+    "water": {
+      "color": "#4b9fae",
+      "roughness": 0.29,
+      "metalness": 0.08
+    },
+    "bank": {
+      "color": "#6c8960",
+      "roughness": 1
+    }
+  },
+  "surfaceTile": {
+    "size": 512,
+    "broadCount": 90,
+    "broadRadius": [12, 57],
+    "broadOval": 0.6,
+    "broadAlpha": 0.08,
+    "detailCount": 7200,
+    "detailAlpha": [0.14, 0.25],
+    "detailWidth": [0.35, 0.85],
+    "bump": {
+      "background": "#909090",
+      "broad": ["#858585", "#999999", "#aaaaaa"],
+      "detail": ["#777777", "#bbbbbb", "#dddddd"]
+    },
+    "grass": {
+      "seed": 83,
+      "background": "#779c4d",
+      "broad": ["#92ad56", "#4f854a", "#bdba67", "#6a964d"],
+      "detail": ["#496f39", "#9eb568", "#d0c480", "#789b4b"],
+      "detailHeight": [1.2, 3.8]
+    },
+    "path": {
+      "seed": 193,
+      "background": "#b79763",
+      "broad": ["#c9ad78", "#9c8055", "#ddc18e"],
+      "detail": ["#826b48", "#e4c995", "#b99a6a"],
+      "detailHeight": [0.3, 1.4]
+    }
+  },
+  "road": {
+    "coreOffset": 0.007,
+    "shoulderOffset": 0.003,
+    "shoulderWidthExtra": 0.65,
+    "shoulderSeedOffset": 5,
+    "defaultOffset": 0.008,
+    "terminalFade": 2.4,
+    "capSegments": 24,
+    "raggedFrequency": 0.72,
+    "raggedAmplitude": 0.11,
+    "edgeJitter": 0.17,
+    "roundReversalAngle": 2.8,
+    "roundOuterAngle": 0.16,
+    "sampleError": 0.025,
+    "sampleSpan": 2.5
+  },
+  "river": {
+    "bankWidthExtra": 0.8,
+    "bankOffset": 0.002,
+    "flatSurfaceOffset": 0.018,
+    "ribbonSegments": 20
+  },
+  "destination": {
+    "surfaceMaterial": {
+      "color": "#ffe8a0",
+      "transparent": true,
+      "opacity": 0.56,
+      "depthWrite": false
+    },
+    "surfaceOffset": 0.033,
+    "outlineOffset": 0.04,
+    "outlineWidth": 0.26,
+    "outlineColor": "#fff0b5",
+    "mapFill": "#f9e7a2",
+    "surfaceUv": [0, 0, 1, 0, 1, 1, 0, 1],
+    "surfaceIndices": [0, 1, 2, 0, 2, 3],
+    "barn": {
+      "wallSpan": 3,
+      "wallHeight": 2.4,
+      "wallThickness": 0.22,
+      "wallTrimHeight": 0.14,
+      "wallTrimThickness": 0.25,
+      "wallTrimY": 2.35,
+      "floorOffset": 0.013,
+      "roofOverhang": 0.3,
+      "roofRowWidth": 2.4,
+      "roofGrooveWidth": 0.045,
+      "roofGrooveDepth": 0.025,
+      "roofRidgeBase": 3.29,
+      "roofPitch": 0.21,
+      "cutawayOpacity": 0.7,
+      "cutawayBlendRate": 12,
+      "materials": {
+        "wall": "barn",
+        "trim": "barnTrim",
+        "roof": "roof"
+      }
+    },
+    "field": {
+      "hedgeSpacing": 1.4,
+      "hedgeScale": 0.75
+    },
+    "sign": {
+      "scale": [4.5, 1.125, 1],
+      "frontOffset": 1,
+      "height": 3
+    }
+  },
+  "grass": {
+    "geometry": [0.024, 0.55],
+    "color": "#839c61",
+    "material": {
+      "color": "#ffffff",
+      "roughness": 1,
+      "transparent": true,
+      "opacity": 1,
+      "depthWrite": false
+    }
+  },
+  "bankReed": {
+    "geometry": [0.025, 0.95],
+    "material": {
+      "color": "#5b7951",
+      "roughness": 1
+    },
+    "lean": 0.25
+  },
+  "barkMark": {
+    "segments": 64,
+    "innerRadius": 0.9,
+    "outerRadius": 1.1,
+    "flatY": 0.055,
+    "supportClearance": 0.04,
+    "boundHeight": 0.2,
+    "boundPadding": 0.4
+  }
+}

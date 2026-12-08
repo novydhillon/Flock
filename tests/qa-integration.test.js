@@ -18,6 +18,7 @@ import { grantKennelCatalog, KENNEL_CATALOG } from '../src/progression/kennel.js
 import { mountKennel } from '../src/ui/kennel-ui.js';
 import { mountMeadowParty } from '../src/ui/meadow-party.js';
 import { prepareMeadowLineup } from '../src/progression/meadow-lineup.js';
+import { loadDogModels } from '../src/rendering/border-collie.js';
 import { animalRadius } from '../src/simulation/animal-size.js';
 import { stripModuleSyntax } from './helpers/source.js';
 
@@ -27,6 +28,7 @@ function launch({ music = false } = {}) {
       url: 'https://example.test/Flock/dev2/',
     }),
     document = dom.window.document;
+  dom.window.matchMedia = () => ({ matches: false, addEventListener() {} });
   const initial = JSON.stringify({
       version: 1,
       points: 315,
@@ -69,6 +71,7 @@ function launch({ music = false } = {}) {
     mountMeadowParty,
     grantKennelCatalog,
     prepareMeadowLineup,
+    loadDogModels,
     ...simulation,
     ...profileAPI,
     ...progression,

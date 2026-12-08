@@ -1,3 +1,4 @@
+import asset from '../../assets/environment/plant-clumps.json' with { type: 'json' };
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -7,7 +8,7 @@ export function oddBladeCount(random) {
 }
 
 export function plantBladeHeight(random) {
-  return 0.65 + random() * 0.55;
+  return asset.blade.heightBase + random() * asset.blade.heightVariation;
 }
 
 /** Several narrow blades share one geometry and one instance per clump. */
@@ -18,10 +19,14 @@ export function plantClumpGeometry(radius, height, blades = 5) {
   const pieces = [];
   for (let i = 0; i < blades; i++) {
     const angle = (i * Math.PI * 2) / blades;
-    const variation = (i * 0.61803398875 + blades * 0.173) % 1;
+    const variation = (i * asset.blade.variationSequence + blades * asset.blade.variationCountWeight) % 1;
     const bladeHeight = height * plantBladeHeight(() => variation);
-    const geometry = new THREE.ConeGeometry(radius, bladeHeight, 3);
-    geometry.translate(Math.cos(angle) * radius * 5, bladeHeight / 2, Math.sin(angle) * radius * 5);
+    const geometry = new THREE.ConeGeometry(radius, bladeHeight, asset.blade.radialSegments);
+    geometry.translate(
+      Math.cos(angle) * radius * asset.blade.radiusMultiplier,
+      bladeHeight / 2,
+      Math.sin(angle) * radius * asset.blade.radiusMultiplier,
+    );
     pieces.push(geometry);
   }
   const result = mergeGeometries(pieces);

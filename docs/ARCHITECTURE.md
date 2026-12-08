@@ -1,5 +1,15 @@
 # Architecture and system contracts
 
+## Dog asset loading — 5 December 2026
+
+Each kennel catalog ID maps to an independent gameplay and preview GLB. The startup manifest preloads Buddy and Pip's gameplay models. Meadow entry requests any other assigned dogs' gameplay models before committing the staged party. The kennel and meadow crew picker request preview models as needed. Completed loads reuse cached source buffers and textures, while each actor owns cloned bones and its pose state. The preview handles stale selections and keeps the standing-to-exit sequence.
+
+The model provides the visible skin, textures and named joints. The existing pose evaluator moves those joints for gait, stance, idle behaviors and bark. Dog identity and movement stats come from the existing kennel and simulation state. See the [dog replacement workflow](ASSETS.md#dog-export-and-replacement).
+
+## 3D asset boundary — 4 December 2026
+
+The browser preloads the baked GLB assets before scene initialization. Renderers use cached templates for named models and clips, clone geometry before modifying or disposing it, and retain instancing and shadow ownership. Procedural geometry and assets awaiting migration continue to use the existing presentation parameters. Simulation and world generation continue to determine motion state, collision, placement and trigger events. The [asset inventory and compatibility contract](ASSETS.md) describes which parameters each side controls.
+
 ## Source system folders - 10 November 2026
 
 F-ARCH-002 relocates modules with direct explicit imports; there are no compatibility shims, barrel re-exports, aliases or extra startup modules. The HTML entry is `src/app/bootstrap.js`. The dependency graph is unchanged; folders describe current responsibility, not newly enforced layering. Existing mixed responsibilities (gate DOM helper, pure grazing queries alongside animation, weather state alongside effects) remain documented follow-up extraction candidates rather than behavior changes in this move.

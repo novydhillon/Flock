@@ -1,7 +1,9 @@
+import motion from '../../assets/actors/livestock-motion.json' with { type: 'json' };
 import { canOccupy, containsTarget, segmentDistance } from '../../world/world.js';
 import { animalScale } from '../../simulation/animal-size.js';
 import { updateHerdPose } from './herd-pose.js';
 
+const { graze } = motion.livestock.clips;
 const roadQueries = new WeakMap(),
   CELL = 8;
 function nearbyRoadSegments(level, point) {
@@ -109,10 +111,16 @@ export function updateGrazing(pose, animal, level, dt) {
       ? 1
       : 0;
   // Never retain a lowered head after crossing onto an excluded surface.
-  state.graze = edible ? (state.graze || 0) + Math.max(-dt * 4, Math.min(dt * 2, target - (state.graze || 0))) : 0;
+  state.graze = edible
+    ? (state.graze || 0) + Math.max(-dt * graze.recoverRate, Math.min(dt * graze.riseRate, target - (state.graze || 0)))
+    : 0;
   state.grazeTime = (state.grazeTime || 0) + dt;
 }
 
 export function grazingAngle(state, index) {
-  return (state.graze || 0) * (1.05 + Math.sin((state.grazeTime || 0) * 3 + index * 1.7) * 0.02);
+  return (
+    (state.graze || 0) *
+    (graze.pitch +
+      Math.sin((state.grazeTime || 0) * graze.wobbleFrequency + index * graze.wobblePerAnimal) * graze.wobbleAmplitude)
+  );
 }

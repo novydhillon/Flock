@@ -1,4 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import motion from '../../assets/actors/dog-motion.json' with { type: 'json' };
+import rigSource from '../../assets/actors/dog-rig.json' with { type: 'json' };
 import settings from '../../config/gameplay.json' with { type: 'json' };
 import { CONFIG_CONTRACTS } from '../../config/contracts.js';
 import { resolveConfig } from '../../config/resolve.js';
@@ -6,7 +8,8 @@ import { resolveConfig } from '../../config/resolve.js';
 const GAMEPLAY = resolveConfig(settings, 'gameplay', CONFIG_CONTRACTS.gameplay);
 export const DOG_SOCIAL_RADIUS = GAMEPLAY.simulation.dogSocialRadius;
 export const BUDDY_BODY_SCALE = GAMEPLAY.simulation.buddyBodyScale;
-const arrivalBowChance = 0.35;
+const { clips, idle, rig: rest, turn: turning, contactRecovery } = motion;
+const { stand, sit: sitPose, playBow, lie, scratch: scratchPose, roll: rollPose, walk, gallop, bark } = clips;
 
 // Animation reads authoritative movement in world units/second; only joint-local
 // transforms are written. Feet and torso share a +Z-forward, ground-level frame.
@@ -23,11 +26,11 @@ const STAND = -1,
   LIE = 2,
   SCRATCH = 3,
   ROLL = 4;
-const durations = [3.8, 2.15, 4.4, 2.8, 3.45];
-const poseBlend = 0.52;
-const moveBlend = 0.38;
+const idleClips = [sitPose, playBow, lie, scratchPose, rollPose];
+const poseBlend = idle.poseBlend;
+const moveBlend = stand.blend;
 const tau = Math.PI * 2;
-const strideLengthAt = (run) => mix(0.97, 2.4, run);
+const strideLengthAt = (run) => mix(walk.stride, gallop.stride, run);
 
 export function createPipMotionState(puppy = false, random = null) {
   return {
@@ -42,8 +45,8 @@ export function createPipMotionState(puppy = false, random = null) {
     run: 0,
     idle: 0,
     poseIndex: STAND,
-    poseWeights: durations.map(() => 0),
-    blendFrom: durations.map(() => 0),
+    poseWeights: idleClips.map(() => 0),
+    blendFrom: idleClips.map(() => 0),
     blendTime: moveBlend,
     poseTime: 0,
     poseDuration: 0,
@@ -78,9 +81,9 @@ function startPose(state, pose, bowReturn = STAND) {
   state.poseDuration = 0;
   state.bowReturn = bowReturn;
   if (pose === STAND) return;
-  const min = pose === SCRATCH ? 1 : pose === LIE ? 3 : 2;
-  const max = pose === SCRATCH ? 3 : pose === LIE ? 8 : 5;
-  state.poseDuration = durations[pose] * (state.puppy ? 0.82 : 1) * mix(min, max, idleRandom(state));
+  const clip = idleClips[pose];
+  const [min, max] = clip.hold;
+  state.poseDuration = clip.duration * (state.puppy ? idle.puppyHoldScale : 1) * mix(min, max, idleRandom(state));
 }
 
 function nextIdlePose(state) {
@@ -110,12 +113,12 @@ function updateIdle(state, sample, dt, activity) {
     if (pose !== STAND) startPose(state, STAND);
   } else if (pose === STAND) {
     if (state.blendTime >= moveBlend) state.idle += dt;
-    if (state.idle > (state.puppy ? 0.75 : 1.7))
-      startPose(state, state.puppy && nearAnimal && idleRandom(state) < arrivalBowChance ? BOW : SIT);
+    if (state.idle > (state.puppy ? idle.puppyDelay : idle.adultDelay))
+      startPose(state, state.puppy && nearAnimal && idleRandom(state) < idle.arrivalBowChance ? BOW : SIT);
   } else if (pose === BOW && !nearAnimal) {
     startPose(state, nextIdlePose(state));
   } else if (arrived && (pose === SIT || pose === LIE) && state.poseWeights[SCRATCH] === 0) {
-    if (idleRandom(state) < arrivalBowChance) startPose(state, BOW, pose === SIT ? LIE : SIT);
+    if (idleRandom(state) < idle.arrivalBowChance) startPose(state, BOW, pose === SIT ? LIE : SIT);
   }
 
   const duration = state.poseIndex === STAND ? moveBlend : poseBlend;
@@ -150,14 +153,14 @@ export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BU
   const rate = Math.atan2(Math.sin(delta), Math.cos(delta)) / dt;
   state.turnRate = follow(state.turnRate, clamp(rate, -9, 9), dt, 0.075);
   state.speed = follow(state.speed, speed, dt, 0.085);
-  const pivotSpeed = Math.abs(state.turnRate) * 0.27;
+  const pivotSpeed = Math.abs(state.turnRate) * turning.pivotStrideRate;
   // Keep up with the first accelerating step, then ease back to idle on release.
   const gaitSpeed = Math.max(speed, state.speed);
   state.localSpeed = gaitSpeed / modelScale;
   const activity = state.localSpeed + pivotSpeed;
   state.effort = smooth(activity / 0.65);
   const runSpeed = GAMEPLAY.simulation.dogSpeed * (state.puppy ? GAMEPLAY.simulation.buddySpeedFraction : 1);
-  state.run = smooth((gaitSpeed / runSpeed - 0.42) / 0.58);
+  state.run = smooth((gaitSpeed / runSpeed - gallop.blendStart) / gallop.blendSpan);
   // World stride length grows from a four-beat walk into a gathered gallop.
   const strideLength = strideLengthAt(state.run);
   state.stride = (state.stride + (dt * activity) / strideLength) % 1;
@@ -166,15 +169,15 @@ export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BU
   const bowHeading = sample.bowHeading;
   const deltaToAnimal = Number.isFinite(bowHeading) ? bowHeading - heading : state.bowYaw;
   const facing = Math.atan2(Math.sin(deltaToAnimal), Math.cos(deltaToAnimal));
-  const visualTurn = state.poseWeights[BOW] > 0 ? facing * smooth(state.poseWeights[BOW] * 2) : 0;
+  const visualTurn = state.poseWeights[BOW] > 0 ? facing * smooth(state.poseWeights[BOW] * playBow.aimGain) : 0;
   // Aim the visual rig without rotating the simulation body or steering input.
   const visualDelta = visualTurn - state.bowYaw;
-  state.bowYaw += Math.atan2(Math.sin(visualDelta), Math.cos(visualDelta)) * -Math.expm1(-dt / 0.085);
+  state.bowYaw += Math.atan2(Math.sin(visualDelta), Math.cos(visualDelta)) * -Math.expm1(-dt / playBow.aimSmoothing);
   if (sample.barking && !state.barking) state.barkTime = 0;
   if (sample.barking) state.barkTime += dt;
   state.barking = Boolean(sample.barking);
-  const jaw = sample.barking ? 0.55 + 0.45 * Math.sin(state.barkTime * 22) : 0;
-  state.bark = follow(state.bark, jaw, dt, 0.039);
+  const jaw = sample.barking ? bark.jawBias + bark.jawAmplitude * Math.sin(state.barkTime * bark.frequency) : 0;
+  state.bark = follow(state.bark, jaw, dt, bark.smoothing);
   state.previous ??= {};
   state.previous.x = x;
   state.previous.z = z;
@@ -184,14 +187,28 @@ export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BU
 
 const target = new Vector3();
 const inverse = new Quaternion();
-const tuckedPaw = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.6);
+const tuckedPaw = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), rollPose.pawPitch);
 const hip = new Vector3();
 const rootInverse = new Matrix4();
 const localMatrix = new Matrix4();
+const skinVertex = new Vector3();
 
 // During a rollover the support transfers from paws to shoulder, back and ear.
 // Use the lowest sculpted vertex in the dog's own frame for this brief action.
 function groundRoll(dog, rig) {
+  const skin = dog.userData.skin;
+  if (skin) {
+    dog.updateWorldMatrix(true, false);
+    dog.updateMatrixWorld(true);
+    const e = localMatrix.copy(dog.matrixWorld).invert().multiply(skin.matrixWorld).elements;
+    let lowest = Infinity;
+    for (let i = 0; i < skin.geometry.attributes.position.count; i++) {
+      const p = skin.getVertexPosition(i, skinVertex);
+      lowest = Math.min(lowest, e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13]);
+    }
+    rig.position.y -= lowest;
+    return;
+  }
   rig.updateWorldMatrix(true, true);
   rootInverse.copy(dog.matrixWorld).invert();
   let lowest = Infinity;
@@ -204,8 +221,6 @@ function groundRoll(dog, rig) {
   });
   rig.position.y -= lowest;
 }
-
-const recoveryDuration = 0.105;
 
 // Keep a loaded paw at touchdown while the torso accelerates or changes heading.
 // Carry the placement correction out through swing so lift-off stays continuous.
@@ -225,7 +240,7 @@ function holdContact(leg, motion, scale, inStance, swing) {
   const { x, z, heading } = motion.previous;
   const sin = Math.sin(heading),
     cos = Math.cos(heading);
-  if (leg.liftOff != null && motion.time - leg.liftOff >= recoveryDuration) leg.liftOff = null;
+  if (leg.liftOff != null && motion.time - leg.liftOff >= contactRecovery.duration) leg.liftOff = null;
   if (inStance && !leg.planted && leg.liftOff == null) {
     leg.anchor.set(x + (foot.x * cos + foot.z * sin) * scale, z + (foot.z * cos - foot.x * sin) * scale);
   }
@@ -235,13 +250,13 @@ function holdContact(leg, motion, scale, inStance, swing) {
     leg.release.set(dx * cos - dz * sin - foot.x, dx * sin + dz * cos - foot.z);
     // A sudden direction change can consume the stance allowance mid-step.
     // Lift from the world anchor and converge on the moving gait target.
-    if (leg.planted && leg.release.lengthSq() > 0.23 ** 2) leg.liftOff = leg.contactTime;
+    if (leg.planted && leg.release.lengthSq() > contactRecovery.stanceAllowance ** 2) leg.liftOff = leg.contactTime;
     if (leg.liftOff != null) {
-      const progress = clamp((motion.time - leg.liftOff) / recoveryDuration);
+      const progress = clamp((motion.time - leg.liftOff) / contactRecovery.duration);
       const carry = 1 - smooth(progress);
       foot.x += carry * leg.release.x;
       foot.z += carry * leg.release.y;
-      foot.y += 0.1 * Math.sin(Math.PI * progress);
+      foot.y += contactRecovery.lift * Math.sin(Math.PI * progress);
       leg.release.set(0, 0);
       leg.planted = false;
       return;
@@ -257,13 +272,13 @@ function holdContact(leg, motion, scale, inStance, swing) {
 function plantLeg(leg, x, y, z, rig, fold, scratch, scratchBeat) {
   target.set(x, y, z).sub(rig.position).applyQuaternion(inverse).sub(leg.upper.position);
   // During a roll the paws curl towards the chest and travel with the body.
-  target.x = mix(target.x, leg.side * 0.055, fold);
-  target.y = mix(target.y, -0.22, fold);
-  target.z = mix(target.z, leg.fore ? -0.09 : 0.17, fold);
+  target.x = mix(target.x, leg.side * rollPose.pawOut, fold);
+  target.y = mix(target.y, rollPose.pawDrop, fold);
+  target.z = mix(target.z, leg.fore ? rollPose.foreReach : rollPose.hindReach, fold);
   if (!leg.fore && leg.side > 0) {
-    target.y = mix(target.y, -0.07 + 0.055 * scratchBeat, scratch);
-    target.z = mix(target.z, 0.62 + 0.06 * scratchBeat, scratch);
-    target.x += scratch * 0.1;
+    target.y = mix(target.y, scratchPose.pawUp + scratchPose.pawUpAmplitude * scratchBeat, scratch);
+    target.z = mix(target.z, scratchPose.pawForward + scratchPose.pawForwardAmplitude * scratchBeat, scratch);
+    target.x += scratch * scratchPose.pawOut;
   }
   const down = Math.hypot(target.x, target.y);
   const distance = clamp(Math.hypot(down, target.z), 0.025, leg.upperLength + leg.lowerLength - 0.0001);
@@ -286,47 +301,64 @@ export function applyDogPose(dog) {
   const { rig, body, head, jaw, tail, ears, legs } = dog.userData.parts;
   const [seated, bow, lay, scratch, roll] = s.poseWeights;
   const sit = seated + scratch;
-  const fold = smooth(roll / 0.7);
+  const fold = smooth(roll / rollPose.foldThreshold);
   const beat = s.stride * tau,
-    scratchBeat = Math.sin(s.time * 21);
-  const turn = clamp(s.turnRate / 4, -1, 1);
-  const lean = -turn * smooth(s.speed / 4) * 0.25;
-  const bounce = s.effort * (0.019 * Math.cos(2 * beat) + s.run * 0.049 * Math.sin(beat));
+    scratchBeat = Math.sin(s.time * scratchPose.frequency);
+  const turn = clamp(s.turnRate / turning.normalizedRate, -1, 1);
+  const lean = -turn * smooth(s.speed / turning.leanSpeed) * turning.leanAmount;
+  const bounce = s.effort * (walk.bounce * Math.cos(2 * beat) + s.run * gallop.bounce * Math.sin(beat));
   // The back lengthens between hind push-off and fore touchdown.
-  const extension = (1 + Math.cos(beat - tau * 0.4)) / 2;
-  const backLength = 1 + s.run * mix(-0.08, 0.18, extension);
+  const extension = (1 + Math.cos(beat - tau * gallop.extensionPhase)) / 2;
+  const backLength = 1 + s.run * mix(...gallop.backScale, extension);
   body.scale.z = backLength;
-  tail.position.z = -0.54 * backLength;
+  tail.position.z = rigSource.tail.pivot[2] * backLength;
   rig.position.y =
-    0.736 +
+    rest.height +
     bounce -
-    0.11 * s.run -
-    sit * 0.22 -
-    lay * 0.4 -
-    bow * 0.177 -
-    0.255 * roll -
-    0.125 * Math.sin(Math.PI * roll) ** 2;
-  rig.rotation.set(-0.53 * sit + 0.49 * bow + 0.085 * s.run * Math.sin(beat), 0, lean + roll * Math.PI);
-  head.position.set(
+    gallop.shoulderDrop * s.run -
+    sit * sitPose.height -
+    lay * lie.height -
+    bow * playBow.height -
+    rollPose.height * roll -
+    rollPose.heightArc * Math.sin(Math.PI * roll) ** 2;
+  rig.rotation.set(
+    sitPose.pitch * sit + playBow.pitch * bow + gallop.rockPitch * s.run * Math.sin(beat),
     0,
-    0.245 - s.run * (0.12 + 0.06 * extension) - roll * 0.16 - scratch * 0.09,
-    0.42 * backLength + 0.105 * s.run - scratch * 0.16,
+    lean + roll * Math.PI,
+  );
+  head.position.set(
+    rigSource.head.pivot[0],
+    rigSource.head.pivot[1] -
+      s.run * (gallop.headDrop + gallop.headDipExtension * extension) -
+      roll * rollPose.headDrop -
+      scratch * scratchPose.headDrop,
+    rigSource.head.pivot[2] * backLength + gallop.headForward * s.run - scratch * scratchPose.headBack,
   );
   head.rotation.set(
-    -rig.rotation.x * 0.66 + 0.16 * s.run - 0.3 * s.bark + 0.24 * lay + 0.94 * fold,
-    turn * 0.44 + 1.42 * scratch + 0.4 * roll,
-    -0.46 * scratch + 0.07 * Math.sin(s.time * 1.7) * (1 - s.effort),
+    -rig.rotation.x * rest.headPitchFollow +
+      gallop.headPitch * s.run +
+      bark.headPitch * s.bark +
+      lie.headPitch * lay +
+      rollPose.headPitch * fold,
+    turn * turning.headYaw + scratchPose.headYaw * scratch + rollPose.headYaw * roll,
+    scratchPose.headRoll * scratch +
+      idle.headSwayAmplitude * Math.sin(s.time * idle.headSwayFrequency) * (1 - s.effort),
   );
-  jaw.rotation.x = 0.045 + s.bark * 0.73 + s.run * 0.16;
-  const wag = Math.sin(s.time * (s.puppy ? 9.8 : 5.6));
+  jaw.rotation.x = rest.jawPitch + s.bark * bark.jawPitch + s.run * gallop.jawPitch;
+  const wag = Math.sin(s.time * (s.puppy ? idle.tailFrequency.puppy : idle.tailFrequency.adult));
   tail.rotation.set(
-    -0.12 + 0.55 * sit + 0.29 * bow + 0.12 * s.run + 0.15 * wag * bow,
-    wag * (s.puppy ? 0.48 : 0.29) + turn * 0.17,
+    rest.tailPitch +
+      sitPose.tailPitch * sit +
+      playBow.tailPitch * bow +
+      gallop.tailPitch * s.run +
+      playBow.tailFlair * wag * bow,
+    wag * (s.puppy ? idle.tailAmplitude.puppy : idle.tailAmplitude.adult) + turn * turning.tailYaw,
     0,
   );
   ears.forEach((ear, i) => {
-    ear.rotation.x = -0.18 * s.run + 0.17 * s.effort * Math.sin(beat + i * 0.29) + 0.12 * s.bark;
-    ear.rotation.z = (i ? -1 : 1) * (0.11 * bow + 0.23 * fold);
+    ear.rotation.x =
+      gallop.earPitch * s.run + rest.earBounce * s.effort * Math.sin(beat + i * rest.earPhase) + bark.earPitch * s.bark;
+    ear.rotation.z = (i ? -1 : 1) * (playBow.earRoll * bow + rollPose.earRoll * fold);
   });
 
   inverse.copy(rig.quaternion).invert();
@@ -335,16 +367,16 @@ export function applyDogPose(dog) {
     const left = leg.side < 0;
     // Lateral-sequence walk (hind then fore); gallop gathers the hind pair
     // and extends the fore pair, retaining a small left/right lead.
-    const walkOffset = (left ? 0 : 0.5) + (leg.fore ? 0.75 : 0);
-    const gallopOffset = (leg.fore ? 0.5 : 0) + (left ? 0 : 0.09);
+    const walkOffset = (left ? 0 : walk.rightOffset) + (leg.fore ? walk.foreOffset : 0);
+    const gallopOffset = (leg.fore ? gallop.foreOffset : 0) + (left ? 0 : gallop.rightOffset);
     const phaseDelta = gallopOffset - walkOffset;
     const offset = walkOffset + s.run * (phaseDelta - Math.round(phaseDelta));
     const phase = (s.stride + offset + 2) % 1;
-    const stance = mix(0.63, 0.32, s.run);
+    const stance = mix(walk.stance, gallop.stance, s.run);
     const swing = clamp((phase - stance) / (1 - stance));
     // Shorten the inside stride on arcs. A pivot sends the inside feet backwards.
-    const travel = s.localSpeed - leg.side * 0.22 * s.turnRate;
-    const activity = Math.max(0.01, s.localSpeed + Math.abs(s.turnRate) * 0.27);
+    const travel = s.localSpeed - leg.side * turning.insideStride * s.turnRate;
+    const activity = Math.max(0.01, s.localSpeed + Math.abs(s.turnRate) * turning.pivotStrideRate);
     const strideRatio = clamp(travel / activity, -1, 1.4);
     const stanceTravel = strideLengthAt(s.run) * stance * s.effort;
     const placement = stanceTravel * (phase < stance ? 0.5 - phase / stance : smooth(swing) - 0.5);
@@ -352,13 +384,19 @@ export function applyDogPose(dog) {
     const footX = leg.upper.position.x + (placement * leg.upper.position.z * s.turnRate) / activity;
     const arc = Math.sin(Math.PI * swing);
     // Follow through after lift-off, then reach past touchdown during swing.
-    const followThrough = -0.33 * Math.sin(tau * swing) * s.run * s.effort;
+    const followThrough = gallop.followThrough * Math.sin(tau * swing) * s.run * s.effort;
     const footZ =
       leg.upper.position.z +
       (placement + followThrough) * strideRatio +
-      (leg.fore ? 0.1 * sit + 0.075 * lay + 0.052 * bow : 0.18 * sit + 0.13 * lay - 0.07 * bow);
-    const lift = arc * arc * s.effort * mix(0.13, leg.fore ? 0.28 : 0.38, s.run);
-    const foot = leg.target.set(footX + leg.side * (0.035 * lay + 0.035 * sit), 0.074 + lift, footZ);
+      (leg.fore
+        ? sitPose.foreReach * sit + lie.foreReach * lay + playBow.foreReach * bow
+        : sitPose.hindReach * sit + lie.hindReach * lay + playBow.hindReach * bow);
+    const lift = arc * arc * s.effort * mix(walk.lift, leg.fore ? gallop.foreLift : gallop.hindLift, s.run);
+    const foot = leg.target.set(
+      footX + leg.side * (lie.stanceWidth * lay + sitPose.stanceWidth * sit),
+      rest.footHeight + lift,
+      footZ,
+    );
     holdContact(leg, s, dog.scale.x, phase < stance, swing);
     // Lower the shoulders just enough to keep the outside paw reachable on a
     // banked turn. Otherwise clamping the IK chain makes a planted paw skate.

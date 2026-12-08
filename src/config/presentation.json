@@ -118,33 +118,15 @@
     }
   },
   "camera": {
-    "portraitAspect": {
-      "value": 0.8,
-      "_comment": "Aspect ratio below which portrait framing is selected.",
-      "min": 0.1,
-      "max": 2
-    },
     "previewPortraitHeight": {
       "value": 50,
-      "_comment": "Orthographic preview view height in portrait.",
-      "min": 1,
-      "max": 200
-    },
-    "previewLandscapeHeight": {
-      "value": 44,
-      "_comment": "Orthographic preview view height in landscape.",
+      "_comment": "Reference orthographic preview height for the former portrait framing.",
       "min": 1,
       "max": 200
     },
     "playPortraitHeight": {
       "value": 39,
-      "_comment": "Orthographic gameplay view height in portrait.",
-      "min": 1,
-      "max": 200
-    },
-    "playLandscapeHeight": {
-      "value": 36,
-      "_comment": "Orthographic gameplay view height in landscape.",
+      "_comment": "Reference orthographic gameplay height for the former portrait framing.",
       "min": 1,
       "max": 200
     },
@@ -179,16 +161,16 @@
       "max": 30
     },
     "playFollowRate": {
-      "value": 3.5,
-      "_comment": "Gameplay center interpolation rate per second.",
+      "value": 7,
+      "_comment": "Gameplay center exponential follow rate per second.",
       "min": 0.01,
       "max": 30
     },
-    "lagFraction": {
-      "value": 0.12,
-      "_comment": "Maximum camera lag as a fraction of each half-view dimension.",
+    "playLagDogLengths": {
+      "value": 2,
+      "_comment": "Maximum gameplay camera lag measured in player dog body lengths.",
       "min": 0,
-      "max": 0.5
+      "max": 4
     },
     "positionY": {
       "value": 27,

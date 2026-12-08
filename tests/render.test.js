@@ -1,3 +1,7 @@
+import actorMotion from '../src/assets/actors/livestock-motion.json' with { type: 'json' };
+import feedback from '../src/assets/environment/feedback.json' with { type: 'json' };
+import meadowAsset from '../src/assets/environment/meadow.json' with { type: 'json' };
+import sceneryAsset from '../src/assets/environment/scenery.json' with { type: 'json' };
 import { pastureGrassSites, PASTURE } from '../src/world/pasture.js';
 import { pastureClumpGeometry, pastureRockGeometry } from '../src/rendering/pasture-view.js';
 import {
@@ -236,6 +240,8 @@ function setup({ width = 390, height = 844, pixelRatio = 2, treeYaw = true, sett
     treeYaw ? 'tree.rotation.y=treeRotation()*Math.PI*2;' : 'tree.rotation.y=0;',
   );
   const context = {
+    meadowAsset,
+    sceneryAsset,
     installSlopeSoil,
     installTerrainRelief,
     pastureGrassSites,
@@ -279,6 +285,8 @@ function setup({ width = 390, height = 844, pixelRatio = 2, treeYaw = true, sett
     WaterEffects,
     generateBushClusters,
     MeadowNature,
+    feedback,
+    actorMotion,
     ribbon,
     roadNetwork,
     createRoadMaterial,
@@ -1096,41 +1104,53 @@ test('portrait camera keeps Pip visible when helpers move the flock far away', (
   assert.ok(Math.abs(position.y) < 0.8);
 });
 
-test('camera keeps Pip near screen center in every travel direction and aspect', () => {
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 844, height: 390 },
+test('gameplay camera follows Buddy and Pip at different speeds, without leading or losing center', () => {
+  for (const [model, width, height] of [
+    ['buddy', 667, 320],
+    ['pip', 844, 390],
   ]) {
-    const renderer = setup(viewport),
-      level = createLevel(0),
-      dog = { ...level.dog };
+    const renderer = setup({ width, height });
+    const level = createLevel(0);
+    const dog = level.dog;
+    dog.model = model;
     renderer.setLevel(level);
-    // Rendering follows the controlled actor even across a level jump or a
-    // flock far away. Project through the real Three.js camera, not a stub.
-    for (const animal of level.animals) {
-      animal.x = 500;
-      animal.z = -500;
-    }
-    for (const [dx, dz] of [
-      [12, 0],
-      [-12, 0],
-      [0, 12],
-      [0, -12],
-      [9, 9],
-      [-9, -9],
+    const dt = 1 / 60;
+    const lag = () => ({
+      x: dog.x - renderer.center.x,
+      z: dog.z - (renderer.center.z + presentationSettings.camera.lookOffsetZ.value),
+    });
+    const projectDog = () =>
+      new THREE.Vector3(dog.x, renderer.dog.position.y + 0.65 * renderer.dog.scale.x, dog.z).project(renderer.camera);
+    const step = (vx, vz) => {
+      dog.vx = vx;
+      dog.vz = vz;
+      dog.x += vx * dt;
+      dog.z += vz * dt;
+      renderer.update(level, dog, dt, false);
+      const gap = lag();
+      assert.ok(gap.x * vx + gap.z * vz >= -1e-9, 'the camera never leads the current direction');
+      assert.ok(Math.hypot(gap.x, gap.z) <= 3.6 * renderer.dog.scale.x + 1e-9);
+      const projected = projectDog();
+      assert.ok(Math.abs(projected.x) < 0.19 && Math.abs(projected.y) < 0.28);
+      return Math.hypot(gap.x, gap.z);
+    };
+
+    renderer.update(level, dog, 0, false);
+    assert.ok(Math.hypot(projectDog().x, projectDog().y) < 1e-9, 'entry is immediately centered');
+    for (const [vx, vz] of [
+      [9, 0],
+      [-16, 0],
+      [0, -19],
+      [32, 32],
+      [-12, -12],
     ]) {
-      for (let frame = 0; frame < 8; frame++) {
-        dog.x += dx;
-        dog.z += dz;
-        renderer.update(level, dog, 1 / 60, false);
-        renderer.camera.updateMatrixWorld(true);
-        const p = new THREE.Vector3(dog.x, 0.5, dog.z).project(renderer.camera);
-        assert.ok(
-          Math.abs(p.x) < 0.13 && Math.abs(p.y) < 0.16,
-          `Pip centered ${viewport.width}x${viewport.height} ${dx}/${dz}: ${p.x},${p.y}`,
-        );
-      }
+      for (let frame = 0; frame < 25; frame++) step(vx, vz);
     }
+    const fastLag = step(-12, -12);
+    for (let frame = 0; frame < 40; frame++) step(-1, -1);
+    assert.ok(step(-1, -1) < fastLag * 0.2, 'camera catches up while the dog slows down');
+    for (let frame = 0; frame < 60; frame++) step(0, 0);
+    assert.ok(Math.hypot(projectDog().x, projectDog().y) < 0.001, 'camera settles on the dog when it stops');
   }
 });
 
@@ -2085,14 +2105,14 @@ test('presentation settings reach the real renderer budget, exposure and camera 
   const settings = structuredClone(presentationSettings);
   settings.renderer.renderScale.value = 0.45;
   settings.renderer.exposure.value = 1.3;
-  settings.camera.playLandscapeHeight.value = 40;
+  settings.camera.playPortraitHeight.value = 40;
   const renderer = setup({ width: 844, height: 390, settings }),
     level = createLevel(0);
   renderer.setLevel(level);
   renderer.update(level, level.dog, 0, false);
   assert.equal(renderer.renderer.pixelRatio, 0.9);
   assert.equal(renderer.renderer.toneMappingExposure, 1.3);
-  assert.equal(renderer.camera.top - renderer.camera.bottom, 40);
+  assert.ok(Math.abs(renderer.camera.top - renderer.camera.bottom - 40 / (844 / 390)) < 1e-9);
 });
 
 test('a 1080 by 1920 native viewport renders at half width and height with the existing shadow sizes', () => {
@@ -2207,7 +2227,7 @@ test('zero environment saturation remains idempotent across reused surfaces and 
   }
 });
 
-test('landing camera retains original scale and scans occupied points slowly without zooming to map bounds', () => {
+test('landing camera preserves phone actor scale and scans occupied points slowly without zooming to map bounds', () => {
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 844, height: 390 },
@@ -2216,12 +2236,8 @@ test('landing camera retains original scale and scans occupied points slowly wit
       { level, dog } = createShowcase(defaultProfile(), 725);
     assert.ok(level.terrain.enabled, 'landing fixture scans real rolling ground');
     renderer.setLevel(level);
-    const height =
-      viewport.width / viewport.height < presentationSettings.camera.portraitAspect.value
-        ? presentationSettings.camera.previewPortraitHeight.value
-        : presentationSettings.camera.previewLandscapeHeight.value;
-    assert.equal(height, viewport.width < viewport.height ? 50 : 44);
-    assert.equal(renderer.camera.top - renderer.camera.bottom, height);
+    const height = renderer.camera.top - renderer.camera.bottom;
+    assert.ok(Math.abs(viewport.height / height - 844 / 50) < 1e-9);
     const start = renderer.center.clone(),
       direction = renderer.camera.getWorldDirection(new THREE.Vector3()),
       supportHeights = [];
@@ -2435,24 +2451,16 @@ test('camera stays at a fixed world height over hills and elevated bridges throu
       dog = { ...level.dog };
     renderer.setLevel(level);
     const settings = resolveConfig(presentationSettings, 'presentation', CONFIG_CONTRACTS.presentation).camera;
-    const portrait = viewport.width / viewport.height < settings.portraitAspect;
     const direction = new THREE.Vector3(
       0,
       -settings.positionY,
       settings.lookOffsetZ - settings.positionOffsetZ,
     ).normalize();
     const check = (preview = false) => {
-      const height = preview
-        ? portrait
-          ? settings.previewPortraitHeight
-          : settings.previewLandscapeHeight
-        : portrait
-          ? settings.playPortraitHeight
-          : settings.playLandscapeHeight;
-      assert.equal(
-        renderer.camera.top - renderer.camera.bottom,
-        height,
-        'terrain never changes the existing orthographic scale',
+      const referenceHeight = preview ? settings.previewPortraitHeight : settings.playPortraitHeight;
+      assert.ok(
+        Math.abs(viewport.height / (renderer.camera.top - renderer.camera.bottom) - 844 / referenceHeight) < 1e-9,
+        'the same phone keeps its projected scale and terrain never changes it',
       );
       assert.equal(
         renderer.camera.position.y,
@@ -2484,15 +2492,17 @@ test('camera stays at a fixed world height over hills and elevated bridges throu
           renderer.update(level, dog, 1 / 60, preview);
           check(preview);
           if (!preview) {
-            const half = (portrait ? settings.playPortraitHeight : settings.playLandscapeHeight) / 2;
             assert.ok(
-              Math.abs(renderer.center.x - dog.x) <= half * renderer.aspect * settings.lagFraction + 1e-9,
-              'horizontal follow keeps its bounded lag',
+              Math.hypot(renderer.center.x - dog.x, renderer.center.z - dog.z - settings.followOffsetZ) <=
+                1.8 * renderer.dog.scale.x * settings.playLagDogLengths + 1e-9,
+              'planar follow keeps its bounded lag on hills and decks',
             );
-            assert.ok(
-              Math.abs(renderer.center.z - dog.z - settings.followOffsetZ) <= half * settings.lagFraction + 1e-9,
-              'planar forward follow keeps its bounded lag',
-            );
+            const subject = new THREE.Vector3(
+              dog.x,
+              renderer.dog.position.y + 0.65 * renderer.dog.scale.x,
+              dog.z,
+            ).project(renderer.camera);
+            assert.ok(Math.abs(subject.y) < 0.28, 'terrain height does not displace the dog toward the HUD');
           }
         }
         const frozen = renderer.center.clone(),

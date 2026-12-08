@@ -1,8 +1,7 @@
+import asset from '../../assets/environment/water.json' with { type: 'json' };
 import * as THREE from 'three';
 
-const SEGMENTS = 32,
-  RINGS = 8,
-  GROWTH_STEPS = 128;
+const { segments: SEGMENTS, rings: RINGS, growthSteps: GROWTH_STEPS } = asset.puddle.pool;
 
 /** A shallow horizontal pool, cut against bare ground rather than tilted or
  * scaled over it. Fixed buffers and quantized area growth bound rain updates. */
@@ -52,7 +51,11 @@ export class HorizontalPoolGeometry extends THREE.BufferGeometry {
       for (let sector = 0; sector < SEGMENTS; sector++) {
         const angle = (sector * Math.PI * 2) / SEGMENTS,
           distance = (size * ring) / RINGS;
-        sample(1 + (ring - 1) * SEGMENTS + sector, Math.cos(angle) * distance, Math.sin(angle) * distance * 0.62);
+        sample(
+          1 + (ring - 1) * SEGMENTS + sector,
+          Math.cos(angle) * distance,
+          Math.sin(angle) * distance * asset.puddle.flattening,
+        );
       }
     const positions = this.attributes.position.array,
       corners = this.corners;

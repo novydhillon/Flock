@@ -1,3 +1,6 @@
+import motion from '../../assets/actors/livestock-motion.json' with { type: 'json' };
+
+const { alert: alertPose, earFlick, tailSwish, blink, chew } = motion.livestock.clips;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const pulse = (time, period, duration, phase) => {
   const t = (((time + phase * period) % period) + period) % period;
@@ -22,31 +25,37 @@ export function updateHerdPose(state, animal, dt, heading) {
         ? animal.attentionHeading
         : (animal.heading ?? heading);
   const delta = Math.atan2(Math.sin(targetHeading - heading), Math.cos(targetHeading - heading));
-  const headYaw = clamp(delta, -0.38, 0.38) * (1 - (state.graze || 0));
+  const headYaw = clamp(delta, -alertPose.yawLimit, alertPose.yawLimit) * (1 - (state.graze || 0));
   const alert = threat ? 1 : clamp(1 - (animal.relaxation ?? 1), 0, 1);
-  const anticipation = threat && !previous.threat ? 0.32 : Math.max(0, (previous.anticipation || 0) - dt);
+  const anticipation =
+    threat && !previous.threat ? alertPose.anticipation : Math.max(0, (previous.anticipation || 0) - dt);
   const rest = active ? 0 : clamp(animal.relaxation ?? 1, 0, 1);
   // Independent, short gestures separated by long restful gaps. A threat
   // suppresses the gestures immediately rather than finishing an idle cycle.
   state.herdPose = {
     threat,
-    anticipation: ordinary > 0 ? ordinary * 0.32 : anticipation,
-    headYaw: (previous.headYaw || 0) + (headYaw - (previous.headYaw || 0)) * (1 - Math.exp(-dt * 12)),
-    headLift: Math.max(alert * 0.055, ordinary * 0.055),
+    anticipation: ordinary > 0 ? ordinary * alertPose.anticipation : anticipation,
+    headYaw: (previous.headYaw || 0) + (headYaw - (previous.headYaw || 0)) * (1 - Math.exp(-dt * alertPose.yawRate)),
+    headLift: Math.max(alert * alertPose.headLift, ordinary * alertPose.headLift),
     weightShift:
       ordinary > 0
-        ? Math.sin(Math.PI * ordinary) * 0.035
+        ? Math.sin(Math.PI * ordinary) * alertPose.shift
         : anticipation > 0
-          ? Math.sin((Math.PI * anticipation) / 0.32) * 0.035
+          ? Math.sin((Math.PI * anticipation) / alertPose.anticipation) * alertPose.shift
           : 0,
-    ear: pulse(time, 6.2 + phase * 3, 0.42, phase) * 0.23 * rest,
+    ear: pulse(time, earFlick.period + phase * earFlick.jitter, earFlick.duration, phase) * earFlick.amplitude * rest,
     tail:
-      pulse(time, 9.5 + phase * 4, 1.4, phase * 1.7) *
-      Math.sin(time * 10 + phase * 17) *
-      (animal.type === 'cow' ? 0.32 : 0.22) *
+      pulse(time, tailSwish.period + phase * tailSwish.jitter, tailSwish.duration, phase * tailSwish.phase) *
+      Math.sin(time * tailSwish.frequency + phase * tailSwish.phaseFrequency) *
+      (animal.type === 'cow' ? tailSwish.cowAmplitude : tailSwish.sheepAmplitude) *
       rest,
-    blink: pulse(time, 4 + phase * 3, 0.18, phase * 2.3) * 0.94 * rest,
+    blink:
+      pulse(time, blink.period + phase * blink.jitter, blink.duration, phase * blink.phase) * blink.amplitude * rest,
     chew:
-      (state.graze || 0) * pulse(time, 3 + phase, 1.7, phase * 1.3) * Math.sin(time * 7 + phase * 13) * 0.014 * rest,
+      (state.graze || 0) *
+      pulse(time, chew.period + phase * chew.jitter, chew.duration, phase * chew.phase) *
+      Math.sin(time * chew.frequency + phase * chew.phaseFrequency) *
+      chew.amplitude *
+      rest,
   };
 }

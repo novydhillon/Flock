@@ -1,0 +1,41 @@
+{
+  "camera": {
+    "position": [
+      0,
+      1.15,
+      7
+    ],
+    "target": [
+      0,
+      0.8,
+      0
+    ],
+    "minimumSoloSpan": 3.05,
+    "minimumCrewSpan": 6.1,
+    "spanPerAspectRatio": 1.95
+  },
+  "sun": {
+    "color": "#fff0d9",
+    "intensity": 2.25,
+    "position": [
+      -3,
+      5,
+      4
+    ]
+  },
+  "ambient": {
+    "sky": "#f1f9ff",
+    "ground": "#9a855d",
+    "intensity": 2.1
+  },
+  "shadow": {
+    "circle": [
+      1,
+      28
+    ],
+    "color": "#52744c",
+    "opacity": 0.18,
+    "width": 0.57,
+    "length": 0.82
+  }
+}

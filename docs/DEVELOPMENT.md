@@ -10,6 +10,20 @@ This section supersedes the GitHub-connector-only rule (18 October 2026), the Ma
 - Deploy only through the Deploy Flock workflow (`gh workflow run deploy-pages.yml`); workflow details are in `docs/ci.md`.
 - `CLAUDE.md` and `GEMINI.md` are now one-line `@AGENTS.md` import stubs instead of symlinks, so Windows checkouts without `core.symlinks` load the rules.
 
+## Dog asset smoke check — 5 December 2026
+
+Start with Buddy, then select Pip and late catalog dogs from the kennel. Turn through different headings and wait through standing, play bow, scratching and rollover. Inspect the tail silhouette, iris, fur and paw undersides at head-height framing. Check a saved nondefault adoption coat, rapid selections, reduced motion and closing during a pending preview. Start a meadow with a late-catalog lead and two different helpers, then bark, turn at a gallop, release to idle and replay. Compare startup, frame pacing and resource use to the accepted build on iOS and Android in landscape. The browser can verify asset requests and renders. Native-device comparison and approval remain pending.
+
+## Landscape orientation smoke check — 4 December 2026
+
+For F-UI-019, cold-launch in portrait in Safari, an iOS Home Screen install and Chrome on Android. The splash appears first. When loading completes in portrait, the rotate graphic appears before any game UI. Rotate during loading and confirm the splash stays visible until ready. A loading error should keep its retry controls visible. Rotate in either direction, then check that the landing actions, map, tips, joystick, bark, pause, crew selector and kennel fit within the phone's safe areas. Rotate mid-drag and during the final roundup. Verify that held input releases, the timer stays fixed while in portrait and rotation restores the same meadow. Repeat from a menu and check that it stays open. Compare dog, sheep and cow size to the previous portrait build on the same device and browser. Native orientation, appearance and touch checks are pending.
+
+For camera follow, compare Buddy and Pip at baseline and upgraded speed. Run in each direction, reverse while running, coast down to walking, then stop. Check flat ground, hills and a bridge deck. At rest the dog's body should return to center. At both compact and full landscape sizes, verify the idle joystick rests at the bottom-left, clears the Dev gear and safe-area insets, floats to the first movement touch, and returns to its dock on release or cancellation. The minimap and tip sit above the bark control and clear the center. Physical phone validation remains pending.
+
+## 3D asset validation — 4 December 2026
+
+Run `npm run assets:check` to validate and bake the DCC exports in memory. Both game builds produce content-hashed GLBs and a model manifest. The Blender export script uses the active asset scene. Follow the [asset swap and device comparison runbook](ASSETS.md) for preview, rollback and cutover.
+
 ## Kennel exit animation smoke check — 29 November 2026
 
 On a phone, open the kennel in portrait and landscape. Select another portrait during the play bow, sit, lie down, scratch and roll over. Check that the outgoing dog straightens in place before turning and running to the right. Tap several portraits during the transition to check that the last selected dog enters from the left. Enable reduced motion and check that selections swap directly to a standing dog. Phone observation is pending.
@@ -312,6 +326,7 @@ The generator resolves links among the documented pages, creates heading anchors
 | `tests/progression.test.js` | Tier cost/unlock/activation and legacy data validation |
 | `tests/ui.test.js` | Production controller navigation, rewards, restart, input and continuous soundtrack using real FarmAudio with WebAudio substitutes |
 | `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases and cancel |
+| `tests/asset-pipeline.test.js` | Catalog, source contracts, dependency failures and packaged asset manifest |
 | `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |

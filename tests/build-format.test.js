@@ -26,6 +26,8 @@ for (const mode of ['qa', 'development', 'production', 'release', undefined]) {
     );
     const result = await build({
       ...config,
+      // This synthetic entry checks format and QA folding without loading game assets.
+      plugins: [],
       configFile: false,
       root,
       publicDir: false,

@@ -1,22 +1,17 @@
 import * as THREE from 'three';
+import asset from '../../assets/environment/cloud.json' with { type: 'json' };
 import { terrainHeight } from '../../world/world.js';
 
 export function cloudTexture() {
-  const size = 64,
+  const { size, blobs, falloff, edgeFade } = asset.texture,
     data = new Uint8Array(size * size * 4);
-  const blobs = [
-    [-0.36, 0.06, 0.3],
-    [0, -0.12, 0.38],
-    [0.36, 0.08, 0.3],
-    [0.05, 0.27, 0.26],
-  ];
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const u = ((x + 0.5) / size) * 2 - 1,
         v = ((y + 0.5) / size) * 2 - 1;
       let alpha = 0;
-      for (const [cx, cy, r] of blobs) alpha += Math.exp((-((u - cx) ** 2 + (v - cy) ** 2) / (r * r)) * 2);
-      const border = Math.max(0, Math.min(1, (1 - Math.abs(u)) * 9, (1 - Math.abs(v)) * 9)),
+      for (const [cx, cy, r] of blobs) alpha += Math.exp((-((u - cx) ** 2 + (v - cy) ** 2) / (r * r)) * falloff);
+      const border = Math.max(0, Math.min(1, (1 - Math.abs(u)) * edgeFade, (1 - Math.abs(v)) * edgeFade)),
         i = (y * size + x) * 4;
       data[i] = data[i + 1] = data[i + 2] = 255;
       data[i + 3] = Math.round(255 * Math.min(1, alpha) * border);
@@ -27,8 +22,9 @@ export function cloudTexture() {
   return texture;
 }
 
-const CLOUD_COLS = 8,
-  CLOUD_ROWS = 6,
+const { grid: cloudGrid, cloud: cloudStyle, shadow: shadowStyle, motion: cloudMotion } = asset;
+const CLOUD_COLS = cloudGrid.columns,
+  CLOUD_ROWS = cloudGrid.rows,
   CLOUD_COUNT = CLOUD_COLS * CLOUD_ROWS;
 export class Atmosphere {
   constructor(scene) {
@@ -60,13 +56,13 @@ export class Atmosphere {
     this.level = level;
     this.time = 0;
     const texture = this.own(cloudTexture()),
-      geometry = this.own(new THREE.PlaneGeometry(1, 1));
+      geometry = this.own(new THREE.PlaneGeometry(...cloudGrid.plane));
     const cloud = this.own(
       new THREE.MeshBasicMaterial({
-        color: '#fffaf0',
+        color: cloudStyle.color,
         map: texture,
         transparent: true,
-        opacity: 0.13,
+        opacity: cloudStyle.opacity,
         depthWrite: false,
         side: THREE.DoubleSide,
         forceSinglePass: true,
@@ -74,10 +70,10 @@ export class Atmosphere {
     );
     const shadow = this.own(
       new THREE.MeshBasicMaterial({
-        color: '#38553c',
+        color: shadowStyle.color,
         map: texture,
         transparent: true,
-        opacity: 0.11,
+        opacity: shadowStyle.opacity,
         depthWrite: false,
         side: THREE.DoubleSide,
         forceSinglePass: true,
@@ -98,12 +94,12 @@ export class Atmosphere {
         drift: random() * 2 - 1,
         offsetX: random() - 0.5,
         offsetZ: random() - 0.5,
-        scale: 0.72 + random() * 0.5,
+        scale: cloudMotion.scaleStart + random() * cloudMotion.scaleSpread,
       });
     this.update(0, { weather });
   }
   /** Intersect the four orthographic viewport rays with the cloud-height plane. */
-  projectedFootprint(camera, y = 13) {
+  projectedFootprint(camera, y = cloudGrid.height) {
     if (!camera) {
       const b = this.level.bounds;
       return { minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ };
@@ -130,7 +126,7 @@ export class Atmosphere {
       maxZ: Math.max(...points.map((p) => p.z)),
     };
   }
-  projectedPoint(camera, nx, ny, y = 13) {
+  projectedPoint(camera, nx, ny, y = cloudGrid.height) {
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
     return raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
@@ -139,10 +135,10 @@ export class Atmosphere {
     if (!this.level) return;
     const step = paused ? 0 : Number.isFinite(dt) ? Math.max(0, dt) : 0;
     this.time += step;
-    const coverage = Math.max(0, Math.min(1, weather.cloudCoverage ?? 0.22));
-    this.cloudMesh.material.opacity = 0.13 + coverage * 0.05;
-    this.shadowMesh.material.opacity = 0.11 + coverage * 0.1;
-    this.cloudMesh.material.color.set('#fffaf0').lerp(new THREE.Color('#d9e2e4'), coverage);
+    const coverage = Math.max(0, Math.min(1, weather.cloudCoverage ?? cloudMotion.defaultCoverage));
+    this.cloudMesh.material.opacity = cloudStyle.opacity + coverage * cloudStyle.coverageOpacity;
+    this.shadowMesh.material.opacity = shadowStyle.opacity + coverage * shadowStyle.coverageOpacity;
+    this.cloudMesh.material.color.set(cloudStyle.color).lerp(new THREE.Color(cloudStyle.coveredColor), coverage);
     const bounds = this.projectedFootprint(camera);
     const grid = (box) => {
       const padX = Math.max(1, (box.maxX - box.minX) * 0.02),
@@ -165,7 +161,7 @@ export class Atmosphere {
       const c = this.clouds[i],
         col = i % CLOUD_COLS,
         row = Math.floor(i / CLOUD_COLS);
-      const speed = 0.35 + Math.min(1, wind) * 0.65,
+      const speed = cloudMotion.baseSpeed + Math.min(1, wind) * cloudMotion.windFactor,
         cellX = 2 / CLOUD_COLS,
         cellY = 2 / CLOUD_ROWS;
       if (!paused) {
@@ -173,30 +169,40 @@ export class Atmosphere {
           ((((c.offsetX + ((step * speed) / (viewWidth / CLOUD_COLS)) * (c.drift < 0 ? -1 : 1) + 0.5) % 1) + 1) % 1) -
           0.5;
         c.offsetZ =
-          ((((c.offsetZ + (step * speed * c.drift * 0.18) / (viewHeight / CLOUD_ROWS) + 0.5) % 1) + 1) % 1) - 0.5;
+          ((((c.offsetZ + (step * speed * c.drift * cloudMotion.crosswindFactor) / (viewHeight / CLOUD_ROWS) + 0.5) %
+            1) +
+            1) %
+            1) -
+          0.5;
       }
       const edgeX = col === 0 || col === CLOUD_COLS - 1 ? 0.5 : 1,
         edgeY = row === 0 || row === CLOUD_ROWS - 1 ? 0.5 : 1;
       const ndcX = -1 + (2 * col) / (CLOUD_COLS - 1) + c.offsetX * cellX * edgeX;
       const ndcY = -1 + (2 * row) / (CLOUD_ROWS - 1) + c.offsetZ * cellY * edgeY;
-      const point = camera?.isOrthographicCamera ? this.projectedPoint(camera, ndcX, ndcY, 13) : null;
+      const point = camera?.isOrthographicCamera ? this.projectedPoint(camera, ndcX, ndcY, cloudGrid.height) : null;
       const x = point?.x ?? skyGrid.minX + (col / (CLOUD_COLS - 1)) * (CLOUD_COLS * skyGrid.dx);
       const z = point?.z ?? skyGrid.minZ + (row / (CLOUD_ROWS - 1)) * (CLOUD_ROWS * skyGrid.dz);
-      const width = (viewWidth / CLOUD_COLS) * 1.55 * c.scale,
-        height = (viewHeight / CLOUD_ROWS) * 1.55 * c.scale,
+      const width = (viewWidth / CLOUD_COLS) * cloudGrid.sizeScale * c.scale,
+        height = (viewHeight / CLOUD_ROWS) * cloudGrid.sizeScale * c.scale,
         transform = this.transform;
-      transform.position.set(x, 13 + Math.sin(this.time * 0.08 + c.phase) * 0.12, z);
+      transform.position.set(
+        x,
+        cloudGrid.height + Math.sin(this.time * cloudMotion.bobRate + c.phase) * cloudMotion.bobHeight,
+        z,
+      );
       if (camera) transform.quaternion.copy(camera.quaternion);
       else transform.rotation.set(-Math.PI / 2, 0, 0);
       transform.scale.set(width, height, 1);
       transform.updateMatrix();
       this.cloudMesh.setMatrixAt(i, transform.matrix);
-      const groundY = terrainHeight(this.level, x + 7, z - 7),
-        sx = x + ((13 - groundY) * 18) / 35,
-        sz = z - ((13 - groundY) * 20) / 35;
-      const shadowWidth = width * 0.9,
-        shadowHeight = height * 0.9;
-      transform.position.set(sx, terrainHeight(this.level, sx, sz) + 0.045, sz);
+      const [probeX, probeZ] = shadowStyle.sunProbe;
+      const [sunX, sunY, sunZ] = shadowStyle.sunDirection;
+      const groundY = terrainHeight(this.level, x + probeX, z + probeZ),
+        sx = x + ((cloudGrid.height - groundY) * sunX) / sunY,
+        sz = z + ((cloudGrid.height - groundY) * sunZ) / sunY;
+      const shadowWidth = width * shadowStyle.scale,
+        shadowHeight = height * shadowStyle.scale;
+      transform.position.set(sx, terrainHeight(this.level, sx, sz) + shadowStyle.elevation, sz);
       transform.rotation.set(-Math.PI / 2, 0, 0);
       transform.scale.set(shadowWidth, shadowHeight, 1);
       transform.updateMatrix();

@@ -367,7 +367,7 @@ export function installQA(bridge, doc = document) {
       report('Scenario exported with level seed, profile, dog and animal state.');
     });
   const keydown = (event) => {
-    if (!open) return;
+    if (!open || bridge.isPortrait?.()) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();

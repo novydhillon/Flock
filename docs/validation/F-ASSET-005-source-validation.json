@@ -1,0 +1,198 @@
+{
+  "baseline": "08bc1a977a00d9e1a59cd779e20ef4938e88477d",
+  "branch": "feat/replaceable-3d-assets",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "method": "Headless Chromium, campaign seeds, deterministic random stream, last frame after twelve 1/60-second steps per meadow.",
+  "result": "Baseline and candidate screenshot digests and Three.js draw and resource counts matched in each sampled scene.",
+  "renderedScenes": [
+    {
+      "meadow": 1,
+      "orientation": "portrait",
+      "drawingBuffer": [
+        1012,
+        2191
+      ],
+      "weather": "sun",
+      "screenshotSha256": "1a4e5a849c67e09b0c3b13dfcfdc266794ea7292723824587b157dd7277156ea",
+      "drawCalls": 79,
+      "triangles": 66630,
+      "geometries": 116,
+      "textures": 11
+    },
+    {
+      "meadow": 6,
+      "orientation": "portrait",
+      "drawingBuffer": [
+        1012,
+        2191
+      ],
+      "weather": "sun",
+      "screenshotSha256": "c35fdadc87fb77dfb1533bc2b6ed25c8de6b49e51b849a6e1c53ade1f591041a",
+      "drawCalls": 125,
+      "triangles": 438176,
+      "geometries": 190,
+      "textures": 14
+    },
+    {
+      "meadow": 20,
+      "orientation": "portrait",
+      "drawingBuffer": [
+        1012,
+        2191
+      ],
+      "weather": "heavy-rain",
+      "screenshotSha256": "eb6d25f38f75f54c33818cba4eb43492ea6843bc2c49c7366f4c1cba32bd48da",
+      "drawCalls": 121,
+      "triangles": 604388,
+      "geometries": 161,
+      "textures": 15
+    },
+    {
+      "meadow": 50,
+      "orientation": "portrait",
+      "drawingBuffer": [
+        1012,
+        2191
+      ],
+      "weather": "sun",
+      "screenshotSha256": "209d63358d2ab0ce6cf784211fc08855ddcfa6a40ad1fe2184a762f93b3e2b38",
+      "drawCalls": 125,
+      "triangles": 656681,
+      "geometries": 165,
+      "textures": 15
+    },
+    {
+      "meadow": 100,
+      "orientation": "portrait",
+      "drawingBuffer": [
+        1012,
+        2191
+      ],
+      "weather": "heavy-rain",
+      "screenshotSha256": "9e2dbe4d0b9a81c6b6f193e852b0fb777259d1dc8dbad22ec69588a6ea55daaf",
+      "drawCalls": 99,
+      "triangles": 1001045,
+      "geometries": 171,
+      "textures": 15
+    },
+    {
+      "meadow": 1,
+      "orientation": "landscape",
+      "drawingBuffer": [
+        1899,
+        877
+      ],
+      "weather": "sun",
+      "screenshotSha256": "e6a432c81d84c19f13ca1b9c4a40bcf8cdf9755c63865238f4dfaf094d06e7b9",
+      "drawCalls": 114,
+      "triangles": 120716,
+      "geometries": 116,
+      "textures": 11
+    },
+    {
+      "meadow": 6,
+      "orientation": "landscape",
+      "drawingBuffer": [
+        1899,
+        877
+      ],
+      "weather": "sun",
+      "screenshotSha256": "db03f3f5085d6e339c65d7b0b0a9a7896a52bba514818d0b95654d5b058d6861",
+      "drawCalls": 135,
+      "triangles": 500006,
+      "geometries": 190,
+      "textures": 14
+    },
+    {
+      "meadow": 20,
+      "orientation": "landscape",
+      "drawingBuffer": [
+        1899,
+        877
+      ],
+      "weather": "heavy-rain",
+      "screenshotSha256": "021509a4d136668811e5b92789d93b85d43fa1e636c3036c8d1748a4b79a7e2c",
+      "drawCalls": 134,
+      "triangles": 649954,
+      "geometries": 161,
+      "textures": 15
+    },
+    {
+      "meadow": 50,
+      "orientation": "landscape",
+      "drawingBuffer": [
+        1899,
+        877
+      ],
+      "weather": "sun",
+      "screenshotSha256": "05ca536e4b4ee624b6dc7633788db484ffb52c1afbeda3e8694ae5ffb22deb41",
+      "drawCalls": 140,
+      "triangles": 692425,
+      "geometries": 165,
+      "textures": 15
+    },
+    {
+      "meadow": 100,
+      "orientation": "landscape",
+      "drawingBuffer": [
+        1899,
+        877
+      ],
+      "weather": "heavy-rain",
+      "screenshotSha256": "87cb7696bc01d57b1c20edf3156a9043964caba514a2b37d9c0dc602d31e7b3e",
+      "drawCalls": 120,
+      "triangles": 1030343,
+      "geometries": 171,
+      "textures": 15
+    }
+  ],
+  "builds": [
+    {
+      "mode": "release",
+      "prefix": "/Flock/",
+      "crewPreview": true,
+      "kennelPreview": true,
+      "errors": [],
+      "gzipHtmlCssAndJs": {
+        "baselineBytes": 279482,
+        "candidateBytes": 290582,
+        "percentIncrease": 3.97
+      }
+    },
+    {
+      "mode": "dev",
+      "prefix": "/Flock/dev/",
+      "crewPreview": true,
+      "kennelPreview": true,
+      "errors": [],
+      "gzipHtmlCssAndJs": {
+        "baselineBytes": 401072,
+        "candidateBytes": 413844,
+        "percentIncrease": 3.18
+      }
+    }
+  ],
+  "sourceSwaps": [
+    {
+      "asset": "dog-rig",
+      "edit": "Increase tail depth",
+      "baselineMetres": 0.784,
+      "candidateMetres": 0.8624
+    },
+    {
+      "asset": "dog-motion",
+      "edit": "Reduce bark frequency from 22 to 16",
+      "baselineJawRadians": 0.279656,
+      "candidateJawRadians": 0.547355
+    },
+    {
+      "asset": "scenery",
+      "edit": "Raise the first bush mound",
+      "baselineMaxYMetres": 0.99,
+      "candidateMaxYMetres": 1.38,
+      "triangles": 840
+    }
+  ],
+  "incrementalBuild": "In production and QA, watched rebuilds switched the runtime chunk after a valid halo radius edit and rejected an oversized ring tessellation edit.",
+  "limits": "Physical-device frame pacing, peak memory, startup, touch and visual acceptance remain pending."
+}
