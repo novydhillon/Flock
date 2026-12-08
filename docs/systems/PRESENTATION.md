@@ -1,5 +1,19 @@
 # Presentation: renderer, nature and audio
 
+## Dog preview and meadow sculptures — 5 December 2026
+
+Every dog has a single connected skinned mesh in each of two replaceable models. The meadow uses the lighter shape and coat atlas, and the kennel and crew preview use an independent sculpt with shaped tail feathers, a higher-resolution painted coat and a fur normal map. The albedo encodes the coat markings, iris and pupil, nose, mouth line and paw pads. The default color is baked into the export. Saved adoption colors use optional paint-region weights to recolor the coat while preserving those smaller details.
+
+Both models carry matching joint names and inherit the current movement, poses, preview choreography and reduced-motion behavior. Multiple copies of a dog use independent skeletons and share geometry and textures.
+
+## Landscape orientation and camera scale — 4 December 2026
+
+F-UI-019 supersedes the portrait play layouts and prior fixed landscape view heights below. The installed-app manifest requests landscape in both directions. The loading splash is visible in either orientation. In portrait, the splash fades into the rotate cue when the meadow is ready, and all game surfaces stay hidden, including QA. A startup error stays on the splash so the player can retry. The controller clears held input, pauses audio and leaves meadow and menu state in place while frame updates are suspended.
+
+The orthographic camera divides its former portrait view height by the landscape aspect ratio. On the same handset with the viewport dimensions swapped, viewport height and camera view height decrease by the same factor. Dogs and livestock therefore keep the same projected scale in CSS pixels. Landing uses the same rule with its own reference view height. Camera tilt, elevation and meadow navigation remain independent of viewport orientation.
+
+Gameplay framing tracks the active dog's actual position with exponential follow and a radial lag limit of two body lengths at that dog's model scale. On a reversal, the camera drops any lead along the dog's current direction. The orthographic framing corrects for elevation and body height while retaining the fixed camera tilt, elevation, and zoom. Landing retains its showcase camera. Landscape places the resting joystick at bottom-left, beside the gear in Dev. The joystick still moves to the active movement touch. The minimap and tip sit at upper right, keeping the driving and center lanes clear.
+
 ## Kennel preview exits — 29 November 2026
 
 The single-dog kennel preview suppresses idle poses while a dog is leaving. During the standing blend, it holds the dog's position and heading. Once the idle pose weights reach zero, the existing run to the right begins. If reduced motion is enabled, the preview swaps directly to the requested standing dog.

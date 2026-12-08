@@ -22,6 +22,8 @@ export class FarmAudio {
     this.effects = null;
     this.ambience = null;
     this.ambientSources = new Set();
+    this.effectSources = new Set();
+    this.effectsPaused = false;
     this.weatherSource = null;
     this.weatherKind = null;
     this.weatherVolume = -1;
@@ -105,6 +107,7 @@ export class FarmAudio {
         return false;
       }
       this.paused = false;
+      this.effectsPaused = false;
       this.music.gain.cancelScheduledValues(this.context.currentTime);
       this.music.gain.setTargetAtTime(AUDIO.mix.musicGain, this.context.currentTime, AUDIO.mix.smoothingSeconds);
       this._begin();
@@ -147,12 +150,16 @@ export class FarmAudio {
   }
 
   /** Full page/background suspension; menus use setGameplayPaused instead. */
-  pause() {
+  pause({ stopEffects = false } = {}) {
     this.activationGeneration++;
     this.paused = true;
     this._releaseUnlock();
     this._stopScheduler();
     this._stopAmbience();
+    if (stopEffects) {
+      this.effectsPaused = true;
+      for (const source of this.effectSources) this._releaseSource(source);
+    }
     if (this.context && this.context.state !== 'closed')
       this.music.gain.setTargetAtTime(0.0001, this.context.currentTime, AUDIO.mix.smoothingSeconds);
   }
@@ -262,7 +269,7 @@ export class FarmAudio {
   }
 
   resetLivestock(level = null) {
-    for (const source of [...this.livestockSources]) this._releaseAmbience(source);
+    for (const source of [...this.livestockSources]) this._releaseSource(source);
     this.livestockSources.clear();
     this.livestockSchedules.clear();
     this.livestockLevel = level;
@@ -322,7 +329,7 @@ export class FarmAudio {
       // A newly bolting animal takes a voice immediately, replacing the oldest
       // call when necessary rather than losing its one-shot state transition.
       if (immediate && this.livestockSources.size >= AUDIO.livestock.maxVoices)
-        this._releaseAmbience(this.livestockSources.values().next().value);
+        this._releaseSource(this.livestockSources.values().next().value);
       const attenuation = 1 / (1 + (distance / AUDIO.livestock.attenuationDistance) ** 2);
       const identity = (level?.seed || 0) ^ Math.imul(animal.id + 1, 0x45d9f3b);
       const tone = callHash(identity ^ 0x71c4),
@@ -438,7 +445,7 @@ export class FarmAudio {
     envelope.gain.value = volume;
     source.connect(envelope);
     envelope.connect(this.effects);
-    this._trackAmbience(source, [envelope]);
+    this._trackSource(source, [envelope]);
     if (livestock) this.livestockSources.add(source);
     const ended = source.onended;
     source.onended = () => {
@@ -472,7 +479,7 @@ export class FarmAudio {
 
   _updateThunder(weather, available) {
     if (weather !== this.weatherState) {
-      if (this.thunderSource) this._releaseAmbience(this.thunderSource);
+      if (this.thunderSource) this._releaseSource(this.thunderSource);
       this.thunderSource = null;
       this.thunderEvent = null;
       this.weatherState = weather;
@@ -493,7 +500,7 @@ export class FarmAudio {
       age > delay + AUDIO.thunder.eventToleranceSeconds
     )
       return;
-    if (this.thunderSource) this._releaseAmbience(this.thunderSource);
+    if (this.thunderSource) this._releaseSource(this.thunderSource);
     const context = this.context,
       source = context.createBufferSource();
     const filter = context.createBiquadFilter(),
@@ -544,7 +551,7 @@ export class FarmAudio {
       at + duration * AUDIO.thunder.recoveryFraction,
       AUDIO.thunder.recoverySeconds,
     );
-    this._trackAmbience(source, [filter, gain, ...reflections]);
+    this._trackSource(source, [filter, gain, ...reflections]);
     this.thunderSource = source;
     const ended = source.onended;
     source.onended = () => {
@@ -572,20 +579,20 @@ export class FarmAudio {
       envelope.gain.exponentialRampToValueAtTime(0.0001, time + 0.15);
       oscillator.connect(envelope);
       envelope.connect(this.ambience);
-      this._trackAmbience(oscillator, [envelope]);
+      this._trackSource(oscillator, [envelope]);
       oscillator.start(time);
       oscillator.stop(time + 0.17);
     }
   }
 
-  _trackAmbience(source, nodes) {
+  _trackSource(source, nodes, group = this.ambientSources) {
     this.active.add(source);
-    this.ambientSources.add(source);
+    group.add(source);
     source.onended = () => {
       source.disconnect();
       for (const node of nodes) node.disconnect();
       this.active.delete(source);
-      this.ambientSources.delete(source);
+      group.delete(source);
     };
   }
 
@@ -608,7 +615,7 @@ export class FarmAudio {
         source.connect(filter);
         filter.connect(gain);
         gain.connect(this.ambience);
-        this._trackAmbience(source, [filter, gain]);
+        this._trackSource(source, [filter, gain]);
         this.weatherSource = { source, gain, filter };
         source.start();
       }
@@ -623,13 +630,13 @@ export class FarmAudio {
   }
 
   _stopWeather() {
-    if (this.weatherSource) this._releaseAmbience(this.weatherSource.source);
+    if (this.weatherSource) this._releaseSource(this.weatherSource.source);
     this.weatherSource = null;
     this.weatherKind = null;
     this.weatherVolume = -1;
   }
 
-  _releaseAmbience(source) {
+  _releaseSource(source) {
     try {
       source.stop();
     } catch {
@@ -651,7 +658,7 @@ export class FarmAudio {
     this._restoreMusicMix();
     this._stopWeather();
     this.thunderSource = null;
-    for (const source of [...this.ambientSources]) this._releaseAmbience(source);
+    for (const source of [...this.ambientSources]) this._releaseSource(source);
     this.birdCountdown = AUDIO.birds.clearDelaySeconds + Math.random() * AUDIO.birds.clearJitterSeconds;
     this.livestockSources.clear();
   }
@@ -669,12 +676,7 @@ export class FarmAudio {
     envelope.gain.exponentialRampToValueAtTime(0.0001, time + duration);
     oscillator.connect(envelope);
     envelope.connect(destination);
-    this.active.add(oscillator);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      envelope.disconnect();
-      this.active.delete(oscillator);
-    };
+    this._trackSource(oscillator, [envelope], this.effectSources);
     oscillator.start(time);
     oscillator.stop(time + duration + 0.03);
     if (voice === 'marimba') {
@@ -684,7 +686,7 @@ export class FarmAudio {
   }
 
   play(name, actor = 'buddy') {
-    if (!this.context || this.context.state !== 'running' || this.muted || this.disposed) return;
+    if (!this.context || this.context.state !== 'running' || this.effectsPaused || this.muted || this.disposed) return;
     const now = this.context.currentTime + 0.01;
     if (name === 'bark') {
       this._voice('bark', AUDIO.effects.barkGain, 0, actor === 'pip' ? AUDIO.effects.pipPitch : 1);
@@ -723,6 +725,7 @@ export class FarmAudio {
     this.musicGenerator?.dispose();
     this.musicGenerator = null;
     this._stopAmbience();
+    for (const source of this.effectSources) this._releaseSource(source);
     for (const source of this.active) {
       try {
         source.stop();

@@ -1,0 +1,10 @@
+{
+  "blade": {
+    "heightBase": 0.65,
+    "heightVariation": 0.55,
+    "radialSegments": 3,
+    "radiusMultiplier": 5,
+    "variationSequence": 0.61803398875,
+    "variationCountWeight": 0.173
+  }
+}

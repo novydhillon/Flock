@@ -1,5 +1,43 @@
 # Flock revision quality record
 
+## F-ASSET-003 — Dog meshes — 5 December 2026
+
+Branch `feat/dog-mesh-assets`, based on `0669bf383b6d`. Implementation used the session model, identifier and effort not exposed. Independent review used GPT-6.2 Sol Medium and scored 8/10, then 9.5/10 with no material blockers. The first pass found an overexposed transition between alternate-coat colors and a missing Blender import setting. The recheck verified color correction from blended pigments, unchanged zero-mask details and the **Merge Vertices** import option.
+
+All ten current kennel dogs have separate GLBs for gameplay and preview. Each is a single watertight surface after welding the UV seams, with 1,790 gameplay triangles and 6,400 preview triangles. Gameplay exports are 82,232–86,020 bytes each and preview exports 364,400–385,504 bytes each. Startup fetches only Buddy and Pip gameplay, adding 166,964 bytes of raw dog GLBs. All other dog models load on demand. The approved transfer allowance for the previous cutover refers to its own baseline. Native startup transfer, frame pacing, memory and touch remain unmeasured for this change.
+
+The asset compiler validated all 20 Blender 4.3.2 merge-and-export round trips. Substituting the welded Pip preview changed only its packaged model hash. Chromium with software WebGL 2 rendered five kennel dogs, the three staged crew dogs and Buddy, Daisy and Scout together in meadow 1 at 844 × 390. The Dev browser smoke verified fetch order and returned no errors. An isolated WebGL shader test compared alternate-coat transition and masked-detail pixels. The browser reached meadow 50 gameplay, where the screenshot timed out under software rendering. Independent focused checks covered the real skins, model loading, unsupported file contracts, retry and save behavior. Physical phone tests and user sign-off remain pending.
+
+## F-UI-019 — Player camera follow
+
+Branch `feat/landscape-mode`. The camera follows the player dog's actual position and movement, so kennel selection and speed upgrades use the same follow rules. Projection follows the dog's body across terrain and bridge decks. The landscape minimap and tips leave a clear center lane.
+
+The independent review scored 9/10 after checking projected run poses and docking the map across all landscape sizes. Focused renderer tests exercised two dog models, speed changes, reversals, terrain, pause, and recentring. Review and implementation used the session model, identifier not recorded. Native phone testing remains pending.
+
+## F-UI-019 — Landscape orientation — 4 December 2026
+
+Branch `feat/landscape-mode` from `08bc1a9`. The implementation and independent review used the session model, identifier not recorded; the session does not expose the identifier or effort. The installed manifest requests landscape. The responsive portrait cue covers platforms that leave orientation to the browser. Orthographic projection adjusts for the swapped viewport dimensions so actor size is preserved without moving the camera target.
+
+The first blind pass found outstanding reward-note audio, missing QA test support for the media query, and held keyboard repeats. The follow-up scored 9.5/10 after those fixes, with no material blocker. Controller, QA, audio and projection tests cover the gameplay and rotation contracts. Chromium with software WebGL exercised the portrait launch, landscape play, a short landscape viewport, and portrait round trips during play and pause. Native orientation enforcement, touch handling and playback are pending on physical phones.
+
+## F-ASSET-001 and F-ASSET-002 — Blender export and GLB build — 4 December 2026
+
+Branch `feat/replaceable-3d-assets`, based on `8828cb8537f58438b9c29a02bb96266464090dbb`. Session model and effort identifiers were unavailable. The artist workflow uses Blender or another DCC, glTF 2.0 Separate as the versioned interchange export, and Khronos-validated, content-hashed GLB as the game format. Blender 4.3.2 reproduced the two tracked Blender exports byte-for-byte and opened and re-exported the bush. Source-only edits changed the target hash and left other GLB hashes stable. A missing sidecar names the source and dependency in the diagnostic, and restoring it refreshes the Dev model URL.
+
+Independent review scored 7.5, 8.8 and 9.2 out of 10. It found Three.js name collisions, missing wing reflection and stale local Dev after a sidecar was restored. Fixes match authored names through the active scene associations, validate a single scene per export, reflect the other wing with corrected triangle winding, and handle Vite dependency create/update/delete events. The butterfly keeps separate instanced batches for each wing side, adding a draw when visible.
+
+The butterfly, pasture rock and meadow bush use three baked GLBs totalling 95,652 bytes. Local build and dependency checks covered both Dev and release, and the browser smoke exercised asset requests at the expected Pages paths. Compared with the preceding recipe build, the combined gzip size of HTML, CSS, JS and GLB increased about 19% in Dev and 20% in release. This exceeds the 5% transfer allowance for cutover. Further asset migration, optimization and physical-device measurements remain open under F-ASSET-003–005.
+
+## F-ASSET-001–005 — Replaceable 3D assets — 3 December 2026
+
+Branch `feat/replaceable-3d-assets`, from main `08bc1a977a00d9e1a59cd779e20ef4938e88477d`. Session model and effort identifiers were unavailable. Parallel implementation preserved the existing Three.js meshes and procedural pose algorithms through versioned JSON recipes. The [asset runbook](ASSETS.md) records the inventory, compatibility rules, pipeline format decision and native-device cutover tolerances. Dev and release emit 17 active asset IDs and retain source validation for two dormant IDs. The gzip-compressed active recipe data is 10,589 bytes.
+
+Independent source review scored 7.5/10, 8.5/10 and 9.2/10. The review reproduced unbounded texture and terrain allocations, unknown material references, degenerate stone shapes and nonfinite rain vertices. Corrections added contract bounds and focused negative tests, moved the live barn material selectors and goal pulse into the editable recipes, and added a rainy stone-gate meadow to the native test plan. The final recheck found no material source blocker. Native cutover sign-off is separate.
+
+The baseline actor comparison covered 36 dog model, coat and detail combinations, 30,240 sampled dog pose frames, sheep, cow and drone geometry, four cow coat maps, and 3,600 wildlife frames. The geometry buffers matched exactly and dog pose transforms matched within 1e-14. Independent source-only swaps increased tail depth from 0.7840 m to 0.8624 m, changed a sampled bark jaw angle from 0.279656 to 0.547355 radians, and increased one bush's height from 0.99 m to 1.38 m with its footprint and 840 triangles unchanged. Each swap changed its source digest and content-hashed output in both build modes.
+
+The [source verification record](validation/F-ASSET-005-source-validation.json) covers ten matching Chromium screenshots and matching draw and resource counts across five meadows in portrait and landscape. Both compiled builds loaded the crew and kennel previews at their expected Pages paths in a local browser. Gzip-compressed HTML, CSS and JavaScript increased by 3.18% in Dev and 3.97% in release, within the 5% transfer budget. Both watched build modes changed hashed output on a compatible edit and rejected oversized tessellation. Physical-device rendering, frame pacing, startup, memory and touch remain pending.
+
 ## F-KENNEL-010 — Stand before kennel preview exit — 29 November 2026
 
 Branch `fix/kennel-preview-standing-exit`, from main `378c3a7`. Session model and effort identifiers were unavailable. Renderer-double tests drove the real animation rig through all five idle poses, confirmed standing before translation, and exercised rapid selection and reduced motion. Phone rendering remains pending.

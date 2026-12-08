@@ -2,3 +2,6 @@
 /* Positioned in the bark button's column; adds no pointer target. */
 #qa-wander-countdown{font:700 18px/1.2 'DM Sans',sans-serif;color:#fff8df;text-shadow:0 1px 3px #20382b,0 0 5px #20382b;margin:0 0 8px;pointer-events:none;font-variant-numeric:tabular-nums}
 #qa-wander-countdown[hidden]{display:none}
+
+/* Keep the bottom-left gear beside the resting joystick in development. */
+body:has(> .qa-toggle) { --joystick-left-gap: 60px; }

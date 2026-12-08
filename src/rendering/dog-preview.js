@@ -1,14 +1,17 @@
 import * as THREE from 'three';
-import { createBuddy, createPip } from './border-collie.js';
+import staging from '../assets/actors/dog-preview.json' with { type: 'json' };
+import motion from '../assets/actors/dog-motion.json' with { type: 'json' };
+import { createDogModel, loadDogModels } from './border-collie.js';
 import { applyDogPose, createPipMotionState, updatePipPose } from './animation/pip-motion.js';
 
-const walkOnSpeed = 5.8;
-const crewSpacing = 1.43;
+const { preview } = motion;
 
 function removeDog(actor) {
   actor.mesh.removeFromParent();
   actor.mesh.traverse((part) => {
     if (part.userData.ownedGeometry) part.geometry.dispose();
+    if (part.userData.ownedMaterial) part.material.dispose();
+    if (part.isSkinnedMesh) part.skeleton.dispose();
   });
 }
 
@@ -33,14 +36,18 @@ export function mountDogPreview(
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
   // Stand at head height and tilt slightly down to frame the full dog.
-  camera.position.set(0, 1.15, 7);
-  camera.lookAt(0, 0.8, 0);
-  const sun = new THREE.DirectionalLight(0xfff0d9, 2.25);
-  sun.position.set(-3, 5, 4);
-  scene.add(new THREE.HemisphereLight(0xf1f9ff, 0x9a855d, 2.1), sun);
-  const shadowGeo = new THREE.CircleGeometry(1, 28);
+  camera.position.set(...staging.camera.position);
+  camera.lookAt(...staging.camera.target);
+  const sun = new THREE.DirectionalLight(staging.sun.color, staging.sun.intensity);
+  sun.position.set(...staging.sun.position);
+  scene.add(new THREE.HemisphereLight(staging.ambient.sky, staging.ambient.ground, staging.ambient.intensity), sun);
+  const shadowGeo = new THREE.CircleGeometry(...staging.shadow.circle);
   shadowGeo.rotateX(-Math.PI / 2);
-  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x52744c, transparent: true, opacity: 0.18 });
+  const shadowMat = new THREE.MeshBasicMaterial({
+    color: staging.shadow.color,
+    transparent: true,
+    opacity: staging.shadow.opacity,
+  });
 
   const reduceMotion = win.matchMedia('(prefers-reduced-motion: reduce)');
   const actors = new Map();
@@ -54,16 +61,16 @@ export function mountDogPreview(
   let width = 0;
   let height = 0;
   let cameraSpan = 3;
+  let selectionVersion = 0;
 
   function createActor(dog) {
-    const factory = dog.model === 'buddy' ? createBuddy : createPip;
-    const mesh = factory(dog.coat, { highDetail: true });
+    const mesh = createDogModel(dog, { variant: 'preview' });
     mesh.scale.setScalar(mesh.userData.suggestedScale);
     mesh.userData.motion.random = Math.random;
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
-    shadow.scale.set(0.57 * mesh.scale.x, 1, 0.82 * mesh.scale.x);
+    shadow.scale.set(staging.shadow.width * mesh.scale.x, 1, staging.shadow.length * mesh.scale.x);
     scene.add(mesh, shadow);
-    return { mesh, shadow, x: 0, target: 0, heading: 0.28 };
+    return { mesh, shadow, x: 0, target: 0, heading: preview.startingHeading };
   }
 
   function release(actor) {
@@ -76,7 +83,10 @@ export function mountDogPreview(
     const nextHeight = container.clientHeight;
     if (!nextWidth || !nextHeight) return false;
     const ratio = nextWidth / nextHeight;
-    cameraSpan = Math.max(solo ? 3.05 : 6.1, 1.95 * ratio);
+    cameraSpan = Math.max(
+      solo ? staging.camera.minimumSoloSpan : staging.camera.minimumCrewSpan,
+      staging.camera.spanPerAspectRatio * ratio,
+    );
     camera.left = -cameraSpan / 2;
     camera.right = cameraSpan / 2;
     camera.top = cameraSpan / ratio / 2;
@@ -101,10 +111,11 @@ export function mountDogPreview(
       needsRender = true;
     }
     if (!layout() || (reduced && !needsRender && !outgoing)) return;
-    if (outgoing && (reduceMotion.matches || outgoing.x > cameraSpan / 2 + 1.3)) {
+    if (outgoing && (reduceMotion.matches || outgoing.x > cameraSpan / 2 + preview.offscreenMargin)) {
       release(outgoing);
       outgoing = null;
       syncActors(true);
+      if (!requested.length) container.classList.remove('dog-preview-active');
     }
     for (const actor of outgoing ? [...actors.values(), outgoing] : actors.values()) {
       const { mesh, shadow } = actor;
@@ -114,18 +125,21 @@ export function mountDogPreview(
       const oldX = actor.x;
       if (!standingUp) {
         actor.x = departing
-          ? actor.x + walkOnSpeed * dt
+          ? actor.x + preview.walkOnSpeed * dt
           : reduced
             ? actor.target
-            : Math.min(actor.target, actor.x + walkOnSpeed * dt);
+            : Math.min(actor.target, actor.x + preview.walkOnSpeed * dt);
       }
       const vx = (actor.x - oldX) / dt;
       const facing = Math.atan2(-actor.x, camera.position.z);
-      const standingHeading = Math.max(-Math.PI / 6, Math.min(Math.PI / 6, facing + 0.29));
+      const standingHeading = Math.max(
+        -preview.standingYawLimit,
+        Math.min(preview.standingYawLimit, facing + preview.standingHeadingBias),
+      );
       const movingHeading = Math.PI / 2;
-      const wanted = vx > 0.2 && !reduceMotion.matches ? movingHeading : standingHeading;
+      const wanted = vx > preview.walkHeadingThreshold && !reduceMotion.matches ? movingHeading : standingHeading;
       if (reduced) actor.heading = standingHeading;
-      else if (!standingUp) actor.heading += (wanted - actor.heading) * (1 - Math.exp(-dt * 12));
+      else if (!standingUp) actor.heading += (wanted - actor.heading) * (1 - Math.exp(-dt * preview.turnSmoothing));
       mesh.position.x = shadow.position.x = actor.x;
       mesh.rotation.y = actor.heading;
       shadow.rotation.y = actor.heading;
@@ -162,22 +176,21 @@ export function mountDogPreview(
     needsRender = false;
   }
 
-  const keyFor = ({ id, model, coat }) => JSON.stringify([id, model, coat]);
+  const keyFor = ({ id, catalogId, model, coat }) => JSON.stringify([id, catalogId ?? model, coat]);
   function syncActors(entering = false) {
     if (outgoing) return;
     requested.forEach((dog, i) => {
       const key = keyFor(dog);
-      const target = (i - (requested.length - 1) / 2) * crewSpacing;
+      const target = (i - (requested.length - 1) / 2) * preview.crewSpacing;
       const actor = actors.get(key) ?? createActor(dog);
       actor.target = target;
       if (!solo) actor.x = target;
-      else if (entering && !reduceMotion.matches) actor.x = -cameraSpan / 2 - 1.3;
+      else if (entering && !reduceMotion.matches) actor.x = -cameraSpan / 2 - preview.offscreenMargin;
       actors.set(key, actor);
     });
   }
 
-  function show(dogs) {
-    if (disposed) return;
+  function showLoaded(dogs) {
     needsRender = true;
     const initial = requested.length === 0;
     requested = dogs;
@@ -189,10 +202,38 @@ export function mountDogPreview(
       else release(actor);
     }
     syncActors(solo && !initial);
+    container.classList.toggle('dog-preview-active', dogs.length > 0 || Boolean(outgoing));
+  }
+
+  function clearActors() {
+    actors.forEach(release);
+    actors.clear();
+    if (outgoing) release(outgoing);
+    outgoing = null;
+    requested = [];
+    container.classList.remove('dog-preview-active');
+  }
+
+  function show(dogs) {
+    if (disposed) return;
+    const selection = ++selectionVersion;
+    const pending = loadDogModels(dogs, 'preview');
+    if (!pending) {
+      showLoaded(dogs);
+      return;
+    }
+    if (outgoing) requested = [];
+    pending.then(
+      () => {
+        if (!disposed && selection === selectionVersion) showLoaded(dogs);
+      },
+      () => {
+        if (!disposed && selection === selectionVersion) clearActors();
+      },
+    );
   }
 
   container.append(canvas);
-  container.classList.add('dog-preview-active');
   canvas.addEventListener('webglcontextlost', dispose, { once: true });
   requestId = win.requestAnimationFrame(frame);
   function dispose() {
@@ -200,17 +241,12 @@ export function mountDogPreview(
     disposed = true;
     canvas.removeEventListener('webglcontextlost', dispose);
     win.cancelAnimationFrame(requestId);
-    actors.forEach(release);
-    actors.clear();
-    if (outgoing) release(outgoing);
-    outgoing = null;
-    requested = [];
+    clearActors();
     shadowGeo.dispose();
     shadowMat.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     canvas.remove();
-    container.classList.remove('dog-preview-active');
   }
   return { show, dispose };
 }

@@ -67,11 +67,9 @@ Priority: P0 highest; P1 correctness/gameplay foundation; P2 planned features/po
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
 | F-KENNEL-008 | P1 | Validation | Verify the kennel progression loop | Open | F-KENNEL-001–007 |
-| F-ASSET-001 | P2 | Production/asset inventory | Inventory 3D assets and define the replacement contract | Open | Current rendering and content |
-| F-ASSET-002 | P2 | Tooling/CI | Build and validate 3D assets for Dev and production | Open | F-ASSET-001 |
-| F-ASSET-003 | P2 | Character art/animation | Move animated actors and their clips into replaceable files | Open | F-ASSET-001; F-ASSET-002 |
-| F-ASSET-004 | P2 | Environment art/animation | Move scenery, props and effects into replaceable files | Open | F-ASSET-001; F-ASSET-002 |
-| F-ASSET-005 | P2 | Validation/cutover | Verify asset swaps and retire embedded 3D content | Open | F-ASSET-003; F-ASSET-004 |
+| F-ASSET-003 | P2 | Character art/animation | Move animated actors and their clips into replaceable files | In progress | F-ASSET-001; F-ASSET-002 |
+| F-ASSET-004 | P2 | Environment art/animation | Move scenery, props and effects into replaceable files | In progress | F-ASSET-001; F-ASSET-002 |
+| F-ASSET-005 | P2 | Validation/cutover | Verify asset swaps and retire embedded 3D content | In progress | F-ASSET-003; F-ASSET-004 |
 | F-DOG-002 | P2 | Gameplay/progression | Add ten dog breeds with distinct abilities, upgrades and boosts | Open | F-KENNEL-006; existing progression |
 | F-QA-CAMERA-001 | P2 | QA/camera | Add paused camera orbit controls | Open | QA menu and gameplay camera |
 | F-AUDIO-002 | P3 | Audio investigation | Soften existing saturated bolt voice stealing without delaying onset | Open | Existing six-call cap |
@@ -118,35 +116,11 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - With two helpers active, run a seeded narrow bridge and gate scenario. Lead the flock through each crossing and record herding and obstruction outcomes, including a pause and restart. The lead dog and flock can clear both passages with helpers yielding or rerouting, and only normal goal admission advances delivery.
 - Run focused and full regressions, checked Dev and release builds, and the project blind review. On representative phones, verify layout, transitions, animation and frame pacing with three dogs and a late-game flock. Record any pending device evidence separately from source checks.
 
-### F-ASSET-001 — Inventory 3D assets and define the replacement contract
-
-**Status:** Open. Owner unassigned.
-
-**Branch:** Unassigned
-
-**Accept when:**
-
-- Inventory every 3D model, material dependency and animation across gameplay, previews, wildlife, scenery and effects, including pose curves, timing and templates embedded in procedural animation code. Map each to a stable asset ID, current source, consumers and migration ticket.
-- Define editable source and runtime formats, units, axes, pivots, sockets, rig and clip names, level-of-detail rules, variants, and licensing metadata. Specify which meshes are built from replaceable source data, including procedural terrain and water templates.
-- Document the contract between presentation assets and simulation, including collision, navigation, attachment points and animation events.
-
-### F-ASSET-002 — Build and validate 3D assets for Dev and production
-
-**Status:** Open. Owner unassigned.
-
-**Branch:** Unassigned
-
-**Accept when:**
-
-- Provide a repeatable local and CI command that converts versioned editable sources into runtime assets and a manifest. Evaluate Blender and glTF/GLB and record the chosen formats.
-- Pin tool versions and validate IDs, dependencies, licenses, material references, required clips, pivots, sockets and mobile size budgets. Report errors against the editable source.
-- Verify clean and incremental builds, content-hashed outputs and correct packaging under both Dev and production paths. Document how to swap an asset, preview the result and roll back.
-
 ### F-ASSET-003 — Move animated actors and their clips into replaceable files
 
-**Status:** Open. Owner unassigned.
+**Status:** In progress. Owner Codex.
 
-**Branch:** Unassigned
+**Branch:** `feat/replaceable-3d-assets`
 
 **Accept when:**
 
@@ -154,11 +128,17 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - Connect clips to current gait, turn, idle, bark, grazing and wildlife states. Preserve blending, foot contact, event timing, coat variants, preview choreography and reduced-motion behavior. Move editable pose curves, timing and motion templates into asset files. Keep state selection and runtime adjustments such as foot placement in gameplay and animation logic.
 - Verify that changing a compatible model or clip requires only an asset replacement and a rebuild.
 
+**3 December 2026.** Versioned actor recipes drive the meadow rigs, procedural clips and kennel and crew previews. Sampled base and migrated rig buffers and pose transforms were compared.
+
+**4 December 2026.** The butterfly mesh, hinge and Flutter clip use a Blender export in the game. Pip, Buddy, livestock and the remaining wildlife still need migration.
+
+**5 December 2026.** Dog mesh work on `feat/dog-mesh-assets` is in review. All ten current kennel entries have independently replaceable gameplay and preview GLBs, one connected skinned surface per export, shaped preview tail feathers, and painted coat, fur, eyes and paw pads. Blender export, asset validation and browser smoke checks are complete. Device comparison and acceptance are pending. Livestock and remaining wildlife migration continue under this ticket. [Quality record](QUALITY.md#f-asset-003--dog-meshes--5-december-2026)
+
 ### F-ASSET-004 — Move scenery, props and effects into replaceable files
 
-**Status:** Open. Owner unassigned.
+**Status:** In progress. Owner Codex.
 
-**Branch:** Unassigned
+**Branch:** `feat/replaceable-3d-assets`
 
 **Accept when:**
 
@@ -166,17 +146,25 @@ As a player, I want the kennel and lineup to work consistently through the campa
 - Source authored geometry and motion from files or file-backed templates while retaining seeded placement, terrain conformity, weather response, collisions and navigation. Preserve the existing baked and dynamic shadow behavior.
 - Verify that replacing a compatible scenery asset or moving prop requires only an asset replacement and a rebuild.
 
+**3 December 2026.** Versioned scenery and effects recipes drive terrain, water, gates, vegetation, structures and reusable feedback while the seeded world and renderer retain their existing responsibilities.
+
+**4 December 2026.** Pasture rocks and meadow bushes use Blender-exported geometry. The remaining scenery and effects migration is in progress.
+
 ### F-ASSET-005 — Verify asset swaps and retire embedded 3D content
 
-**Status:** Open. Owner unassigned.
+**Status:** In progress. Owner Codex.
 
-**Branch:** Unassigned
+**Branch:** `feat/replaceable-3d-assets`
 
 **Accept when:**
 
 - Account for every entry in the inventory. Demonstrate an independent model swap, animation swap and scenery swap from editable files through Dev and release builds.
 - Before cutover, record the baseline revision, representative devices and meadows, and permitted changes in frame pacing, memory, startup, draw calls and download size. Verify the replacement build meets those limits and preserves appearance, animation timing, collisions and gameplay on those devices.
 - Remove superseded in-code model and animation definitions after parity checks. Verify that a missing or invalid dependency fails the build with a useful error.
+
+**3 December 2026.** The [cutover comparison](ASSETS.md#cutover-comparison) defines the baseline, scenarios and tolerances. The three isolated model, clip and scenery swaps changed both Dev and release artifacts. Physical iOS and Android observations are pending.
+
+**4 December 2026.** Novy approved the measured transfer increase for the DCC build. Pages published source `bbe6abdd6d34` to [Flock Dev](https://novydhillon.github.io/Flock/dev/), and all 45 served files matched the checked build. The previous source parity record applies to the recipe-based build. DCC physical-device comparison remains pending. [Dev publication record](validation/F-ASSET-005-dev-publication.json)
 
 ### F-DOG-002 — Ten additional dog breeds and progression
 

@@ -36,7 +36,9 @@ test('kennel defaults to Buddy and keyboard browsing exposes unavailable dogs wi
   cards[0].focus();
   cards[0].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
   assert.equal(root.ownerDocument.activeElement, cards.at(-1));
-  assert.deepEqual(previews.at(-1).dogs, [{ id: 'dog-10', model: 'buddy', coat: 'black-auburn-white' }]);
+  assert.deepEqual(previews.at(-1).dogs, [
+    { id: 'dog-10', catalogId: 'dog-10', model: 'buddy', coat: 'black-auburn-white' },
+  ]);
   assert.equal(cards.at(-1).getAttribute('aria-pressed'), 'true');
   assert.match(root.querySelector('.kennel-adoption-state').textContent, /Meadow 45/);
   assert.equal(root.querySelector('form').hidden, true);

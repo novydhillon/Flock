@@ -1,0 +1,100 @@
+{
+  "bird": {
+    "clips": {
+      "wingFlap": {
+        "frequency": 13,
+        "bias": 0.18,
+        "amplitude": 0.7,
+        "foldYaw": 1.35,
+        "foldRoll": -0.11
+      },
+      "peck": {
+        "pitch": 0.76,
+        "duration": 0.48,
+        "exponent": 2,
+        "recovery": 0.35,
+        "recoveryJitter": 1.2
+      },
+      "hop": {
+        "duration": 0.34,
+        "lift": 0.17,
+        "recovery": 0.3,
+        "recoveryJitter": 0.9
+      },
+      "forage": {
+        "duration": 5,
+        "durationJitter": 7,
+        "gestureDelay": 0.3,
+        "gestureJitter": 1.2
+      },
+      "takeoff": {
+        "spreadTime": 0.18,
+        "pitch": -0.18,
+        "duration": 0.75,
+        "initialSpeed": 2.8,
+        "speedGain": 2.4
+      },
+      "flight": {
+        "pitch": -0.035,
+        "cruiseAltitude": 2.6,
+        "altitudeJitter": 0.8,
+        "altitudeRate": 3,
+        "duration": 3.5,
+        "durationJitter": 3
+      },
+      "landing": {
+        "foldRate": 4,
+        "pitch": -0.12,
+        "minDuration": 1.5,
+        "distanceTimeScale": 2,
+        "approachSpeed": 3.2,
+        "travelExponent": 2
+      }
+    }
+  },
+  "rabbit": {
+    "clips": {
+      "hop": {
+        "airborneFraction": 0.54,
+        "frequency": 1.35,
+        "height": 0.24,
+        "baseHeight": 0.04,
+        "crouch": 0.9,
+        "pitch": -0.14,
+        "pawLift": 0.08
+      }
+    }
+  },
+  "squirrel": {
+    "clips": {
+      "scurry": {
+        "frequency": 1.7,
+        "bounce": 0.1,
+        "baseHeight": 0.12,
+        "roll": 0.06
+      }
+    }
+  },
+  "butterfly": {
+    "clips": {
+      "flutter": {
+        "baseHeight": 3.2,
+        "bobFrequency": 2,
+        "bobAmplitude": 0.28,
+        "flapFrequency": 18,
+        "flapBias": 0.25,
+        "flapAmplitude": 0.8
+      }
+    }
+  },
+  "quadruped": {
+    "clips": {
+      "walk": {
+        "phase": [0, 3.141592653589793, 3.141592653589793, 0],
+        "pawLift": 0.07,
+        "fleeFrequency": 1.8,
+        "driftFrequency": 1.2
+      }
+    }
+  }
+}

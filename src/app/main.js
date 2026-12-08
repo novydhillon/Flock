@@ -22,6 +22,7 @@ import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-600.css';
 import '@fontsource/dm-sans/latin-700.css';
 import { MeadowRenderer } from '../rendering/render.js';
+import { loadDogModels } from '../rendering/border-collie.js';
 import { FarmAudio } from '../audio/audio.js';
 import { createLevel, stepSimulation, stepSavedRoaming } from '../simulation/simulation.js';
 import { defaultProfile, loadProfile, saveProfile, applyLevelReward } from '../progression/profile.js';
@@ -49,15 +50,18 @@ let disposeModalContent;
 const audio = new FarmAudio(),
   input = { x: 0, z: 0 },
   keys = new Set();
+const portraitViewport = window.matchMedia('(orientation: portrait)');
 let pageFocused = true,
   pageWasHidden = document.hidden;
 audio.setMuted(!profile.music);
 audio.setGameplayPaused(true);
 function activateMusic(gesture = false) {
-  return profile.music && !document.hidden && pageFocused ? audio.start({ gesture }) : Promise.resolve(false);
+  return profile.music && !portraitViewport.matches && !document.hidden && pageFocused
+    ? audio.start({ gesture })
+    : Promise.resolve(false);
 }
 function activateFromGesture(event) {
-  if (document.hidden) return;
+  if (portraitViewport.matches || document.hidden) return;
   pageFocused = true;
   if (!event.target?.closest?.('#sound, #menu-sound')) void activateMusic(true);
 }
@@ -164,15 +168,22 @@ function updateLevelIntroduction() {
   );
   visible('level-introduction', mode === 'playing' && elapsed < PRESENTATION.introduction.durationSeconds);
 }
-async function begin(index = profile.highestLevel) {
+async function begin(index = profile.highestLevel, { draft, isCurrent = () => true, afterStart } = {}) {
   index = Math.max(0, Math.min(99, Math.floor(Number(index) || 0)));
-  closeModal(false);
-  level = createLevel(index);
-  dog = {
-    ...level.dog,
-    heading: level.dog.heading ?? Math.atan2(level.spawn.x - level.dog.x, level.spawn.z - level.dog.z),
+  const nextLevel = createLevel(index);
+  const nextDog = {
+    ...nextLevel.dog,
+    heading:
+      nextLevel.dog.heading ?? Math.atan2(nextLevel.spawn.x - nextLevel.dog.x, nextLevel.spawn.z - nextLevel.dog.z),
   };
-  prepareMeadowLineup(level, dog, profile);
+  prepareMeadowLineup(nextLevel, nextDog, draft ?? profile);
+  const pending = loadDogModels([nextDog, ...nextLevel.helpers]);
+  if (pending) await pending;
+  if (!isCurrent()) return;
+  if (draft) saveKennel(draft);
+  closeModal(false);
+  level = nextLevel;
+  dog = nextDog;
   elapsed = 0;
   tipStep = 0;
   tipDismissed = false;
@@ -200,6 +211,7 @@ async function begin(index = profile.highestLevel) {
   setTip(tipsFor(index)[0]);
   audio.setGameplayPaused(false);
   audio.setMuted(!profile.music);
+  afterStart?.();
   await activateMusic();
   updateWallet();
 }
@@ -223,7 +235,8 @@ function setTip(text) {
   $('tip').querySelector('.tip-number').textContent = `0${tipStep + 1}`;
 }
 function bark() {
-  if (mode !== 'playing' || !triggerBark(barkState, dog.trainingEffects.barkCharges)) return;
+  if (portraitViewport.matches || mode !== 'playing' || !triggerBark(barkState, dog.trainingEffects.barkCharges))
+    return;
   updateBark();
   audio.play('bark', dog.model);
   renderer.bark();
@@ -285,15 +298,16 @@ function chooseParty(index, onCancel) {
     'party',
   );
   $('close').onclick = onCancel;
-  disposeModalContent = mountMeadowParty($('party-content'), {
+  const content = $('party-content');
+  disposeModalContent = mountMeadowParty(content, {
     profile: kennelProfile(index),
     onCancel,
-    onConfirm: (draft) => {
-      if (mode !== 'party') return;
-      saveKennel(draft);
-      void begin(index);
-      $('world').focus();
-    },
+    onConfirm: (draft) =>
+      begin(index, {
+        draft,
+        isCurrent: () => mode === 'party' && $('party-content') === content && !$('modal').classList.contains('hidden'),
+        afterStart: () => $('world').focus(),
+      }),
   });
 }
 function startFromLanding() {
@@ -516,6 +530,7 @@ let pointer = null,
 function pointerStart(e) {
   activateFromGesture(e);
   if (
+    portraitViewport.matches ||
     mode !== 'playing' ||
     pointer !== null ||
     e.isPrimary === false ||
@@ -534,7 +549,7 @@ function pointerStart(e) {
   e.target.setPointerCapture?.(pointer);
 }
 function pointerMove(e) {
-  if (e.pointerId !== pointer) return;
+  if (portraitViewport.matches || e.pointerId !== pointer) return;
   const dx = e.clientX - origin.x;
   const dy = e.clientY - origin.y;
   const distance = Math.hypot(dx, dy);
@@ -554,7 +569,7 @@ function pointerMove(e) {
 }
 function pointerEnd(e) {
   if (e.type === 'pointerup') activateFromGesture(e);
-  if (e.pointerId !== pointer) return;
+  if (portraitViewport.matches || e.pointerId !== pointer) return;
   e.preventDefault();
   if (e.type === 'pointerup' && !moved) {
     const now = performance.now(),
@@ -594,7 +609,7 @@ const gameSurface = (target) => target === $('world') || Boolean(target.closest(
 document.addEventListener(
   'touchstart',
   (e) => {
-    if (mode === 'playing' && gameSurface(e.target)) e.preventDefault();
+    if (!portraitViewport.matches && mode === 'playing' && gameSurface(e.target)) e.preventDefault();
   },
   { passive: false },
 );
@@ -602,7 +617,7 @@ document.addEventListener(
   'touchend',
   (e) => {
     activateFromGesture(e);
-    if (mode === 'playing' && gameSurface(e.target)) {
+    if (!portraitViewport.matches && mode === 'playing' && gameSurface(e.target)) {
       e.preventDefault();
       if (e.target.closest('#bark')) {
         lastTouchBark = performance.now();
@@ -615,25 +630,26 @@ document.addEventListener(
 document.addEventListener(
   'gesturestart',
   (e) => {
-    if (mode === 'playing') e.preventDefault();
+    if (!portraitViewport.matches && mode === 'playing') e.preventDefault();
   },
   { passive: false },
 );
 document.addEventListener(
   'gesturechange',
   (e) => {
-    if (mode === 'playing') e.preventDefault();
+    if (!portraitViewport.matches && mode === 'playing') e.preventDefault();
   },
   { passive: false },
 );
 document.addEventListener(
   'dblclick',
   (e) => {
-    if (mode === 'playing' && gameSurface(e.target)) e.preventDefault();
+    if (!portraitViewport.matches && mode === 'playing' && gameSurface(e.target)) e.preventDefault();
   },
   { passive: false },
 );
 document.addEventListener('keydown', (e) => {
+  if (portraitViewport.matches) return;
   activateFromGesture(e);
   if (
     mode === 'playing' &&
@@ -642,8 +658,10 @@ document.addEventListener('keydown', (e) => {
     !(e.key === ' ' && e.target.closest('button'))
   ) {
     e.preventDefault();
-    keys.add(e.key.toLowerCase());
-    if (e.key === ' ' && !e.repeat) bark();
+    if (!e.repeat) {
+      keys.add(e.key.toLowerCase());
+      if (e.key === ' ') bark();
+    }
   }
   if (e.key === 'Escape') {
     e.preventDefault();
@@ -704,6 +722,12 @@ window.addEventListener('pageshow', () => {
     void activateMusic();
   }
 });
+portraitViewport.addEventListener('change', ({ matches }) => {
+  resetInput();
+  last = performance.now();
+  if (matches) audio.pause({ stopEffects: true });
+  else void activateMusic();
+});
 window.addEventListener('resize', () => {
   resetInput();
   renderer?.resize();
@@ -743,7 +767,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, CONTROLS.frame.maxDeltaSeconds);
   last = now;
-  if (!renderer || !level) return;
+  if (portraitViewport.matches || !renderer || !level) return;
   if (mode === 'playing') {
     elapsed += dt;
     stepBark(barkState, dt, dog.trainingEffects.barkCharges);
@@ -860,14 +884,13 @@ async function initializeDevelopmentQA() {
         visible('controls', false);
       };
       const jump = async (index) => {
-        const pending = begin(index);
         pause();
-        await pending;
-        pause();
+        await begin(index, { isCurrent: () => mode === 'qa', afterStart: pause });
       };
       const qa = installQA({
         getRenderer: () => renderer,
         getMode: () => mode,
+        isPortrait: () => portraitViewport.matches,
         getState: () => ({ level, dog, profile, elapsed }),
         enterSession: async () => {
           if (!qaSession) {

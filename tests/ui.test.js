@@ -12,6 +12,7 @@ import { JSDOM } from 'jsdom';
 import { mountKennel } from '../src/ui/kennel-ui.js';
 import { mountMeadowParty } from '../src/ui/meadow-party.js';
 import { prepareMeadowLineup } from '../src/progression/meadow-lineup.js';
+import { loadDogModels } from '../src/rendering/border-collie.js';
 import * as simulationAPI from '../src/simulation/simulation.js';
 import * as progressionAPI from '../src/progression/progression.js';
 import * as gatesAPI from '../src/simulation/gates.js';
@@ -28,6 +29,7 @@ const root = process.env.FLOCK_UI_TEST_ROOT || fileURLToPath(new URL('../', impo
 // and WebAudio are the only substitutes; navigation and rewards are real code.
 function launch({
   deniedStorage = false,
+  portrait = false,
   points = 0,
   highestLevel = 0,
   upgrades = {},
@@ -36,6 +38,7 @@ function launch({
   music = true,
   deferAudioStart = false,
   audioInstance = null,
+  loadDogs = loadDogModels,
   settings = controlsSettings,
 } = {}) {
   const main = stripModuleSyntax(readFileSync(path.join(root, 'src/app/main.js'), 'utf8'));
@@ -43,6 +46,10 @@ function launch({
   const elements = new Map();
   const documentEvents = new Map(),
     windowEvents = new Map();
+  const orientation = {
+    matches: portrait,
+    addEventListener: (event, handler) => windowEvents.set(`orientation-${event}`, handler),
+  };
   const audioEvents = [],
     audioActors = [],
     audioFrames = [];
@@ -179,8 +186,12 @@ function launch({
     mountKennel,
     mountMeadowParty,
     prepareMeadowLineup,
+    loadDogModels: loadDogs,
     document,
-    window: { addEventListener: (event, handler) => windowEvents.set(event, handler) },
+    window: {
+      matchMedia: () => orientation,
+      addEventListener: (event, handler) => windowEvents.set(event, handler),
+    },
     navigator: {},
     performance: { now: () => clock },
     MeadowRenderer,
@@ -271,11 +282,126 @@ function launch({
     audioActors,
     audioFrames,
     windowEvents,
+    rotate: (portrait) => {
+      orientation.matches = portrait;
+      windowEvents.get('orientation-change')?.(orientation);
+      windowEvents.get('resize')?.();
+    },
     storage,
     document,
     settleAudioStart: () => resolveAudioStart?.(),
   };
 }
+
+test('a pending or failed dog model load leaves the staged lineup uncommitted until meadow entry succeeds', async () => {
+  const requests = [];
+  const ui = launch({
+    highestLevel: 15,
+    kennel: {
+      openedSlots: 1,
+      dogs: [
+        { id: 'buddy', catalogId: 'buddy' },
+        { id: 'daisy-copy', catalogId: 'dog-3' },
+      ],
+      lineup: ['buddy'],
+    },
+    loadDogs: (dogs) => new Promise((resolve, reject) => requests.push({ dogs, resolve, reject })),
+  });
+  const startingSave = ui.storage.get('flock-foundry-v1');
+  const startingLevel = ui.app.state().level;
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  async function stageDaisy() {
+    await ui.click('play');
+    const party = ui.el('party-content');
+    party.querySelector('[data-party-position="1"]').click();
+    party.querySelector('[data-party-dog="daisy-copy"]').click();
+    return party;
+  }
+  const enter = (party) => party.querySelector('.party-actions .primary');
+  const confirm = (party) => {
+    const button = enter(party);
+    button.click();
+    assert.equal(button.disabled, true);
+    assert.equal(requests.at(-1).dogs[0].catalogId, 'dog-3');
+    assert.equal(ui.storage.get('flock-foundry-v1'), startingSave);
+    assert.equal(ui.app.state().level, startingLevel);
+  };
+
+  const canceled = await stageDaisy();
+  confirm(canceled);
+  canceled.querySelector('.party-actions .secondary').click();
+  requests.at(-1).resolve();
+  await settle();
+  assert.equal(ui.app.state().mode, 'intro');
+  assert.equal(ui.storage.get('flock-foundry-v1'), startingSave);
+
+  const retrying = await stageDaisy();
+  confirm(retrying);
+  requests.at(-1).reject(new Error('dog model connection lost'));
+  await settle();
+  assert.equal(ui.app.state().mode, 'party');
+  assert.match(retrying.querySelector('.party-notice').textContent, /Could not load your team/);
+  assert.equal(enter(retrying).disabled, false);
+  assert.equal(ui.storage.get('flock-foundry-v1'), startingSave);
+
+  confirm(retrying);
+  requests.at(-1).resolve();
+  await settle();
+  assert.equal(ui.app.state().mode, 'playing');
+  assert.equal(ui.app.state().dog.catalogId, 'dog-3');
+  assert.equal(JSON.parse(ui.storage.get('flock-foundry-v1')).kennel.lineup[0], 'daisy-copy');
+});
+
+test('portrait freezes the meadow, cancels held input and resumes the same session in landscape', async () => {
+  const ui = launch({ portrait: true });
+  const intro = ui.app.state().level;
+  const landingTime = intro.time;
+  ui.tick();
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.app.state().mode, 'intro');
+  assert.equal(intro.time, landingTime);
+  assert.ok(!ui.audioEvents.includes('start'));
+
+  ui.rotate(false);
+  await ui.enter();
+  ui.emit('pointerdown', { pointerId: 1, clientX: 50, clientY: 100 });
+  ui.emit('pointermove', { pointerId: 1, clientX: 110, clientY: 100 });
+  ui.emit('keydown', { key: 'd' });
+  ui.tick();
+  const { level, dog } = ui.app.state();
+  const time = level.time;
+  const audioFrameCount = ui.audioFrames.length;
+  assert.equal(ui.app.state().pointer, 1);
+  assert.equal(ui.app.state().keyCount, 1);
+
+  ui.rotate(true);
+  assert.equal(ui.audioEvents.at(-1), 'pause');
+  assert.equal(ui.app.state().pointer, null);
+  assert.equal(ui.app.state().input.x, 0);
+  assert.equal(ui.app.state().keyCount, 0);
+  ui.emit('pointerup', { pointerId: 1, clientX: 110, clientY: 100 });
+  ui.emit('keydown', { key: ' ' });
+  ui.emit('keydown', { key: 'Escape' });
+  ui.advance(2);
+  assert.equal(level.time, time);
+  assert.equal(ui.audioFrames.length, audioFrameCount);
+  assert.equal(ui.app.state().mode, 'playing');
+
+  ui.rotate(false);
+  assert.equal(ui.audioEvents.at(-1), 'start');
+  ui.emit('keydown', { key: 'd', repeat: true });
+  assert.equal(ui.app.state().keyCount, 0);
+  ui.tick();
+  assert.equal(ui.app.state().level, level);
+  assert.equal(ui.app.state().dog, dog);
+  assert.ok(level.time > time && level.time - time < 0.02);
+
+  ui.app.menu();
+  ui.rotate(true);
+  ui.rotate(false);
+  ui.tick();
+  assert.equal(ui.app.state().mode, 'paused');
+});
 
 test('party purchases and role swaps reach gameplay and storage only when confirmed', async () => {
   const ui = launch({

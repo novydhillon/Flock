@@ -12,7 +12,7 @@ export function createLoading({
     slowTimer,
     fadeTimer;
   const blocked = [...doc.body.children]
-    .filter((node) => node !== overlay && node.tagName !== 'SCRIPT')
+    .filter((node) => node !== overlay && node.id !== 'rotate-device' && node.tagName !== 'SCRIPT')
     .map((node) => [node, node.inert]);
   blocked.forEach(([node]) => {
     node.inert = true;

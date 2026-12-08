@@ -1,10 +1,16 @@
 # Flock product requirements
 
+## Landscape orientation — 4 December 2026
+
+F-UI-019 requires landscape for every game screen. Show the splash screen during startup in either orientation. Once loading completes, show a full-screen rotate-phone cue in portrait in the game palette and suspend play until the viewport returns to landscape. Preserve the on-screen size of dogs and livestock relative to the former portrait framing when the same device is rotated. During play, the camera follows the active dog at its actual speed, including speed upgrades. Allow a temporary lag of up to two dog body lengths and settle at center as the dog slows or stops. The landscape HUD keeps the minimap and tips clear of the center lane. The joystick rests in the bottom-left safe area and floats to the active movement touch.
+
 ## Replaceable 3D assets and animation — 27 November 2026
 
-All 3D models and authored animation data must come from versioned, replaceable files. Assets should have editable sources and validated runtime outputs for both Dev and production. Compatible asset swaps require only replacing files and rebuilding. Gameplay still controls when motions play, how actors respond to input and where generated scenery appears. The migration must preserve visual, gameplay and mobile performance budgets.
+All 3D models and authored animation data must come from versioned, replaceable files. Authored meshes, rigs, materials, and keyframed clips use standard Blender/DCC interchange exports. Both Dev and production bake those glTF exports into self-contained GLB files. Compatible asset swaps require only replacing files and rebuilding. Gameplay still controls when motions play, how actors respond to input and where generated scenery appears. The migration must preserve visual, gameplay and mobile performance budgets.
 
-The migration covers the [F-ASSET-001 asset inventory and replacement contract](ISSUES.md#f-asset-001--inventory-3d-assets-and-define-the-replacement-contract), [F-ASSET-002 build pipeline](ISSUES.md#f-asset-002--build-and-validate-3d-assets-for-dev-and-production), [F-ASSET-003 animated actors](ISSUES.md#f-asset-003--move-animated-actors-and-their-clips-into-replaceable-files), [F-ASSET-004 environment assets](ISSUES.md#f-asset-004--move-scenery-props-and-effects-into-replaceable-files) and [F-ASSET-005 cutover verification](ISSUES.md#f-asset-005--verify-asset-swaps-and-retire-embedded-3d-content).
+The migration covers the [F-ASSET-001 asset inventory and replacement contract](ISSUES_CLOSED.md#f-asset-001--inventory-3d-assets-and-define-the-replacement-contract), [F-ASSET-002 build pipeline](ISSUES_CLOSED.md#f-asset-002--build-and-validate-3d-assets-for-dev-and-production), [F-ASSET-003 animated actors](ISSUES.md#f-asset-003--move-animated-actors-and-their-clips-into-replaceable-files), [F-ASSET-004 environment assets](ISSUES.md#f-asset-004--move-scenery-props-and-effects-into-replaceable-files) and [F-ASSET-005 cutover verification](ISSUES.md#f-asset-005--verify-asset-swaps-and-retire-embedded-3d-content).
+
+See the [3D asset inventory and compatibility contract](ASSETS.md) for versioned source formats, ownership and cutover checks.
 
 ## Dog kennel and meadow lineups — 26 November 2026
 
@@ -85,6 +91,10 @@ F-KENNEL-009 puts the adoption price in bones at the lower-right of the dog prev
 ## F-RENDER-002 — Half-resolution 3D rendering — 25 November 2026
 
 Render the main 3D canvas at 50% of the browser viewport's native pixel width and height. A 1080 × 1920 native viewport renders at 540 × 960. Preserve the CSS viewport layout, camera aspect ratio, and existing real-time and baked shadow map sizes.
+
+## F-ASSET-003 — Dog meshes — 5 December 2026
+
+Give each current kennel dog its own editable gameplay and preview export. Each export has one skinned mesh compatible with the named dog rig. Gameplay uses a lighter model. The preview sculpt includes bushy tail geometry and painted coat, fur, eyes and paw pads. Replacing a compatible export leaves all other dog models, gait and idle behavior, saved coats and training intact. Kennel and crew previews use only preview models, and the meadow uses only gameplay models.
 
 ## F-DOG-001 — 25 November 2026
 

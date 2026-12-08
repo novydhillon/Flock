@@ -1,14 +1,17 @@
 import * as THREE from 'three';
+import legacy from '../../assets/actors/legacy-robot-effects.json' with { type: 'json' };
+
+const glow = legacy.groundGlow;
 
 /** Shade the receiving surface itself: no hovering planes or extra lights. */
 export class ThrusterGroundGlow {
   constructor() {
-    this.centers = { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, -1000, 0)) };
-    this.buddyCenters = { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, -1000, 0)) };
-    this.buddyRadius = { value: 0.4 };
-    this.radius = { value: 0.54 };
-    this.strength = { value: 0.85 * 0.7 };
-    this.tint = { value: new THREE.Color('#39bfff') };
+    this.centers = { value: Array.from({ length: 4 }, () => new THREE.Vector3(...glow.hiddenCenter)) };
+    this.buddyCenters = { value: Array.from({ length: 4 }, () => new THREE.Vector3(...glow.hiddenCenter)) };
+    this.buddyRadius = { value: glow.buddyRadius };
+    this.radius = { value: glow.radius };
+    this.strength = { value: glow.strength };
+    this.tint = { value: new THREE.Color(glow.color) };
   }
   install(material) {
     const previousCompile = material.onBeforeCompile;
@@ -44,6 +47,8 @@ export class ThrusterGroundGlow {
         uniform float pipGlowRadius;
         uniform float pipGlowStrength;
         uniform vec3 pipGlowTint;\n` + shader.fragmentShader;
+      const [heightStart, heightEnd] = glow.heightFalloff;
+      const [gradeStart, gradeEnd] = glow.gradeFalloff;
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
@@ -51,15 +56,15 @@ export class ThrusterGroundGlow {
         for(int pipPod=0;pipPod<4;pipPod++){
           vec3 pipOffset=pipSurfaceWorld-pipGlowCenters[pipPod];
           float pipFalloff=1.0-smoothstep(0.0,pipGlowRadius,length(pipOffset.xz));
-          pipGlowAmount+=pipFalloff*pipFalloff*(1.0-smoothstep(0.07,0.12,abs(pipOffset.y)));
+          pipGlowAmount+=pipFalloff*pipFalloff*(1.0-smoothstep(${heightStart},${heightEnd},abs(pipOffset.y)));
         }
         for(int buddyPod=0;buddyPod<4;buddyPod++){
           vec3 buddyOffset=pipSurfaceWorld-buddyGlowCenters[buddyPod];
           float buddyFalloff=1.0-smoothstep(0.0,buddyGlowRadius,length(buddyOffset.xz));
-          pipGlowAmount+=buddyFalloff*buddyFalloff*(1.0-smoothstep(0.07,0.12,abs(buddyOffset.y)));
+          pipGlowAmount+=buddyFalloff*buddyFalloff*(1.0-smoothstep(${heightStart},${heightEnd},abs(buddyOffset.y)));
         }
         vec3 pipWorldNormal=inverseTransformDirection(normal,viewMatrix);
-        totalEmissiveRadiance+=pipGlowTint*min(pipGlowAmount,1.0)*pipGlowStrength*smoothstep(0.45,0.9,pipWorldNormal.y);`,
+        totalEmissiveRadiance+=pipGlowTint*min(pipGlowAmount,1.0)*pipGlowStrength*smoothstep(${gradeStart},${gradeEnd},pipWorldNormal.y);`,
       );
     };
     material.customProgramCacheKey = () => baseKey + '|pip-ground-glow-v3';
@@ -67,17 +72,17 @@ export class ThrusterGroundGlow {
     return material;
   }
   update(pip, heightAt, buddy = null) {
-    this.radius.value = 0.54 * pip.scale.x;
+    this.radius.value = glow.radius * pip.scale.x;
     pip.userData.parts.pods.forEach((pod, i) => {
       const center = this.centers.value[i];
       center.copy(pod);
       pip.localToWorld(center);
       center.y = heightAt(center.x, center.z);
     });
-    this.buddyRadius.value = 0.54 * (buddy?.scale.x || 0.75);
+    this.buddyRadius.value = glow.radius * (buddy?.scale.x || glow.buddyDefaultScale);
     this.buddyCenters.value.forEach((center, i) => {
       if (!buddy) {
-        center.set(0, -1000, 0);
+        center.set(...glow.hiddenCenter);
         return;
       }
       center.copy(buddy.userData.parts.pods[i]);

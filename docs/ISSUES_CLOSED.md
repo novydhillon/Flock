@@ -8,6 +8,9 @@ Archived 18 October 2026 (America/Creston), from planning branch revision `2358b
 
 | ID | Priority | Type | Item | Status | Depends on |
 |---|---|---|---|---|---|
+| ~~F-UI-019~~ | ~~P2~~ | ~~UI/camera~~ | ~~Require landscape and preserve animal scale~~ | ~~Done~~ | ~~Game viewport and camera~~ |
+| ~~F-ASSET-001~~ | ~~P2~~ | ~~Production/asset inventory~~ | ~~Inventory 3D assets and define the replacement contract~~ | ~~Done~~ | ~~Current rendering and content~~ |
+| ~~F-ASSET-002~~ | ~~P2~~ | ~~Tooling/CI~~ | ~~Build and validate 3D assets for Dev and production~~ | ~~Done~~ | ~~F-ASSET-001~~ |
 | ~~F-KENNEL-010~~ | ~~P2~~ | ~~UI/animation~~ | ~~Stand before leaving the kennel preview~~ | ~~Done~~ | ~~F-KENNEL-006~~ |
 | ~~F-KENNEL-001~~ | ~~P1~~ | ~~Progression/economy~~ | ~~Start with Buddy and buy meadow slots~~ | ~~Done~~ | ~~Existing crew slot gates and bolt ledger~~ |
 | ~~F-KENNEL-009~~ | ~~P2~~ | ~~UI/progression/QA~~ | ~~Show adoption prices and individual paw training~~ | ~~Done~~ | ~~F-KENNEL-002; F-KENNEL-004~~ |
@@ -2542,3 +2545,56 @@ Merged main `16776d8` into `feat/compact-riverbanks`, retaining accepted vegetat
 **Implementation — 25 November 2026:** Shared clay collie rig, grounded gait blend and idle poses, speed-dependent steering, puppy behavior, dog UI and regenerated icons. Independent review reached 9/10 after fixes for ground clipping, steady-turn paw drift and abrupt reversals. Native phone animation and performance remain awaiting playtest and sign-off.
 
 **Regression correction — 25 November 2026:** Source CI for the initial dog revision passed 622/623 tests; Meadow 16 seed 202 saved 45 of 50 under Node 22. Once Pip has completed a turn, movement now uses the normalized input vector directly, avoiding lateral floating-point drift while preserving turn arcs and braking. The original full-delivery assertions remain intact. Independent review scored 9/10; 80/80 targeted tests passed on both Node 22 and Node 24. Final full checked build and source CI are required before deployment.
+
+
+### F-ASSET-001 — ~~Inventory 3D assets and define the replacement contract~~
+
+**Status:** Done. Owner Codex.
+
+**Branch:** `feat/replaceable-3d-assets`
+
+**Accept when:**
+
+- Inventory every 3D model, material dependency and animation across gameplay, previews, wildlife, scenery and effects, including pose curves, timing and templates embedded in procedural animation code. Map each to a stable asset ID, current source, consumers and migration ticket.
+- Define the Blender/DCC authoring and standard interchange contract for meshes, rigs and clips. Specify the runtime format, units, axes, pivots, sockets, rig and clip names, level-of-detail rules, variants, and licensing metadata. Specify which meshes are built from replaceable source data, including procedural terrain and water templates.
+- Document the contract between presentation assets and simulation, including collision, navigation, attachment points and animation events.
+
+**3 December 2026.** The [inventory and replacement contract](ASSETS.md) maps renderer inputs, consumers, pivots, poses, dependencies and simulation boundaries.
+
+**4 December 2026.** The [DCC authoring contract](ASSETS.md) defines Blender or another DCC as the authoring tool, glTF 2.0 Separate as interchange, and baked GLB as the game format.
+
+**Closed:** 4 December 2026. Novy approved the Dev-tested Blender authoring and GLB build workflow and authorized merging it to main. See the [verified Dev publication](validation/F-ASSET-005-dev-publication.json).
+
+
+### F-ASSET-002 — ~~Build and validate 3D assets for Dev and production~~
+
+**Status:** Done. Owner Codex.
+
+**Branch:** `feat/replaceable-3d-assets`
+
+**Accept when:**
+
+- Provide a repeatable local and CI command that bakes versioned DCC exports into self-contained game assets and a manifest. Document Blender authoring, export and replacement without renderer edits for compatible assets.
+- Pin tool versions and validate IDs, dependencies, licenses, material references, required clips, pivots, sockets and mobile size budgets. Report errors against the editable source.
+- Verify clean and incremental builds, content-hashed outputs and correct packaging under both Dev and production paths. Document how to swap an asset, preview the result and roll back.
+
+**3 December 2026.** The validated JSON-to-Vite pipeline and the [swap runbook](ASSETS.md#swap-preview-and-rollback) cover both build modes, with source errors and a compiled manifest.
+
+**4 December 2026.** The build validates and bakes named slots into content-hashed, self-contained GLBs in both modes. The runbook includes Blender export and rollback.
+
+**Closed:** 4 December 2026. Novy approved the Dev-tested Blender authoring and GLB build workflow and authorized merging it to main. See the [verified Dev publication](validation/F-ASSET-005-dev-publication.json).
+
+
+
+### F-UI-019 — ~~Require landscape and preserve animal scale~~
+
+**Status:** Done. **Owner:** Codex. **Branch:** `feat/landscape-mode`.
+
+**Accept when:** The app opens and plays in either landscape direction. The splash appears first in either orientation. After loading, portrait displays only a rotate-phone cue based on the supplied reference and the game palette. Rotating during play cancels held controls, freezes gameplay and audio, and returns to the same meadow or menu in landscape. The landscape camera zoom preserves the apparent size of dogs and livestock for the same phone rotated from portrait, including the landing meadow. During gameplay the camera stays within two dog body lengths at every speed and recenters at rest. In landscape the HUD leaves the dog’s center lane clear. The joystick rests at bottom-left, relocates to the movement touch, and returns to bottom-left upon release or cancellation.
+
+**4 December 2026:** Implemented the rotate cue, orientation pause and landscape projection. Focused regression checks and Chromium WebGL use emulated viewports. Physical phone and installed-app checks remain pending. See [the quality record](QUALITY.md#f-ui-019--landscape-orientation--4-december-2026).
+
+**Dev verification:** [Landscape](validation/F-UI-019-dev-publication.json), [splash order](validation/F-UI-019-splash-dev-publication.json), [camera follow](validation/F-UI-019-camera-dev-publication.json), and [joystick dock](validation/F-UI-019-joystick-dev-publication.json). The approved Dev build is `cf40b7c`.
+
+**Closed:** 4 December 2026. Novy approved the Dev-tested landscape update and authorized merging to main.
+
