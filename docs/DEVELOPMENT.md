@@ -316,6 +316,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 
 | Tests | What they support |
 |---|---|
+| `tests/protected-branch-hook.test.js` | Protected-branch rules, bypass variable, installer safety and the real hooks in throwaway git repositories |
 | `tests/simulation.test.js` | Herd delivery, body collision, reward/profile behavior |
 | `tests/companions.test.js` | Drone largest connected herd, holds, attendance, barriers |
 | `tests/flock-flow.test.js` | Leading movement, weaker cohesion, rear/side pressure flow, split isolation and direct steering |
