@@ -1,4 +1,4 @@
-# Flock: Little Robot, Big Pastures
+# Flock: Little Dogs, Big Pastures
 
 View the read-only [work tracker](https://novydhillon.github.io/Flock/tracker/) for priority-sorted active and closed tickets from public main. Source: `tracker/`; publication is separate from the game.
 
@@ -11,7 +11,7 @@ Effective 18 October 2026: deploy every non-`main` branch to **https://novydhill
 Novy explicitly signed off all pending Review items: **F-022, F-023, F-024 and F-040 are Done**. Acceptance applies to the live development build at Pages `bf26e67732434e902fdbaef10cac72d6814c33b0`, runtime source `1909c87bc1f70c4e53f4b38d64beaa2d4bb6d3aa`, including full-view/angled rain, no storm wildlife, accumulating puddles, deeper variable 3-5 second reverberant thunder after lightning, the 50% master volume increase and brighter lightning. This is user acceptance; historical headless checks and device-performance evidence retain their original limits. **At that weather sign-off checkpoint no items remained in Review.** The later flock-behavior batch F-035/F-037/F-039/F-041 is now Review. Open queued items remain Open; F-008 clouds remain Deferred. Older Review/pending wording below describes earlier checkpoints and is superseded by this sign-off. Documentation only; game bytes are unchanged.
 
 
-A cheerful 3D herding game for portrait phones. Guide a robotic sheepdog through handmade-looking countryside and bring your robotic flock home. Start with a small sheep flock, then tackle longer routes, larger groups, bridges, gates, and other destinations. Earn points for upgrades and autonomous helpers.
+A cheerful 3D herding game for portrait phones. Adopt dogs from your kennel, guide them through handmade-looking countryside and bring the flock home. Start with a small sheep flock, then tackle longer routes, larger groups, bridges, gates, and other destinations. Earn points for upgrades and autonomous helpers.
 
 Production branch: `main`. Develop on feature branches from current main.
 
@@ -35,7 +35,7 @@ Buddy movement/model work from `buddy_update` is now combined with the `UI_refin
 
 This build uses **Three.js**, with Vite for packaging. The requested ThreeRust engine at [threerust.com](https://threerust.com/) was investigated first. Its public offering is an early-access Rust/WebAssembly/WebGPU browser editor with RHAI scripting; a reusable runtime SDK suitable for this repository was not available through its public documentation. The user approved the Three.js fallback. This project does not claim to use ThreeRust or the separate `three-rs`/`threers` Rust projects.
 
-Three.js renders the world in true 3D with WebGL. The original characters and scenery use rounded clay-like shapes, colorful metal panels, visible mechanical joints, and glowing robot details.
+Three.js renders the world in true 3D with WebGL. The original characters and scenery use rounded, clay-like shapes and bright, handmade colors. Each kennel dog has its own painted-coat model.
 
 ## Run locally
 
@@ -58,12 +58,12 @@ The production build is written to `dist/`. Relative asset paths allow it to run
 
 ## Playing
 
-- Use one thumb on the movement control to steer the robotic dog.
+- Use one thumb on the movement control to steer your dog.
 - Drag anywhere on the meadow to steer, or use WASD/arrow keys on desktop. Double-tap the meadow or tap Woof for a short herding burst.
 - Approach the flock from behind to guide it toward the highlighted destination.
 - Leading animals follow the flock’s movement instead of pulling back to its centre. Animals that walk onto a bridge keep crossing to the far bank.
 - Keep the flock together while following routes through the countryside. Separated flock groups remain independent until you guide them back into contact.
-- Delivered robots keep roaming gently inside the goal enclosure, with full-body confinement even at the entrance. They remain delivered; pause and QA editing freeze their motion.
+- Delivered animals keep roaming gently inside the goal enclosure, with full-body confinement even at the entrance. They remain delivered; pause and QA editing freeze their motion.
 - The first attended arrival starts a 30–60 second recovery countdown. Bring everyone home early or finish with a partial score at timeout. Any positive delivery opens the next meadow.
 - Earn bolts equal to improvements in your lifetime best proportional score, then spend them on skills and helpers. Replays at the same or a lower score pay no extra bolts.
 - Six saved skills have three tiers each (Scout drone is hidden from the workshop): Turbo paws, Friendly signal, Scout drone, Buddy dog, Happy bark, and Flock harmony. The workshop shows the next tier's effect, cost, and level requirement. Skills appear throughout the first fifteen levels; the drone starts at level 10, and the more expensive Buddy dog starts at level 20.
@@ -86,7 +86,7 @@ This is a playable development build. It stores progress on-device and uses proc
 
 The campaign contains 100 deterministic procedural meadows. Flock size increases to a maximum of 65; journey distance continues increasing afterward. Levels 1–5 have compact, single-route lessons. From level 6 the fenced roaming area expands, with one or two trails through level 15 and up to three afterward. Destinations rotate across compass directions, and winding trails connect real bridges and gate openings with clear staging space before the goal. Gates become operable at level 20; selected levels use stone barriers. Rivers continue beyond the perimeter; scenery hills stay outside playable ground.
 
-Sheep and cows use articulated, instanced leg poses at a stop-motion cadence. Grass and dirt have deterministic tileable color and bump textures, with decorative flowers, grasses and reeds. Trees and bushes add procedural bark/leaf detail. Area-scaled rabbits, squirrels, birds and butterflies react to nearby robots; ambient wildlife can cross fences and briefly wander outside the field while water and trees remain obstacles. F-040 replaces changing weather and snow with fixed clear/breezy/light-rain/heavy-rain/storm levels. QA levels 9/16/24 demonstrate the three rain tiers immediately; the mission panel labels the weather. Clouds and their shadows are disabled. Rain covers the full view, storm levels omit wildlife and use slanted rain with paired thunder, and seeded small puddles grow over the level. Other weather retains wildlife shelter; directional river flow, wet ground and bounded footstep splashes remain. Pip's tail light turns red during a bark, and the player can open nearby level-20+ gates. Novy accepted the published squirrel, water-flow, gate, wall, tail-light, wanderer, rabbit, bush, tree-detail and wildlife-edge items on 15 October 2026 at approximately 10:56 America/Vancouver (Pages `cc13865`, source `b1fdac3`). New requirements F-030–F-040 are not part of that acceptance.
+Sheep and cows use articulated, instanced leg poses at a stop-motion cadence. Grass and dirt have deterministic tileable color and bump textures, with decorative flowers, grasses and reeds. Trees and bushes add procedural bark/leaf detail. Area-scaled rabbits, squirrels, birds and butterflies react to nearby dogs and livestock; ambient wildlife can cross fences and briefly wander outside the field while water and trees remain obstacles. F-040 replaces changing weather and snow with fixed clear/breezy/light-rain/heavy-rain/storm levels. QA levels 9/16/24 demonstrate the three rain tiers immediately; the mission panel labels the weather. Clouds and their shadows are disabled. Rain covers the full view, storm levels omit wildlife and use slanted rain with paired thunder, and seeded small puddles grow over the level. Other weather retains wildlife shelter; directional river flow, wet ground and bounded footstep splashes remain. Pip's tail light turns red during a bark, and the player can open nearby level-20+ gates. Novy accepted the published squirrel, water-flow, gate, wall, tail-light, wanderer, rabbit, bush, tree-detail and wildlife-edge items on 15 October 2026 at approximately 10:56 America/Vancouver (Pages `cc13865`, source `b1fdac3`). New requirements F-030–F-040 are not part of that acceptance.
 
 Automated checks cover simulation, upgrades, controller navigation, touch cancellation, denied storage, renderer matrices and resource disposal. The renderer tests use real Three.js geometry with a substituted GPU interface; they do not verify rendered pixels or phone frame rates. Actual mobile play, sound balance and GPU performance need device testing.
 

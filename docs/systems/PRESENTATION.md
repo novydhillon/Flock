@@ -173,7 +173,7 @@ This describes the implementation at the documentation baseline, not a promise t
 
 ## Boundaries and frame data flow
 
-[main.js](../../src/app/main.js) owns the animation loop, application mode and the `FarmAudio` instance. Simulation owns robotic positions and gameplay decisions. [render.js](../../src/rendering/render.js) reads the level and separate player-dog state to build scene transforms, then renders; [nature.js](../../src/rendering/environment/nature.js) advances shared weather and maintains ambient fauna. Wildlife never pushes the robotic herd or awards progress. In the current source candidate, nature advances weather once; atmosphere, water, renderer lighting and audio read that same mutable state.
+[main.js](../../src/app/main.js) owns the animation loop, application mode and the `FarmAudio` instance. Simulation owns dog and livestock positions and gameplay decisions. [render.js](../../src/rendering/render.js) reads the level and separate player-dog state to build scene transforms, then renders; [nature.js](../../src/rendering/environment/nature.js) advances shared weather and maintains ambient fauna. Wildlife never pushes the herd or awards progress. In the current source candidate, nature advances weather once; atmosphere, water, renderer lighting and audio read that same mutable state.
 
 ```mermaid
 flowchart TD

@@ -121,11 +121,11 @@ The current game is a static browser application: Vite bundles JavaScript, CSS a
 | `src/progression/progression.js` | Upgrade catalog, gates, costs, validation and effects | Ownership is separate from activation in the selected level |
 | `src/simulation/wandering.js` | Seeded straggler opportunity cohort and conditional bolt selection | Simulation-time cadence; normal world collision remains authoritative |
 | `src/simulation/gates.js`, `src/rendering/gate-view.js` | Nearby gate action/state and owned gate/stone-wall meshes | Gate panel state follows `level.gates`; collision/map read the same geometry |
-| `src/rendering/models.js` | Robot/scenery model construction and shared model resources | Shared material changes may affect many objects |
+| `src/rendering/models.js` | Dog, livestock and scenery model construction and shared model resources | Shared material changes may affect many objects |
 | `src/rendering/animation/tail-light.js` | Pip's bark-state tail-light color/emission | Mutates only the dedicated light material; restore after the bark window |
 | `src/rendering/goal-view.js` | Shared-footprint highlight, border, barn floor and minimap polygon | Consumes world corners; does not define admission |
 | `src/rendering/environment/vegetation.js` | Seeded, route-aware decorative bush clusters | Decorative only; avoids collision and play-critical areas |
-| `src/rendering/environment/wildlife.js`, `src/rendering/environment/wildlife-models.js` | Area-scaled ambient populations, movement, fence permeability and weather shelter | Fauna do not move robotic herd bodies or award progress; water/tree occupancy remains shared |
+| `src/rendering/environment/wildlife.js`, `src/rendering/environment/wildlife-models.js` | Area-scaled ambient populations, movement, fence permeability and weather shelter | Fauna do not move herd bodies or award progress; water/tree occupancy remains shared |
 | `src/rendering/weather/weather.js` | Fixed seeded level weather and deterministic paired storm events | `MeadowNature` is the single advancing owner; other systems read the same object |
 | `src/rendering/water/water-effects.js` | Directional river flow, surface wetness, puddles and splashes | Per-level resources are bounded and disposed; zero dt/pause freezes effects |
 | `src/rendering/weather/atmosphere.js` | Dormant cloud/shadow implementation, deferred by user | Not instantiated or updated by the game renderer |
@@ -186,7 +186,7 @@ Gates/walls, wildlife, vegetation, tail feedback and fixed weather/wetness have 
 
 ## Resource and async invariants
 
-Level replacement must dispose owned geometries/materials/nature resources without destroying shared cached robot geometry. Culling must retain visible limbs and shadows as well as bodies. Temporary bark/celebration effects must finish and release resources.
+Level replacement must dispose owned geometries/materials/nature resources without destroying shared cached character geometry. Culling must retain visible limbs and shadows as well as bodies. Temporary bark/celebration effects must finish and release resources.
 
 Audio start/resume may complete after a pause, newer activation or disposal. Generation guards invalidate stale requests. Never follow an awaited start with an unconditional resume. Music catch-up skips overdue steps arithmetically and bounds scheduling work rather than replaying a backlog.
 
