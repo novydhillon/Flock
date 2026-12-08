@@ -4,3 +4,4 @@ dist-tracker/
 _site/
 .superdesign/
 review-artifacts/
+.worktrees/

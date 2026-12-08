@@ -2,7 +2,7 @@ name: Flock • check development game
 
 on:
   push:
-    branches: [dev/flock-game]
+    branches: [dev]
   pull_request:
     branches: [main]
   workflow_dispatch:

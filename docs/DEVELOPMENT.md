@@ -1,5 +1,15 @@
 # Development, QA and release context
 
+## Agent process, Jira and git — 7 December 2026
+
+This section supersedes the GitHub-connector-only rule (18 October 2026), the Markdown tracker workflow, the connector-only gh-pages fallback and the `QUALITY.md`/`REVIEW.md` review records described further down. Proposed in [ADR 0002](adr/0002-jira-tracking-and-agent-process.md).
+
+- Active work is in Jira project **FLOCK**, grouped into epics. `ISSUES.md`, `ISSUES_CLOSED.md`, `QUALITY.md` and `REVIEW.md` are frozen history; migrated items carry `legacy-<ID>` labels.
+- Agents use shell `git` and `gh`, worktrees under `.worktrees/`, and the issue → epic → `dev` → `main` branch flow in the root `AGENTS.md`.
+- The coordinator process, sub-agent roles, review tiers and Definition of Done are in `docs/agents/coordinator.md`; the sub-agents are `.claude/agents/worker.md`, `reviewer.md` and `bookkeeper.md`, replacing `flock-blind-critic`. Review rounds are logged as PR comments with a `SIGN-OFF` verdict instead of a score out of 10.
+- Deploy only through the Deploy Flock workflow (`gh workflow run deploy-pages.yml`); workflow details are in `docs/ci.md`.
+- `CLAUDE.md` and `GEMINI.md` are now one-line `@AGENTS.md` import stubs instead of symlinks, so Windows checkouts without `core.symlinks` load the rules.
+
 ## Kennel exit animation smoke check — 29 November 2026
 
 On a phone, open the kennel in portrait and landscape. Select another portrait during the play bow, sit, lie down, scratch and roll over. Check that the outgoing dog straightens in place before turning and running to the right. Tap several portraits during the transition to check that the last selected dog enters from the left. Enable reduced motion and check that selections swap directly to a standing dog. Phone observation is pending.
@@ -212,7 +222,7 @@ Headless smoke checks are possible in this cloud container: Playwright Chromium 
 
 ## Agent instruction files — 19 October 2026
 
-[AGENTS.md](../AGENTS.md) is the single instruction file for every coding agent and for people. `CLAUDE.md` (Claude Code) and `GEMINI.md` (Gemini CLI) are symlinks to it at the root and beside the folder guides `src/AGENTS.md`, `tests/AGENTS.md` and `docs/AGENTS.md`. Edit only the `AGENTS.md` files. AGENTS.md also maps the connector rule, the model tiers and the blind review procedure onto each tool. The Claude Code critic definition is [.claude/agents/flock-blind-critic.md](../.claude/agents/flock-blind-critic.md). This replaces the separate Claude guide added earlier the same day. A harness default to `git push` does not override the connector-only rule. Shell git needs an explicit user waiver for a named branch and task, recorded in the tracker item.
+Superseded 7 December 2026: the links are now `@AGENTS.md` import stubs (see the top section). [AGENTS.md](../AGENTS.md) is the single instruction file for every coding agent and for people. `CLAUDE.md` (Claude Code) and `GEMINI.md` (Gemini CLI) are symlinks to it at the root and beside the folder guides `src/AGENTS.md`, `tests/AGENTS.md` and `docs/AGENTS.md`. Edit only the `AGENTS.md` files. AGENTS.md also maps the connector rule, the model tiers and the blind review procedure onto each tool. The Claude Code critic definition is `.claude/agents/flock-blind-critic.md` (since replaced by `reviewer.md`). This replaces the separate Claude guide added earlier the same day. A harness default to `git push` does not override the connector-only rule. Shell git needs an explicit user waiver for a named branch and task, recorded in the tracker item.
 
 
 ## Buddy behaviour review — 19 October 2026
