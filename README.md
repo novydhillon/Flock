@@ -15,11 +15,11 @@ A cheerful 3D herding game for portrait phones. Guide a robotic sheepdog through
 
 Production branch: `main`. Develop on feature branches from current main.
 
-Play the production game at [novydhillon.github.io/Flock/](https://novydhillon.github.io/Flock/). The QA-enabled development destination is [Flock/dev](https://novydhillon.github.io/Flock/dev/), and the original 2D game remains at [Flock/flock/dev](https://novydhillon.github.io/Flock/flock/dev/).
+Play the production game at [novydhillon.github.io/Flock/](https://novydhillon.github.io/Flock/). The QA-enabled development destination is [Flock/dev](https://novydhillon.github.io/Flock/dev/). The original 2D game was retired on 7 December 2026 and survives only in git history.
 
 Documentation: [Start here](docs/README.md) · [HTML field guide](docs/html/index.html) · [Requirements](docs/REQUIREMENTS.md) · [Issue tracker](docs/ISSUES.md).
 
-Play the standalone development build at [novydhillon.github.io/Flock/dev/](https://novydhillon.github.io/Flock/dev/). The existing `flock/dev/` game is preserved separately.
+Play the standalone development build at [novydhillon.github.io/Flock/dev/](https://novydhillon.github.io/Flock/dev/).
 
 ## Current UI refinement candidate
 
