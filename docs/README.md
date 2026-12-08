@@ -1,6 +1,6 @@
 # FLOCK documentation
 
-This is the starting point for humans and agents working on the robotic-herding game. Updated 17 October 2026 (America/Creston). Readable copies of these pages are published to the *Flock documentation* page in the [Confluence Flock space](https://novyd.atlassian.net/wiki/spaces/Flock); the Markdown here is the source.
+This is the starting point for humans and agents working on the dog-herding game. Updated 17 October 2026 (America/Creston). Readable copies of these pages are published to the *Flock documentation* page in the [Confluence Flock space](https://novyd.atlassian.net/wiki/spaces/Flock); the Markdown here is the source.
 
 ## Read in this order
 

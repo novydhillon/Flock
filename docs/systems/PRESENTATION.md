@@ -173,7 +173,7 @@ This describes the implementation at the documentation baseline, not a promise t
 
 ## Boundaries and frame data flow
 
-[main.js](../../src/app/main.js) owns the animation loop, application mode and the `FarmAudio` instance. Simulation owns robotic positions and gameplay decisions. [render.js](../../src/rendering/render.js) reads the level and separate player-dog state to build scene transforms, then renders; [nature.js](../../src/rendering/environment/nature.js) advances shared weather and maintains ambient fauna. Wildlife never pushes the robotic herd or awards progress. In the current source candidate, nature advances weather once; atmosphere, water, renderer lighting and audio read that same mutable state.
+[main.js](../../src/app/main.js) owns the animation loop, application mode and the `FarmAudio` instance. Simulation owns dog and livestock positions and gameplay decisions. [render.js](../../src/rendering/render.js) reads the level and separate player-dog state to build scene transforms, then renders; [nature.js](../../src/rendering/environment/nature.js) advances shared weather and maintains ambient fauna. Wildlife never pushes the herd or awards progress. In the current source candidate, nature advances weather once; atmosphere, water, renderer lighting and audio read that same mutable state.
 
 ```mermaid
 flowchart TD
@@ -384,7 +384,7 @@ F-052: `src/qa/qa.js` owns the gear launcher and accessible QA/test-session iden
 
 ## Pip hover presentation (F-053)
 
-Player Pip uses a reference-inspired angular metallic shell, plate ears, expressive eyes and four fixed hover pods. Buddy now uses a separate rounded silver puppy shell with a proportionally larger face, short muzzle and mismatched folded ears. Its .82 relative renderer scale is a legibility choice, not a collider change. Both use independent floating/body/head pose histories and blue ring pools without flame meshes. Each has four receiving-surface blue glows at terrain/bridge height. Rendering owns the motion trail and does not change simulation position, collision or herding. Pause freezes both poses and trails; level recreation clears their histories and owned materials.
+Player Pip uses a reference-inspired angular silver body, plate ears, expressive eyes and four fixed hover pods. Buddy now uses a separate rounded silver puppy shell with a proportionally larger face, short muzzle and mismatched folded ears. Its .82 relative renderer scale is a legibility choice, not a collider change. Both use independent floating/body/head pose histories and blue ring pools without flame meshes. Each has four receiving-surface blue glows at terrain/bridge height. Rendering owns the motion trail and does not change simulation position, collision or herding. Pause freezes both poses and trails; level recreation clears their histories and owned materials.
 
 
 ## Tree appearance request (F-054)
