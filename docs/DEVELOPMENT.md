@@ -168,7 +168,7 @@ Use these checked-in entry points for future builds and deployments; do not crea
 | Deploy dev | Connector `actions_run_trigger` (`run_workflow`, workflow `deploy-pages.yml`, ref = feature branch, input `environment: dev`), or Actions → **Deploy Flock** → Run workflow | Publishes only build paths under `/Flock/dev/` |
 | Deploy production | After user approval and merge: select `main`, environment `production`, confirmation `deploy-production` | Publishes production root |
 
-**Superseded 8 December 2026 (FLOCK-55):** the secret is now named `PAGES_DEPLOY_TOKEN`, with the same requirements below; `PAGES_PUBLISH_TOKEN` lacked Contents write and was removed.
+**Superseded 7 December 2026 (FLOCK-55):** the secret is now named `PAGES_DEPLOY_TOKEN`, with the same requirements below; `PAGES_PUBLISH_TOKEN` lacked Contents write and was removed.
 
 One-time maintainer setup: create repository secret `PAGES_PUBLISH_TOKEN`, a fine-grained token restricted to this repository with Contents read/write and Pages read access. Keep the existing Pages configuration serving `gh-pages` root. The default GITHUB_TOKEN cannot trigger the native Pages build when it pushes; the workflow fails early if the publish secret is missing. Never paste a token into chat or source. Protect workflow editing and production execution with repository permissions/environment rules as appropriate. This request creates tooling; it does not authorize a production run or merge.
 
