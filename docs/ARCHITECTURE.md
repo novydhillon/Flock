@@ -34,7 +34,7 @@ F-ARCH-002 relocates modules with direct explicit imports; there are no compatib
 
 ## Engineering audit and delivery separation - 10 November 2026
 
-The F-PERF-002 review retained simulation/presentation ownership, seeded generation, validated JSON configuration and explicit resource disposal. Shared delivery policy now resides in `scripts/deployment-targets.cjs`; game and tracker have separate test selectors, checked builds, output directories and deployment workflows. Formatting is enforced by pinned Prettier rather than hand-compacted source. Larger controller/renderer modules and mixed gate/grazing responsibilities remain follow-up candidates; no speculative gameplay restructuring was introduced. See the [audit record](experiments/performance-review.md).
+The F-PERF-002 review retained simulation/presentation ownership, seeded generation, validated JSON configuration and explicit resource disposal. Shared delivery policy now resides in `scripts/deployment-targets.cjs`; the game had separate test selectors, checked builds, output directories and deployment workflows from the since-retired tracker (FLOCK-40). Formatting is enforced by pinned Prettier rather than hand-compacted source. Larger controller/renderer modules and mixed gate/grazing responsibilities remain follow-up candidates; no speculative gameplay restructuring was introduced. See the [audit record](experiments/performance-review.md).
 
 ## Gesture and foreground audio recovery — 26 October 2026
 
@@ -80,9 +80,9 @@ The renderer builds one road network mesh for each of core and shoulder using `r
 
 F-038 follow-up keeps generated corner routes, bridges, fences, tree groves and final-arm destination geometry in the simulation/world layer. F-UI-013 removes flock-centroid camera attraction: gameplay framing follows Pip on both axes with bounded lag, independent of destination direction. The renderer still consumes world boundary and target descriptors for turf, minimap and goal arrow; camera changes do not move actors, alter collision or save state. Source completion, dev publication and user acceptance remain separate.
 
-## Read-only tracker
+## Read-only tracker (retired)
 
-`tracker/index.html`, `styles.css`, `app.js` and `parser.js` form a standalone buildless site. It has no dependency on game initialization or saved profiles. A refresh resolves public main to a commit SHA, validates and parses both Markdown overview tables from that SHA, then atomically replaces the view. Only authoritative overview rows create tickets; matching detail headings and scoped execution records add details and branch evidence. Deferred/Blocked remain labelled under Open. Repository Markdown is rendered as text, with branch URLs safely encoded. There are no write requests or drag handlers. Refresh failures preserve the prior snapshot with a visible warning.
+The standalone `tracker/` site, which read the Markdown tracker from public main, was removed in FLOCK-40 along with its tests, build scripts and workflows. Work is tracked in Jira; `docs/ISSUES.md` and `docs/ISSUES_CLOSED.md` are frozen history. The published page on `gh-pages` was left in place and is preserved by the Pages publisher.
 
 ### Grazing presentation
 

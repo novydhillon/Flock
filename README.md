@@ -1,6 +1,6 @@
 # Flock: Little Dogs, Big Pastures
 
-View the read-only [work tracker](https://novydhillon.github.io/Flock/tracker/) for priority-sorted active and closed tickets from public main. Source: `tracker/`; publication is separate from the game.
+Work is tracked in the Jira project [FLOCK](https://novyd.atlassian.net/jira/software/projects/FLOCK/boards). The earlier Markdown tracker and its read-only site were retired in FLOCK-40; [docs/ISSUES.md](docs/ISSUES.md) keeps the frozen history and maps each legacy ID to its Jira issue.
 
 ## Deployment destinations — standing instruction
 

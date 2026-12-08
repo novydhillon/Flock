@@ -7,7 +7,7 @@ import { npmCommand } from './npm-command.mjs';
 
 export function checkedGameBuild(environment, execute = execFileSync, npmCLI = process.env.npm_execpath) {
   const target = deploymentTarget(environment);
-  if (target.application !== 'game') throw Error('Use build:checked:tracker for tracker');
+  if (target.application !== 'game') throw Error('Only game destinations have a checked build');
   const run = (...args) => {
     const npm = npmCommand(args, npmCLI);
     execute(npm.command, npm.args, { stdio: 'inherit' });
