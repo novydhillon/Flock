@@ -8,9 +8,8 @@ Read by: anyone changing `.github/workflows/`, debugging a red check, or deployi
 | --- | --- | --- | --- |
 | `deploy-dev2.yml` | Flock 3D — checks and standalone build | Push to any branch except `gh-pages`, unless only tracker files changed; manual | `npm ci`, then `scripts/build-checked.mjs` with `production` on `main` and `dev` elsewhere (docs check, tests, builds and mode checks). Uploads the built game as an artifact. **This is the game's CI check**; the name is historical |
 | `tracker-checks.yml` | Flock tracker - checks and standalone build | Push touching tracker files; manual | `npm run build:checked:tracker` for the standalone `tracker/` site |
-| `deploy-pages.yml` | Deploy Flock | Manual only (`environment`: `dev`, `dev_performance` or `production`) | Validates the destination against the branch (`scripts/check-deploy-target.cjs`), runs the checked build, publishes to `gh-pages` and verifies the live hashes. Production needs `main` and `confirm_production=deploy-production` |
+| `deploy-pages.yml` | Deploy Flock | Manual only (`environment`: `dev`, `dev_performance` or `production`) | Validates the destination against the branch and that the `PAGES_DEPLOY_TOKEN` secret (a fine-grained token with Contents read/write on this repo) is set (`scripts/check-deploy-target.cjs`), runs the checked build, publishes to `gh-pages` and verifies the live hashes. Production needs `main` and `confirm_production=deploy-production` |
 | `deploy-tracker.yml` | Deploy Flock tracker | Manual only | Publishes the tracker site to `/Flock/tracker/` |
-| `deploy-dev.yml` | Flock • check development game | Push to `dev` (renamed from `dev/flock-game` on 7 December 2026), PRs into `main`; manual | **Legacy.** Checks the old `flock/dev/` layout, which no longer exists, so it fails when it runs. Deletion is FLOCK-44 |
 
 ## Using them from the command line
 

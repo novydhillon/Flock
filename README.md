@@ -15,11 +15,11 @@ A cheerful 3D herding game for portrait phones. Guide a robotic sheepdog through
 
 Production branch: `main`. Develop on feature branches from current main.
 
-Play the production game at [novydhillon.github.io/Flock/](https://novydhillon.github.io/Flock/). The QA-enabled development destination is [Flock/dev](https://novydhillon.github.io/Flock/dev/), and the original 2D game remains at [Flock/flock/dev](https://novydhillon.github.io/Flock/flock/dev/).
+Play the production game at [novydhillon.github.io/Flock/](https://novydhillon.github.io/Flock/). The QA-enabled development destination is [Flock/dev](https://novydhillon.github.io/Flock/dev/). The original 2D game was retired on 7 December 2026 and survives only in git history.
 
 Documentation: [Start here](docs/README.md) · [HTML field guide](docs/html/index.html) · [Requirements](docs/REQUIREMENTS.md) · [Issue tracker](docs/ISSUES.md).
 
-Play the standalone development build at [novydhillon.github.io/Flock/dev/](https://novydhillon.github.io/Flock/dev/). The existing `flock/dev/` game is preserved separately.
+Play the standalone development build at [novydhillon.github.io/Flock/dev/](https://novydhillon.github.io/Flock/dev/).
 
 ## Current UI refinement candidate
 
@@ -76,7 +76,7 @@ The opening pasture teaches herding with a small sheep flock and a nearby pen. L
 
 Use the shared checked builds: `npm run build:checked:dev` or `npm run build:checked:production`. Each runs documentation checks, full tests and the appropriate QA artifact checks.
 
-For publication, run **Deploy Flock** in GitHub Actions. Select a non-main feature branch and environment `dev` for `/Flock/dev/`. For an explicitly approved production release, select `main`, environment `production`, and confirmation `deploy-production`. The workflow checks the build, preserves unrelated Pages content, rejects concurrent publication, waits for native Pages and verifies every live file hash. It requires the `PAGES_PUBLISH_TOKEN` repository secret and the workflow on default main before manual runs are available. If the session has no workflow dispatch action, use the [connector-only gh-pages fallback](docs/DEVELOPMENT.md#connector-only-gh-pages-fallback--19-october-2026) with the same release gates.
+For publication, run **Deploy Flock** in GitHub Actions. Select a non-main feature branch and environment `dev` for `/Flock/dev/`. For an explicitly approved production release, select `main`, environment `production`, and confirmation `deploy-production`. The workflow checks the build, preserves unrelated Pages content, rejects concurrent publication, waits for native Pages and verifies every live file hash. It requires the `PAGES_DEPLOY_TOKEN` repository secret (renamed from `PAGES_PUBLISH_TOKEN` on 7 December 2026) and the workflow on default main before manual runs are available. If the session has no workflow dispatch action, use the [connector-only gh-pages fallback](docs/DEVELOPMENT.md#connector-only-gh-pages-fallback--19-october-2026) with the same release gates.
 
 See [the deployment runbook](docs/DEVELOPMENT.md#standard-build-and-deployment-commands--19-october-2026) for setup, evidence and connector-dispatch limitations. Do not use custom shell Git staging helpers: `scripts/deploy-pages.mjs` is now a pure deployment-plan module. Existing `dev2/` and legacy games are preserved; they are not new deployment targets. Dated release records elsewhere are historical evidence.
 
