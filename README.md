@@ -17,7 +17,7 @@ Production branch: `main`. Develop on feature branches from current main.
 
 Play the production game at [novydhillon.github.io/Flock/](https://novydhillon.github.io/Flock/). The QA-enabled development destination is [Flock/dev](https://novydhillon.github.io/Flock/dev/). The original 2D game was retired on 7 December 2026 and survives only in git history.
 
-Documentation: [Start here](docs/README.md) · [HTML field guide](docs/html/index.html) · [Requirements](docs/REQUIREMENTS.md) · [Issue tracker](docs/ISSUES.md).
+Documentation: [Start here](docs/README.md) · [Confluence copies](https://novyd.atlassian.net/wiki/spaces/Flock) · [Requirements](docs/REQUIREMENTS.md) · [Issue tracker](docs/ISSUES.md).
 
 Play the standalone development build at [novydhillon.github.io/Flock/dev/](https://novydhillon.github.io/Flock/dev/).
 

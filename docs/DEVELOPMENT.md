@@ -1,5 +1,14 @@
 # Development, QA and release context
 
+## Documentation on Confluence — 7 December 2026
+
+FLOCK-57. The generated HTML site (`docs/html/`, `npm run docs:build`) is retired. The Markdown in `docs/` and the root README stays the source; readable copies are published under the *Flock documentation* page in the [Confluence Flock space](https://novyd.atlassian.net/wiki/spaces/Flock).
+
+- `npm run docs:check` checks the Markdown: local links and heading anchors, Mermaid syntax, the frozen tracker structure, and that every page converts to well-formed Confluence storage format.
+- `npm run docs:publish` creates or updates one Confluence page per Markdown file listed in `scripts/docs/pages.mjs`, skipping pages whose content hasn't changed. It needs `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` (an Atlassian API token) in the environment; `npm run docs:publish -- --dry-run` writes the converted pages to `dist/confluence/` without publishing. Publish from an up-to-date `dev` checkout after a docs change merges.
+- Confluence shows Mermaid diagrams as source code blocks. `#anchor` links become Confluence heading anchors; an anchor whose heading text repeats on the page lands on the first match. Edits made in Confluence are overwritten by the next publish.
+- A real publish refuses unless the checkout is clean and on the `--ref` branch (default `dev`), so unmerged text never reaches Confluence; `--force` overrides this for a deliberate one-off.
+
 ## Agent process, Jira and git — 7 December 2026
 
 This section supersedes the GitHub-connector-only rule (18 October 2026), the Markdown tracker workflow, the connector-only gh-pages fallback and the `QUALITY.md`/`REVIEW.md` review records described further down. Proposed in [ADR 0002](adr/0002-jira-tracking-and-agent-process.md).
@@ -297,19 +306,11 @@ Vite writes `dist/`; `npm run preview -- --host 0.0.0.0` serves that build when 
 
 ## Agent cost and review policy
 
-Use the least expensive available model and reasoning effort appropriate to the change for implementation and blind review. Escalate only when complexity, failed checks or review findings justify it. Keep blind reviewers independent of implementation reasoning and earlier scores; follow the current AGENTS.md 9/10 gauntlet threshold; older weather-loop thresholds describe historical work only. Before committing, update requirements, system context, tracker, validation records and other affected documents, then regenerate/check HTML.
+Use the least expensive available model and reasoning effort appropriate to the change for implementation and blind review. Escalate only when complexity, failed checks or review findings justify it. Keep blind reviewers independent of implementation reasoning and earlier scores; follow the current AGENTS.md 9/10 gauntlet threshold; older weather-loop thresholds describe historical work only. Before committing, update requirements, system context, tracker, validation records and other affected documents, then run `npm run docs:check`.
 
 ## Documentation maintenance
 
-Markdown in `docs/` and the root README is the editable source. Generated HTML is checked in under `docs/html/`, including local CSS, navigation/search JavaScript and Mermaid. To refresh and validate:
-
-```sh
-npm run docs:build
-npm run docs:check
-# Open docs/html/index.html directly in a browser.
-```
-
-The generator resolves links among the documented pages, creates heading anchors and a page table of contents, and emits an offline search index. Documentation checks also parse all Mermaid diagrams and exercise search, focus, copy cleanup and theme rerendering using jsdom; these DOM substitutes do not verify native browser rendering. Edit Markdown, not generated HTML. Regeneration must be deterministic. Keep third-party diagram code and license notices together. Adding a page requires adding it to the generator's explicit document list, then rebuilding and checking links.
+Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026" at the top of this guide. The generated `docs/html/` site and `npm run docs:build` are retired.
 
 ## Test map
 
@@ -385,7 +386,7 @@ flowchart TD
 4. For the workflow route, require its native Pages and live-hash steps to succeed. For fallback, require the native Pages run for the exact Pages SHA plus the local live-hash verifier to succeed. A source artifact upload is insufficient.
 5. For the workflow route, download its evidence artifact and record the workflow URL/result. For fallback, retain the local deployment plan/file hashes and native Pages run URL/result instead; do not claim a workflow evidence artifact. Both routes record source SHA, Pages SHA, destination and verification limits. Perform applicable device smoke checks; preserve sign-off separation.
 
-Documentation HTML is a repository deliverable in `docs/html/`; it is not automatically copied into the game build or published as another Pages site. A future hosted docs URL needs an explicit publishing location and preserved-content review.
+Superseded 7 December 2026: documentation is published to Confluence, not to Pages or `docs/html/`.
 
 ## Agent handoff
 
@@ -577,7 +578,7 @@ To add a setting, give it a documented descriptor in the owning area, add its ex
 
 ### Rebuild and verify
 
-Install dependencies with `npm ci` in a fresh checkout using Node.js 22 or newer. Run focused tests for the changed owner and configuration validation, then `npm run build:checked:dev`. That shared command checks documentation, the full test suite, release QA exclusion and development QA inclusion. After editing this guide or another generated-page Markdown file, run `npm run docs:build` before the checked build; commit the regenerated HTML and search index with the Markdown.
+Install dependencies with `npm ci` in a fresh checkout using Node.js 22 or newer. Run focused tests for the changed owner and configuration validation, then `npm run build:checked:dev`. That shared command checks documentation, the full test suite, release QA exclusion and development QA inclusion. After editing this guide or another published page, run `npm run docs:check`, and republish with `npm run docs:publish` once the change is merged into `dev`.
 
 Reload the rebuilt application to use the new immutable values. A startup error names the invalid area and path; repair that descriptor or its intentionally changed contract before proceeding. Preserve pause, resume, restart, persisted progress and seeded behavior when extracting or moving configuration. Record actual browser, phone, rendering and listening checks separately from automated results. F-AUDIO-003 remains Open; this refactor does not establish audio launch recovery.
 

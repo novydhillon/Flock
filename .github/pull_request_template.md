@@ -49,6 +49,6 @@ FLOCK-<n>: <!-- issue summary --> — https://novyd.atlassian.net/browse/FLOCK-<
 - [ ] Simulation stays independent of rendering; QA code excluded from the release build
 - [ ] Saved profile unchanged, or migrated with tests
 - [ ] No architectural changes, or human approval (ADR or Jira comment) linked
-- [ ] Requirements, architecture or system docs updated and `docs/html` regenerated if behaviour or a contract changed
+- [ ] Requirements, architecture or system docs updated if behaviour or a contract changed
 - [ ] `scripts/README.md` updated for new or changed tools
 - [ ] New work found along the way filed as FLOCK issues with Blocks links, not added here
