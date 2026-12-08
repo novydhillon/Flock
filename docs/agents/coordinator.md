@@ -98,15 +98,16 @@ NOTES:
 
 ## Blind review
 
-1. **Build the packet** in the scratch directory: a Markdown file with the base, head and merge-base SHAs, the tier and why, the acceptance criteria verbatim, the requirement and architecture sections the change touches, the changed-file list, and the diff without generated files:
+1. **Build the packet** with the tool. Write the acceptance criteria verbatim to a file in the scratch directory (add the requirement and architecture sections the change touches below them), then run it from the worktree:
 
    ```sh
-   git diff <base>...<head> -- . ':(exclude)package-lock.json'
+   node scripts/review-packet.mjs --base <base> --head <head> --ac-file <criteria.md> --out <packet.md> [--min-tier T2] [--findings-file <open-findings.md>]
    ```
 
-   Until a packet tool exists (see the `scripts/review-packet.mjs` issue), build it by hand; it is the fourth-occurrence trigger in `AGENTS.md`.
+   It writes the base, head and merge-base SHAs, the tier and why, the criteria, the changed-file list and the diff (excluding `docs/html` and `package-lock.json`), and prints the tier, the reviewer's model and effort, and the reasons. Use its tier unless you raise it with `--min-tier`; it never lowers one. See [`scripts/README.md`](../../scripts/README.md#review-packets-and-tier-selection).
+
 2. **Spawn a fresh `reviewer`** with the packet path and the worktree, with `model` and `effort` set to the tier's. Give it nothing else: not the author's reasoning, not earlier reviews, not the conversation.
-3. **Round 2 and later:** continue the same reviewer (`SendMessage`) with a delta packet (`--base <last reviewed SHA>`) plus the findings still open.
+3. **Round 2 and later:** continue the same reviewer (`SendMessage`) with a delta packet (`--base <last reviewed SHA>`, `--findings-file <open findings>`). If the full-diff tier is higher than the reviewer's, start a fresh reviewer at that tier.
 4. Fix every finding that concerns the new work, and note in the PR any finding you reject, with the reason. File out-of-scope findings as FLOCK issues.
 
 ## Local builds for review

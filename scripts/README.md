@@ -22,6 +22,16 @@ Run commands from the repository root with Node.js 22+ and locked dependencies i
 
 The two Actions workflows already share `scripts/build-checked.mjs`. Preserve that reuse. `.github/workflows/deploy-dev2.yml` is the historical filename for source checks and standalone artifact upload; it does not deploy dev2.
 
+## Review packets and tier selection
+
+`node scripts/review-packet.mjs --base <ref> --head <ref> --ac-file <file> --out <file> [--min-tier T0|T1|T2|T3] [--findings-file <file>] [--repo <dir>]`, from the repository root or a worktree. Requires Node.js 22+ and `git`; no npm dependencies.
+
+- **Inputs:** `--base` and `--head` are any refs or SHAs (use the last reviewed SHA as `--base` for a delta round). `--ac-file` holds the acceptance criteria, copied into the packet verbatim. `--findings-file` adds an *Open findings* section. `--repo` selects another checkout (default: the current directory).
+- **Output:** the packet file holds the base, head and merge-base SHAs, the tier with its reasons, the criteria, the open findings if any, the changed-file list with line counts, and the three-dot diff `base...head`. The command prints the packet path, the tier, the reviewer model and effort, and the reasons that decided the tier.
+- **Tier rules** are the path lists and thresholds in [`docs/agents/coordinator.md`](../docs/agents/coordinator.md#model-and-effort-by-tier). Changed lines are additions plus deletions. `docs/html` and `package-lock.json` are left out of the file list, counts and diff; binary files add no lines. A file that is neither Markdown/plain config (`.md`, `.json`, `.yml`, `.yaml`, `.toml`, `.txt`) nor in a listed path counts as T1, and so does a T0 change over 150 lines. The AGENTS.md rule matches the root file only. More than 20 code files means files outside Markdown and plain config. Navigation means `src/simulation/navigation/**`.
+- **`--min-tier`** raises the tier and never lowers it; the packet records when it did.
+- **Side effects and limits:** read-only git commands plus writing `--out`. It does not spawn reviewers, add the requirement and architecture sections (put them in the criteria file), or replace the reviewer's own judgement of subtle risk. Focused check: `node --test tests/review-packet.test.js`.
+
 ## Extracted from Deploy Flock — 6 November 2026
 
 Repeated deployment records in `docs/validation/` and the standard delivery runbook establish more than three uses of the publication workflow. The audit retained the tools above and extracted these remaining inline operations:

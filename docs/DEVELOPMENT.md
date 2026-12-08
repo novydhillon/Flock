@@ -341,6 +341,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/chokepoints.test.js` | Mixed-crowd deck crossing without surging, lanes, open gate and entrance queues, opposing groups, early commit rules, player turn-back inside and outside the commit zone, bounded yielding, state cleanup and large-herd spacing |
 | `tests/qa.test.js` | QA mapping, edit constraints, isolated controller state and build gating |
 | `tests/deploy-pages.test.js` | Validated relative assets, destination guards, byte-preserving plans and concurrent-publication rejection |
+| `tests/review-packet.test.js` | Review tier boundaries, `--min-tier` raising only, packet contents, delta rounds and excluded files, against throwaway git repositories |
 | `tests/deployment-workflow.test.js` | Preflight authorization inputs, exact Pages commit selection, native errors, bounded polling and CDN verification retries |
 | `tests/render.test.js` | Geometry, camera matrices, culling, batches, fitted sun shadows, animated shadow-depth poses and disposal |
 | `tests/nature.test.js` | Wildlife, weather, resource budgets and cleanup |
