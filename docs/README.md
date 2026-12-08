@@ -13,7 +13,7 @@ This is the starting point for humans and agents working on the dog-herding game
 | [World](systems/WORLD.md) | Procedural routes, barriers, footprints and navigation |
 | [Presentation](systems/PRESENTATION.md) | Rendering, animation, nature, weather and audio |
 | [Development and release](DEVELOPMENT.md) | Build, tests, documentation generation, QA evidence and publishing |
-| [Issue tracker](ISSUES.md) | Active work, acceptance criteria and agent handoffs |
+| [Issue tracker](ISSUES.md) | Frozen history of the retired Markdown tracker, with a legacy ID to Jira map (work is tracked in Jira) |
 | [Closed issues](ISSUES_CLOSED.md) | Completed work, user sign-offs and preserved execution evidence |
 | [P0/P1 validation](validation/P0-P1.md) | Source checks, release evidence, reproducible scenarios and remaining limits |
 | [Quality record](QUALITY.md) | Historical reviews and the boundaries of their evidence |

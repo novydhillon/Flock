@@ -4,7 +4,7 @@
 
 FLOCK-57. The generated HTML site (`docs/html/`, `npm run docs:build`) is retired. The Markdown in `docs/` and the root README stays the source; readable copies are published under the *Flock documentation* page in the [Confluence Flock space](https://novyd.atlassian.net/wiki/spaces/Flock).
 
-- `npm run docs:check` checks the Markdown: local links and heading anchors, Mermaid syntax, the frozen tracker structure, and that every page converts to well-formed Confluence storage format.
+- `npm run docs:check` checks the Markdown: local links and heading anchors, Mermaid syntax, and that every page converts to well-formed Confluence storage format.
 - `npm run docs:publish` creates or updates one Confluence page per Markdown file listed in `scripts/docs/pages.mjs`, skipping pages whose content hasn't changed. It needs `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` (an Atlassian API token) in the environment; `npm run docs:publish -- --dry-run` writes the converted pages to `dist/confluence/` without publishing. Publish from an up-to-date `dev` checkout after a docs change merges.
 - Confluence shows Mermaid diagrams as source code blocks. `#anchor` links become Confluence heading anchors; an anchor whose heading text repeats on the page lands on the first match. Edits made in Confluence are overwritten by the next publish.
 - A real publish refuses unless the checkout is clean and on the `--ref` branch (default `dev`), so unmerged text never reaches Confluence; `--force` overrides this for a deliberate one-off.
@@ -59,13 +59,13 @@ Check both dogs at normal camera zoom on flat ground, a slope and a bridge. Comp
 
 F-ARCH-002 is based on the accepted performance branch, not main. Entry: `src/app/bootstrap.js`; controller: `src/app/main.js`; QA lazy entry: `src/qa/qa.js`. Use the current architecture folder map when locating modules. Tests remain under `tests/` to preserve existing runner commands; all source imports, measurement/icon tools, file-reading fixtures and documentation source links follow their modules. `tests/source-layout.test.js` validates recursive module/asset resolution, HTML startup and absence of loose root JavaScript.
 
-Validate with `npm run build:checked:dev`, `npm run build:checked:tracker` and the release artifact guard. A one-time migration comparison normalizes only module specifiers and AST locations, verifying executable module structure and exact stylesheet bytes against the parent snapshot. It does not establish GPU/pixel or phone FPS results. No deployment is part of this source organization request.
+Validate with `npm run build:checked:dev` and the release artifact guard. A one-time migration comparison normalizes only module specifiers and AST locations, verifying executable module structure and exact stylesheet bytes against the parent snapshot. It does not establish GPU/pixel or phone FPS results. No deployment is part of this source organization request.
 
 ## Independent delivery and performance staging - 10 November 2026
 
-F-PERF-002 adds `npm run test:game`, `npm run test:tracker`, `npm run build:tracker`, `npm run build:checked:tracker`, and `npm run build:checked:dev_performance`. `npm test` remains the aggregate suite. Game artifacts use `dist/`; tracker artifacts use `dist-tracker/`. Tracker CI and Deploy Tracker are separate workflows; tracker publication writes only `tracker/` and requires main plus explicit confirmation. Shared publication tools retain parent checks, protected destinations, byte hashes and old assets.
+F-PERF-002 adds `npm run test:game` and `npm run build:checked:dev_performance`. `npm test` remains the aggregate suite. Game artifacts use `dist/`. The tracker scripts, `dist-tracker/` output and the Tracker CI and Deploy Tracker workflows were removed in FLOCK-40. Shared publication tools retain parent checks, protected destinations, byte hashes and old assets.
 
-Use `npm run format` before committing JavaScript; `npm run format:check` verifies it. Checked builds apply the relevant game/tracker scope. Prettier 3.6.2 is pinned; the precise Node floor is 22.12.0, matching Vite. Generated documentation assets remain owned by their generator. Vite QA/Dev output is readable; release output stays minified and QA-free.
+Use `npm run format` before committing JavaScript; `npm run format:check` verifies it. Checked builds apply the game scope. Prettier 3.6.2 is pinned; the precise Node floor is 22.12.0, matching Vite. Generated documentation assets remain owned by their generator. Vite QA/Dev output is readable; release output stays minified and QA-free.
 
 Novy explicitly requested `/dev_performance/` for this task. Deploy Flock now supports this named non-main target in addition to normal dev; it uses QA builds and cannot write the production root. Other feature work continues to use `/dev/`. This is a scoped user-authorized exception, not production permission.
 
@@ -259,6 +259,8 @@ With no valid work, watch Buddy return near Pip, route around a large tree and s
 
 ## Standalone tracker publication
 
+**Retired 8 December 2026 (FLOCK-40).** The `tracker/` source, its tests, build scripts and both workflows were removed from the repository. The already published page at `/Flock/tracker/` on `gh-pages` was not touched, and `scripts/deploy-pages.mjs` still preserves that path. The text below is historical.
+
 The explicit 18 October request authorizes the standalone `tracker/` site at `https://novydhillon.github.io/Flock/tracker/`. This is a scoped tool publication, not a game build destination change. Novy accepted the deployed tracker on 18 October 2026 at 22:45 America/Creston and authorized merging `feature/work-tracker` through PR #11 to main. Copy only the four `tracker/` files to the same paths on the latest `gh-pages` tree through the GitHub connector and update its ref with the expected parent. Preserve all other Pages paths. Run `node --test tests/tracker-*.test.js`, generated-doc checks and independent review; inspect native Pages workflow success. The board always reads public main tracker files, including future updates without redeployment. Use `**Branch:** ` followed by a backtick-quoted branch name in each ticket detail to make ownership explicit; missing historical branches remain unrecorded. Verify source CI and record native/rendered verification limits.
 
 ## F-066 grazing smoke checks
@@ -316,6 +318,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 
 | Tests | What they support |
 |---|---|
+| `tests/protected-branch-hook.test.js` | Protected-branch rules, bypass variable, installer safety and the real hooks in throwaway git repositories |
 | `tests/simulation.test.js` | Herd delivery, body collision, reward/profile behavior |
 | `tests/companions.test.js` | Drone largest connected herd, holds, attendance, barriers |
 | `tests/flock-flow.test.js` | Leading movement, weaker cohesion, rear/side pressure flow, split isolation and direct steering |

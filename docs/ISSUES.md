@@ -2,7 +2,7 @@
 
 ## Frozen — moved to Jira on 7 December 2026
 
-**This tracker is frozen history.** Active work is tracked in the Jira project [FLOCK](https://novyd.atlassian.net/jira/software/projects/FLOCK/boards) from 7 December 2026; see [AGENTS.md](../AGENTS.md). Do not add or change items here. The lifecycle rules below are superseded. Each migrated issue carries a `legacy-<ID>` label in Jira.
+**This tracker is frozen history.** Active work is tracked in the Jira project [FLOCK](https://novyd.atlassian.net/jira/software/projects/FLOCK/boards) from 7 December 2026; see [AGENTS.md](../AGENTS.md). Do not add or change items here. The lifecycle rules below are superseded, and `npm run docs:check` no longer enforces this file's structure (the read-only tracker site and its rules were retired in FLOCK-40 on 8 December 2026). Each migrated issue carries a `legacy-<ID>` label in Jira. The table maps every item that was still open in this tracker's overview to its Jira key; work already archived in [ISSUES_CLOSED.md](ISSUES_CLOSED.md) was not migrated and has no Jira key.
 
 | Legacy ID | Jira issue |
 |---|---|

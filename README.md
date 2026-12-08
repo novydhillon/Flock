@@ -1,6 +1,6 @@
 # Flock: Little Dogs, Big Pastures
 
-View the read-only [work tracker](https://novydhillon.github.io/Flock/tracker/) for priority-sorted active and closed tickets from public main. Source: `tracker/`; publication is separate from the game.
+Work is tracked in the Jira project [FLOCK](https://novyd.atlassian.net/jira/software/projects/FLOCK/boards). The earlier Markdown tracker and its read-only site were retired in FLOCK-40; [docs/ISSUES.md](docs/ISSUES.md) keeps the frozen history and maps each legacy ID to its Jira issue.
 
 ## Deployment destinations — standing instruction
 
@@ -11,7 +11,7 @@ Effective 18 October 2026: deploy every non-`main` branch to **https://novydhill
 Novy explicitly signed off all pending Review items: **F-022, F-023, F-024 and F-040 are Done**. Acceptance applies to the live development build at Pages `bf26e67732434e902fdbaef10cac72d6814c33b0`, runtime source `1909c87bc1f70c4e53f4b38d64beaa2d4bb6d3aa`, including full-view/angled rain, no storm wildlife, accumulating puddles, deeper variable 3-5 second reverberant thunder after lightning, the 50% master volume increase and brighter lightning. This is user acceptance; historical headless checks and device-performance evidence retain their original limits. **At that weather sign-off checkpoint no items remained in Review.** The later flock-behavior batch F-035/F-037/F-039/F-041 is now Review. Open queued items remain Open; F-008 clouds remain Deferred. Older Review/pending wording below describes earlier checkpoints and is superseded by this sign-off. Documentation only; game bytes are unchanged.
 
 
-A cheerful 3D herding game for portrait phones. Adopt dogs from your kennel, guide them through handmade-looking countryside and bring the flock home. Start with a small sheep flock, then tackle longer routes, larger groups, bridges, gates, and other destinations. Earn points for upgrades and autonomous helpers.
+A cheerful 3D herding game for portrait phones. Adopt dogs from your kennel, guide them through handmade-looking countryside and bring the flock home. Start with a small sheep flock, then tackle longer routes, larger groups, bridges, gates, and other destinations. Earn bones to adopt new dogs, open meadow slots and train your team.
 
 Production branch: `main`. Develop on feature branches from current main.
 
@@ -65,9 +65,10 @@ The production build is written to `dist/`. Relative asset paths allow it to run
 - Keep the flock together while following routes through the countryside. Separated flock groups remain independent until you guide them back into contact.
 - Delivered animals keep roaming gently inside the goal enclosure, with full-body confinement even at the entrance. They remain delivered; pause and QA editing freeze their motion.
 - The first attended arrival starts a 30–60 second recovery countdown. Bring everyone home early or finish with a partial score at timeout. Any positive delivery opens the next meadow.
-- Earn bolts equal to improvements in your lifetime best proportional score, then spend them on skills and helpers. Replays at the same or a lower score pay no extra bolts.
-- Six saved skills have three tiers each (Scout drone is hidden from the workshop): Turbo paws, Friendly signal, Scout drone, Buddy dog, Happy bark, and Flock harmony. The workshop shows the next tier's effect, cost, and level requirement. Skills appear throughout the first fifteen levels; the drone starts at level 10, and the more expensive Buddy dog starts at level 20.
-- The drone holds the main herd when Pip leaves. Buddy works from the rear along flock travel; its second tier supports the smaller split flock, guides nearby bridges/goal entrances and barks autonomously; its third tier also retrieves wanderers/bolters to the nearest flock group. Pip still leads admission at the destination.
+- Earn bones equal to improvements in your lifetime best proportional score, then spend them in the dog kennel. Replays at the same or a lower score pay no extra bones.
+- Visit the kennel from the pause menu or the end-of-meadow screen. You start with Buddy in meadow slot 1. Pip can be adopted once for 100 bones from meadow 3, and eight more dogs open for adoption from meadow 10 in five-meadow steps. Each adoption creates a separate dog with its own name, coat, training and lineup assignment.
+- Train a dog's speed, agility, influence and bark by buying paws with bones. Purchases belong to that individual dog and unlock at the meadows shown in the kennel.
+- Meadow slots 2 and 3 open at meadows 20 and 40 and are bought with bones. Every opened slot can hold any owned dog, including several copies of the same dog. You steer slot 1, and the dogs in slots 2 and 3 are CPU partners that herd on their own using their own training. Choosing a team opens every time you enter a meadow, and the lineup is fixed for that run.
 - Music starts after a player interaction, following mobile browser audio rules. Use the sound control to mute it.
 
 The opening pasture teaches herding with a small sheep flock and a nearby pen. Later procedural pastures introduce longer routes, rivers and bridges, roads, operable gates from level 20, selected stone walls, more animals and new destinations. Ambient wildlife and scenery scale with meadow size. The new weather candidate removes snow and uses fixed per-level weather: light rain from public level 9, heavy rain from 16 and storms from 24. Each type stays fixed while rain, cloud drift, ground wetness and lightning animate. Eleven other P2 features in the published build were accepted on 15 October 2026 at approximately 10:56 America/Vancouver (Pages `cc13865`, source `b1fdac3`). F-030–F-039 are separately queued enhancements; F-040 is implemented and in Review pending weather acceptance. Progress is stored locally in the browser; clearing site data clears that progress.
