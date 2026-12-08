@@ -24,7 +24,7 @@ jobs:
         env:
           TARGET: tracker
           CONFIRM: ${{ inputs.confirm_tracker }}
-          PUBLISH_TOKEN: ${{ secrets.PAGES_PUBLISH_TOKEN }}
+          PUBLISH_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
         run: node scripts/check-deploy-target.cjs
       - uses: actions/setup-node@v5
         with:
@@ -38,7 +38,7 @@ jobs:
         env:
           DEPLOY_ENV: tracker
         with:
-          github-token: ${{ secrets.PAGES_PUBLISH_TOKEN }}
+          github-token: ${{ secrets.PAGES_DEPLOY_TOKEN }}
           script: |
             await require('./scripts/publish-pages.cjs')({ github, context, core });
       - name: Wait for native Pages and verify live hashes
