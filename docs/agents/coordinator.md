@@ -34,7 +34,7 @@ Work is tracked in Jira project **FLOCK** (cloud id `46cd9ba1-637e-4190-8acf-5b3
 
 ### Epic → `dev`
 
-Every epic has a `[Human] Review and merge FLOCK-<n> epic branch into dev` task, created when the epic starts, with the `human` label, assigned to the human, and blocked by every other child issue of the epic. When all of them are merged into the epic branch (earlier only with the human's OK):
+Every epic has a `[Human] Review and merge FLOCK-<n> epic branch into dev` task, created when the epic starts, with the `human` label, assigned to the human, and blocked by every other child issue of the epic. When an epic starts, also add its key to `EPIC_KEYS` in `scripts/protected-branch.mjs` so the local hooks protect its branch. When all of them are merged into the epic branch (earlier only with the human's OK):
 
 1. Merge `origin/dev` into the epic branch and run the full gate on it.
 2. Open the epic → `dev` PR (human-reviewed, so **not** a draft: the human may merge any open, non-draft PR as soon as it appears).
