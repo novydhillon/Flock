@@ -8,11 +8,15 @@ const targets = Object.freeze({
   }),
   production: Object.freeze({ prefix: '', directory: 'dist', mode: 'release' }),
 });
+const BUILD_MODES = Object.freeze(['release', 'development']);
 // Every target needs a build mode so publication can never skip the QA-exclusion check.
-function deploymentTarget(environment, branch, table = targets) {
-  if (!Object.hasOwn(table, environment)) throw Error('Unknown deployment environment');
-  const target = table[environment];
-  if (!['release', 'development'].includes(target.mode)) throw Error('Deployment target needs a build mode');
+function validateTarget(target) {
+  if (!BUILD_MODES.includes(target.mode)) throw Error('Deployment target needs a build mode');
+  return target;
+}
+function deploymentTarget(environment, branch) {
+  if (!Object.hasOwn(targets, environment)) throw Error('Unknown deployment environment');
+  const target = validateTarget(targets[environment]);
   if (branch !== undefined) {
     if (!branch || branch.startsWith('refs/')) throw Error('A branch name is required');
     if ((environment === 'production') !== (branch === 'main')) {
@@ -21,4 +25,4 @@ function deploymentTarget(environment, branch, table = targets) {
   }
   return target;
 }
-module.exports = { deploymentTarget };
+module.exports = { BUILD_MODES, deploymentTarget, validateTarget };

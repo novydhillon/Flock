@@ -84,7 +84,8 @@ test('publisher preserves unrelated tree entries and refuses a changed Pages hea
     cwd = process.cwd(),
     oldEnv = process.env.DEPLOY_ENV;
   mkdirSync(join(f.dir, 'scripts'));
-  cpSync(new URL('../scripts/check-build-mode.mjs', import.meta.url), join(f.dir, 'scripts/check-build-mode.mjs'));
+  for (const name of ['check-build-mode.mjs', 'deployment-targets.cjs'])
+    cpSync(new URL(`../scripts/${name}`, import.meta.url), join(f.dir, 'scripts', name));
   // Move the fixture distribution into its own working directory.
   mkdirSync(join(f.dir, 'dist'));
   for (const name of ['index.html', 'assets'])
@@ -156,6 +157,40 @@ test('publisher preserves unrelated tree entries and refuses a changed Pages hea
   updated = false;
   await assert.rejects(publish({ github, context, core }), /Pages changed/);
   assert.equal(updated, false);
+});
+
+test('publisher runs the build-mode check with the target mode and directory for every environment, and a failure stops publication', async (t) => {
+  const { createRequire } = await import('node:module');
+  const { cpSync } = await import('node:fs');
+  const publish = createRequire(import.meta.url)('../scripts/publish-pages.cjs');
+  const f = fixture(t),
+    cwd = process.cwd(),
+    oldEnv = process.env.DEPLOY_ENV;
+  mkdirSync(join(f.dir, 'dist'));
+  for (const name of ['index.html', 'assets'])
+    cpSync(join(f.dir, name), join(f.dir, 'dist', name), { recursive: true });
+  process.chdir(f.dir);
+  t.after(() => {
+    process.chdir(cwd);
+    if (oldEnv === undefined) delete process.env.DEPLOY_ENV;
+    else process.env.DEPLOY_ENV = oldEnv;
+  });
+  let githubCalls = 0;
+  const github = new Proxy({}, { get: () => (githubCalls++, {}) });
+  const expected = { dev: 'development', dev_performance: 'development', production: 'release' };
+  for (const [environment, mode] of Object.entries(expected)) {
+    process.env.DEPLOY_ENV = environment;
+    const calls = [];
+    const refusing = (...args) => {
+      calls.push(args);
+      throw Error('QA check failed');
+    };
+    const ref = environment === 'production' ? 'refs/heads/main' : 'refs/heads/feature/x';
+    const context = { ref, sha: 'a'.repeat(40), repo: {} };
+    await assert.rejects(publish({ github, context, core: {} }, refusing), /QA check failed/);
+    assert.deepEqual(calls, [[process.execPath, ['scripts/check-build-mode.mjs', mode, 'dist'], { stdio: 'inherit' }]]);
+  }
+  assert.equal(githubCalls, 0);
 });
 
 test('performance builds have their own prefix and production cannot overwrite it', (t) => {
