@@ -5,7 +5,6 @@ function checkDeployTarget({ environment, ref, confirmation, publishToken }) {
   deploymentTarget(environment, ref.slice('refs/heads/'.length));
   if (environment === 'production' && confirmation !== 'deploy-production')
     throw Error('Production confirmation missing');
-  if (environment === 'tracker' && confirmation !== 'deploy-tracker') throw Error('Tracker confirmation missing');
   if (!publishToken) throw Error('Configure PAGES_DEPLOY_TOKEN; GITHUB_TOKEN pushes do not trigger native Pages');
 }
 module.exports = { checkDeployTarget };

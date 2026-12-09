@@ -1,6 +1,6 @@
 # FLOCK documentation
 
-This is the starting point for humans and agents working on the robotic-herding game. Updated 17 October 2026 (America/Creston). [Open the HTML documentation](html/index.html) for linked pages, search, diagrams, code examples and a page table of contents. Open that file directly after cloning; no application server is required.
+This is the starting point for humans and agents working on the dog-herding game. Updated 17 October 2026 (America/Creston). Readable copies of these pages are published to the *Flock documentation* page in the [Confluence Flock space](https://novyd.atlassian.net/wiki/spaces/Flock); the Markdown here is the source.
 
 ## Read in this order
 
@@ -13,7 +13,7 @@ This is the starting point for humans and agents working on the robotic-herding 
 | [World](systems/WORLD.md) | Procedural routes, barriers, footprints and navigation |
 | [Presentation](systems/PRESENTATION.md) | Rendering, animation, nature, weather and audio |
 | [Development and release](DEVELOPMENT.md) | Build, tests, documentation generation, QA evidence and publishing |
-| [Issue tracker](ISSUES.md) | Active work, acceptance criteria and agent handoffs |
+| [Issue tracker](ISSUES.md) | Frozen history of the retired Markdown tracker, with a legacy ID to Jira map (work is tracked in Jira) |
 | [Closed issues](ISSUES_CLOSED.md) | Completed work, user sign-offs and preserved execution evidence |
 | [P0/P1 validation](validation/P0-P1.md) | Source checks, release evidence, reproducible scenarios and remaining limits |
 | [Quality record](QUALITY.md) | Historical reviews and the boundaries of their evidence |
@@ -22,7 +22,7 @@ This is the starting point for humans and agents working on the robotic-herding 
 
 ## Source of truth
 
-Runtime behavior comes from source and tests. The requirements describe intended behavior and identify gaps; they do not make requested features exist. The issue tracker records pending work. Historical quality scores apply only to the reviewed revision. HTML is generated from Markdown; edit the Markdown and run `npm run docs:build`.
+Runtime behavior comes from source and tests. The requirements describe intended behavior and identify gaps; they do not make requested features exist. The issue tracker records pending work. Historical quality scores apply only to the reviewed revision. Confluence copies are published from this Markdown; edit the Markdown and run `npm run docs:publish`.
 
 Current production source is `main` (`8cc4275` at the start of this batch); accepted Pip, trees and stone-wall presentation were published to production before UI refinement began. F-053 and F-054 are Done by user sign-off. Clouds remain Deferred. New UI work **F-055–F-060** is on `UI_refinement`, with implementation and independent review complete (source 9/10, documentation 9.5/10). It is published to dev2 at source `d47ae6c` / Pages `ce24bf3` and remains in Review pending user sign-off. The [tracker](ISSUES.md) owns current per-item status; [quality evidence](QUALITY.md) separates checks, review, live publication and native acceptance.
 

@@ -1,5 +1,14 @@
 # Development, QA and release context
 
+## Documentation on Confluence — 7 December 2026
+
+FLOCK-57. The generated HTML site (`docs/html/`, `npm run docs:build`) is retired. The Markdown in `docs/` and the root README stays the source; readable copies are published under the *Flock documentation* page in the [Confluence Flock space](https://novyd.atlassian.net/wiki/spaces/Flock).
+
+- `npm run docs:check` checks the Markdown: local links and heading anchors, Mermaid syntax, and that every page converts to well-formed Confluence storage format.
+- `npm run docs:publish` creates or updates one Confluence page per Markdown file listed in `scripts/docs/pages.mjs`, skipping pages whose content hasn't changed. It needs `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` (an Atlassian API token) in the environment; `npm run docs:publish -- --dry-run` writes the converted pages to `dist/confluence/` without publishing. Publish from an up-to-date `dev` checkout after a docs change merges.
+- Confluence shows Mermaid diagrams as source code blocks. `#anchor` links become Confluence heading anchors; an anchor whose heading text repeats on the page lands on the first match. Edits made in Confluence are overwritten by the next publish.
+- A real publish refuses unless the checkout is clean and on the `--ref` branch (default `dev`), so unmerged text never reaches Confluence; `--force` overrides this for a deliberate one-off.
+
 ## Agent process, Jira and git — 7 December 2026
 
 This section supersedes the GitHub-connector-only rule (18 October 2026), the Markdown tracker workflow, the connector-only gh-pages fallback and the `QUALITY.md`/`REVIEW.md` review records described further down. Proposed in [ADR 0002](adr/0002-jira-tracking-and-agent-process.md).
@@ -50,13 +59,15 @@ Check both dogs at normal camera zoom on flat ground, a slope and a bridge. Comp
 
 F-ARCH-002 is based on the accepted performance branch, not main. Entry: `src/app/bootstrap.js`; controller: `src/app/main.js`; QA lazy entry: `src/qa/qa.js`. Use the current architecture folder map when locating modules. Tests remain under `tests/` to preserve existing runner commands; all source imports, measurement/icon tools, file-reading fixtures and documentation source links follow their modules. `tests/source-layout.test.js` validates recursive module/asset resolution, HTML startup and absence of loose root JavaScript.
 
-Validate with `npm run build:checked:dev`, `npm run build:checked:tracker` and the release artifact guard. A one-time migration comparison normalizes only module specifiers and AST locations, verifying executable module structure and exact stylesheet bytes against the parent snapshot. It does not establish GPU/pixel or phone FPS results. No deployment is part of this source organization request.
+Validate with `npm run build:checked:dev` and the release artifact guard. A one-time migration comparison normalizes only module specifiers and AST locations, verifying executable module structure and exact stylesheet bytes against the parent snapshot. It does not establish GPU/pixel or phone FPS results. No deployment is part of this source organization request.
 
 ## Independent delivery and performance staging - 10 November 2026
 
-F-PERF-002 adds `npm run test:game`, `npm run test:tracker`, `npm run build:tracker`, `npm run build:checked:tracker`, and `npm run build:checked:dev_performance`. `npm test` remains the aggregate suite. Game artifacts use `dist/`; tracker artifacts use `dist-tracker/`. Tracker CI and Deploy Tracker are separate workflows; tracker publication writes only `tracker/` and requires main plus explicit confirmation. Shared publication tools retain parent checks, protected destinations, byte hashes and old assets.
+F-PERF-002 adds `npm run test:game` and `npm run build:checked:dev_performance`. `npm test` remains the aggregate suite. Game artifacts use `dist/`. The tracker scripts, `dist-tracker/` output and the Tracker CI and Deploy Tracker workflows were removed in FLOCK-40. Shared publication tools retain parent checks, protected destinations, byte hashes and old assets.
 
-Use `npm run format` before committing JavaScript; `npm run format:check` verifies it. Checked builds apply the relevant game/tracker scope. Prettier 3.6.2 is pinned; the precise Node floor is 22.12.0, matching Vite. Generated documentation assets remain owned by their generator. Vite QA/Dev output is readable; release output stays minified and QA-free.
+Use `npm run format` before committing JavaScript; `npm run format:check` verifies it. Checked builds apply the game scope. Prettier 3.6.2 is pinned; the precise Node floor is 22.12.0, matching Vite. Generated documentation assets remain owned by their generator. Vite QA/Dev output is readable; release output stays minified and QA-free.
+
+Superseded 9 December 2026 (FLOCK-62): `npm run test:game` and the `game|all` scope arguments of `scripts/test-suite.mjs` and `scripts/format.mjs` are gone; `npm test` and `npm run format:check` always cover everything. Deployment targets no longer carry an `application` field, and every target needs a build mode, so `scripts/publish-pages.cjs` always runs the QA-exclusion check.
 
 Novy explicitly requested `/dev_performance/` for this task. Deploy Flock now supports this named non-main target in addition to normal dev; it uses QA builds and cannot write the production root. Other feature work continues to use `/dev/`. This is a scoped user-authorized exception, not production permission.
 
@@ -250,6 +261,8 @@ With no valid work, watch Buddy return near Pip, route around a large tree and s
 
 ## Standalone tracker publication
 
+**Retired 8 December 2026 (FLOCK-40).** The `tracker/` source, its tests, build scripts and both workflows were removed from the repository. The already published page at `/Flock/tracker/` on `gh-pages` was not touched, and `scripts/deploy-pages.mjs` still preserves that path. The text below is historical.
+
 The explicit 18 October request authorizes the standalone `tracker/` site at `https://novydhillon.github.io/Flock/tracker/`. This is a scoped tool publication, not a game build destination change. Novy accepted the deployed tracker on 18 October 2026 at 22:45 America/Creston and authorized merging `feature/work-tracker` through PR #11 to main. Copy only the four `tracker/` files to the same paths on the latest `gh-pages` tree through the GitHub connector and update its ref with the expected parent. Preserve all other Pages paths. Run `node --test tests/tracker-*.test.js`, generated-doc checks and independent review; inspect native Pages workflow success. The board always reads public main tracker files, including future updates without redeployment. Use `**Branch:** ` followed by a backtick-quoted branch name in each ticket detail to make ownership explicit; missing historical branches remain unrecorded. Verify source CI and record native/rendered verification limits.
 
 ## F-066 grazing smoke checks
@@ -297,24 +310,17 @@ Vite writes `dist/`; `npm run preview -- --host 0.0.0.0` serves that build when 
 
 ## Agent cost and review policy
 
-Use the least expensive available model and reasoning effort appropriate to the change for implementation and blind review. Escalate only when complexity, failed checks or review findings justify it. Keep blind reviewers independent of implementation reasoning and earlier scores; follow the current AGENTS.md 9/10 gauntlet threshold; older weather-loop thresholds describe historical work only. Before committing, update requirements, system context, tracker, validation records and other affected documents, then regenerate/check HTML.
+Use the least expensive available model and reasoning effort appropriate to the change for implementation and blind review. Escalate only when complexity, failed checks or review findings justify it. Keep blind reviewers independent of implementation reasoning and earlier scores; follow the current AGENTS.md 9/10 gauntlet threshold; older weather-loop thresholds describe historical work only. Before committing, update requirements, system context, tracker, validation records and other affected documents, then run `npm run docs:check`.
 
 ## Documentation maintenance
 
-Markdown in `docs/` and the root README is the editable source. Generated HTML is checked in under `docs/html/`, including local CSS, navigation/search JavaScript and Mermaid. To refresh and validate:
-
-```sh
-npm run docs:build
-npm run docs:check
-# Open docs/html/index.html directly in a browser.
-```
-
-The generator resolves links among the documented pages, creates heading anchors and a page table of contents, and emits an offline search index. Documentation checks also parse all Mermaid diagrams and exercise search, focus, copy cleanup and theme rerendering using jsdom; these DOM substitutes do not verify native browser rendering. Edit Markdown, not generated HTML. Regeneration must be deterministic. Keep third-party diagram code and license notices together. Adding a page requires adding it to the generator's explicit document list, then rebuilding and checking links.
+Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026" at the top of this guide. The generated `docs/html/` site and `npm run docs:build` are retired.
 
 ## Test map
 
 | Tests | What they support |
 |---|---|
+| `tests/protected-branch-hook.test.js` | Protected-branch rules, bypass variable, installer safety and the real hooks in throwaway git repositories |
 | `tests/simulation.test.js` | Herd delivery, body collision, reward/profile behavior |
 | `tests/companions.test.js` | Drone largest connected herd, holds, attendance, barriers |
 | `tests/flock-flow.test.js` | Leading movement, weaker cohesion, rear/side pressure flow, split isolation and direct steering |
@@ -340,6 +346,7 @@ The generator resolves links among the documented pages, creates heading anchors
 | `tests/chokepoints.test.js` | Mixed-crowd deck crossing without surging, lanes, open gate and entrance queues, opposing groups, early commit rules, player turn-back inside and outside the commit zone, bounded yielding, state cleanup and large-herd spacing |
 | `tests/qa.test.js` | QA mapping, edit constraints, isolated controller state and build gating |
 | `tests/deploy-pages.test.js` | Validated relative assets, destination guards, byte-preserving plans and concurrent-publication rejection |
+| `tests/review-packet.test.js` | Review tier boundaries, `--min-tier` raising only, packet contents, delta rounds and excluded files, against throwaway git repositories |
 | `tests/deployment-workflow.test.js` | Preflight authorization inputs, exact Pages commit selection, native errors, bounded polling and CDN verification retries |
 | `tests/render.test.js` | Geometry, camera matrices, culling, batches, fitted sun shadows, animated shadow-depth poses and disposal |
 | `tests/nature.test.js` | Wildlife, weather, resource budgets and cleanup |
@@ -385,7 +392,7 @@ flowchart TD
 4. For the workflow route, require its native Pages and live-hash steps to succeed. For fallback, require the native Pages run for the exact Pages SHA plus the local live-hash verifier to succeed. A source artifact upload is insufficient.
 5. For the workflow route, download its evidence artifact and record the workflow URL/result. For fallback, retain the local deployment plan/file hashes and native Pages run URL/result instead; do not claim a workflow evidence artifact. Both routes record source SHA, Pages SHA, destination and verification limits. Perform applicable device smoke checks; preserve sign-off separation.
 
-Documentation HTML is a repository deliverable in `docs/html/`; it is not automatically copied into the game build or published as another Pages site. A future hosted docs URL needs an explicit publishing location and preserved-content review.
+Superseded 7 December 2026: documentation is published to Confluence, not to Pages or `docs/html/`.
 
 ## Agent handoff
 
@@ -577,7 +584,7 @@ To add a setting, give it a documented descriptor in the owning area, add its ex
 
 ### Rebuild and verify
 
-Install dependencies with `npm ci` in a fresh checkout using Node.js 22 or newer. Run focused tests for the changed owner and configuration validation, then `npm run build:checked:dev`. That shared command checks documentation, the full test suite, release QA exclusion and development QA inclusion. After editing this guide or another generated-page Markdown file, run `npm run docs:build` before the checked build; commit the regenerated HTML and search index with the Markdown.
+Install dependencies with `npm ci` in a fresh checkout using Node.js 22 or newer. Run focused tests for the changed owner and configuration validation, then `npm run build:checked:dev`. That shared command checks documentation, the full test suite, release QA exclusion and development QA inclusion. After editing this guide or another published page, run `npm run docs:check`, and republish with `npm run docs:publish` once the change is merged into `dev`.
 
 Reload the rebuilt application to use the new immutable values. A startup error names the invalid area and path; repair that descriptor or its intentionally changed contract before proceeding. Preserve pause, resume, restart, persisted progress and seeded behavior when extracting or moving configuration. Record actual browser, phone, rendering and listening checks separately from automated results. F-AUDIO-003 remains Open; this refactor does not establish audio launch recovery.
 

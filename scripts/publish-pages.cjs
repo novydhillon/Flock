@@ -1,8 +1,8 @@
 // Invoked only by actions/github-script. No shell Git or force updates.
-module.exports = async ({ github, context, core }) => {
+// `execute` is a seam so tests can observe the build-mode check without running it.
+module.exports = async ({ github, context, core }, execute = require('node:child_process').execFileSync) => {
   const { deploymentPlan } = await import('./deploy-pages.mjs');
   const fs = require('node:fs');
-  const { execFileSync } = require('node:child_process');
   const environment = process.env.DEPLOY_ENV;
   if (!context.ref?.startsWith('refs/heads/')) throw Error('Deployment requires a branch ref');
   const target = require('./deployment-targets.cjs').deploymentTarget(
@@ -14,10 +14,9 @@ module.exports = async ({ github, context, core }) => {
     branch: context.ref.replace(/^refs\/heads\//, ''),
     sourceSha: context.sha,
   });
-  if (target.mode)
-    execFileSync(process.execPath, ['scripts/check-build-mode.mjs', target.mode, target.directory], {
-      stdio: 'inherit',
-    });
+  execute(process.execPath, ['scripts/check-build-mode.mjs', target.mode, target.directory], {
+    stdio: 'inherit',
+  });
   const repo = context.repo;
   const parent = (await github.rest.git.getRef({ ...repo, ref: 'heads/gh-pages' })).data.object.sha;
   const commit = (await github.rest.git.getCommit({ ...repo, commit_sha: parent })).data;

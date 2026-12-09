@@ -34,7 +34,7 @@ Work is tracked in Jira project **FLOCK** (cloud id `46cd9ba1-637e-4190-8acf-5b3
 
 ### Epic → `dev`
 
-Every epic has a `[Human] Review and merge FLOCK-<n> epic branch into dev` task, created when the epic starts, with the `human` label, assigned to the human, and blocked by every other child issue of the epic. When all of them are merged into the epic branch (earlier only with the human's OK):
+Every epic has a `[Human] Review and merge FLOCK-<n> epic branch into dev` task, created when the epic starts, with the `human` label, assigned to the human, and blocked by every other child issue of the epic. When an epic starts, also add its key to `EPIC_KEYS` in `scripts/protected-branch.mjs` so the local hooks protect its branch. When all the epic's child issues are merged into the epic branch (earlier only with the human's OK):
 
 1. Merge `origin/dev` into the epic branch and run the full gate on it.
 2. Open the epic → `dev` PR (human-reviewed, so **not** a draft: the human may merge any open, non-draft PR as soon as it appears).
@@ -67,12 +67,12 @@ Use the project agent types in `.claude/agents/`. Each fixes its model, effort, 
 
 ### Model and effort by tier
 
-Pick the tier from the diff (`git diff --numstat <base>...<head>`); any match moves it up. Generated files (`docs/html/**`), `package-lock.json` and binary assets don't count toward line totals.
+Pick the tier from the diff (`git diff --numstat <base>...<head>`); any match moves it up. `package-lock.json` and binary assets don't count toward line totals.
 
 | Tier | When | Reviewer | Worker |
 | --- | --- | --- | --- |
 | **T0** docs | Only Markdown or non-executable config, up to 150 changed lines, and no path below | Sonnet, `low` | Sonnet, `high` (or do it yourself) |
-| **T1** standard code | Any code under `src/`, `tests/` or `tracker/`, or `docs/REQUIREMENTS.md`, up to 800 changed lines | Sonnet, `medium` | Sonnet, `high` |
+| **T1** standard code | Any code under `src/` or `tests/`, or `docs/REQUIREMENTS.md`, up to 800 changed lines | Sonnet, `medium` | Sonnet, `high` |
 | **T2** high risk | Delivery and agent paths: `.github/workflows/**`, `scripts/deploy*`, `scripts/check-*`, `scripts/build-checked*`, `vite.config.js`, `package.json`, `AGENTS.md`, `.claude/**`, `.agents/**`, `docs/agents/**`; or 801–2000 changed lines | Sonnet, `high` | Sonnet, `high` |
 | **T3** complex or architectural | The simulation/render contract or shared geometry (`src/world/world.js`, `src/simulation/simulation.js`, navigation), the saved profile or its migration (`src/progression/**`), `docs/ARCHITECTURE.md`, `docs/adr/**`, more than 20 code files, or more than 2000 changed lines | **Opus, `high`** | **Opus, `high`** |
 
@@ -98,15 +98,16 @@ NOTES:
 
 ## Blind review
 
-1. **Build the packet** in the scratch directory: a Markdown file with the base, head and merge-base SHAs, the tier and why, the acceptance criteria verbatim, the requirement and architecture sections the change touches, the changed-file list, and the diff without generated files:
+1. **Build the packet** with the tool. Write the acceptance criteria verbatim to a file in the scratch directory (add the requirement and architecture sections the change touches below them), then run it from the worktree:
 
    ```sh
-   git diff <base>...<head> -- . ':(exclude)docs/html' ':(exclude)package-lock.json'
+   node scripts/review-packet.mjs --base <base> --head <head> --ac-file <criteria.md> --out <packet.md> [--min-tier T2] [--findings-file <open-findings.md>]
    ```
 
-   Until a packet tool exists (see the `scripts/review-packet.mjs` issue), build it by hand; it is the fourth-occurrence trigger in `AGENTS.md`.
+   It writes the base, head and merge-base SHAs, the tier and why, the criteria, the changed-file list and the diff (excluding `docs/html` and `package-lock.json`), and prints the tier, the reviewer's model and effort, and the reasons. Use its tier unless you raise it with `--min-tier`; it never lowers one. See [`scripts/README.md`](../../scripts/README.md#review-packets-and-tier-selection).
+
 2. **Spawn a fresh `reviewer`** with the packet path and the worktree, with `model` and `effort` set to the tier's. Give it nothing else: not the author's reasoning, not earlier reviews, not the conversation.
-3. **Round 2 and later:** continue the same reviewer (`SendMessage`) with a delta packet (`--base <last reviewed SHA>`) plus the findings still open.
+3. **Round 2 and later:** continue the same reviewer (`SendMessage`) with a delta packet (`--base <last reviewed SHA>`, `--findings-file <open findings>`, and `--tier-base <original base>`). Without `--tier-base` the tier is only that of the delta and the packet says so; with it the tier comes from the full change, so a small fix round can't lower it. If that tier is higher than the reviewer's, start a fresh reviewer at that tier.
 4. Fix every finding that concerns the new work, and note in the PR any finding you reject, with the reason. File out-of-scope findings as FLOCK issues.
 
 ## Local builds for review
@@ -130,7 +131,7 @@ An issue PR is ready to merge into the epic branch when:
 - A blind review signed off; in-scope findings are fixed and out-of-scope findings are filed as FLOCK issues.
 - The full gate passes locally and CI is green.
 - There are no architectural changes without recorded human approval (an accepted ADR or a Jira comment).
-- `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` or the matching `docs/systems/*.md` page is updated when behaviour or a contract changes, with `docs/html` regenerated. Phone smoke-check steps are added to `docs/DEVELOPMENT.md` when appearance, input or performance changes.
+- `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` or the matching `docs/systems/*.md` page is updated when behaviour or a contract changes. Changed published pages are listed on the epic's `[Human] Review and merge` task, and are republished with `npm run docs:publish` once the epic reaches `dev` (see `docs/AGENTS.md`). Phone smoke-check steps are added to `docs/DEVELOPMENT.md` when appearance, input or performance changes.
 - `scripts/README.md` is updated for any new or changed tool.
 - No lint, format or check is bypassed without an explaining comment.
 

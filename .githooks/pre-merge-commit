@@ -1,0 +1,3 @@
+#!/bin/sh
+# FLOCK: refuse commits on main, dev, gh-pages and epic branches. See scripts/protected-branch.mjs.
+exec node "$(dirname "$0")/../scripts/protected-branch.mjs" commit

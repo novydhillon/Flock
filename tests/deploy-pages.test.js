@@ -76,91 +76,122 @@ test('syntax validator ignores import words in strings', (t) => {
   assert.equal(f.plan().files.length, 4);
 });
 
-for (const environment of ['production', 'tracker'])
-  test(`publisher preserves unrelated tree entries and refuses a changed Pages head (${environment})`, async (t) => {
-    const { createRequire } = await import('node:module');
-    const { cpSync, readFileSync } = await import('node:fs');
-    const publish = createRequire(import.meta.url)('../scripts/publish-pages.cjs');
-    const f = fixture(t),
-      cwd = process.cwd(),
-      oldEnv = process.env.DEPLOY_ENV;
-    mkdirSync(join(f.dir, 'scripts'));
-    cpSync(new URL('../scripts/check-build-mode.mjs', import.meta.url), join(f.dir, 'scripts/check-build-mode.mjs'));
-    // Move the fixture distribution into its own working directory.
-    const distribution = environment === 'tracker' ? 'dist-tracker' : 'dist';
-    mkdirSync(join(f.dir, distribution));
-    for (const name of ['index.html', 'assets'])
-      cpSync(join(f.dir, name), join(f.dir, distribution, name), { recursive: true });
-    process.chdir(f.dir);
-    process.env.DEPLOY_ENV = environment;
-    t.after(() => {
-      process.chdir(cwd);
-      if (oldEnv === undefined) delete process.env.DEPLOY_ENV;
-      else process.env.DEPLOY_ENV = oldEnv;
-    });
-    let reads = 0,
-      changed = false,
-      updated = false,
-      planned;
-    const github = {
-      rest: {
-        git: {
-          getRef: async () => ({ data: { object: { sha: ++reads > 1 && changed ? 'concurrent' : 'parent' } } }),
-          getCommit: async () => ({ data: { tree: { sha: 'existing-tree' } } }),
-          getTree: async () => ({
-            data: {
-              truncated: false,
-              tree: [
-                { path: 'dev', type: 'tree', sha: 'preserved' },
-                { path: 'tracker', type: 'tree', sha: 'preserved' },
-                { path: 'dev_performance', type: 'tree', sha: 'preserved' },
-                { path: '.nojekyll', type: 'blob', sha: 'preserved' },
-              ],
-            },
-          }),
-          createBlob: async () => ({ data: { sha: 'blob' } }),
-          createTree: async (args) => {
-            planned = args;
-            return { data: { sha: 'new-tree' } };
-          },
-          createCommit: async (args) => {
-            assert.deepEqual(args.parents, ['parent']);
-            return { data: { sha: 'new-commit' } };
-          },
-          updateRef: async (args) => {
-            assert.equal(args.force, false);
-            updated = true;
-          },
-        },
-      },
-    };
-    const core = {
-      setOutput() {},
-      summary: {
-        addHeading() {
-          return this;
-        },
-        addRaw() {
-          return this;
-        },
-        async write() {},
-      },
-    };
-    const context = { ref: 'refs/heads/main', sha: 'a'.repeat(40), repo: { owner: 'fixture', repo: 'fixture' } };
-    await publish({ github, context, core });
-    assert.ok(updated);
-    assert.equal(planned.base_tree, 'existing-tree');
-    assert.ok(
-      planned.tree.some((entry) => entry.path === (environment === 'tracker' ? 'tracker/index.html' : 'index.html')),
-    );
-    assert.ok(planned.tree.every((entry) => !['dev', 'dev_performance', 'tracker', '.nojekyll'].includes(entry.path)));
-    assert.equal(JSON.parse(readFileSync('deployment.json')).pagesSha, 'new-commit');
-    reads = 0;
-    changed = true;
-    updated = false;
-    await assert.rejects(publish({ github, context, core }), /Pages changed/);
-    assert.equal(updated, false);
+test('publisher preserves unrelated tree entries and refuses a changed Pages head', async (t) => {
+  const { createRequire } = await import('node:module');
+  const { cpSync, readFileSync } = await import('node:fs');
+  const publish = createRequire(import.meta.url)('../scripts/publish-pages.cjs');
+  const f = fixture(t),
+    cwd = process.cwd(),
+    oldEnv = process.env.DEPLOY_ENV;
+  mkdirSync(join(f.dir, 'scripts'));
+  for (const name of ['check-build-mode.mjs', 'deployment-targets.cjs'])
+    cpSync(new URL(`../scripts/${name}`, import.meta.url), join(f.dir, 'scripts', name));
+  // Move the fixture distribution into its own working directory.
+  mkdirSync(join(f.dir, 'dist'));
+  for (const name of ['index.html', 'assets'])
+    cpSync(join(f.dir, name), join(f.dir, 'dist', name), { recursive: true });
+  process.chdir(f.dir);
+  process.env.DEPLOY_ENV = 'production';
+  t.after(() => {
+    process.chdir(cwd);
+    if (oldEnv === undefined) delete process.env.DEPLOY_ENV;
+    else process.env.DEPLOY_ENV = oldEnv;
   });
+  let reads = 0,
+    changed = false,
+    updated = false,
+    planned;
+  const github = {
+    rest: {
+      git: {
+        getRef: async () => ({ data: { object: { sha: ++reads > 1 && changed ? 'concurrent' : 'parent' } } }),
+        getCommit: async () => ({ data: { tree: { sha: 'existing-tree' } } }),
+        getTree: async () => ({
+          data: {
+            truncated: false,
+            tree: [
+              { path: 'dev', type: 'tree', sha: 'preserved' },
+              { path: 'tracker', type: 'tree', sha: 'preserved' },
+              { path: 'dev_performance', type: 'tree', sha: 'preserved' },
+              { path: '.nojekyll', type: 'blob', sha: 'preserved' },
+            ],
+          },
+        }),
+        createBlob: async () => ({ data: { sha: 'blob' } }),
+        createTree: async (args) => {
+          planned = args;
+          return { data: { sha: 'new-tree' } };
+        },
+        createCommit: async (args) => {
+          assert.deepEqual(args.parents, ['parent']);
+          return { data: { sha: 'new-commit' } };
+        },
+        updateRef: async (args) => {
+          assert.equal(args.force, false);
+          updated = true;
+        },
+      },
+    },
+  };
+  const core = {
+    setOutput() {},
+    summary: {
+      addHeading() {
+        return this;
+      },
+      addRaw() {
+        return this;
+      },
+      async write() {},
+    },
+  };
+  const context = { ref: 'refs/heads/main', sha: 'a'.repeat(40), repo: { owner: 'fixture', repo: 'fixture' } };
+  await publish({ github, context, core });
+  assert.ok(updated);
+  assert.equal(planned.base_tree, 'existing-tree');
+  assert.ok(planned.tree.some((entry) => entry.path === 'index.html'));
+  assert.ok(planned.tree.every((entry) => !['dev', 'dev_performance', 'tracker', '.nojekyll'].includes(entry.path)));
+  assert.equal(JSON.parse(readFileSync('deployment.json')).pagesSha, 'new-commit');
+  reads = 0;
+  changed = true;
+  updated = false;
+  await assert.rejects(publish({ github, context, core }), /Pages changed/);
+  assert.equal(updated, false);
+});
+
+test('publisher runs the build-mode check with the target mode and directory for every environment, and a failure stops publication', async (t) => {
+  const { createRequire } = await import('node:module');
+  const { cpSync } = await import('node:fs');
+  const publish = createRequire(import.meta.url)('../scripts/publish-pages.cjs');
+  const f = fixture(t),
+    cwd = process.cwd(),
+    oldEnv = process.env.DEPLOY_ENV;
+  mkdirSync(join(f.dir, 'dist'));
+  for (const name of ['index.html', 'assets'])
+    cpSync(join(f.dir, name), join(f.dir, 'dist', name), { recursive: true });
+  process.chdir(f.dir);
+  t.after(() => {
+    process.chdir(cwd);
+    if (oldEnv === undefined) delete process.env.DEPLOY_ENV;
+    else process.env.DEPLOY_ENV = oldEnv;
+  });
+  let githubCalls = 0;
+  const github = new Proxy({}, { get: () => (githubCalls++, {}) });
+  const expected = { dev: 'development', dev_performance: 'development', production: 'release' };
+  for (const [environment, mode] of Object.entries(expected)) {
+    process.env.DEPLOY_ENV = environment;
+    const calls = [];
+    const refusing = (...args) => {
+      calls.push(args);
+      throw Error('QA check failed');
+    };
+    const ref = environment === 'production' ? 'refs/heads/main' : 'refs/heads/feature/x';
+    const context = { ref, sha: 'a'.repeat(40), repo: {} };
+    await assert.rejects(publish({ github, context, core: {} }, refusing), /QA check failed/);
+    assert.deepEqual(calls, [[process.execPath, ['scripts/check-build-mode.mjs', mode, 'dist'], { stdio: 'inherit' }]]);
+  }
+  assert.equal(githubCalls, 0);
+});
 
 test('performance builds have their own prefix and production cannot overwrite it', (t) => {
   const f = fixture(t);

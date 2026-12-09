@@ -2,8 +2,9 @@
 // Inspect real compiled artifacts; development tooling must not ship in release.
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { BUILD_MODES } from './deployment-targets.cjs';
 const [mode, directory = 'dist'] = process.argv.slice(2);
-if (!['release', 'development'].includes(mode))
+if (!BUILD_MODES.includes(mode))
   throw Error('Usage: node scripts/check-build-mode.mjs release|development [build-directory]');
 const root = resolve(directory),
   files = [];

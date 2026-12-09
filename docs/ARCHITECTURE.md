@@ -34,7 +34,7 @@ F-ARCH-002 relocates modules with direct explicit imports; there are no compatib
 
 ## Engineering audit and delivery separation - 10 November 2026
 
-The F-PERF-002 review retained simulation/presentation ownership, seeded generation, validated JSON configuration and explicit resource disposal. Shared delivery policy now resides in `scripts/deployment-targets.cjs`; game and tracker have separate test selectors, checked builds, output directories and deployment workflows. Formatting is enforced by pinned Prettier rather than hand-compacted source. Larger controller/renderer modules and mixed gate/grazing responsibilities remain follow-up candidates; no speculative gameplay restructuring was introduced. See the [audit record](experiments/performance-review.md).
+The F-PERF-002 review retained simulation/presentation ownership, seeded generation, validated JSON configuration and explicit resource disposal. Shared delivery policy now resides in `scripts/deployment-targets.cjs`; the game had separate test selectors, checked builds, output directories and deployment workflows from the since-retired tracker (FLOCK-40). Formatting is enforced by pinned Prettier rather than hand-compacted source. Larger controller/renderer modules and mixed gate/grazing responsibilities remain follow-up candidates; no speculative gameplay restructuring was introduced. See the [audit record](experiments/performance-review.md).
 
 ## Gesture and foreground audio recovery — 26 October 2026
 
@@ -80,9 +80,9 @@ The renderer builds one road network mesh for each of core and shoulder using `r
 
 F-038 follow-up keeps generated corner routes, bridges, fences, tree groves and final-arm destination geometry in the simulation/world layer. F-UI-013 removes flock-centroid camera attraction: gameplay framing follows Pip on both axes with bounded lag, independent of destination direction. The renderer still consumes world boundary and target descriptors for turf, minimap and goal arrow; camera changes do not move actors, alter collision or save state. Source completion, dev publication and user acceptance remain separate.
 
-## Read-only tracker
+## Read-only tracker (retired)
 
-`tracker/index.html`, `styles.css`, `app.js` and `parser.js` form a standalone buildless site. It has no dependency on game initialization or saved profiles. A refresh resolves public main to a commit SHA, validates and parses both Markdown overview tables from that SHA, then atomically replaces the view. Only authoritative overview rows create tickets; matching detail headings and scoped execution records add details and branch evidence. Deferred/Blocked remain labelled under Open. Repository Markdown is rendered as text, with branch URLs safely encoded. There are no write requests or drag handlers. Refresh failures preserve the prior snapshot with a visible warning.
+The standalone `tracker/` site, which read the Markdown tracker from public main, was removed in FLOCK-40 along with its tests, build scripts and workflows. Work is tracked in Jira; `docs/ISSUES.md` and `docs/ISSUES_CLOSED.md` are frozen history. The published page on `gh-pages` was left in place and is preserved by the Pages publisher.
 
 ### Grazing presentation
 
@@ -121,11 +121,11 @@ The current game is a static browser application: Vite bundles JavaScript, CSS a
 | `src/progression/progression.js` | Upgrade catalog, gates, costs, validation and effects | Ownership is separate from activation in the selected level |
 | `src/simulation/wandering.js` | Seeded straggler opportunity cohort and conditional bolt selection | Simulation-time cadence; normal world collision remains authoritative |
 | `src/simulation/gates.js`, `src/rendering/gate-view.js` | Nearby gate action/state and owned gate/stone-wall meshes | Gate panel state follows `level.gates`; collision/map read the same geometry |
-| `src/rendering/models.js` | Robot/scenery model construction and shared model resources | Shared material changes may affect many objects |
+| `src/rendering/models.js` | Dog, livestock and scenery model construction and shared model resources | Shared material changes may affect many objects |
 | `src/rendering/animation/tail-light.js` | Pip's bark-state tail-light color/emission | Mutates only the dedicated light material; restore after the bark window |
 | `src/rendering/goal-view.js` | Shared-footprint highlight, border, barn floor and minimap polygon | Consumes world corners; does not define admission |
 | `src/rendering/environment/vegetation.js` | Seeded, route-aware decorative bush clusters | Decorative only; avoids collision and play-critical areas |
-| `src/rendering/environment/wildlife.js`, `src/rendering/environment/wildlife-models.js` | Area-scaled ambient populations, movement, fence permeability and weather shelter | Fauna do not move robotic herd bodies or award progress; water/tree occupancy remains shared |
+| `src/rendering/environment/wildlife.js`, `src/rendering/environment/wildlife-models.js` | Area-scaled ambient populations, movement, fence permeability and weather shelter | Fauna do not move herd bodies or award progress; water/tree occupancy remains shared |
 | `src/rendering/weather/weather.js` | Fixed seeded level weather and deterministic paired storm events | `MeadowNature` is the single advancing owner; other systems read the same object |
 | `src/rendering/water/water-effects.js` | Directional river flow, surface wetness, puddles and splashes | Per-level resources are bounded and disposed; zero dt/pause freezes effects |
 | `src/rendering/weather/atmosphere.js` | Dormant cloud/shadow implementation, deferred by user | Not instantiated or updated by the game renderer |
@@ -186,7 +186,7 @@ Gates/walls, wildlife, vegetation, tail feedback and fixed weather/wetness have 
 
 ## Resource and async invariants
 
-Level replacement must dispose owned geometries/materials/nature resources without destroying shared cached robot geometry. Culling must retain visible limbs and shadows as well as bodies. Temporary bark/celebration effects must finish and release resources.
+Level replacement must dispose owned geometries/materials/nature resources without destroying shared cached character geometry. Culling must retain visible limbs and shadows as well as bodies. Temporary bark/celebration effects must finish and release resources.
 
 Audio start/resume may complete after a pause, newer activation or disposal. Generation guards invalidate stale requests. Never follow an awaited start with an unconditional resume. Music catch-up skips overdue steps arithmetically and bounds scheduling work rather than replaying a backlog.
 

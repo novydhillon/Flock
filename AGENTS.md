@@ -61,6 +61,7 @@ main                     (production, deploys to the Pages root)
 ```
 
 - **Never commit or push directly to `main`, `dev`, `gh-pages` or an epic branch.** They change only through merged PRs. Branch protection isn't enforced server-side, so this rule is the enforcement. If you're on one of them with changes, create the right issue branch before committing.
+- **Local hook enforces it.** `npm ci` (the `prepare` script, `scripts/install-git-hooks.mjs`) sets `core.hooksPath` to `.githooks/`. The hooks (`pre-commit`, `pre-merge-commit`, `pre-push`, logic in `scripts/protected-branch.mjs`) refuse commits and pushes to `main`, `dev`, `gh-pages` and epic branches, and print why. Epic branches are `FLOCK-<n>-…` where `<n>` is in `EPIC_KEYS` in that script (FLOCK-1 to FLOCK-8; add the key when you create a new epic), so the hook needs no network. Only the `origin/dev` sync below may bypass it, per command: `ALLOW_PROTECTED_BRANCH=<branch> git merge origin/dev`, then `ALLOW_PROTECTED_BRANCH=<branch> git push`, naming that one epic branch. Never use it for anything else, and never use `--no-verify` to dodge the hook. The installer skips in CI, outside a git checkout and when `core.hooksPath` is already set to something else.
 - **Epic branch** `FLOCK-<epic>-<slug>`. If it doesn't exist on `origin`, create it from an up-to-date `dev` and push it. Before creating issue branches, merge `origin/dev` into it; a clean merge is the one direct push allowed to an epic branch. On conflict, open a PR instead.
 - **Issue branch** `FLOCK-<n>-<short-slug>`, from the up-to-date epic branch. Commit messages are prefixed `FLOCK-<n>: `. <!-- markdownlint-disable-line MD038 -->
 - **Parallel sub-agents.** Only issues with no Blocks links between them run in parallel. Each works in its own worktree at `.worktrees/<branch>` (gitignored) on its own issue branch, and opens its own PR into the epic branch.
@@ -77,14 +78,14 @@ Use Node.js 22.12 or newer (`package.json` `engines`; CI uses 22). Run everythin
 | --- | --- | --- |
 | Dev server (QA enabled) | `npm run dev` | Vite on `0.0.0.0`. WebGL 2 required |
 | Focused tests | `node --test tests/<name>.test.js` | Run these while iterating |
-| Game / tracker / all tests | `npm run test:game`, `npm run test:tracker`, `npm test` | Built-in Node runner, under a minute |
+| All tests | `npm test` | Built-in Node runner, under a minute |
 | Format | `npm run format` / `npm run format:check` | Pinned Prettier 3.6.2 |
-| Docs | `npm run docs:build`, then `npm run docs:check` | Required after editing any generated-page Markdown (see `docs/AGENTS.md`) |
+| Docs | `npm run docs:check`; `npm run docs:publish` after a docs change merges into `dev` | Markdown is the source; Confluence holds published copies (see `docs/AGENTS.md`) |
 | Release / dev build | `npm run build` / `npm run build:dev` | `dist/`, relative base. QA only in the dev build |
 | Artifact mode check | `node scripts/check-build-mode.mjs release` or `... development` | On the matching `dist/` |
 | **Full gate** | `npm run format:check && npm run build:checked:production && npm run build:checked:dev` | docs:check, tests, both builds and their mode checks. Run once before a PR opens or merges |
 
-CI (`.github/workflows/deploy-dev2.yml`, historical name) runs the checked build on every pushed branch except `gh-pages`; stale `docs/html` fails it. See [`docs/ci.md`](docs/ci.md).
+CI (`.github/workflows/deploy-dev2.yml`, historical name) runs the checked build on every pushed branch except `gh-pages`; broken Markdown links fail it. See [`docs/ci.md`](docs/ci.md).
 
 ## Deployment
 

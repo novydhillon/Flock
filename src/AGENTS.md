@@ -32,7 +32,7 @@ Many modules use long, dense lines. A file with a few hundred lines can hold ten
 - **Frame time.** The loop is variable-step, and the per-frame simulation `dt` is capped at 0.05 s. Tests usually step `1/60`. Pausing must freeze simulation and presentation clocks.
 - **Determinism.** Levels, weather, wandering cohorts and decoration placement are seeded. Presentation randomness must not consume the simulation's random sequence.
 - **Transient vs saved state.** Helper, flock, crossing and wander state lives on `level` and its animals and is rebuilt with each level. Only the profile persists (`loadProfile`/`saveProfile`, key `flock-foundry-v1`, version 2, `bestEarnedBolts` is authoritative). A profile change needs migration and tests.
-- **Resources.** Level replacement must dispose owned geometries, materials and nature resources without disposing shared cached robot geometry. Do not allocate geometry or materials per frame. Culling bounds must cover limbs, heads and shadows.
+- **Resources.** Level replacement must dispose owned geometries, materials and nature resources without disposing shared cached character geometry. Do not allocate geometry or materials per frame. Culling bounds must cover limbs, heads and shadows.
 - **Audio races.** Start and resume can finish after pause, disposal or a newer activation. Check the generation guard; never follow an awaited start with an unconditional resume.
 - **QA isolation.** QA code must not reach release builds. Guard with `typeof __FLOCK_QA__!=='undefined'&&__FLOCK_QA__` and dynamic import, as `main.js` does. QA sessions never write the normal campaign profile. Confirm with `node scripts/check-build-mode.mjs release` after `npm run build`.
 
@@ -50,4 +50,4 @@ Follow the root repeatable-work rule: on the fourth occurrence, save or extend a
 
 ## Current delivery and formatting - 10 November 2026
 
-Follow the root readable-source policy: pinned Prettier, readable Dev/QA output, minified production output, independent game/tracker entry points and explicitly authorized `/dev_performance/` staging for F-PERF-002. This supersedes older dense-source guidance. See current DEVELOPMENT.md and scripts/README.md.
+Follow the root readable-source policy: pinned Prettier, readable Dev/QA output, minified production output, `npm test` and `npm run format:check` covering everything (no scope arguments) and explicitly authorized `/dev_performance/` staging for F-PERF-002. This supersedes older dense-source guidance. See current DEVELOPMENT.md and scripts/README.md.
