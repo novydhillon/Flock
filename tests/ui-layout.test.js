@@ -5,6 +5,27 @@ import { JSDOM } from 'jsdom';
 
 const document = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).window.document;
 
+test('page text and assistive labels call the dogs and livestock animals, never robots', () => {
+  const shown = [
+    'aria-label',
+    'aria-description',
+    'aria-roledescription',
+    'title',
+    'alt',
+    'placeholder',
+    'content',
+    'value',
+  ];
+  const visible = [...document.querySelectorAll('title, body *:not(script):not(style)')]
+    .flatMap((element) => [
+      ...[...element.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent),
+      ...shown.filter((name) => element.hasAttribute(name)).map((name) => element.getAttribute(name)),
+    ])
+    .concat([...document.querySelectorAll('meta[content]')].map((meta) => meta.getAttribute('content')));
+  for (const text of visible) assert.doesNotMatch(text, /robot/i, text.trim());
+  assert.ok(visible.join(' ').includes('Guide sheep and cows home with Pip'), 'the intro copy is checked');
+});
+
 test('real HUD keeps weather beside the accessible livestock count and active countdown below', () => {
   for (const id of ['weather-status', 'saved', 'total', 'countdown', 'stick', 'bark', 'pause', 'toggle-tip']) {
     assert.equal(document.querySelectorAll(`[id="${id}"]`).length, 1, `${id} must have one controller target`);
