@@ -69,3 +69,14 @@ test('HUD controls retain accessible names and tip dismissal while decorative in
   assert.ok(!document.getElementById('controls').textContent.includes('DRAG TO ROAM'));
   assert.ok(!document.getElementById('bark').textContent.includes('double tap'));
 });
+
+test('title, brand subtitles and web manifest use the Little Dogs, Big Pastures subtitle', () => {
+  assert.equal(document.title, 'FLOCK · Little Dogs, Big Pastures');
+  const subtitles = [...document.querySelectorAll('.brand > span')];
+  assert.equal(subtitles.length, 2, 'loading and menu brands each carry a subtitle');
+  for (const span of subtitles) assert.equal(span.textContent, 'LITTLE DOGS, BIG PASTURES');
+  const manifest = JSON.parse(readFileSync(new URL('../public/site.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.name, 'Flock · Little Dogs, Big Pastures');
+  assert.doesNotMatch(JSON.stringify(manifest), /meadow machine/i);
+  assert.doesNotMatch(document.documentElement.outerHTML, /meadow machine/i);
+});
