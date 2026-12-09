@@ -67,6 +67,8 @@ F-PERF-002 adds `npm run test:game` and `npm run build:checked:dev_performance`.
 
 Use `npm run format` before committing JavaScript; `npm run format:check` verifies it. Checked builds apply the game scope. Prettier 3.6.2 is pinned; the precise Node floor is 22.12.0, matching Vite. Generated documentation assets remain owned by their generator. Vite QA/Dev output is readable; release output stays minified and QA-free.
 
+Superseded 9 December 2026 (FLOCK-62): `npm run test:game` and the `game|all` scope arguments of `scripts/test-suite.mjs` and `scripts/format.mjs` are gone; `npm test` and `npm run format:check` always cover everything. Deployment targets no longer carry an `application` field, and every target needs a build mode, so `scripts/publish-pages.cjs` always runs the QA-exclusion check.
+
 Novy explicitly requested `/dev_performance/` for this task. Deploy Flock now supports this named non-main target in addition to normal dev; it uses QA builds and cannot write the production root. Other feature work continues to use `/dev/`. This is a scoped user-authorized exception, not production permission.
 
 Playtest public levels 1/6/20/50/100 in portrait and landscape: Pip/Buddy glow, rain across weather tiers, pause/resume, camera travel, level replacement, crossings and saved progress. Compare the same meadow/weather on a phone before claiming FPS or graphics equivalence; exact rain buffers and headless tests do not establish GPU/frame-time results.

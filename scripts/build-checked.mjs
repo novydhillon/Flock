@@ -7,14 +7,13 @@ import { npmCommand } from './npm-command.mjs';
 
 export function checkedGameBuild(environment, execute = execFileSync, npmCLI = process.env.npm_execpath) {
   const target = deploymentTarget(environment);
-  if (target.application !== 'game') throw Error('Only game destinations have a checked build');
   const run = (...args) => {
     const npm = npmCommand(args, npmCLI);
     execute(npm.command, npm.args, { stdio: 'inherit' });
   };
-  run('run', 'format:check', '--', 'game');
+  run('run', 'format:check');
   run('run', 'docs:check');
-  run('run', 'test:game');
+  run('test');
   run('run', 'build');
   execute(process.execPath, ['scripts/check-build-mode.mjs', 'release'], { stdio: 'inherit' });
   if (target.mode === 'development') {

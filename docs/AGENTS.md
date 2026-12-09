@@ -57,4 +57,4 @@ Follow the root repeatable-work rule: on the fourth occurrence, save or extend a
 
 ## Current delivery and formatting - 10 November 2026
 
-Follow the root readable-source policy: pinned Prettier, readable Dev/QA output, minified production output, the game-only test and format scopes and explicitly authorized `/dev_performance/` staging for F-PERF-002. This supersedes older dense-source guidance. See current DEVELOPMENT.md and scripts/README.md.
+Follow the root readable-source policy: pinned Prettier, readable Dev/QA output, minified production output, `npm test` and `npm run format:check` covering everything (no scope arguments) and explicitly authorized `/dev_performance/` staging for F-PERF-002. This supersedes older dense-source guidance. See current DEVELOPMENT.md and scripts/README.md.
