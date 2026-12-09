@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#779c4d"><meta name="description" content="A cheerful 3D herding adventure. One little dog. A whole meadow of mischief."><title>FLOCK · Meadow machines</title><link rel="icon" type="image/svg+xml" href="./icons/pip.svg?v=3">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#779c4d"><meta name="description" content="A cheerful 3D herding adventure. One little dog. A whole meadow of mischief."><title>FLOCK · Little Dogs, Big Pastures</title><link rel="icon" type="image/svg+xml" href="./icons/pip.svg?v=3">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/pip-32.png?v=3">
 <link rel="icon" type="image/png" sizes="16x16" href="./icons/pip-16.png?v=3">
 <link rel="icon" type="image/png" sizes="48x48" href="./icons/pip-48.png?v=3">
@@ -66,7 +66,7 @@
 </main>
 <canvas id="world" tabindex="-1" aria-label="3D animal herding meadow"></canvas>
 <div id="loading" role="region" aria-label="Loading the meadow" aria-busy="true" style="position:fixed;inset:0;z-index:100;background:#f5f1e4;display:flex;align-items:center;justify-content:safe center;flex-direction:column;text-align:center">
-<div class="brand">FLOCK<span>MEADOW MACHINES</span></div>
+<div class="brand">FLOCK<span>LITTLE DOGS, BIG PASTURES</span></div>
 <svg class="loading-vignette" viewBox="0 0 290 145" width="290" height="145" aria-hidden="true">
 <defs><linearGradient id="loading-clay" x2="0" y2="1"><stop stop-color="#fffdf1"/><stop offset="1" stop-color="#d5d8bd"/></linearGradient></defs>
 <ellipse cx="145" cy="116" rx="130" ry="25" fill="#a5bb78"/><ellipse cx="79" cy="110" rx="33" ry="7" fill="#58784d" opacity=".2"/>
@@ -80,7 +80,7 @@
 <g class="loading-sheep"><path d="M151 106v9m25-9v9" stroke="#89937c" stroke-width="5" stroke-linecap="round"/><rect x="137" y="79" width="49" height="30" rx="15" fill="url(#loading-clay)"/><circle cx="146" cy="83" r="10" fill="#eeefdd"/><circle cx="163" cy="80" r="11" fill="#f8f7e9"/><rect x="176" y="87" width="21" height="22" rx="8" fill="#a1ad91"/><circle cx="190" cy="94" r="2" fill="#35584b"/></g>
 <g class="loading-sheep"><path d="M216 111v9m24-9v9" stroke="#89937c" stroke-width="5" stroke-linecap="round"/><rect x="203" y="85" width="47" height="28" rx="14" fill="url(#loading-clay)"/><circle cx="212" cy="88" r="9" fill="#f8f7e9"/><circle cx="229" cy="85" r="10" fill="#eeefdd"/><rect x="239" y="94" width="20" height="21" rx="8" fill="#a1ad91"/><circle cx="252" cy="101" r="2" fill="#35584b"/></g></svg>
 <p id="loading-status" role="status" aria-live="polite" aria-atomic="true">Waking up the meadow...</p><p id="loading-detail"></p><button id="loading-retry" type="button" hidden>Retry</button></div>
-<header class="topbar"><a class="brand" href="#" id="home">FLOCK<span>MEADOW MACHINES</span></a><div class="top-actions"><button id="wallet" aria-label="Open dog kennel"><span class="coin currency-bone" aria-hidden="true"></span> <span id="points">0</span><span class="desktop-label" id="currency-label"> bones</span></button><button class="icon-button" id="sound" aria-label="Mute music">♫</button><button class="icon-button" id="pause" aria-label="Pause game">Ⅱ</button><button class="icon-button hidden" id="toggle-tip" aria-label="Show tips" aria-expanded="false">?</button></div></header>
+<header class="topbar"><a class="brand" href="#" id="home">FLOCK<span>LITTLE DOGS, BIG PASTURES</span></a><div class="top-actions"><button id="wallet" aria-label="Open dog kennel"><span class="coin currency-bone" aria-hidden="true"></span> <span id="points">0</span><span class="desktop-label" id="currency-label"> bones</span></button><button class="icon-button" id="sound" aria-label="Mute music">♫</button><button class="icon-button" id="pause" aria-label="Pause game">Ⅱ</button><button class="icon-button hidden" id="toggle-tip" aria-label="Show tips" aria-expanded="false">?</button></div></header>
 <section id="mission" class="mission hidden" aria-label="Mission status"><div class="mission-heading"><span id="weather-status" class="weather-status" role="img" title="Clear skies" aria-label="Clear skies">☀</span><span class="counter" role="group" aria-label="Livestock delivered"><span id="saved">0</span>/<span id="total">5</span></span></div><span id="countdown" class="hidden" role="timer" aria-label="Delivery countdown"></span></section>
 <section id="level-introduction" class="level-introduction hidden" aria-live="polite"><h1 id="level-number">Level 1</h1></section>
 <div class="scene-tag" id="scene-tag"><span class="live-dot"></span> A little countryside. A lot of personality.</div>

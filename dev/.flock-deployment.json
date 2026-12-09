@@ -1,7 +1,7 @@
 {
   "environment": "dev",
   "branch": "FLOCK-1-kennel-progression",
-  "sourceSha": "f0755b93417b912fef1bf90b32e1fc90cc07fb46",
+  "sourceSha": "525af187505784de9e5942021b2b54650b81ff23",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
@@ -259,11 +259,11 @@
     },
     {
       "path": "dev/index.html",
-      "sha256": "9350e30f9e0810a70a630cb45f6f550d37c88a9e347750901b1a776b81888de1"
+      "sha256": "e8cd0f05d06cca11430fbe8b82a0914dc9b1e230865e834f1a1617c26331595f"
     },
     {
       "path": "dev/site.webmanifest",
-      "sha256": "da279bb5cbf1e79797d6d2c0cc5bc08d8d8326d32a4c2ae673dff489bcd84a2f"
+      "sha256": "bc6d590ba2a05e73d02ac6e144d60c832aa0ed2f1de413c6d067649a13a0ef1b"
     }
   ]
 }
