@@ -2,9 +2,9 @@
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
-const [mode = '--check', scope = 'all'] = process.argv.slice(2);
-if (!['--write', '--check'].includes(mode) || !['game', 'all'].includes(scope) || process.argv.length > 4) {
-  throw Error('Usage: node scripts/format.mjs [--write|--check] [game|all]');
+const [mode = '--check'] = process.argv.slice(2);
+if (!['--write', '--check'].includes(mode) || process.argv.length > 3) {
+  throw Error('Usage: node scripts/format.mjs [--write|--check]');
 }
 const files = ['vite.config.js'];
 function collect(directory) {

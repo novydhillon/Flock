@@ -14,10 +14,9 @@ module.exports = async ({ github, context, core }) => {
     branch: context.ref.replace(/^refs\/heads\//, ''),
     sourceSha: context.sha,
   });
-  if (target.mode)
-    execFileSync(process.execPath, ['scripts/check-build-mode.mjs', target.mode, target.directory], {
-      stdio: 'inherit',
-    });
+  execFileSync(process.execPath, ['scripts/check-build-mode.mjs', target.mode, target.directory], {
+    stdio: 'inherit',
+  });
   const repo = context.repo;
   const parent = (await github.rest.git.getRef({ ...repo, ref: 'heads/gh-pages' })).data.object.sha;
   const commit = (await github.rest.git.getCommit({ ...repo, commit_sha: parent })).data;

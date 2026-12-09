@@ -77,9 +77,9 @@ node scripts/measure-terrain.mjs --levels 6-100 --seeds 200-211 --spacing 4 > te
 
 The standalone tracker, its npm scripts, `scripts/close-tracker-items.py` and its workflows were retired in FLOCK-40 (8 December 2026); only the game remains.
 
-`npm run format` writes JavaScript with pinned Prettier; `npm run format:check -- game` (or the default `all`) checks the source, tests and scripts. It excludes generated HTML/assets and build outputs. `scripts/format.mjs` and `scripts/test-suite.mjs` enumerate files portably rather than depending on shell globs.
+`npm run format` writes JavaScript with pinned Prettier; `npm run format:check` checks the source, tests and scripts. It excludes generated HTML/assets and build outputs. `scripts/format.mjs` and `scripts/test-suite.mjs` enumerate files portably rather than depending on shell globs.
 
-`npm run test:game` and `npm test` run every test file. `npm run build:checked:dev_performance` checks formatting, docs, game regressions and both game artifact modes, leaving readable QA output in `dist/`. It needs Node 22+ and locked npm dependencies; no publication occurs.
+`npm test` runs every test file; neither it nor the format script takes a scope argument. `npm run build:checked:dev_performance` checks formatting, docs, game regressions and both game artifact modes, leaving readable QA output in `dist/`. It needs Node 22+ and locked npm dependencies; no publication occurs.
 
 Deploy Flock supports non-main `dev_performance` at `/dev_performance/` under the explicit task authorization; normal dev and main-only production routing remain. The shared planner/publisher serializes Pages publication, preserves unrelated/old files (including the published `tracker/` page), rejects concurrent parents and verifies native Pages plus emitted file hashes.
 

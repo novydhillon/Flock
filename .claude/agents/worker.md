@@ -22,7 +22,7 @@ You implement one FLOCK issue in the git worktree named in the prompt, on its br
 - Do only what the acceptance criteria ask. Out-of-scope problems go in your report as notes; don't fix them.
 - Keep simulation independent of rendering, keep QA code behind `__FLOCK_QA__`, and never change the saved profile without a migration and tests.
 - Update `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` or the matching `docs/systems/*.md` page in the same commit when behaviour or a contract changes, then run `npm run docs:check`. Add phone smoke-check steps to `docs/DEVELOPMENT.md` for visual, input or performance changes. Update `scripts/README.md` for any new or changed tool.
-- Run only the checks for what you changed: focused `node --test tests/<file>.test.js`, then `npm run test:game`, `npm run format:check`, and `npm run docs:check` if docs changed. The coordinator runs the full gate before the PR.
+- Run only the checks for what you changed: focused `node --test tests/<file>.test.js`, then `npm test`, `npm run format:check`, and `npm run docs:check` if docs changed. The coordinator runs the full gate before the PR.
 - Commit when done: `git commit -F -` with a heredoc. The message starts `FLOCK-<n>: ` and ends with a blank line and `Co-Authored-By: Claude <your model> 5.5 <noreply@anthropic.com>`, naming the model you run on (`Sonnet` by default, `Opus` when escalated). <!-- markdownlint-disable-line MD038 -->
 - Never push, open a PR, deploy, change Jira, touch other worktrees or branches, or use bare `git stash`.
 
