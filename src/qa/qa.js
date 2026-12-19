@@ -253,7 +253,11 @@ export function installQA(bridge, doc = document) {
     afterRender(info) {
       const renderMs = performance.now() - renderStart;
       gpuTimer?.end();
-      renderSample = { renderMs, drawCalls: info.render.calls, triangles: info.render.triangles };
+      renderSample = {
+        renderMs, // WebGPURenderer counts render() calls in `calls`; its per-frame draws are `drawCalls`.
+        drawCalls: info.render.drawCalls ?? info.render.calls,
+        triangles: info.render.triangles,
+      };
     },
   };
   const syncProbe = () => {

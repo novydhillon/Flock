@@ -884,7 +884,7 @@ async function createExperimentalRendererIfFlagged(canvas) {
     const { parseRendererFlags, createExperimentalRenderer } = await import('../qa/renderer-switch.js');
     const flags = parseRendererFlags(globalThis.location?.search);
     if (flags.webgpu) {
-      requireGraphics(canvas, { webgpu: true });
+      requireGraphics(canvas, { webgpu: true, forceWebGL: flags.forceWebGL });
       return createExperimentalRenderer(canvas, flags);
     }
   }

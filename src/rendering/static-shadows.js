@@ -94,7 +94,7 @@ export class StaticShadows {
       shader.fragmentShader =
         `varying vec4 vBakedShadowCoord;
         uniform float bakedShadowEnabled;
-        uniform sampler2D bakedShadowMap;
+        uniform sampler2DShadow bakedShadowMap;
         uniform vec2 bakedShadowTexel;
         uniform float bakedShadowBias;
         float bakedStaticVisibility() {
@@ -103,9 +103,8 @@ export class StaticShadows {
           if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z < 0.0 || p.z > 1.0) return 1.0;
           float visible = 0.0;
           for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-            vec4 depthTexel = texture2D(bakedShadowMap, p.xy + vec2(float(x), float(y)) * bakedShadowTexel);
-            float depth = dot(depthTexel, vec4(0.99609375, 0.0038909912109375, 0.00001519918441772461, 0.000000059604644775390625));
-            visible += step(p.z + bakedShadowBias, depth);
+            // three r181+ renders shadow depth into a comparison depth texture (no packed colour depth).
+            visible += texture(bakedShadowMap, vec3(p.xy + vec2(float(x), float(y)) * bakedShadowTexel, p.z + bakedShadowBias));
           }
           return visible / 9.0;
         }
@@ -121,7 +120,7 @@ export class StaticShadows {
         );
     };
     material.customProgramCacheKey = function () {
-      return cacheKey.call(this) + ':static-shadow-bake-v1';
+      return cacheKey.call(this) + ':static-shadow-bake-v2';
     };
     material.needsUpdate = true;
   }
@@ -202,8 +201,8 @@ export class StaticShadows {
       light.shadow.updateMatrices(light);
       this.uniforms.bakedShadowMatrix.value.copy(light.shadow.matrix);
       this.uniforms.bakedShadowOffset.value.copy(direction).multiplyScalar(this.normalBias);
-      this.uniforms.bakedShadowMap.value = light.shadow.map?.texture ?? null;
-      this.uniforms.bakedShadowEnabled.value = light.shadow.map ? 1 : 0;
+      this.uniforms.bakedShadowMap.value = light.shadow.map?.depthTexture ?? null;
+      this.uniforms.bakedShadowEnabled.value = light.shadow.map?.depthTexture ? 1 : 0;
       captured = true;
     } finally {
       sun.castShadow = originalSunCasting;
@@ -213,6 +212,7 @@ export class StaticShadows {
       light.castShadow = false;
       light.shadow.needsUpdate = false;
       if (!captured) {
+        light.shadow.map?.depthTexture?.dispose();
         light.shadow.dispose();
         this.light = null;
       }
@@ -226,6 +226,7 @@ export class StaticShadows {
   dispose() {
     this.uniforms.bakedShadowEnabled.value = 0;
     this.uniforms.bakedShadowMap.value = null;
+    this.light?.shadow.map?.depthTexture?.dispose();
     this.light?.shadow.dispose();
     this.light = null;
     this.staticCasters.clear();

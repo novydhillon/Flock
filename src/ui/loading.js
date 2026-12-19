@@ -114,8 +114,8 @@ export function createLoading({
 
 // The experimental WebGPU renderer (development flag only) creates its own context on the canvas, so a
 // context probe must not claim the world canvas first: a canvas keeps the first context type it opens.
-export function requireGraphics(canvas, { webgpu = false, navigator = globalThis.navigator } = {}) {
-  if (webgpu && navigator?.gpu) return { backend: 'webgpu' };
+export function requireGraphics(canvas, { webgpu = false, forceWebGL = false, navigator = globalThis.navigator } = {}) {
+  if (webgpu && !forceWebGL && navigator?.gpu) return { backend: 'webgpu' };
   const target = webgpu ? canvas.ownerDocument.createElement('canvas') : canvas;
   let context;
   try {

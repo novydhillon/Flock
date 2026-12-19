@@ -240,6 +240,35 @@ for (const outcome of ['context', 'null', 'throw']) {
   });
 }
 
+test('forced WebGL probes a scratch canvas even when navigator.gpu is available', () => {
+  const created = [],
+    probes = [];
+  let worldCalls = 0;
+  const canvas = {
+    getContext() {
+      worldCalls++;
+      throw new Error('world canvas claimed');
+    },
+    ownerDocument: {
+      createElement(tag) {
+        created.push(tag);
+        return {
+          getContext(...args) {
+            probes.push(args);
+            return null;
+          },
+        };
+      },
+    },
+  };
+  assert.throws(() => requireGraphics(canvas, { webgpu: true, forceWebGL: true, navigator: { gpu: {} } }), {
+    code: 'GRAPHICS_UNAVAILABLE',
+  });
+  assert.deepEqual(created, ['canvas']);
+  assert.deepEqual(probes, [['webgl2', graphicsOptions]]);
+  assert.equal(worldCalls, 0);
+});
+
 test('unavailable graphics headline uses backend-neutral recovery wording', (t) => {
   const run = launch();
   t.after(() => {
