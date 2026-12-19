@@ -232,12 +232,15 @@ function label(text, color = '#45684d') {
 }
 
 export class MeadowRenderer {
-  constructor(canvas) {
+  // `renderer` and `backend` let the development-only renderer switch supply a WebGPURenderer (ADR 0003).
+  constructor(canvas, { renderer, backend = 'WebGL 2' } = {}) {
     this.frameProbe = null;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.backend = backend;
+    this.renderer =
+      renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(devicePixelRatio * PRESENTATION.renderer.renderScale);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = PRESENTATION.renderer.exposure;

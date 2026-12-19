@@ -7,6 +7,7 @@ import { createLevel, canOccupy, defaultProfile } from '../src/simulation/simula
 // Remove browser CSS and resolve JS imports for the data-URL harness.
 const source = (await readFile(new URL('../src/qa/qa.js', import.meta.url), 'utf8'))
   .replace("import './qa.css';", '')
+  .replace("'./renderer-switch.js'", JSON.stringify(new URL('../src/qa/renderer-switch.js', import.meta.url).href))
   .replace("'./frame-profile.js'", JSON.stringify(new URL('../src/qa/frame-profile.js', import.meta.url).href))
   .replace(
     "'../simulation/animal-size.js'",

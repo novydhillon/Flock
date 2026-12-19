@@ -97,12 +97,12 @@ export function createLoading({
     overlay.setAttribute('aria-busy', 'false');
     overlay.classList.add('loading-failed');
     status.textContent =
-      error?.code === 'WEBGL_UNAVAILABLE'
+      error?.code === 'GRAPHICS_UNAVAILABLE'
         ? 'This browser could not open the 3D meadow.'
         : 'The meadow could not finish loading.';
     detail.textContent =
-      error?.code === 'WEBGL_UNAVAILABLE'
-        ? 'WebGL 2 is unavailable. Enable graphics acceleration or try another browser.'
+      error?.code === 'GRAPHICS_UNAVAILABLE'
+        ? 'Graphics acceleration is unavailable. Turn it on in your browser settings or try another browser.'
         : 'Check your connection and try again. Your saved progress and upgrades are safe.';
     retry.hidden = false;
     retry.focus();
@@ -112,10 +112,14 @@ export function createLoading({
   return { stage, ready, fail, dispose };
 }
 
-export function requireWebGL2(canvas) {
+// The experimental WebGPU renderer (development flag only) creates its own context on the canvas, so a
+// context probe must not claim the world canvas first: a canvas keeps the first context type it opens.
+export function requireGraphics(canvas, { webgpu = false, navigator = globalThis.navigator } = {}) {
+  if (webgpu && navigator?.gpu) return { backend: 'webgpu' };
+  const target = webgpu ? canvas.ownerDocument.createElement('canvas') : canvas;
   let context;
   try {
-    context = canvas.getContext('webgl2', {
+    context = target.getContext('webgl2', {
       antialias: true,
       powerPreference: 'high-performance',
       alpha: true,
@@ -128,9 +132,9 @@ export function requireWebGL2(canvas) {
     /* Context creation can be refused. */
   }
   if (!context) {
-    const error = new Error('WebGL 2 context unavailable');
-    error.code = 'WEBGL_UNAVAILABLE';
+    const error = new Error('Graphics context unavailable');
+    error.code = 'GRAPHICS_UNAVAILABLE';
     throw error;
   }
-  return context;
+  return { backend: 'webgl2', context };
 }
