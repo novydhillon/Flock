@@ -1,6 +1,6 @@
 # ADR 0004: Native app wrappers for Android and iOS
 
-- **Status:** Proposed — needs human approval
+- **Status:** Accepted — approved by the project owner on 2026-12-18 (FLOCK-109)
 - **Issue:** FLOCK-108 (epic FLOCK-89)
 - **Date:** 2026-12-18
 
