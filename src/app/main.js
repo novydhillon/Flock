@@ -1,4 +1,4 @@
-import { requireWebGL2 } from '../ui/loading.js';
+import { requireGraphics } from '../ui/loading.js';
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import settings from '../config/controls.json' with { type: 'json' };
 import presentationSettings from '../config/presentation.json' with { type: 'json' };
@@ -857,8 +857,9 @@ export async function initializeMeadow(loading) {
   const paint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   loading.stage('Opening the 3D meadow...');
   await paint();
-  requireWebGL2($('world'));
-  renderer = new MeadowRenderer($('world'));
+  const experimental = await createExperimentalRendererIfFlagged($('world'));
+  if (!experimental) requireGraphics($('world'));
+  renderer = new MeadowRenderer($('world'), experimental ?? {});
   loading.stage('Preparing the dogs and flock...');
   await paint();
   setupShowcase();
@@ -874,6 +875,20 @@ export async function initializeMeadow(loading) {
   last = performance.now();
   requestAnimationFrame(frame);
   void activateMusic();
+}
+
+// Vite removes this entire branch and its module from production builds. The WebGPU renderer is a
+// development-only experiment until FLOCK-105; the flag is read from the page address.
+async function createExperimentalRendererIfFlagged(canvas) {
+  if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) {
+    const { parseRendererFlags, createExperimentalRenderer } = await import('../qa/renderer-switch.js');
+    const flags = parseRendererFlags(globalThis.location?.search);
+    if (flags.webgpu) {
+      requireGraphics(canvas, { webgpu: true, forceWebGL: flags.forceWebGL });
+      return createExperimentalRenderer(canvas, flags);
+    }
+  }
+  return null;
 }
 
 // Vite removes this entire branch and its module from production builds.

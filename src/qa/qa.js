@@ -59,6 +59,7 @@ import { animalRadius } from '../simulation/animal-size.js';
 import { grantKennelCatalog } from '../progression/kennel.js';
 import './qa.css';
 import { splitFrame, createFrameProfile, createGpuTimer } from './frame-profile.js';
+import { RENDERER_CHOICES, parseRendererFlags, rendererChoice, searchForChoice } from './renderer-switch.js';
 
 /** The displayed number is the next eligible animal's scheduled check. Read only. */
 export function nextQAWanderCheck(level) {
@@ -202,6 +203,7 @@ export function installQA(bridge, doc = document) {
     <label class="qa-check"><input id="qa-wander-debug" type="checkbox"> Flock debug: next check countdown and wander/bolt tints</label>
     <label class="qa-check"><input id="qa-contours" type="checkbox"> Terrain contours · 0.5 m lines, bold every 2 m</label>
     <label class="qa-check"><input id="qa-frame-timing" type="checkbox"> Frame timing</label>
+    <label class="qa-check">Renderer <select id="qa-renderer"></select> <output id="qa-renderer-backend"></output></label>
     <button id="qa-close" class="qa-close" aria-label="Close QA">×</button>
     <form id="qa-move" hidden><label>Individual flock animal <select id="qa-animal"></select></label><div class="qa-coordinates"><label>World X <input id="qa-x" type="number" step="any" required></label><label>World Z <input id="qa-z" type="number" step="any" required></label></div><p id="qa-bounds"></p><label class="qa-check"><input id="qa-override" type="checkbox"> Allow invalid placement (water, fences, trees); meadow bounds still apply</label><button>Move selected animal</button></form>
     <div class="qa-actions"><button id="qa-unlock-kennel" type="button">Unlock all kennel dogs</button><button id="qa-reset">Reset test session</button><button id="qa-export">Export scenario JSON</button><button id="qa-resume">Resume test play</button></div><p id="qa-status" role="status" aria-live="polite"></p>`;
@@ -224,6 +226,15 @@ export function installQA(bridge, doc = document) {
     };
   const contours = installQAContours(renderer?.grass);
   const $ = (id) => panel.querySelector(`#${id}`);
+  // Switching renderer reloads the page with the matching query flags (ADR 0003, development only).
+  const win = doc.defaultView;
+  const rendererSelect = $('qa-renderer');
+  for (const { id, label } of RENDERER_CHOICES) rendererSelect.append(new win.Option(label, id));
+  rendererSelect.value = rendererChoice(parseRendererFlags(win.location.search));
+  $('qa-renderer-backend').textContent = renderer?.backend ?? 'unknown';
+  rendererSelect.onchange = () => {
+    win.location.search = searchForChoice(win.location.search, rendererSelect.value);
+  };
   const frameOutput = doc.createElement('output');
   frameOutput.id = 'qa-frame-timing-output';
   frameOutput.hidden = true;
@@ -242,13 +253,18 @@ export function installQA(bridge, doc = document) {
     afterRender(info) {
       const renderMs = performance.now() - renderStart;
       gpuTimer?.end();
-      renderSample = { renderMs, drawCalls: info.render.calls, triangles: info.render.triangles };
+      renderSample = {
+        renderMs, // WebGPURenderer counts render() calls in `calls`; its per-frame draws are `drawCalls`.
+        drawCalls: info.render.drawCalls ?? info.render.calls,
+        triangles: info.render.triangles,
+      };
     },
   };
   const syncProbe = () => {
     const enabled = recording || $('qa-frame-timing').checked;
     if (enabled && gpuTimer === undefined) {
-      const gl = renderer?.renderer?.getContext?.();
+      // Timer queries need the plain WebGL renderer's context; WebGPURenderer reports n/a until FLOCK-104.
+      const gl = renderer?.backend === 'WebGL 2' ? renderer.renderer.getContext?.() : null;
       gpuTimer = gl ? createGpuTimer(gl) : null;
     }
     renderer?.setFrameProbe?.(enabled ? probe : null);
