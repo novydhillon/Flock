@@ -6,13 +6,13 @@ Agents use shell `git` and `gh` (signed in as the agent account) for repository 
 
 ```text
 FLOCK-18-…, FLOCK-19-…   (issue branches, one per story/task)
-        │  PR: blind-review sign-off + clean checks + green CI; the agent merges (/work-issue)
+        │  PR: blind-review sign-off + local full gate on the head; the agent merges (/work-issue)
         ▼
 FLOCK-1-<slug>           (epic branch: the epic's work comes together)
         │  PR: full gate green on the epic branch; human review, the human merges
         ▼
 dev                      (integration across epics)
-        │  PR: human only, after CI is green on dev
+        │  PR: human only, after the full gate passes on dev
         ▼
 main                     (production, deploys to the Pages root)
 ```
@@ -37,7 +37,7 @@ main                     (production, deploys to the Pages root)
 - **Blockers must be in your branch.** A same-epic blocker counts once merged into the epic branch; a cross-epic blocker counts once its epic is in `dev` and you've synced `dev` into your epic branch.
 - **Epic → `dev`:** open it only when every other child issue of the epic is merged into the epic branch (earlier only with the human's OK). Each epic has a `[Human] Review and merge FLOCK-<n> epic branch into dev` task that every other child blocks. Steps: `/epic-handoff`. **One epic at a time:** after opening the epic → `dev` PR, stop until the human merges it.
 - **`dev` → `main`:** the human decides when. Agents may open this PR but never merge it.
-- **Who merges.** The human merges every PR, except issue PRs into an epic branch that meet the merge conditions in `/work-issue` (a fresh blind reviewer signed off on the final diff, the full gate is clean on the head commit and CI is green). Those PRs open as drafts and every review round is logged as a PR comment. Link every PR on its Jira issue (epic PRs on the epic).
+- **Who merges.** The human merges every PR, except issue PRs into an epic branch that meet the merge conditions in `/work-issue` (a fresh blind reviewer signed off on the final diff, the local full gate is clean on the head commit, posted on the PR). Those PRs open as drafts and every review round is logged as a PR comment. Link every PR on its Jira issue (epic PRs on the epic).
 
 ## Windows notes
 

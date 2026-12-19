@@ -367,6 +367,8 @@ Current P2 source candidates include operable gates/stone walls, weather-driven 
 
 ## CI and current publishing behavior
 
+**Superseded in part, 18 December 2026:** the source CI workflow below is disabled to save GitHub Actions minutes, and changes are verified with the local full gate instead ([CI and deployment workflows](ci.md)). Deploy Flock is unchanged.
+
 Every source branch except `gh-pages` runs [source CI](../.github/workflows/deploy-dev2.yml). Despite its historical filename, this workflow now calls the shared checked build script and uploads `flock-dev-standalone` for feature branches or `flock-production-standalone` for main. Uploading an artifact does not publish Pages.
 
 The manual [Deploy Flock workflow](../.github/workflows/deploy-pages.yml) performs checked builds and scoped publication to `gh-pages`, waits for the native Pages build and verifies live file hashes. Use the standard commands/runbook above. `npm run dev` and development builds enable QA; release builds exclude it through `scripts/check-build-mode.mjs`.
@@ -441,7 +443,7 @@ With a moving flock, watch animals ahead of the centroid: they should continue i
 
 ## Production root publication
 
-`main` is the only production source. After explicit user approval and merge, run **Deploy Flock** on main with environment `production` and confirmation `deploy-production`. The shared checked production build excludes QA. Publication preserves development/legacy/tracker paths and old hashed assets, then waits for native Pages and verifies all emitted live bytes. See the standard delivery runbook above; do not use the retired Pages worktree helper. Main source CI uploads `flock-production-standalone`; non-main CI uploads `flock-dev-standalone`.
+`main` is the only production source. After explicit user approval and merge, run **Deploy Flock** on main with environment `production` and confirmation `deploy-production`. The shared checked production build excludes QA. Publication preserves development/legacy/tracker paths and old hashed assets, then waits for native Pages and verifies all emitted live bytes. See the standard delivery runbook above; do not use the retired Pages worktree helper. Source CI used to upload `flock-production-standalone` from `main` and `flock-dev-standalone` elsewhere; it is disabled since 18 December 2026 (see the note under "CI and current publishing behavior").
 
 ## F-051 HUD smoke checks and workflow
 

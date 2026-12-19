@@ -29,7 +29,7 @@ Prompts are cached by exact prefix: everything up to the first changed token is 
 - **Same prefix for every spawn.** Worker spawns start with the fixed text below; reviewer spawns use the fixed one-line form in `/blind-review`. The parts that change go last. Never add narration or reasoning to them.
 - **Warm the cache before a fan-out.** When spawning several agents of the same type with the same prefix, start one, then the rest right after it has begun: the first writes the cache and the others read it.
 - **Continue, don't restart.** Later review rounds and reworks go to the same reviewer or worker with `SendMessage`, whose context is already cached. Start fresh only to change tier or model.
-- **Wait without polling.** Long gates, CI, builds and deployments run in the background (`run_in_background`); you're notified when they end. Don't poll their output files or sleep. (An `issue-driver` is the exception: its reply is a hand-back, so it keeps making tool calls while children run; see "Wait for your children" in `issue-driver.md`.)
+- **Wait without polling.** Long gates, builds and deployments run in the background (`run_in_background`); you're notified when they end. Don't poll their output files or sleep. (An `issue-driver` is the exception: its reply is a hand-back, so it keeps making tool calls while children run; see "Wait for your children" in `issue-driver.md`.)
 - **Read reports, not transcripts.** Agents reply in a fixed short form; never open their output files.
 - **Pass files, don't retype.** Output tokens cost about five times as much as input, so never copy text you already have in a file:
   - Reviewers write their report to a file and reply with one line; the round is posted on the PR from that file.
@@ -100,7 +100,7 @@ Codex builds day-to-day work; Claude builds complex or architectural work, where
 - **The worker is chosen from the issue** before the code exists: `worker` on Opus when the work matches T3, else `codex-worker`. Pass `CODEX EFFORT: <level>` in NOTES to override the tier's Codex effort. Escalate to `worker` (Sonnet) when a `codex-worker` comes back `blocked`, or fails the same finding twice, and to Opus when a Sonnet worker does the same. Pass `model: "opus"` on the spawn; the worker's frontmatter default stays Sonnet.
 - **Re-review rounds** keep the reviewer's model and effort. If a delta moves the change up a tier, start a fresh reviewer at the new tier on the full diff.
 - **Record the tier** (tier, model, effort) in each "Blind review, round N" comment, so an escaped defect can be traced to the tier that missed it.
-- **Keep score:** when CI, the human or a later PR finds a defect after sign-off, add a row to [`escaped-defects.md`](escaped-defects.md). If T0 or T1 let a real defect through, move that path pattern up a tier.
+- **Keep score:** when the local gate on a later commit, the human or a later PR finds a defect after sign-off, add a row to [`escaped-defects.md`](escaped-defects.md). If T0 or T1 let a real defect through, move that path pattern up a tier.
 
 ## AI review log
 
@@ -108,7 +108,7 @@ On an issue PR, post each step as a PR comment (`gh pr comment <n> --body-file <
 
 1. **Blind review, round N:** first line `**Blind review, round N:** tier T<k> (<model>, <effort>), commit <40-hex SHA>`, then every finding with its severity, `file:line` and suggested fix, and as the last line `**SIGN-OFF: yes**` or `**SIGN-OFF: no**`.
 2. **Rework for round N:** the commits, what changed for each finding, and the reason for any finding rejected or filed as an issue.
-3. **Final sign-off:** the last round's `SIGN-OFF: yes`, plus the full gate result on the final commit.
+3. **Final sign-off:** the last round's `SIGN-OFF: yes`, plus the local full gate result on the final commit (its SHA and test counts). GitHub CI is off, so this is the only build check.
 
 Line-specific findings may also be posted as inline review comments with `gh api repos/{owner}/{repo}/pulls/<n>/comments`; start each with "AI reviewer" so reviewer comments are distinguishable from the author's. Comments post as the agent account. (`scripts/pr-flow.mjs` and `scripts/pr-review.mjs` will write these, FLOCK-93; until then post them by hand in exactly this shape.)
 
@@ -140,7 +140,7 @@ Give the human the `http://<LAN IP>:<port>` address. Rendered, audio, touch and 
 
 ## Recurring mistakes
 
-Every mistake found and fixed in code is recorded, so that one made a fourth time becomes a memory. A mistake is a blind-review finding fixed in a rework (not a nit), a gate or CI failure the change caused, or a defect the human or a later PR found. Flaky reruns and rejected findings don't count.
+Every mistake found and fixed in code is recorded, so that one made a fourth time becomes a memory. A mistake is a blind-review finding fixed in a rework (not a nit), a gate failure the change caused, or a defect the human or a later PR found. Flaky reruns and rejected findings don't count.
 
 - **Record** each one once its fix is committed, with a category that names the mistake, not the file (`per-frame-allocation`, `qa-leak-into-release`). The `issue-driver` records its issue's mistakes; the coordinator records defects the human reports. Tool: `node scripts/mistake-log.mjs add|list|remembered|lessons` (FLOCK-91). Until it lands, list them in the issue-driver report's `LESSONS` line and in the rework PR comment.
 - **Remember.** When a category passes three occurrences, the coordinator writes a `feedback` memory with the rule that prevents it. Its **Why** gives the count and the PRs, its **How to apply** says what to check and when. Codex gets remembered rules through `scripts/codex-run.mjs` (FLOCK-92). The `issue-driver` doesn't write memories: it names the category in its report.
@@ -156,7 +156,7 @@ An issue PR is ready to merge into the epic branch when:
 - The PR description follows [`pr-descriptions.md`](pr-descriptions.md), including a diagram for code changes.
 - New or changed user-facing text has been through the `humanizer` skill.
 - A blind review signed off; in-scope findings are fixed, rejected ones explained, and out-of-scope findings filed as FLOCK issues.
-- The full gate passes locally and CI is green.
+- The full gate passes locally on the final commit, and its result is posted on the PR.
 - There are no architectural changes without recorded human approval (an accepted ADR or a Jira comment).
 - `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` or the matching `docs/systems/*.md` page is updated when behaviour or a contract changes. Changed published pages are listed on the epic's `[Human] Review and merge` task, and are republished with `npm run docs:publish` once the epic reaches `dev` (see `docs/AGENTS.md`). Phone smoke-check steps are added to `docs/DEVELOPMENT.md` when appearance, input or performance changes.
 - `scripts/README.md` is updated for any new or changed tool.

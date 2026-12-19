@@ -45,7 +45,7 @@ FLOCK-<n>: <!-- issue summary --> — https://novyd.atlassian.net/browse/FLOCK-<
 - [ ] Acceptance criteria met (or deviations explained, with follow-up issues linked)
 - [ ] Tests cover happy, unhappy and degenerate paths; substitutes only at browser boundaries
 - [ ] Blind review done and logged as PR comments: in-scope findings fixed, rejected findings explained, out-of-scope findings filed as FLOCK issues
-- [ ] Full gate passes locally (`format:check`, `build:checked:production`, `build:checked:dev`) and CI is green
+- [ ] Full gate passes locally (`format:check`, `build:checked:production`, `build:checked:dev`) on the final commit (result posted on the PR)
 - [ ] Simulation stays independent of rendering; QA code excluded from the release build
 - [ ] Saved profile unchanged, or migrated with tests
 - [ ] No architectural changes, or human approval (ADR or Jira comment) linked

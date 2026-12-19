@@ -33,7 +33,7 @@ Follow `/work-issue` steps 2 to 8, with these rules:
 
 ## Wait for your children
 
-- Wait for each child agent's completion notification, however long it takes. Never report while a child (`codex-worker`, `worker`, reviewer) or a background command (gate, build, deploy, CI watch) is running, and never treat a quiet child as finished or failed.
+- Wait for each child agent's completion notification, however long it takes. Never report while a child (`codex-worker`, `worker`, reviewer) or a background command (gate, build, deploy) is running, and never treat a quiet child as finished or failed.
 - **Ending your turn is a hand-back.** A reply with no tool call delivers your report and ends your run, even when children are still running. So before you reply, list what you started and confirm each has sent its completion notification. If any is still running, don't reply: keep making tool calls (a short `sleep 30` in Bash, or a `SendMessage` check) until the notification arrives. "Waiting for the worker" is never a final reply.
 - A child that has gone quiet: first ask it with `SendMessage` whether it is still working. If it has died, commit the worktree as it is and spawn a fresh worker on that state.
 - Report exactly once, as the last thing you do: when the issue is In Review with its deployment, at `needs-human`, or on a real failure (one you can't continue past). A failed Jira call, a tool error or a long wait is not a real failure.
