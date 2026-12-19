@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addMaterialPatch, registerShared } from './tsl/patch-registry.js';
+import { addMaterialPatch, getShared, hasShared, registerShared } from './tsl/patch-registry.js';
 
 const installedMaterials = new WeakMap();
 
@@ -24,14 +24,24 @@ export class StaticShadows {
       throw new RangeError('static shadow depth bias must be from0 to.05 world units');
     this.depthBias = depthBias;
     this.normalBias = normalBias;
-    this.uniforms = {
-      bakedShadowEnabled: { value: 0 },
-      bakedShadowMap: { value: null },
-      bakedShadowMatrix: { value: new THREE.Matrix4() },
-      bakedShadowTexel: { value: new THREE.Vector2(1 / mapSize, 1 / mapSize) },
-      bakedShadowBias: { value: 0 },
-      bakedShadowOffset: { value: new THREE.Vector3() },
-    };
+    // One holder set for the page's lifetime: node materials bind these objects
+    // when their graph is built, so a replacement level resets them in place.
+    this.uniforms = hasShared('bakedShadowUniforms')
+      ? getShared('bakedShadowUniforms')
+      : {
+          bakedShadowEnabled: { value: 0 },
+          bakedShadowMap: { value: null },
+          bakedShadowMatrix: { value: new THREE.Matrix4() },
+          bakedShadowTexel: { value: new THREE.Vector2() },
+          bakedShadowBias: { value: 0 },
+          bakedShadowOffset: { value: new THREE.Vector3() },
+        };
+    this.uniforms.bakedShadowEnabled.value = 0;
+    this.uniforms.bakedShadowMap.value = null;
+    this.uniforms.bakedShadowMatrix.value.identity();
+    this.uniforms.bakedShadowTexel.value.set(1 / mapSize, 1 / mapSize);
+    this.uniforms.bakedShadowBias.value = 0;
+    this.uniforms.bakedShadowOffset.value.set(0, 0, 0);
     registerShared('bakedShadowUniforms', this.uniforms);
     this.light = null;
     this.staticCasters = new Set();
@@ -52,6 +62,8 @@ export class StaticShadows {
     // Stable holders let cached programs follow a replacement level without
     // retaining every shader ever compiled by a shared source material.
     addMaterialPatch(material, { name: 'staticShadow', uniforms: 'bakedShadowUniforms' });
+    // Set by the WebGPU renderer setup; the GLSL path never registers it.
+    if (hasShared('bakedShadowContext')) material.contextNode = getShared('bakedShadowContext');
     const state = { source: this.uniforms, uniforms: {} };
     for (const name of Object.keys(this.uniforms)) {
       state.uniforms[name] = Object.defineProperty({}, 'value', {
@@ -242,13 +254,13 @@ export class StaticShadows {
       scene,
       casters: this.staticCasters,
       camera: light.shadow.camera,
-      mapSize,
     });
     // The level may have been replaced while pipelines compiled.
     if (this.light !== light) return baked.dispose();
     light.shadow.updateMatrices(light);
     this.bakes++;
     this.nodeBake = baked;
+    this.uniforms.bakedShadowTexel.value.set(1 / baked.size, 1 / baked.size);
     this.uniforms.bakedShadowMatrix.value.copy(light.shadow.matrix);
     this.uniforms.bakedShadowOffset.value.copy(direction).multiplyScalar(this.normalBias);
     this.uniforms.bakedShadowMap.value = baked.texture;

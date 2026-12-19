@@ -26,3 +26,5 @@ export function getShared(name) {
   if (!shared.has(name)) throw new Error(`Shared shader resource "${name}" is not registered`);
   return shared.get(name);
 }
+
+export const hasShared = (name) => shared.has(name);

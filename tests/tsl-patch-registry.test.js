@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { addMaterialPatch, getShared, materialPatches, registerShared } from '../src/rendering/tsl/patch-registry.js';
+import {
+  addMaterialPatch,
+  getShared,
+  hasShared,
+  materialPatches,
+  registerShared,
+} from '../src/rendering/tsl/patch-registry.js';
 import { installSlopeSoil, installTerrainRelief } from '../src/rendering/terrain-view.js';
+import { StaticShadows } from '../src/rendering/static-shadows.js';
 import { createRoadMaterial } from '../src/rendering/surfaces.js';
 
 test('patches survive Material.clone and are not duplicated', () => {
@@ -35,4 +42,32 @@ test('GLSL install functions record the matching TSL patches', () => {
     materialPatches(road).map((p) => p.name),
     ['slopeSoil', 'terrainRelief', 'roadFade'],
   );
+});
+
+test('hasShared reports registration without throwing', () => {
+  assert.equal(hasShared('never-registered-either'), false);
+  registerShared('present-holder', {});
+  assert.equal(hasShared('present-holder'), true);
+});
+
+test('static shadow receivers record a patch and take the node context only when registered', () => {
+  const plain = new THREE.MeshStandardMaterial();
+  new StaticShadows().install(plain);
+  assert.deepEqual(
+    materialPatches(plain).map((p) => p.name),
+    ['staticShadow'],
+  );
+  assert.equal(plain.contextNode, undefined);
+
+  const context = registerShared('bakedShadowContext', { isContextNode: true });
+  const receiver = new THREE.MeshStandardMaterial();
+  new StaticShadows().install(receiver);
+  assert.equal(receiver.contextNode, context);
+});
+
+test('every StaticShadows instance reuses one set of uniform holders', () => {
+  const first = new StaticShadows();
+  const second = new StaticShadows();
+  assert.equal(second.uniforms.bakedShadowMatrix, first.uniforms.bakedShadowMatrix);
+  assert.equal(second.uniforms.bakedShadowEnabled.value, 0);
 });
