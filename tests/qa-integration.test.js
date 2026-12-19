@@ -21,6 +21,7 @@ import { prepareMeadowLineup } from '../src/progression/meadow-lineup.js';
 import { loadDogModels } from '../src/rendering/border-collie.js';
 import { animalRadius } from '../src/simulation/animal-size.js';
 import { stripModuleSyntax } from './helpers/source.js';
+import * as frameProfile from '../src/qa/frame-profile.js';
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 function launch({ music = false } = {}) {
@@ -78,6 +79,7 @@ function launch({ music = false } = {}) {
     ...world,
     ...gates,
     ...barkAPI,
+    ...frameProfile,
     ...landingUI,
     document,
     window: dom.window,

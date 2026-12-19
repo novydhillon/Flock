@@ -29,8 +29,16 @@ const signatures = [
   'qa-wander-debug',
   'qa-wander-countdown',
   'qa-unlock-kennel',
+  'flockFrameProfile',
+  'qa-frame-timing',
 ];
-if (mode === 'release' && (qaFiles.length || signatures.some((s) => text.includes(s))))
+if (
+  mode === 'release' &&
+  (qaFiles.length ||
+    files.some((p) => /frame-profile/.test(p)) ||
+    text.includes('frame-profile') ||
+    signatures.some((s) => text.includes(s)))
+)
   throw Error('Release artifact contains development QA code or assets.');
 if (
   mode === 'development' &&

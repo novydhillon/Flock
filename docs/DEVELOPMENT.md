@@ -345,6 +345,8 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/cutaway.test.js` | Camera-ray section fading, pause, hysteresis and material restoration |
 | `tests/chokepoints.test.js` | Mixed-crowd deck crossing without surging, lanes, open gate and entrance queues, opposing groups, early commit rules, player turn-back inside and outside the commit zone, bounded yielding, state cleanup and large-herd spacing |
 | `tests/qa.test.js` | QA mapping, edit constraints, isolated controller state and build gating |
+| `tests/frame-profile.test.js` | Frame aggregation, dropped samples, percentiles and asynchronous GPU queries |
+| `tests/frame-baseline-script.test.js` | Capture arguments and Markdown reporting; importing never launches Chrome |
 | `tests/deploy-pages.test.js` | Validated relative assets, destination guards, byte-preserving plans and concurrent-publication rejection |
 | `tests/review-packet.test.js` | Review tier boundaries, `--min-tier` raising only, packet contents, delta rounds and excluded files, against throwaway git repositories |
 | `tests/deployment-workflow.test.js` | Preflight authorization inputs, exact Pages commit selection, native errors, bounded polling and CDN verification retries |
@@ -672,3 +674,11 @@ Novy accepted F-OPS-005 by requesting main merge. The complete task and evidence
 ## Odd vegetation smoke checks — 9 November 2026
 
 F-VEG-001: inspect field/bank/rough pasture and in-water clumps at QA camera close view and normal phone zoom, in portrait/landscape. Count odd3–11 stems and compare mixed heights; no standalone modeled blades. On public6/12/14 compare varied grass bank distances, denser eligible water, full wet footprints, bridge gaps, downstream curved reed heads and shadow absence. Restart/jump/pause and verify resources remain stable. Rendered appearance and phone FPS pending; headless geometry tests are separate evidence.
+
+## Frame-time baseline — 19 December 2026
+
+In a development build, open QA and enable **Frame timing**, then resume play. The fixed readout refreshes at most twice a second and shows the latest 600 frames: mean and p95 milliseconds for simulation, scene update, render submission and their CPU sum, mean draw calls/triangles, and GPU timing where WebGL 2 exposes disjoint timer queries. GPU timing is `n/a` when unavailable. Render submission is subtracted from the scene span. Paused frames still measure rendering; resume before comparing gameplay performance.
+
+For a repeatable capture, run `node scripts/frame-baseline.mjs --url http://localhost:4173 --levels 1,24,38 --seconds 20` against `npm run build:dev` plus `npm run preview`. Omit `--url` to start local development Vite. Level 38 is the largest generated boundary area. See the [capture tool runbook](../scripts/README.md#frame-time-baseline--19-december-2026) for inputs, output locations, workload and limits. QA exposes `window.flockFrameProfile.start()`, `stop()`, `reset()` and `summary()`; start records without showing the overlay. The checkbox also records while visible; stop removes the probe only when the checkbox is off.
+
+Windows Chrome hardware baselines on FLOCK-99 and Android/iOS performance checks are pending. Headless tests establish aggregation and release isolation, not rendered appearance or phone FPS.

@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseArgs, formatReport } from '../scripts/frame-baseline.mjs';
+import { createFrameProfile } from '../src/qa/frame-profile.js';
+
+test('capture defaults select public baselines and local server', () => {
+  const args = parseArgs([]);
+  assert.deepEqual(args.levels, [1, 24, 38]);
+  assert.equal(args.seconds, 20);
+  assert.equal(args.url, undefined);
+  assert.match(args.out, /flock-frame-baseline.*\.json$/);
+});
+test('capture rejects invalid levels and durations', () => {
+  for (const value of ['0', '101', 'abc', '1,', '1.5']) assert.throws(() => parseArgs(['--levels', value]));
+  for (const value of ['0', '-1', 'abc', 'Infinity']) assert.throws(() => parseArgs(['--seconds', value]));
+  assert.throws(() => parseArgs(['--unknown']));
+  assert.throws(() => parseArgs(['--out', 'baseline.json']));
+});
+test('capture accepts explicit inputs', () => {
+  const args = parseArgs([
+    '--levels',
+    '24,38',
+    '--seconds',
+    '3.5',
+    '--url',
+    'http://localhost:4173',
+    '--chrome',
+    '/chrome',
+  ]);
+  assert.deepEqual(args.levels, [24, 38]);
+  assert.equal(args.seconds, 3.5);
+  assert.equal(args.url, 'http://localhost:4173');
+  assert.equal(args.chrome, '/chrome');
+});
+test('report formats one row per level with rounded metrics, GPU n/a and software warning', () => {
+  const p = createFrameProfile();
+  const value = { simMs: 1.234, sceneMs: 2.456, renderMs: 3.789, drawCalls: 12, triangles: 345, gpuMs: null };
+  p.record(value);
+  const renderer = 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader ...))';
+  const first = { level: 1, renderer, summary: p.summary() };
+  p.reset();
+  p.record({ ...value, gpuMs: 2.555 });
+  const report = formatReport([first, { level: 24, renderer, summary: p.summary() }]);
+  assert.equal(report.split('\n').filter((line) => /^\| (1|24) \|/.test(line)).length, 2);
+  for (const text of [
+    '1.23',
+    '2.46',
+    '3.79',
+    '12.00',
+    '345.00',
+    '2.56',
+    'n/a / n/a',
+    renderer,
+    'WARNING: SOFTWARE RENDERING',
+    'INVALID',
+  ])
+    assert.ok(report.includes(text), text);
+  assert.ok(!formatReport([{ ...first, renderer: 'Hardware GPU' }]).includes('WARNING'));
+  assert.ok(formatReport([{ ...first, fps: 143.456 }]).includes('| 143.46 |'));
+  assert.ok(formatReport([first]).includes('| n/a |'));
+});
