@@ -12,7 +12,7 @@ export const REVIEWERS = {
   T0: 'Sonnet, low',
   T1: 'Sonnet, medium',
   T2: 'Sonnet, high',
-  T3: 'Opus, high',
+  T3: 'agy-reviewer, gemini-4-neon-high',
 };
 
 // Generated or lockfile content that neither counts toward line totals nor appears in the packet.

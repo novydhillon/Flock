@@ -1,22 +1,30 @@
 # Flock — Agent Guide
 
-Flock is a static Three.js herding game built with Vite and plain ES modules, published to GitHub Pages. These rules apply to every coding agent (Claude Code, Codex, Gemini CLI and others) and to human contributors. Explicit user instructions take precedence. Record an explicit waiver when one is given; never infer one.
+Flock is a static Three.js herding game built with Vite and plain ES modules, published to GitHub Pages. These rules apply to every coding agent (Claude Code, Codex, agy and others) and to human contributors. Explicit user instructions take precedence. Record an explicit waiver when one is given; never infer one.
 
 Product requirements: [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md). Architecture and contracts: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and the system pages in `docs/systems/` (GAMEPLAY, WORLD, PRESENTATION). Long documents grow by dated sections, so trust the newest dated section and the source over older prose.
 
+Claude Code (through `CLAUDE.md`), Gemini CLI and agy (through `GEMINI.md`) and Codex load this file in every session, so it holds only the map and the rules every agent needs. Keep it short and stable: each edit invalidates the prompt cache of every session that loads it.
+
 ## One instruction file for every agent
 
-`AGENTS.md` is the only rules file to edit. `CLAUDE.md` and `GEMINI.md` beside it contain just `@AGENTS.md`, an import that Claude Code and Gemini CLI both follow, so every agent reads the same rules on every platform (the earlier symlinks read as a bare path on Windows checkouts without `core.symlinks`). Folder guides follow the same pattern in `src/`, `tests/` and `docs/`.
+`AGENTS.md` is the only rules file to edit. `CLAUDE.md` and `GEMINI.md` beside it contain just `@AGENTS.md`, an import that Claude Code and Gemini CLI both follow, so every agent reads the same rules on every platform. Folder guides follow the same pattern in `src/`, `tests/` and `docs/`: read the folder's `AGENTS.md` before you change files there.
 
-Role-specific detail lives in `docs/agents/`, so each agent reads only what its role needs:
+## Processes (load only when needed)
 
-| Read | When |
+| Use | When |
 | --- | --- |
-| [`docs/agents/coordinator.md`](docs/agents/coordinator.md) | Before you pick or work a Jira issue, spawn sub-agents, run a blind review, open or merge a PR, or deploy. Covers the issue steps, Jira status, the AI review log and the Definition of Done |
+| `/work-issue` skill | Picking, building, reviewing, merging and closing a FLOCK issue |
+| `/blind-review` skill | Any blind review round, and logging it on the PR |
+| `/epic-handoff` skill | Opening an epic → `dev` PR, with a deployed and local build for the human |
+| `/session-handoff` skill | Writing a handoff so a new session can continue |
+| [`docs/agents/coordinator.md`](docs/agents/coordinator.md) | Sub-agents, model and review tiers, Jira status, token and cache rules, Definition of Done |
+| [`docs/agents/git-workflow.md`](docs/agents/git-workflow.md) | The branch model in full: issue, epic, `dev`, `main` |
 | [`docs/agents/testing.md`](docs/agents/testing.md) | Before you write or review tests |
 | [`docs/agents/pr-descriptions.md`](docs/agents/pr-descriptions.md) | Before you write a PR description |
 | [`docs/agents/escaped-defects.md`](docs/agents/escaped-defects.md) | When a defect escapes a signed-off review |
-| `.claude/agents/*.md` | The `worker`, `reviewer` and `bookkeeper` sub-agent definitions (model, effort, tools, report format) |
+| [`docs/agents/codex-rules.md`](docs/agents/codex-rules.md) | Codex's rules (Codex reads them first) |
+| `.claude/agents/*.md` | The `issue-driver`, `codex-worker`, `worker`, `reviewer`, `agy-reviewer` and `bookkeeper` sub-agents |
 | [`docs/adr/`](docs/adr/README.md) | Before an architectural change: the recorded decisions and how to propose a new one |
 
 ## Work tracking — Jira
@@ -28,14 +36,16 @@ Work is tracked in Jira project **FLOCK** on `novyd.atlassian.net` (cloud id `46
 - **Statuses:** To Do → In Progress → In Review → Done, plus Blocked. Implemented work waits in **In Review** until the user accepts it; merging into an epic branch is not acceptance, and a review sign-off is never user sign-off. Done means accepted (or closed with a reason in a comment).
 - **Found missing work?** Don't expand scope. Create a FLOCK issue in the right epic with the priority, owner label and Blocks links, and mention it in your PR. Out-of-scope findings from a review become issues too, with a type label (`bug`, `tech-debt`, `refactor`, `performance`, `security`, `docs`).
 
-## Sub-agents, review and scope
+## Rules for every agent
 
-- **Use sub-agents** for separable work: research, scaffolding, tests and review. Haiku for bookkeeping, Sonnet by default for building and review, Opus only for complex, multi-file or architectural work where mistakes are costly (geometry, navigation, the simulation/render contract, save migrations). Blind reviews use the risk tier in `docs/agents/coordinator.md` (T0–T3). **Don't go above Opus or above `high` effort without the human's approval.** A user's explicit model or effort choice overrides these defaults.
-- **Blind review before the merge.** A fresh `reviewer` sub-agent reviews the change from a review packet: the diff, the issue's acceptance criteria and the referenced requirement and architecture sections, never the author's reasoning, earlier reviews or the conversation. Every in-scope finding is fixed; any rejected finding is noted in the PR with the reason. The reviewer signs off only with no blocker and no should-fix finding open.
+- **Codex and agy** run as tools that Claude drives. The rules in your prompt come first (`docs/agents/codex-rules.md` for Codex, the reviewer rules for agy). Model routing, sub-agents, Jira, commits, pushes, PRs and deployments are Claude's job: don't do them unless your prompt says so.
+- **Sub-agents and models.** Use sub-agents for separable work (research, scaffolding, tests, review). Day-to-day building goes to Codex CLI (`codex-worker`); Claude Sonnet, or Opus for complex or architectural work where mistakes are costly (geometry, navigation, the simulation/render contract, save migrations), as `worker`; Haiku for bookkeeping and for driving Codex and agy; agy (Gemini Neon) for T3 reviews. **Never above Claude Opus `high`, Codex `gpt-6.1-sol` `high` or agy `gemini-4-neon-high` without the human's approval.** A user's explicit model or effort choice overrides these defaults. To use a different model, spawn a sub-agent; never switch the main thread's model.
+- **Blind review before the merge.** A fresh `reviewer` or `agy-reviewer` reviews the change from a review packet only: the diff, the issue's acceptance criteria and the referenced requirement and architecture sections, never the author's reasoning, earlier reviews or the conversation. Every in-scope finding is fixed; any rejected finding is noted in the PR with the reason. The reviewer signs off only with no blocker and no should-fix finding open.
 - **No architectural changes without approval.** This covers new layers or modules that cross the ownership boundaries in `src/AGENTS.md`, new runtime dependencies, coupling simulation to rendering, changes to the saved profile (`flock-foundry-v1`), changes to the deployment destinations, and anything that contradicts `docs/REQUIREMENTS.md`. Propose an ADR (`docs/adr/`) or comment on the issue, move it to Blocked, and wait for the human.
-- **Refactor only when it's small and necessary,** meaning the ticket can't be done cleanly without it. Anything larger becomes a `refactor` issue.
+- **Scope.** Do only what the issue asks. Refactor only when it's small and necessary, meaning the ticket can't be done cleanly without it. Anything larger becomes a `refactor` issue.
 - **Engineering standards:** follow the patterns in the codebase. ES modules, direct imports, no new dependency without a stated reason, pinned Prettier formatting. Clear names, small functions, no dead code, no speculative abstractions. Comment why, not what.
-- **Tests** follow [`docs/agents/testing.md`](docs/agents/testing.md): happy, unhappy and degenerate paths; substitutes only at browser boundaries (DOM, Canvas, WebGL, WebAudio, storage, clock); bug fixes start with a failing test.
+- **Tests** follow [`docs/agents/testing.md`](docs/agents/testing.md): happy, unhappy and degenerate paths; substitutes only at browser boundaries (DOM, Canvas, WebGL, WebGPU, WebAudio, storage, clock); bug fixes start with a failing test.
+- **User-facing text** (UI strings, tips, toasts, store copy) follows the `humanizer` skill; the coordinator runs it as the final pass.
 
 ## Repeatable workflows and tools
 
@@ -45,30 +55,12 @@ Work is tracked in Jira project **FLOCK** on `novyd.atlassian.net` (cloud id `46
 
 ## Git workflow (mandatory)
 
-Agents use shell `git` and `gh` (signed in as the agent account) for repository work. This replaces the GitHub-connector-only rule of 18 October 2026. Branches nest by Jira hierarchy, and work flows upward through PRs only:
+Agents use shell `git` and `gh` (signed in as the agent account) for repository work. Branches nest by Jira hierarchy (issue → epic → `dev` → `main`), and work flows upward through PRs only. Details: [`docs/agents/git-workflow.md`](docs/agents/git-workflow.md).
 
-```text
-FLOCK-18-…, FLOCK-19-…   (issue branches, one per story/task)
-        │  PR: blind-review sign-off + clean checks + green CI; the agent merges (see docs/agents/coordinator.md)
-        ▼
-FLOCK-1-<slug>           (epic branch: the epic's work comes together)
-        │  PR: full gate green on the epic branch; human review, the human merges
-        ▼
-dev                      (integration across epics)
-        │  PR: human only, after CI is green on dev
-        ▼
-main                     (production, deploys to the Pages root)
-```
-
-- **Never commit or push directly to `main`, `dev`, `gh-pages` or an epic branch.** They change only through merged PRs. Branch protection isn't enforced server-side, so this rule is the enforcement. If you're on one of them with changes, create the right issue branch before committing.
-- **Local hook enforces it.** `npm ci` (the `prepare` script, `scripts/install-git-hooks.mjs`) sets `core.hooksPath` to `.githooks/`. The hooks (`pre-commit`, `pre-merge-commit`, `pre-push`, logic in `scripts/protected-branch.mjs`) refuse commits and pushes to `main`, `dev`, `gh-pages` and epic branches, and print why. Epic branches are `FLOCK-<n>-…` where `<n>` is in `EPIC_KEYS` in that script (FLOCK-1 to FLOCK-8; add the key when you create a new epic), so the hook needs no network. Only the `origin/dev` sync below may bypass it, per command: `ALLOW_PROTECTED_BRANCH=<branch> git merge origin/dev`, then `ALLOW_PROTECTED_BRANCH=<branch> git push`, naming that one epic branch. Never use it for anything else, and never use `--no-verify` to dodge the hook. The installer skips in CI, outside a git checkout and when `core.hooksPath` is already set to something else.
-- **Epic branch** `FLOCK-<epic>-<slug>`. If it doesn't exist on `origin`, create it from an up-to-date `dev` and push it. Before creating issue branches, merge `origin/dev` into it; a clean merge is the one direct push allowed to an epic branch. On conflict, open a PR instead.
-- **Issue branch** `FLOCK-<n>-<short-slug>`, from the up-to-date epic branch. Commit messages are prefixed `FLOCK-<n>: `. <!-- markdownlint-disable-line MD038 -->
-- **Parallel sub-agents.** Only issues with no Blocks links between them run in parallel. Each works in its own worktree at `.worktrees/<branch>` (gitignored) on its own issue branch, and opens its own PR into the epic branch.
-- **Blockers must be in your branch.** A same-epic blocker counts once merged into the epic branch; a cross-epic blocker counts once its epic is in `dev` and you've synced `dev` into your epic branch.
-- **Epic → `dev`:** open it only when every other child issue of the epic is merged into the epic branch (earlier only with the human's OK). Each epic has a `[Human] Review and merge FLOCK-<n> epic branch into dev` task that every other child blocks. Work one epic at a time: after opening the epic → `dev` PR, stop until the human merges it.
-- **`dev` → `main`:** the human decides when. Agents may open this PR but never merge it.
-- The agent merges only issue PRs into an epic branch that meet the merge conditions in `docs/agents/coordinator.md`. Those PRs open as drafts and every review round is logged as a PR comment. Link every PR on its Jira issue (epic PRs on the epic).
+- **Never commit or push directly to `main`, `dev`, `gh-pages` or an epic branch** (`FLOCK-<epic>-<slug>`). They change only through merged PRs. Branch protection isn't enforced server-side, so this rule and the git hooks are the enforcement.
+- Issue branches are `FLOCK-<n>-<short-slug>`, in `.worktrees/<branch>` (gitignored), made from the up-to-date epic branch. Never write git config in a worktree; pass settings per command (`git -c core.autocrlf=false …`).
+- The agent merges only its own signed-off issue PRs into an epic branch. The human merges everything into `dev` and `main`.
+- **One epic at a time:** after opening an epic → `dev` PR, stop until the human merges it.
 
 ## Commands
 
@@ -78,14 +70,14 @@ Use Node.js 22.12 or newer (`package.json` `engines`; CI uses 22). Run everythin
 | --- | --- | --- |
 | Dev server (QA enabled) | `npm run dev` | Vite on `0.0.0.0`. WebGL 2 required |
 | Focused tests | `node --test tests/<name>.test.js` | Run these while iterating |
-| All tests | `npm test` | Built-in Node runner, under a minute |
+| Game / tracker / all tests | `npm run test:game`, `npm run test:tracker`, `npm test` | Built-in Node runner, under a minute |
 | Format | `npm run format` / `npm run format:check` | Pinned Prettier 3.6.2 |
-| Docs | `npm run docs:check`; `npm run docs:publish` after a docs change merges into `dev` | Markdown is the source; Confluence holds published copies (see `docs/AGENTS.md`) |
+| Docs | `npm run docs:build`, then `npm run docs:check` | Required after editing any generated-page Markdown (see `docs/AGENTS.md`) |
 | Release / dev build | `npm run build` / `npm run build:dev` | `dist/`, relative base. QA only in the dev build |
 | Artifact mode check | `node scripts/check-build-mode.mjs release` or `... development` | On the matching `dist/` |
 | **Full gate** | `npm run format:check && npm run build:checked:production && npm run build:checked:dev` | docs:check, tests, both builds and their mode checks. Run once before a PR opens or merges |
 
-CI (`.github/workflows/deploy-dev2.yml`, historical name) runs the checked build on every pushed branch except `gh-pages`; broken Markdown links fail it. See [`docs/ci.md`](docs/ci.md).
+CI (`.github/workflows/deploy-dev2.yml`, historical name) runs the checked build on every pushed branch except `gh-pages`; stale `docs/html` fails it. See [`docs/ci.md`](docs/ci.md).
 
 ## Deployment
 
@@ -106,4 +98,4 @@ CI (`.github/workflows/deploy-dev2.yml`, historical name) runs the checked build
 
 ## Handoff
 
-Before ending, push the issue branch, update the Jira issue (status, PR link, evidence, remaining device checks) and say plainly what is implemented, reviewed, merged, deployed and still awaiting the user's acceptance. Never claim a blocked check or deployment as done.
+Before ending, push the issue branch, update the Jira issue (status, PR link, evidence, remaining device checks) and say plainly what is implemented, reviewed, merged, deployed and still awaiting the user's acceptance. Never claim a blocked check or deployment as done. For a long session, write a `/session-handoff`.

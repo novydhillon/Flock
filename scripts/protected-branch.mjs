@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 export const PROTECTED_BRANCHES = ['main', 'dev', 'gh-pages'];
 // Jira keys of the FLOCK epics (FLOCK-1 ... FLOCK-8). Add a key here when a new epic is created.
-export const EPIC_KEYS = [1, 2, 3, 4, 5, 6, 7, 8];
+export const EPIC_KEYS = [1, 2, 3, 4, 5, 6, 7, 8, 67, 87, 88, 89];
 export const BYPASS_VARIABLE = 'ALLOW_PROTECTED_BRANCH';
 
 export function isEpicBranch(branch) {

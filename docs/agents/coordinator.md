@@ -1,49 +1,108 @@
-# Coordinating issue work
+# Coordinator reference
 
-Read by: the main session that picks issues, spawns sub-agents, runs reviews, opens or merges PRs and deploys. `AGENTS.md` holds the rules every agent needs; this file holds the coordinator's process. Workers and reviewers don't read it: their instructions are in `.claude/agents/`.
+Read by: the main session (the coordinator) and the `issue-driver`, when they spawn sub-agents, pick a review tier, set Jira status, deploy for acceptance or check the Definition of Done. The step-by-step flows are skills: `/work-issue`, `/blind-review`, `/epic-handoff` and `/session-handoff` (`.claude/skills/`). Workers and reviewers don't read this file: their instructions are in `.claude/agents/`.
 
-## Working an issue
+## Who runs an issue
 
-Work is tracked in Jira project **FLOCK** (cloud id `46cd9ba1-637e-4190-8acf-5b306d9f12a9`). The Confluence **Flock** space's *Delivery Plan* page has the same queries.
+The coordinator picks the issue, asks the human for decisions and reports to them. It hands each picked issue to an `issue-driver`, which runs `/work-issue` steps 2 to 8 (start to deployed-for-acceptance, including every review round) and reports once in six short lines. The coordinator's context then holds one report per issue instead of every step. Where the rules below say "the coordinator" about building, reviewing, Jira, merging or deploying, the `issue-driver` does it for its issue. The coordinator runs the steps itself only when the driver can't be used, such as in a session started before `issue-driver.md` existed (new agent types load at session start).
 
-1. **Pick.** Run this JQL:
+When the driver reports `needs-human`, the coordinator asks the human and continues the same driver with `SendMessage` and the answer. Drivers for issues in different worktrees may run in parallel, each with its own `PREVIEW_PORT`.
 
-   ```text
-   project = FLOCK AND issuetype != Epic AND labels = ai AND status = "To Do" ORDER BY priority DESC, Rank ASC
-   ```
+**Driver spawn prompt** (fixed text first):
 
-   Take the first issue whose **Blocks** blockers ("is blocked by" links) are all merged into your base (see "Blockers must be in your branch" in `AGENTS.md`). Never pick `human` issues, or an issue from another epic while an epic → `dev` PR is open and unmerged. If an issue In Progress has a merged PR, move it to In Review for the user's acceptance.
-2. **Start.** Add the issue to the active sprint if the project has one, then move it to **In Progress**. Make sure the epic branch exists and is current (`AGENTS.md`, "Git workflow"), then create the worktree:
+```text
+ROLE: issue-driver. Follow your agent instructions.
+REPO: C:\Users\novyd.CORSAIRONE\Projects\Flock
+ISSUE: FLOCK-<n>
+BASE: FLOCK-<epic>-<slug>
+PREVIEW_PORT: <unique port>
+HUMAN DECISIONS:
+<decisions the human made for this issue, or none>
+```
 
-   ```sh
-   git fetch origin
-   git worktree add -b FLOCK-<n>-<slug> .worktrees/FLOCK-<n>-<slug> origin/FLOCK-<epic>-<slug>
-   (cd .worktrees/FLOCK-<n>-<slug> && npm ci)
-   ```
+## Token and cache rules
 
-3. **Build.** Hand the issue to a `worker` sub-agent (see "Sub-agents"), or do it yourself if it's tiny. Do only what the acceptance criteria ask and meet the Definition of Done. Commit messages start with `FLOCK-<n>: `. <!-- markdownlint-disable-line MD038 -->
-4. **Hand off.** Run the full gate once (`AGENTS.md`, "Commands"), push, and open a **draft** PR into the epic branch with `gh pr create --draft --base FLOCK-<epic>-<slug>`. It uses `.github/pull_request_template.md`, filled in per [`pr-descriptions.md`](pr-descriptions.md). Comment on the Jira issue with the PR link and a 2–4 line summary.
-   - **Blind review and log.** Run the blind review below and log every round in the PR conversation (see "AI review log").
-   - **Merging into the epic branch.** The agent merges its own issue PR (`gh pr ready <n>` then `gh pr merge <n> --merge`) only when a fresh blind reviewer has signed off on the final diff, the full gate is clean on the head commit and CI is green (`gh pr checks <n>`). Otherwise leave it as a draft, say why in a PR comment and ask the human.
-   - **Deploy for acceptance.** After merging, deploy the epic branch to `/Flock/dev/` with Deploy Flock (`AGENTS.md`, "Deployment"), verify the live hashes, then move the issue to **In Review** with the deployed URL, source SHA, run link and the device checks still pending. It stays In Review until the user accepts it.
-   - **More work for an open PR?** Check its state first (`gh pr view <n>`). If merged, put the extra work on a new branch with a new PR (same key if in scope, otherwise a new issue). If it's open and marked ready, convert it back (`gh pr ready <n> --undo`) and say why on the PR and the Jira issue.
-   - **Jira status during review.** Moderate rework (fixes for findings, added tests, doc corrections) keeps the status. A redesign or change of approach moves the issue back to **In Progress** with a comment saying why.
-   - **Jira link direction.** For `createJiraIssueLink` with the Blocks type, `inwardIssue` is the blocker and `outwardIssue` the blocked issue. Check each new link with JQL `issue in linkedIssues(X, "is blocked by")`. The MCP can't delete links, so get it right the first time.
-5. **Accept.** When the user accepts the deployed behaviour, move the issue to **Done** and quote the acceptance (who, when, which build) in a comment. If the user rejects it, move it back to **In Progress** with their findings.
-6. **Stuck.** If you can't continue (missing access, a decision only the human can make), move the issue to **Blocked** and comment the reason and the question.
+Prompts are cached by exact prefix: everything up to the first changed token is reused, and everything after it is paid for again. So:
 
-### Epic → `dev`
+- **Never switch the main thread's model** (`/model`, or a different model for one step): the cache is per model, so the whole conversation is re-read at full price. Give the work to a sub-agent with the model it needs (`model` on the `Agent` call).
+- **Keep always-loaded files stable.** `AGENTS.md` (which `CLAUDE.md` and `GEMINI.md` import), the folder `AGENTS.md` files, the agent definitions and the memory index are part of every prefix; an edit invalidates every session's cache. Batch changes to them into one PR.
+- **Same prefix for every spawn.** Worker spawns start with the fixed text below; reviewer spawns use the fixed one-line form in `/blind-review`. The parts that change go last. Never add narration or reasoning to them.
+- **Warm the cache before a fan-out.** When spawning several agents of the same type with the same prefix, start one, then the rest right after it has begun: the first writes the cache and the others read it.
+- **Continue, don't restart.** Later review rounds and reworks go to the same reviewer or worker with `SendMessage`, whose context is already cached. Start fresh only to change tier or model.
+- **Wait without polling.** Long gates, CI, builds and deployments run in the background (`run_in_background`); you're notified when they end. Don't poll their output files or sleep. (An `issue-driver` is the exception: its reply is a hand-back, so it keeps making tool calls while children run; see "Wait for your children" in `issue-driver.md`.)
+- **Read reports, not transcripts.** Agents reply in a fixed short form; never open their output files.
+- **Pass files, don't retype.** Output tokens cost about five times as much as input, so never copy text you already have in a file:
+  - Reviewers write their report to a file and reply with one line; the round is posted on the PR from that file.
+  - A rework prompt is the fixed template in `/blind-review` step 4: the report path, "fix every finding; for any you reject, say why in the rework note", and the checks to run. It never copies findings.
+  - The coordinator reads only the reviewer's one-line handback (SIGN-OFF, counts by severity, `Human: <h>`), and opens the report only when `Human` is above 0. The worker writes the rework note (`<scratch>/<n>-rework<r>.md`).
+  - Codex and agy read git and GitHub themselves, as `ndhillonai`: Codex with `git` and its GitHub connector, agy with `git` and `gh`. Prompts to them give refs, commit ranges, PR numbers and file paths; never paste diffs, logs, file contents or PR comments.
+  - `codex-worker` drives Codex only through the command in its definition, and `agy-reviewer` drives agy only through the `agy` skill's `agy-run.sh review --rules-file`, so neither builds its own flags or reads event logs.
+- **Small reads and outputs.** Read only the lines you need (offset and limit, `grep -n`), run tools quietly, and ask Jira only for the fields you need (`responseFields`, `view: compact`). Routine Jira moves belong to the `issue-driver`; send one-off Jira and PR chores to a `bookkeeper`.
+- **Terse agent-to-agent text.** Prompts, messages and reports between agents drop articles and filler.
+- **Long sessions:** when the context grows large, write a `/session-handoff` and continue in a fresh session rather than dragging a huge context through every turn.
 
-Every epic has a `[Human] Review and merge FLOCK-<n> epic branch into dev` task, created when the epic starts, with the `human` label, assigned to the human, and blocked by every other child issue of the epic. When an epic starts, also add its key to `EPIC_KEYS` in `scripts/protected-branch.mjs` so the local hooks protect its branch. When all the epic's child issues are merged into the epic branch (earlier only with the human's OK):
+## Sub-agents
 
-1. Merge `origin/dev` into the epic branch and run the full gate on it.
-2. Open the epic → `dev` PR (human-reviewed, so **not** a draft: the human may merge any open, non-draft PR as soon as it appears).
-3. Deploy the epic branch to `/Flock/dev/` and verify it.
-4. Post the PR link, the deployed URL and the device checks still pending on that task, and move it to **In Review**.
+Use the project agent types in `.claude/agents/`. Each fixes its model, effort, tools and report format, so the spawn prompt carries only the issue.
 
-Work one epic at a time: after opening that PR, stop until the human merges it.
+| Agent | Use for | Model, effort |
+| --- | --- | --- |
+| `codex-worker` | building a T0–T2 issue, or its rework: Codex CLI writes the code | Haiku, `low` driving Codex `gpt-6.1-sol`, `medium` (`high` for tricky code) |
+| `worker` | building a T3 issue, an escalation from `codex-worker`, or its rework | Sonnet, `high`; Opus, `high` for T3 work |
+| `reviewer` | blind review rounds at T0–T2 | the review tier's model and effort (below) |
+| `agy-reviewer` | blind review rounds at T3 | Haiku, `low` driving agy `gemini-4-neon-high` |
+| `issue-driver` | one picked issue, start to deployed-for-acceptance (above and `/work-issue`) | Sonnet, `medium`; it spawns the workers and reviewers, and makes its issue's Jira moves itself |
+| `bookkeeper` | one-off Jira and GitHub chores outside an issue's loop (epic hand-off ticket moves, bulk edits, links, PR comments, AC files); never routine status moves | Haiku, `medium` |
 
-### AI review log
+**Ceilings:** Claude Opus at `high`, Codex `gpt-6.1-sol` at `high`, agy `gemini-4-neon-high`. Never go above them without the human's approval. Haiku does bookkeeping, and as `codex-worker` and `agy-reviewer` it only relays to Codex or agy and verifies the result: it never writes code or review findings itself. Like `worker` and `reviewer`, neither pushes, opens PRs, deploys or changes Jira.
+
+**Codex quota fallback.** Before each `codex-worker` spawn, read `rate_limits.primary` (`window_minutes: 300`) from the newest `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` that has a non-null `primary`. If `used_percent` is over 95 and `resets_at` hasn't passed, spawn a `worker` on Sonnet instead and say so in the report. A Codex run already in progress may finish; if it fails on the limit, a `worker` picks up from the worktree as it is.
+
+**Codex rework** continues the same Codex thread: put the `CODEX THREAD` from the `codex-worker` report in the rework spawn's NOTES as `CODEX THREAD: <id>`, or continue the same `codex-worker` with `SendMessage`.
+
+**PR body:** on `STATUS: done` the worker writes `<scratch>/<n>-body.md` ([`pr-descriptions.md`](pr-descriptions.md)) and reports only its path; the coordinator or driver passes it to `gh pr create --body-file` unread. The AC file comes from the Jira issue through a `bookkeeper`, not typed by the coordinator.
+
+**Tests:** when an issue needs tests, the coordinator writes the test spec (cases, inputs, expected outcomes, how each can fail) into the spawn prompt's NOTES, and `codex-worker` has Codex write the tests to it.
+
+**User-facing text** (UI strings, tips, toasts, tooltips, store copy): the writers (`worker`, Codex) follow the `humanizer` skill's rules when they add or change it, the coordinator runs the skill as the final pass (`/work-issue` step 3), and the reviewer checks for its patterns. Codex and agy load the skill from `~/.agents/skills/humanizer/`; Claude sub-agents read its `SKILL.md`, since they have no Skill tool.
+
+**Images and UI design** go to agy (`gemini-4-neon-medium`) through the user-level `agy` skill, not a project agent. **3D assets** may use the Blender MCP server (live Blender on port 9876, or background Blender for `.blend` files in `art/blender/`); see `docs/ASSETS.md`.
+
+Commit your own edits in the worktree before spawning a worker into it: a worker may revert files it finds changed, and uncommitted edits would be lost.
+
+**Spawn prompt** (fixed text first, so parallel agents share the prompt cache):
+
+```text
+ROLE: <codex-worker|worker|reviewer>. Follow your agent instructions.
+REPO: C:\Users\novyd.CORSAIRONE\Projects\Flock
+WORKTREE: <path> (branch <branch>, base <base>)
+ISSUE: FLOCK-<n>: <summary>
+ACCEPTANCE CRITERIA:
+<the issue's acceptance criteria, verbatim>
+NOTES:
+SCRATCH: <dir for the PR body and reports>
+FOOTER: <the attribution footer for the PR body; must contain "Generated with">
+<only what isn't in the issue; for a rework, the template in /blind-review step 4>
+```
+
+## Model and effort by tier
+
+Codex builds day-to-day work; Claude builds complex or architectural work, where a mistake is costly; agy reviews architectural and large changes. `scripts/review-packet.mjs` works the tier out from the diff (`git diff --numstat <base>...<head>`) and prints it; any match moves it up. `package-lock.json` and binary assets don't count toward line totals.
+
+| Tier | When | Reviewer | Worker |
+| --- | --- | --- | --- |
+| **T0** docs | Only Markdown or non-executable config, up to 150 changed lines, and no path below | `reviewer`: Sonnet, `low` | `codex-worker`: Codex `low` (or do it yourself) |
+| **T1** standard code | Any code under `src/` or `tests/`, or `docs/REQUIREMENTS.md`, up to 800 changed lines | `reviewer`: Sonnet, `medium` | `codex-worker`: Codex `medium` |
+| **T2** high risk | Delivery and agent paths: `.github/workflows/**`, `scripts/deploy*`, `scripts/check-*`, `scripts/build-checked*`, `vite.config.js`, `package.json`, `AGENTS.md`, `.claude/**`, `.agents/**`, `docs/agents/**`; or 801–2000 changed lines | `reviewer`: Sonnet, `high` | `codex-worker`: Codex `high` |
+| **T3** complex or architectural | The simulation/render contract or shared geometry (`src/world/world.js`, `src/simulation/simulation.js`, navigation), the saved profile or its migration (`src/progression/**`), `docs/ARCHITECTURE.md`, `docs/adr/**`, more than 20 code files, or more than 2000 changed lines | **`agy-reviewer`: Neon High** | **`worker`: Opus, `high`** |
+
+- You may raise a tier (subtle timing, audio races, an issue marked high stakes) with `--min-tier`, but never lower it.
+- **The worker is chosen from the issue** before the code exists: `worker` on Opus when the work matches T3, else `codex-worker`. Pass `CODEX EFFORT: <level>` in NOTES to override the tier's Codex effort. Escalate to `worker` (Sonnet) when a `codex-worker` comes back `blocked`, or fails the same finding twice, and to Opus when a Sonnet worker does the same. Pass `model: "opus"` on the spawn; the worker's frontmatter default stays Sonnet.
+- **Re-review rounds** keep the reviewer's model and effort. If a delta moves the change up a tier, start a fresh reviewer at the new tier on the full diff.
+- **Record the tier** (tier, model, effort) in each "Blind review, round N" comment, so an escaped defect can be traced to the tier that missed it.
+- **Keep score:** when CI, the human or a later PR finds a defect after sign-off, add a row to [`escaped-defects.md`](escaped-defects.md). If T0 or T1 let a real defect through, move that path pattern up a tier.
+
+## AI review log
 
 On an issue PR, post each step as a PR comment (`gh pr comment <n> --body-file <file>`) so the human can trace what reviewers required and what rework followed:
 
@@ -51,75 +110,42 @@ On an issue PR, post each step as a PR comment (`gh pr comment <n> --body-file <
 2. **Rework for round N:** the commits, what changed for each finding, and the reason for any finding rejected or filed as an issue.
 3. **Final sign-off:** the last round's `SIGN-OFF: yes`, plus the full gate result on the final commit.
 
-Line-specific findings may also be posted as inline review comments with `gh api repos/{owner}/{repo}/pulls/<n>/comments`; start each with "AI reviewer" so reviewer comments are distinguishable from the author's.
+Line-specific findings may also be posted as inline review comments with `gh api repos/{owner}/{repo}/pulls/<n>/comments`; start each with "AI reviewer" so reviewer comments are distinguishable from the author's. Comments post as the agent account. (`scripts/pr-flow.mjs` and `scripts/pr-review.mjs` will write these, FLOCK-93; until then post them by hand in exactly this shape.)
 
-## Sub-agents
+## When to open a PR
 
-Use the project agent types in `.claude/agents/`. Each fixes its model, effort, tools and report format, so the spawn prompt only carries the issue.
+- **Human-reviewed** (epic → `dev`, `dev` → `main`): open only when everything is finished and signed off internally. The human may merge any open, non-draft PR at once, so never open one "to finish later".
+- **AI-signed-off** (an issue PR into an epic branch): open as a **draft** once the code is ready, before the review; mark it ready only after sign-off, right before merging.
 
-| Agent | Use for | Model, effort |
-| --- | --- | --- |
-| `worker` | building an issue, or rework after a review | Sonnet, `high`; Opus, `high` for T3 work |
-| `reviewer` | blind review rounds | the review tier's model and effort (below) |
-| `bookkeeper` | Jira transitions and comments, PR comments | Haiku, `medium` |
+## Jira
 
-**The ceiling is Opus at `high`** without the human's approval. Haiku only does bookkeeping, never building or review.
+- **Status:** In Progress when work starts. After the merge into the epic branch and the deployment to `/Flock/dev/`, **In Review** with the deployed URL, source SHA, run link and the device checks still pending. It stays In Review until the user accepts it; then **Done** with the acceptance quoted (who, when, which build). A rejection moves it back to In Progress with the findings. A redesign or change of approach during review moves it back to In Progress with a comment saying why; moderate rework keeps the status. **Blocked** with the question when stuck.
+- **Transition ids:** Blocked 2, To Do 11, In Progress 21, In Review 31, Done 41.
+- **Sprint:** add a started issue to the active sprint (`transitionJiraIssue` with `sprint`, board 2, or `editJiraIssue` on the sprint field).
+- **Blocks links:** for `createJiraIssueLink` (type Blocks), `inwardIssue` is the blocker and `outwardIssue` the blocked issue. Check with JQL `issue in linkedIssues(X, "is blocked by")`; the MCP can't delete links, so get it right the first time.
+- **Who calls Jira.** Reads that decide the next step (the pick query, one issue's fields) stay with the main session, with `responseFields`. An `issue-driver` makes its own issue's moves directly. A `bookkeeper` handles one-off chores (bulk edits, links, PR comments, AC files) given exact instructions; put any long text in a scratch file and pass its path. Creating an issue that needs judgement (title, labels, epic, links) stays with the main session or the driver, which also files its own follow-ups. A failed Jira call is reported but never blocks a merge.
 
-### Model and effort by tier
+## Deploy for acceptance
 
-Pick the tier from the diff (`git diff --numstat <base>...<head>`); any match moves it up. `package-lock.json` and binary assets don't count toward line totals.
+After an issue PR merges into the epic branch, deploy the epic branch to `/Flock/dev/` with Deploy Flock (`AGENTS.md`, "Deployment"), verify the live HTML and asset hashes against the checked build, then move the issue to In Review as above.
 
-| Tier | When | Reviewer | Worker |
-| --- | --- | --- | --- |
-| **T0** docs | Only Markdown or non-executable config, up to 150 changed lines, and no path below | Sonnet, `low` | Sonnet, `high` (or do it yourself) |
-| **T1** standard code | Any code under `src/` or `tests/`, or `docs/REQUIREMENTS.md`, up to 800 changed lines | Sonnet, `medium` | Sonnet, `high` |
-| **T2** high risk | Delivery and agent paths: `.github/workflows/**`, `scripts/deploy*`, `scripts/check-*`, `scripts/build-checked*`, `vite.config.js`, `package.json`, `AGENTS.md`, `.claude/**`, `.agents/**`, `docs/agents/**`; or 801–2000 changed lines | Sonnet, `high` | Sonnet, `high` |
-| **T3** complex or architectural | The simulation/render contract or shared geometry (`src/world/world.js`, `src/simulation/simulation.js`, navigation), the saved profile or its migration (`src/progression/**`), `docs/ARCHITECTURE.md`, `docs/adr/**`, more than 20 code files, or more than 2000 changed lines | **Opus, `high`** | **Opus, `high`** |
-
-- You may raise a tier (subtle timing, audio races, an issue marked high stakes) but never lower it.
-- **The worker's model is chosen from the issue** before the code exists: Opus when the work matches T3, otherwise Sonnet. Escalate to Opus when a Sonnet worker reports `blocked`, or fails the same finding twice.
-- **Re-review rounds** continue the same reviewer. If rework moves the change into a higher tier, start a fresh reviewer at that tier on the full diff.
-- **Keep score** of escaped defects in [`escaped-defects.md`](escaped-defects.md).
-
-**Spawn prompts start with the same fixed text,** so parallel agents share the prompt cache. Put the parts that change last, and add no narration or reasoning:
-
-```text
-ROLE: <worker|reviewer>. Follow your agent instructions.
-REPO: <absolute path of the main checkout>
-WORKTREE: <path> (branch <branch>, base <base>)
-ISSUE: FLOCK-<n>: <summary>
-ACCEPTANCE CRITERIA:
-<the issue's acceptance criteria, verbatim>
-NOTES:
-<only what isn't in the issue: e.g. "rework for round 2, findings in <file>">
-```
-
-**Read the agent's report, never its transcript.** Jira calls ask only for the fields you need; send routine transitions and comments to a `bookkeeper`.
-
-## Blind review
-
-1. **Build the packet** with the tool. Write the acceptance criteria verbatim to a file in the scratch directory (add the requirement and architecture sections the change touches below them), then run it from the worktree:
-
-   ```sh
-   node scripts/review-packet.mjs --base <base> --head <head> --ac-file <criteria.md> --out <packet.md> [--min-tier T2] [--findings-file <open-findings.md>]
-   ```
-
-   It writes the base, head and merge-base SHAs, the tier and why, the criteria, the changed-file list and the diff (excluding `docs/html` and `package-lock.json`), and prints the tier, the reviewer's model and effort, and the reasons. Use its tier unless you raise it with `--min-tier`; it never lowers one. See [`scripts/README.md`](../../scripts/README.md#review-packets-and-tier-selection).
-
-2. **Spawn a fresh `reviewer`** with the packet path and the worktree, with `model` and `effort` set to the tier's. Give it nothing else: not the author's reasoning, not earlier reviews, not the conversation.
-3. **Round 2 and later:** continue the same reviewer (`SendMessage`) with a delta packet (`--base <last reviewed SHA>`, `--findings-file <open findings>`, and `--tier-base <original base>`). Without `--tier-base` the tier is only that of the delta and the packet says so; with it the tier comes from the full change, so a small fix round can't lower it. If that tier is higher than the reviewer's, start a fresh reviewer at that tier.
-4. Fix every finding that concerns the new work, and note in the PR any finding you reject, with the reason. File out-of-scope findings as FLOCK issues.
-
-## Local builds for review
-
-So the human can try a build before or without a deployment:
+**Local builds for review**, so the human can try a build before or without a deployment:
 
 ```sh
 npm run build:checked:dev                 # leaves the QA-enabled dev build in dist/
-npx vite preview --host 0.0.0.0 --port 4173
+npx vite preview --host 0.0.0.0 --port <PREVIEW_PORT, default 4173>
 ```
 
-Give the human the `http://<LAN IP>:4173` address. Rendered, audio, touch and FPS checks need a real device; record them as pending until observed.
+Give the human the `http://<LAN IP>:<port>` address. Rendered, audio, touch and FPS checks need a real device; record them as pending until observed.
+
+## Recurring mistakes
+
+Every mistake found and fixed in code is recorded, so that one made a fourth time becomes a memory. A mistake is a blind-review finding fixed in a rework (not a nit), a gate or CI failure the change caused, or a defect the human or a later PR found. Flaky reruns and rejected findings don't count.
+
+- **Record** each one once its fix is committed, with a category that names the mistake, not the file (`per-frame-allocation`, `qa-leak-into-release`). The `issue-driver` records its issue's mistakes; the coordinator records defects the human reports. Tool: `node scripts/mistake-log.mjs add|list|remembered|lessons` (FLOCK-91). Until it lands, list them in the issue-driver report's `LESSONS` line and in the rework PR comment.
+- **Remember.** When a category passes three occurrences, the coordinator writes a `feedback` memory with the rule that prevents it. Its **Why** gives the count and the PRs, its **How to apply** says what to check and when. Codex gets remembered rules through `scripts/codex-run.mjs` (FLOCK-92). The `issue-driver` doesn't write memories: it names the category in its report.
+- **Recurs after its memory:** strengthen the memory and the rule. A lesson that applies to every Codex run for good can move into [`codex-rules.md`](codex-rules.md) in a reviewed PR.
+- A defect found after sign-off also gets an [`escaped-defects.md`](escaped-defects.md) row.
 
 ## Definition of Done
 
@@ -128,11 +154,13 @@ An issue PR is ready to merge into the epic branch when:
 - Every acceptance criterion is met, or the issue comment explains a deviation and links a follow-up issue.
 - New behaviour has tests covering happy, unhappy and degenerate paths per [`testing.md`](testing.md). Bug fixes have a regression test shown to fail for the bug's reason first.
 - The PR description follows [`pr-descriptions.md`](pr-descriptions.md), including a diagram for code changes.
-- A blind review signed off; in-scope findings are fixed and out-of-scope findings are filed as FLOCK issues.
+- New or changed user-facing text has been through the `humanizer` skill.
+- A blind review signed off; in-scope findings are fixed, rejected ones explained, and out-of-scope findings filed as FLOCK issues.
 - The full gate passes locally and CI is green.
 - There are no architectural changes without recorded human approval (an accepted ADR or a Jira comment).
 - `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` or the matching `docs/systems/*.md` page is updated when behaviour or a contract changes. Changed published pages are listed on the epic's `[Human] Review and merge` task, and are republished with `npm run docs:publish` once the epic reaches `dev` (see `docs/AGENTS.md`). Phone smoke-check steps are added to `docs/DEVELOPMENT.md` when appearance, input or performance changes.
 - `scripts/README.md` is updated for any new or changed tool.
+- Every mistake fixed along the way is recorded ("Recurring mistakes").
 - No lint, format or check is bypassed without an explaining comment.
 
 The issue itself is **Done** only after the user accepts the deployed build.
