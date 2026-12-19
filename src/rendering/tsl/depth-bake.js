@@ -40,15 +40,17 @@ bakeTarget.texture.generateMipmaps = bakeDepthTexture.generateMipmaps = false;
 // restore it for good. Running them one at a time avoids that.
 let queue = Promise.resolve();
 
-export function bakeStaticDepth(options) {
-  const run = queue.then(() => drawDepth(options));
+export function bakeStaticDepth({ renderer, casters, camera }) {
+  // Proxies are taken now, not when the queue reaches this bake: the renderer
+  // culls instanced scenery to the first camera's frustum right after the
+  // level loads, and a later snapshot would miss everything offscreen.
+  const snapshot = snapshotCasters(casters, camera);
+  const run = queue.then(() => drawDepth(renderer, camera, snapshot));
   queue = run.catch(() => {});
   return run;
 }
 
-async function drawDepth({ renderer, casters, camera }) {
-  const mapSize = BAKE_MAP_SIZE;
-  const target = bakeTarget;
+function snapshotCasters(casters, camera) {
   // three's shadow pass draws the faces turned away from the light for a
   // front-sided material. Matching it keeps single-sided ground planes from
   // shadowing the decals that sit just above them.
@@ -58,8 +60,8 @@ async function drawDepth({ renderer, casters, camera }) {
   // Receivers compare against a [0, 1] depth; WebGL's clip space is [-1, 1].
   const ndcZ = clip.z.div(clip.w);
   override.colorNode = vec4(camera.coordinateSystem === WebGLCoordinateSystem ? ndcZ.mul(0.5).add(0.5) : ndcZ, 0, 0, 1);
-  const bakeScene = new Scene();
-  bakeScene.background = new Color(1, 1, 1);
+  const scene = new Scene();
+  scene.background = new Color(1, 1, 1);
   for (const object of casters) {
     if (!object.isMesh) continue;
     const proxy = object.clone(false);
@@ -68,26 +70,37 @@ async function drawDepth({ renderer, casters, camera }) {
     proxy.matrix.copy(object.matrixWorld);
     proxy.layers.mask = 1;
     proxy.visible = true;
-    bakeScene.add(proxy);
+    scene.add(proxy);
   }
-  bakeScene.updateMatrixWorld(true);
+  scene.updateMatrixWorld(true);
+  return { scene, override };
+}
+
+async function drawDepth(renderer, camera, { scene: bakeScene, override }) {
+  const mapSize = BAKE_MAP_SIZE;
+  const target = bakeTarget;
   // Pipelines compile asynchronously on WebGPU and a draw issued before then
   // is skipped, so wait for them before drawing.
   const previous = renderer.getRenderTarget() === bakeTarget ? null : renderer.getRenderTarget();
-  renderer.setRenderTarget(target);
-  let compiled;
   try {
-    compiled = renderer.compileAsync(bakeScene, camera);
+    renderer.setRenderTarget(target);
+    let compiled;
+    try {
+      compiled = renderer.compileAsync(bakeScene, camera);
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+    await compiled;
+    renderer.setRenderTarget(target);
+    try {
+      renderer.render(bakeScene, camera);
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
   } finally {
-    renderer.setRenderTarget(previous);
-  }
-  await compiled;
-  renderer.setRenderTarget(target);
-  try {
-    renderer.render(bakeScene, camera);
-  } finally {
-    renderer.setRenderTarget(previous);
     override.dispose();
+    // The clones own copies of the instance buffers.
+    for (const proxy of bakeScene.children) proxy.dispose?.();
   }
   renderer.copyTextureToTexture(bakeTarget.texture, bakeDepthTexture);
   return {

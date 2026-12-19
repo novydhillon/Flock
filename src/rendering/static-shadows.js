@@ -212,7 +212,7 @@ export class StaticShadows {
     // on a large meadow, whose light depth interval is hundreds of metres.
     this.uniforms.bakedShadowBias.value = -this.depthBias / (light.shadow.camera.far - light.shadow.camera.near);
     if (nodeBake) {
-      this.bakeNode(nodeBake, { renderer, scene, light, mapSize, direction });
+      this.bakeNode(nodeBake, { renderer, scene, light, direction });
       return;
     }
     const originalSunCasting = sun.castShadow;
@@ -248,13 +248,17 @@ export class StaticShadows {
     }
   }
 
-  async bakeNode(nodeBake, { renderer, scene, light, mapSize, direction }) {
-    const baked = await nodeBake({
-      renderer,
-      scene,
-      casters: this.staticCasters,
-      camera: light.shadow.camera,
-    });
+  async bakeNode(nodeBake, { renderer, scene, light, direction }) {
+    let baked;
+    try {
+      baked = await nodeBake({ renderer, scene, casters: this.staticCasters, camera: light.shadow.camera });
+    } catch (error) {
+      // Leave the live shadow pass in charge of the static casters rather than
+      // losing their shadows, and let a later bake retry.
+      if (this.light === light) this.releaseStaticCasters();
+      console.error('Static shadow bake failed; falling back to live shadows.', error);
+      return;
+    }
     // The level may have been replaced while pipelines compiled.
     if (this.light !== light) return baked.dispose();
     light.shadow.updateMatrices(light);
@@ -265,6 +269,12 @@ export class StaticShadows {
     this.uniforms.bakedShadowOffset.value.copy(direction).multiplyScalar(this.normalBias);
     this.uniforms.bakedShadowMap.value = baked.texture;
     this.uniforms.bakedShadowEnabled.value = 1;
+  }
+
+  releaseStaticCasters() {
+    for (const object of this.staticCasters) object.castShadow = true;
+    this.staticCasters.clear();
+    this.light = null;
   }
 
   enforceStaticCasters() {

@@ -97,11 +97,6 @@ const BUILDERS = {
 // The sun's baked depth map is sampled with a 3x3 comparison filter and scales
 // the live sun shadow, matching the GLSL path that scaled direct light. The
 // map's y axis follows the WebGPU convention used by three's own shadow nodes.
-// setup() builds each receiver's visibility in the main flow (where the
-// uniforms are tracked and refreshed); the shadow context picks it up by the
-// source material's uuid, which fromMaterial copies onto the node material.
-const visibilityByMaterial = new Map();
-
 function bakedVisibility(name) {
   const holders = getShared(name),
     read = (key, type) => reference('value', type, holders[key]).setGroup(renderGroup),
@@ -124,8 +119,11 @@ function bakedVisibility(name) {
     depth = p.z.add(bias);
   let visible = float(0);
   for (let y = -1; y <= 1; y++)
-    for (let x = -1; x <= 1; x++)
-      visible = visible.add(select(depth.lessThanEqual(sampleMap(base.add(ivec2(x, y)))), float(1), float(0)));
+    for (let x = -1; x <= 1; x++) {
+      // Edge texels must not read outside the map: that returns 0 and fringes.
+      const at = clamp(base.add(ivec2(x, y)), ivec2(0), ivec2(BAKE_MAP_SIZE - 1));
+      visible = visible.add(select(depth.lessThanEqual(sampleMap(at)), float(1), float(0)));
+    }
   const node = select(enabled.greaterThan(0.5).and(inside), visible.div(9), float(1));
   return node;
 }
@@ -150,7 +148,8 @@ export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
       if (chain.height) this.normalNode = bumpFromHeight(chain.height, this.bumpScale);
       if (chain.opacity) this.opacityNode = chain.opacity;
       this.vibrancyGain = chain.vibrancy ?? null;
-      if (chain.bakedVisibility) visibilityByMaterial.set(this.uuid, chain.bakedVisibility);
+      // Read back by the shadow context (see installFlockNodeMaterials).
+      if (chain.bakedVisibility) builder.addContext({ bakedVisibility: chain.bakedVisibility });
     }
     return super.setup(builder);
   }
@@ -173,7 +172,7 @@ export function installFlockNodeMaterials(renderer) {
     'bakedShadowContext',
     context({
       getShadow: ({ shadowColorNode }, builder) => {
-        const visibility = visibilityByMaterial.get(builder.material.uuid);
+        const visibility = builder.context.bakedVisibility;
         return visibility ? shadowColorNode.mul(visibility) : shadowColorNode;
       },
     }),
