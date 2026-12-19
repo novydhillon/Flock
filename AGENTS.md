@@ -57,7 +57,7 @@ Work is tracked in Jira project **FLOCK** on `novyd.atlassian.net` (cloud id `46
 
 Agents use shell `git` and `gh` (signed in as the agent account) for repository work. Branches nest by Jira hierarchy (issue → epic → `dev` → `main`), and work flows upward through PRs only. Details: [`docs/agents/git-workflow.md`](docs/agents/git-workflow.md).
 
-- **Never commit or push directly to `main`, `dev`, `gh-pages` or an epic branch** (`FLOCK-<epic>-<slug>`). They change only through merged PRs. Branch protection isn't enforced server-side, so this rule and the git hooks are the enforcement.
+- **Never commit or push directly to `main`, `dev`, `gh-pages` or an epic branch** (`FLOCK-<epic>-<slug>`). They change only through merged PRs. Branch protection isn't enforced server-side, so this rule and the local git hooks (`docs/agents/git-workflow.md`) are the enforcement. Never use `--no-verify` to dodge them.
 - Issue branches are `FLOCK-<n>-<short-slug>`, in `.worktrees/<branch>` (gitignored), made from the up-to-date epic branch. Never write git config in a worktree; pass settings per command (`git -c core.autocrlf=false …`).
 - The agent merges only its own signed-off issue PRs into an epic branch. The human merges everything into `dev` and `main`.
 - **One epic at a time:** after opening an epic → `dev` PR, stop until the human merges it.
@@ -70,14 +70,14 @@ Use Node.js 22.12 or newer (`package.json` `engines`; CI uses 22). Run everythin
 | --- | --- | --- |
 | Dev server (QA enabled) | `npm run dev` | Vite on `0.0.0.0`. WebGL 2 required |
 | Focused tests | `node --test tests/<name>.test.js` | Run these while iterating |
-| Game / tracker / all tests | `npm run test:game`, `npm run test:tracker`, `npm test` | Built-in Node runner, under a minute |
+| All tests | `npm test` | Built-in Node runner, under a minute |
 | Format | `npm run format` / `npm run format:check` | Pinned Prettier 3.6.2 |
-| Docs | `npm run docs:build`, then `npm run docs:check` | Required after editing any generated-page Markdown (see `docs/AGENTS.md`) |
+| Docs | `npm run docs:check`; `npm run docs:publish` after a docs change merges into `dev` | Markdown is the source; Confluence holds published copies (see `docs/AGENTS.md`) |
 | Release / dev build | `npm run build` / `npm run build:dev` | `dist/`, relative base. QA only in the dev build |
 | Artifact mode check | `node scripts/check-build-mode.mjs release` or `... development` | On the matching `dist/` |
 | **Full gate** | `npm run format:check && npm run build:checked:production && npm run build:checked:dev` | docs:check, tests, both builds and their mode checks. Run once before a PR opens or merges |
 
-CI (`.github/workflows/deploy-dev2.yml`, historical name) runs the checked build on every pushed branch except `gh-pages`; stale `docs/html` fails it. See [`docs/ci.md`](docs/ci.md).
+CI (`.github/workflows/deploy-dev2.yml`, historical name) runs the checked build on every pushed branch except `gh-pages`; broken Markdown links fail it. See [`docs/ci.md`](docs/ci.md).
 
 ## Deployment
 
