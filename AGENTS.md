@@ -64,7 +64,7 @@ Agents use shell `git` and `gh` (signed in as the agent account) for repository 
 
 ## Commands
 
-Use Node.js 22.12 or newer (`package.json` `engines`; CI uses 22). Run everything from the repository root; run `npm ci` first in a fresh checkout or worktree.
+Use Node.js 22.12 or newer (`package.json` `engines`). Run everything from the repository root; run `npm ci` first in a fresh checkout or worktree.
 
 | Purpose | Command | Notes |
 | --- | --- | --- |
@@ -75,15 +75,15 @@ Use Node.js 22.12 or newer (`package.json` `engines`; CI uses 22). Run everythin
 | Docs | `npm run docs:check`; `npm run docs:publish` after a docs change merges into `dev` | Markdown is the source; Confluence holds published copies (see `docs/AGENTS.md`) |
 | Release / dev build | `npm run build` / `npm run build:dev` | `dist/`, relative base. QA only in the dev build |
 | Artifact mode check | `node scripts/check-build-mode.mjs release` or `... development` | On the matching `dist/` |
-| **Full gate** | `npm run format:check && npm run build:checked:production && npm run build:checked:dev` | docs:check, tests, both builds and their mode checks. Run once before a PR opens or merges |
+| **Full gate** | `npm run format:check && npm run build:checked:production && npm run build:checked:dev` | docs:check, tests, both builds and their mode checks. Run before a PR opens and on its final commit before it merges: it is the check of record |
 
-CI (`.github/workflows/deploy-dev2.yml`, historical name) runs the checked build on every pushed branch except `gh-pages`; broken Markdown links fail it. See [`docs/ci.md`](docs/ci.md).
+**No GitHub CI.** To save Actions minutes, the owner turned off the push-triggered check workflows on 18 December 2026. Verify every change locally: focused tests while iterating, the full gate before merging, and post its result (commit SHA, test counts) on the PR. Deploy Flock still runs on GitHub, on demand. See [`docs/ci.md`](docs/ci.md).
 
 ## Deployment
 
 - **Every branch other than `main` deploys to `https://novydhillon.github.io/Flock/dev/`** (`dev/` on `gh-pages`); `main` alone deploys to the production root. `dev_performance` is a named exception for performance staging only.
 - Deploy only through the **Deploy Flock** workflow: `gh workflow run deploy-pages.yml --ref <branch> -f environment=dev`, then watch it with `gh run watch`. Never write a per-task deployment script, push to `gh-pages` by hand, or restore the retired dev2 helper.
-- Source CI is not deployment. After the run, compare the live HTML and emitted asset hashes against the checked build and record the source SHA, run and limits on the Jira issue.
+- A passing build is not deployment. After the run, compare the live HTML and emitted asset hashes against the checked build and record the source SHA, run and limits on the Jira issue.
 - **Production needs the user's authorization** (`-f environment=production -f confirm_production=deploy-production`, from `main` only). Never deploy, open a PR to `main` or publish without the user asking. Preserve existing `dev2/`, legacy `flock/` and unrelated Pages content.
 
 ## Project facts that are easy to get wrong
