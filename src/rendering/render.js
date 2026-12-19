@@ -232,10 +232,8 @@ function label(text, color = '#45684d') {
 }
 
 export class MeadowRenderer {
-  setFrameProbe(probe) {
-    this.frameProbe = probe;
-  }
   constructor(canvas) {
+    this.frameProbe = null;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(devicePixelRatio * PRESENTATION.renderer.renderScale);
     this.renderer.shadowMap.enabled = true;
@@ -1255,6 +1253,9 @@ export class MeadowRenderer {
         if (visible.length) mesh.instanceMatrix.addUpdateRange(0, visible.length * 16);
       }
     }
+  }
+  setFrameProbe(probe) {
+    this.frameProbe = probe;
   }
   update(level, dog, dt, preview = false) {
     this.time += dt;

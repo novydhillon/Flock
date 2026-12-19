@@ -172,3 +172,15 @@ test('GPU queries cannot nest and at most four remain in flight', () => {
   t.end();
   assert.equal(begun.length, 5);
 });
+test('disposing the GPU timer ends the open query and deletes every query', () => {
+  const { gl, deleted, begun, ended } = fakeGL();
+  const t = createGpuTimer(gl);
+  t.begin();
+  t.end();
+  t.begin();
+  t.dispose();
+  assert.equal(begun.length, 2);
+  assert.equal(ended.length, 2);
+  assert.deepEqual(deleted, [begun[1], begun[0]]);
+  assert.equal(t.poll(), null);
+});

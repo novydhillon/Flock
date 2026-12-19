@@ -75,6 +75,12 @@ export function createGpuTimer(gl) {
       pending.push(open);
       open = null;
     },
+    dispose() {
+      if (open) gl.endQuery(ext.TIME_ELAPSED_EXT);
+      for (const query of [...(open ? [open] : []), ...pending]) gl.deleteQuery(query);
+      open = null;
+      pending.length = 0;
+    },
     poll() {
       if (gl.getParameter(ext.GPU_DISJOINT_EXT)) {
         if (open) {

@@ -176,6 +176,8 @@ async function closeProcess(child) {
 }
 
 async function capture(args) {
+  // Room for every frame of the capture, however fast the display refreshes (the overlay's window is 600).
+  const windowSize = Math.ceil(args.seconds * 400);
   const chrome = findChrome(args.chrome);
   const profile = await mkdtemp(join(tmpdir(), 'flock-baseline-chrome-'));
   let browser, server, client, launchError;
@@ -274,9 +276,7 @@ async function capture(args) {
       if (software(renderer))
         process.stderr.write(`WARNING: SOFTWARE RENDERING (${renderer}); baseline numbers are INVALID.\n`);
       // Keep every frame of the capture, however fast the display refreshes.
-      await evaluate(
-        `window.flockFrameProfile.reset(); window.flockFrameProfile.start({ windowSize: ${Math.ceil(args.seconds * 400)} })`,
-      );
+      await evaluate(`window.flockFrameProfile.reset(); window.flockFrameProfile.start({ windowSize: ${windowSize} })`);
       const startedAt = Date.now();
       const deadline = startedAt + args.seconds * 1000;
       let step = 0;
@@ -307,7 +307,7 @@ async function capture(args) {
           warmupSeconds: 3,
           viewport: [1440, 900],
           path: 'right/down/left/up, 2 seconds each',
-          windowSize: 600,
+          windowSize,
           results,
         },
         null,

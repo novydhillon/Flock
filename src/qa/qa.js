@@ -475,6 +475,8 @@ export function installQA(bridge, doc = document) {
     },
     destroy() {
       renderer?.setFrameProbe?.(null);
+      gpuTimer?.dispose();
+      gpuTimer = undefined;
       frameOutput.remove();
       if (doc.defaultView?.flockFrameProfile === profileAPI) delete doc.defaultView.flockFrameProfile;
       contours.dispose();
