@@ -999,7 +999,8 @@ test('partial timeout displays score, awards once, unlocks next and pays only re
   assert.equal(ui.app.state().mode, 'complete');
   assert.equal(ui.app.state().profile.points, 32);
   assert.equal(ui.app.state().profile.highestLevel, 1);
-  assert.match(ui.el('modal-card').innerHTML, /2 \/ 5 robots delivered/);
+  assert.match(ui.el('modal-card').innerHTML, /2 \/ 5 animals delivered/);
+  assert.doesNotMatch(ui.el('modal-card').textContent, /robot/i);
   assert.match(ui.el('modal-card').innerHTML, /Score 32 \/ 80 · Best 32 \/ 80/);
   assert.match(ui.el('modal-card').innerHTML, /next meadow is open/);
   const level = ui.app.state().level,
@@ -1021,6 +1022,8 @@ test('partial timeout displays score, awards once, unlocks next and pays only re
   await ui.enter('replay');
   deliver(1);
   assert.equal(ui.app.state().profile.points, 32);
+  assert.match(ui.el('modal-card').innerHTML, /No extra bones this time\. Bring more animals home/);
+  assert.doesNotMatch(ui.el('modal-card').textContent, /robot/i);
   await ui.enter('replay');
   deliver(4);
   assert.equal(ui.app.state().profile.points, 64);

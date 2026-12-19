@@ -5,6 +5,27 @@ import { JSDOM } from 'jsdom';
 
 const document = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).window.document;
 
+test('page text and assistive labels call the dogs and livestock animals, never robots', () => {
+  const shown = [
+    'aria-label',
+    'aria-description',
+    'aria-roledescription',
+    'title',
+    'alt',
+    'placeholder',
+    'content',
+    'value',
+  ];
+  const visible = [...document.querySelectorAll('title, body *:not(script):not(style)')]
+    .flatMap((element) => [
+      ...[...element.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent),
+      ...shown.filter((name) => element.hasAttribute(name)).map((name) => element.getAttribute(name)),
+    ])
+    .concat([...document.querySelectorAll('meta[content]')].map((meta) => meta.getAttribute('content')));
+  for (const text of visible) assert.doesNotMatch(text, /robot/i, text.trim());
+  assert.ok(visible.join(' ').includes('Guide sheep and cows home with Pip'), 'the intro copy is checked');
+});
+
 test('real HUD keeps weather beside the accessible livestock count and active countdown below', () => {
   for (const id of ['weather-status', 'saved', 'total', 'countdown', 'stick', 'bark', 'pause', 'toggle-tip']) {
     assert.equal(document.querySelectorAll(`[id="${id}"]`).length, 1, `${id} must have one controller target`);
@@ -47,4 +68,15 @@ test('HUD controls retain accessible names and tip dismissal while decorative in
   assert.ok(document.querySelector('#tip .tip-number'), 'tip sequencing hook remains available');
   assert.ok(!document.getElementById('controls').textContent.includes('DRAG TO ROAM'));
   assert.ok(!document.getElementById('bark').textContent.includes('double tap'));
+});
+
+test('title, brand subtitles and web manifest use the Little Dogs, Big Pastures subtitle', () => {
+  assert.equal(document.title, 'FLOCK · Little Dogs, Big Pastures');
+  const subtitles = [...document.querySelectorAll('.brand > span')];
+  assert.equal(subtitles.length, 2, 'loading and menu brands each carry a subtitle');
+  for (const span of subtitles) assert.equal(span.textContent, 'LITTLE DOGS, BIG PASTURES');
+  const manifest = JSON.parse(readFileSync(new URL('../public/site.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.name, 'Flock · Little Dogs, Big Pastures');
+  assert.doesNotMatch(JSON.stringify(manifest), /meadow machine/i);
+  assert.doesNotMatch(document.documentElement.outerHTML, /meadow machine/i);
 });
