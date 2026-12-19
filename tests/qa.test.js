@@ -7,6 +7,7 @@ import { createLevel, canOccupy, defaultProfile } from '../src/simulation/simula
 // Remove browser CSS and resolve JS imports for the data-URL harness.
 const source = (await readFile(new URL('../src/qa/qa.js', import.meta.url), 'utf8'))
   .replace("import './qa.css';", '')
+  .replace("'./frame-profile.js'", JSON.stringify(new URL('../src/qa/frame-profile.js', import.meta.url).href))
   .replace(
     "'../simulation/animal-size.js'",
     JSON.stringify(new URL('../src/simulation/animal-size.js', import.meta.url).href),
@@ -15,6 +16,54 @@ const source = (await readFile(new URL('../src/qa/qa.js', import.meta.url), 'utf
 const { qaLevelIndex, adjustQABolts, moveQAAnimal, exportQAScenario, installQA, installQAContours } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
 );
+
+test('frame recording installs a probe only while requested and cleans up the readout API', () => {
+  const dom = new JSDOM('<body></body>');
+  const doc = dom.window.document;
+  let probe = null;
+  const renderer = {
+    setFrameProbe(value) {
+      probe = value;
+    },
+  };
+  const qa = installQA(
+    { getRenderer: () => renderer, getState: () => ({ level: createLevel(0) }), isPaused: () => false },
+    doc,
+  );
+  const api = dom.window.flockFrameProfile;
+  const output = doc.querySelector('#qa-frame-timing-output');
+  assert.equal(probe, null);
+  assert.equal(output.hidden, true);
+  api.start();
+  assert.ok(probe);
+  assert.equal(output.hidden, true);
+  probe.beforeRender();
+  probe.afterRender({ render: { calls: 42, triangles: 1234 } });
+  qa.update({ start: 0, simEnd: 2, updateEnd: 100 });
+  assert.equal(api.summary().frames, 1);
+  assert.equal(api.summary().fields.drawCalls.mean, 42);
+  assert.equal(api.summary().fields.triangles.mean, 1234);
+  api.stop();
+  assert.equal(probe, null);
+  api.reset();
+  assert.equal(api.summary().frames, 0);
+  const checkbox = doc.querySelector('#qa-frame-timing');
+  checkbox.checked = true;
+  checkbox.dispatchEvent(new dom.window.Event('change'));
+  assert.ok(probe);
+  assert.equal(output.hidden, false);
+  qa.update();
+  assert.match(output.textContent, /Simulation: n\/a/);
+  api.stop();
+  assert.ok(probe);
+  checkbox.checked = false;
+  checkbox.dispatchEvent(new dom.window.Event('change'));
+  assert.equal(probe, null);
+  assert.equal(output.hidden, true);
+  qa.destroy();
+  assert.equal(dom.window.flockFrameProfile, undefined);
+  assert.equal(doc.querySelector('#qa-frame-timing-output'), null);
+});
 
 test('QA tutorial alias and every public level map to exactly 100 campaign entries', () => {
   assert.equal(qaLevelIndex(0), 0);

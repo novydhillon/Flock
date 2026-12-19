@@ -6,6 +6,7 @@ Run commands from the repository root with Node.js 22+ and locked dependencies i
 
 | Task | Entry point | Inputs and outputs | Side effects and verification |
 |---|---|---|---|
+| Frame-time baseline | `node scripts/frame-baseline.mjs --help` | Public levels, duration, Chrome path and optional QA URL; JSON and Markdown table | Starts and closes Chrome and optionally local Vite; see below. No publication |
 | Checked build | `npm run build:checked:dev` or `npm run build:checked:production` | Target selects final artifact mode | Runs docs checks, all tests, release build/guard and (for dev) QA build/guard; replaces `dist/`. No publication |
 | 3D asset validation | `npm run assets:check` | glTF exports, asset catalogs and procedural data | Validates provenance, resource dependencies, named mesh and animation bindings, and budgets. Both Vite builds emit runtime GLBs and manifests. See the [asset runbook](../docs/ASSETS.md). |
 | Starter dog sculptures | `python scripts/generate-dog-models.py [DOG ...] [--variant gameplay\|preview]` | Python 3.12 with NumPy, SciPy, Pillow, scikit-image 0.26.0, xatlas 0.0.11 and fast-simplification 0.2.0 | Rewrites the selected starter GLBs in `art/models/actors/dogs/`. Omit IDs for all ten. Use the normal Blender export for artist replacements. Run `npm run assets:check` after regeneration. |
@@ -86,3 +87,23 @@ Deploy Flock supports non-main `dev_performance` at `/dev_performance/` under th
 ## Source-system layout checks - 10 November 2026
 
 Use `node --test tests/source-layout.test.js` to check all relative static/dynamic imports, re-exports, import.meta.url assets, CSS dependencies and the HTML app entry. The checks recurse through system folders without maintaining a second module list. Existing measurement/icon tools now import the relocated world/rendering modules; commands and outputs are unchanged.
+
+## Frame-time baseline — 19 December 2026
+
+Requires Node 22+ (repository minimum 22.12), installed Chrome and installed repository dependencies. Use a development/QA build: `npm run build:dev` then `npm run preview`, or `npm run dev`. Capture with:
+
+```sh
+node scripts/frame-baseline.mjs --url http://localhost:4173 --levels 1,24,38 --seconds 20
+```
+
+Without `--url`, the script starts local Vite in development mode and closes it afterward. `--chrome PATH` overrides Chrome discovery in the usual Windows, Mac or Linux installation locations. `--out FILE` selects a JSON file outside the repository; by default it is timestamped in the OS temp directory. `--help` lists inputs. No packages are installed.
+
+Defaults are public levels 1, 24 (storm) and 38. Level 38 has the largest play area (79,503.28 square world units): compare the polygon areas of `createLevel(i).boundary` for indexes 0–99 with default seeds. Bounding boxes alone overcount the later angular meadows.
+
+Each level reloads the page, enters the isolated QA session, jumps and resumes, warms up for 3 seconds, then records for 20 seconds. The viewport is 1440 × 900 at device scale 1. The normal following camera tracks repeating right, down, left, up key holds of 2 seconds each. Keep Chrome foreground and avoid other workload. Compare captures with the same duration, viewport, machine, browser and settings. CDP event delivery and variable simulation steps can introduce timing variation; this is a repeatable workload, not a deterministic simulation replay.
+
+The JSON contains capture settings, renderer strings, hardware validity and rolling summaries. The stdout Markdown table reports mean/p95 CPU splits, draw calls, triangles and GPU time (`n/a` if unsupported). The profile retains only the latest 600 frames, so a long capture reports that final rolling window rather than every frame. GPU samples arrive asynchronously and their count can be smaller than the CPU frame count. CPU total covers the measured simulation/controller span plus scene update and render submission, excluding later HUD, map, audio work and browser scheduling.
+
+Side effects: launches and closes a dedicated Chrome instance and, without `--url`, local Vite. Chrome writes an isolated temporary browser profile which is removed afterward; the only retained output file is `--out`. No campaign progress is written and nothing is published. The script does not create the output parent directory.
+
+Windows Chrome is the baseline target; Mac/Linux discovery is provided but unverified. Android and iOS remain pending. Headless or software GPU numbers are invalid: SwiftShader/llvmpipe renderer strings produce a loud warning and `validHardware: false`. Never use those numbers as hardware evidence. Real Windows Chrome baseline numbers for levels 1, 24 and 38 must be recorded on FLOCK-99 by the coordinator; this tool alone supplies no device evidence.

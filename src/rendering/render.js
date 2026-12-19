@@ -232,6 +232,9 @@ function label(text, color = '#45684d') {
 }
 
 export class MeadowRenderer {
+  setFrameProbe(probe) {
+    this.frameProbe = probe;
+  }
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(devicePixelRatio * PRESENTATION.renderer.renderScale);
@@ -1477,7 +1480,12 @@ export class MeadowRenderer {
     this.particles = this.particles.filter((p) => p.life > 0);
     this.cullScenery();
     this.updateAnimalBatches(level, poseTime);
-    this.renderer.render(this.scene, this.camera);
+    const probe = this.frameProbe;
+    if (probe) {
+      probe.beforeRender?.();
+      this.renderer.render(this.scene, this.camera);
+      probe.afterRender?.(this.renderer.info);
+    } else this.renderer.render(this.scene, this.camera);
   }
   celebrate(x, z) {
     const confetti = feedback.confetti;

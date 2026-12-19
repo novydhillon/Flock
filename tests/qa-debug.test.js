@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import * as THREE from 'three';
 import { stripModuleSyntax } from './helpers/source.js';
+import * as frameProfile from '../src/qa/frame-profile.js';
 
 test('VM module loading preserves executable code and module-like text across multiline declarations', () => {
   const source = `import {
@@ -27,7 +28,7 @@ test('VM module loading preserves executable code and module-like text across mu
 });
 
 function api() {
-  const context = {};
+  const context = { ...frameProfile, performance };
   const source = stripModuleSyntax(readFileSync(new URL('../src/qa/qa.js', import.meta.url), 'utf8'));
   vm.runInNewContext(source + '\nglobalThis.api={nextQAWanderCheck,applyQAWanderTints,installQA};', context);
   return context.api;

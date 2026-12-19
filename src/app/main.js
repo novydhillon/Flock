@@ -764,6 +764,8 @@ $('toggle-tip').onclick = () => {
 let mapTick = 0,
   qaFrame;
 function frame(now) {
+  let frameStart, simEnd;
+  if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) frameStart = performance.now();
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, CONTROLS.frame.maxDeltaSeconds);
   last = now;
@@ -813,6 +815,7 @@ function frame(now) {
     if (result.justCompleted) complete();
   } else if (mode === 'complete' && !document.hidden) stepSavedRoaming(level, dt);
   if (mode === 'intro' && !document.hidden && pageFocused) stepShowcase(level, dog, dt);
+  if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) simEnd = performance.now();
   updateLevelIntroduction();
   renderer.update(
     level,
@@ -820,7 +823,8 @@ function frame(now) {
     !document.hidden && (mode === 'playing' || (mode === 'intro' && pageFocused) || mode === 'complete') ? dt : 0,
     mode === 'intro',
   );
-  if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) qaFrame?.();
+  if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__)
+    qaFrame?.({ start: frameStart, simEnd, updateEnd: performance.now() });
   const weather = renderer.nature?.weather || level.weather;
   if (weather) {
     const [icon, label] = {
@@ -922,7 +926,7 @@ async function initializeDevelopmentQA() {
         canOccupy,
         updateWallet,
       });
-      qaFrame = () => qa.update();
+      qaFrame = (marks) => qa.update(marks);
     });
   }
 }
