@@ -77,7 +77,7 @@ Use Node.js 22.12 or newer (`package.json` `engines`). Run everything from the r
 | Artifact mode check | `node scripts/check-build-mode.mjs release` or `... development` | On the matching `dist/` |
 | **Full gate** | `npm run format:check && npm run build:checked:production && npm run build:checked:dev` | docs:check, tests, both builds and their mode checks. Run before a PR opens and on its final commit before it merges: it is the check of record |
 
-**No GitHub CI.** To save Actions minutes, the owner turned off the push-triggered check workflows on 18 December 2026. Verify every change locally: focused tests while iterating, the full gate before merging, and post its result (commit SHA, test counts) on the PR. Deploy Flock still runs on GitHub, on demand. See [`docs/ci.md`](docs/ci.md).
+**No GitHub CI.** To save Actions minutes, the owner turned off the push-triggered check workflows on 18 December 2026. Verify every change locally: focused tests while iterating, the full gate before merging, and post its result (commit SHA, test counts) on the PR. Deploy Flock still runs on GitHub, on demand, and is the only deployment path. Only the owner turns the checks back on (`gh workflow enable deploy-dev2.yml`). See [`docs/ci.md`](docs/ci.md).
 
 ## Deployment
 
