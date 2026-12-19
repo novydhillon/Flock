@@ -28,4 +28,4 @@ An ADR records one significant decision: the context, the options considered, th
 | --- | --- | --- |
 | [0001](0001-static-threejs-and-simulation-render-split.md) | Static Three.js game with a renderer-independent simulation | Accepted (records existing practice) |
 | [0002](0002-jira-tracking-and-agent-process.md) | Jira tracking, shell git and the epic branch workflow | Proposed |
-| [0004](0004-native-app-wrappers.md) | Native app wrappers for Android and iOS | Proposed |
+| [0004](0004-native-app-wrappers.md) | Native app wrappers for Android and iOS | Accepted |
