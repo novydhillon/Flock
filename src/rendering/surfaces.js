@@ -2,6 +2,7 @@ import sceneryAsset from '../assets/environment/scenery.json' with { type: 'json
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import * as THREE from 'three';
 import { terrainHeight, groundHeight, bridgeSurfaceHeight } from '../world/world.js';
+import { addMaterialPatch } from './tsl/patch-registry.js';
 
 const { road: roadAsset, river: riverAsset, terrain: terrainAsset } = meadowAsset;
 const EPS = 1e-9;
@@ -467,6 +468,7 @@ export function createRoadMaterial(source) {
       );
   };
   material.customProgramCacheKey = () => key + '|road-terminal-fade-v1';
+  addMaterialPatch(material, { name: 'roadFade' });
   return material;
 }
 

@@ -51,6 +51,7 @@ import { ribbon, roadNetwork, createRoadMaterial, barkSurface } from '../src/ren
 import { createGateView, createStoneWallView } from '../src/rendering/gate-view.js';
 import { StructureCutaway } from '../src/rendering/cutaway.js';
 import { ViewShadows, treeDepthMaterial } from '../src/rendering/view-shadows.js';
+import { addMaterialPatch } from '../src/rendering/tsl/patch-registry.js';
 import { StaticShadows } from '../src/rendering/static-shadows.js';
 import { stripModuleSyntax } from './helpers/source.js';
 
@@ -252,6 +253,7 @@ function setup({
     sceneryAsset,
     installSlopeSoil,
     installTerrainRelief,
+    addMaterialPatch,
     pastureGrassSites,
     pastureClumpGeometry,
     pastureRockGeometry,
@@ -2192,7 +2194,7 @@ test('shared actor materials get one owned environment clone with their shader b
   const source = readFileSync(new URL('../src/rendering/render.js', import.meta.url), 'utf8');
   const start = source.indexOf('function boostEnvironmentVibrancy(');
   const end = source.indexOf('function label(', start);
-  const context = {};
+  const context = { addMaterialPatch };
   vm.runInNewContext(source.slice(start, end) + ';this.boost=boostEnvironmentVibrancy;', context);
   const material = new THREE.MeshStandardMaterial({ color: '#79a551' });
   material.onBeforeCompile = (shader) => {
@@ -2224,7 +2226,7 @@ test('zero environment saturation remains idempotent across reused surfaces and 
   const renderer = setup({ settings });
   const source = readFileSync(new URL('../src/rendering/render.js', import.meta.url), 'utf8');
   const start = source.indexOf('function boostEnvironmentVibrancy(');
-  const context = {};
+  const context = { addMaterialPatch };
   vm.runInNewContext(
     source.slice(start, source.indexOf('function label(', start)) + ';this.boost=boostEnvironmentVibrancy;',
     context,

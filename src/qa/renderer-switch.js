@@ -30,7 +30,12 @@ export function searchForChoice(search, choice) {
 }
 
 // `three/webgpu` is imported lazily so the default path never loads it.
-export async function createExperimentalRenderer(canvas, flags, importWebGPU = () => import('three/webgpu')) {
+export async function createExperimentalRenderer(
+  canvas,
+  flags,
+  importWebGPU = () => import('three/webgpu'),
+  importNodeMaterials = () => import('../rendering/tsl/flock-node-materials.js'),
+) {
   const { WebGPURenderer } = await importWebGPU();
   const renderer = new WebGPURenderer({
     canvas,
@@ -39,5 +44,6 @@ export async function createExperimentalRenderer(canvas, flags, importWebGPU = (
     forceWebGL: flags.forceWebGL,
   });
   await renderer.init();
+  (await importNodeMaterials()).installFlockNodeMaterials(renderer);
   return { renderer, backend: renderer.backend?.isWebGPUBackend ? 'WebGPU' : 'WebGL 2 (WebGPU renderer)' };
 }

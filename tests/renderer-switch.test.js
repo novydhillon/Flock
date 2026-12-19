@@ -83,9 +83,13 @@ for (const forceWebGL of [false, true]) {
           await initialized;
         }
       }
-      const pending = createExperimentalRenderer(canvas, { webgpu: true, forceWebGL }, async () => ({
-        WebGPURenderer,
-      }));
+      const patched = [];
+      const pending = createExperimentalRenderer(
+        canvas,
+        { webgpu: true, forceWebGL },
+        async () => ({ WebGPURenderer }),
+        async () => ({ installFlockNodeMaterials: (renderer) => patched.push(renderer) }),
+      );
       const observed = pending.then((result) => {
         settled = true;
         return result;
@@ -103,6 +107,7 @@ for (const forceWebGL of [false, true]) {
       const result = await observed;
       assert.equal(result.renderer, instance);
       assert.equal(result.backend, label);
+      assert.deepEqual(patched, [instance], 'node materials are installed on the initialized renderer');
     });
   }
 }
@@ -115,7 +120,12 @@ test('experimental renderer propagates the original initialization error', async
     }
   }
   await assert.rejects(
-    createExperimentalRenderer({}, { webgpu: true, forceWebGL: false }, async () => ({ WebGPURenderer })),
+    createExperimentalRenderer(
+      {},
+      { webgpu: true, forceWebGL: false },
+      async () => ({ WebGPURenderer }),
+      async () => ({ installFlockNodeMaterials() {} }),
+    ),
     (received) => received === error,
   );
 });

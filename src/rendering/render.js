@@ -24,6 +24,7 @@ import { MeadowNature } from './environment/nature.js';
 import { createGateView, createStoneWallView } from './gate-view.js';
 import { StructureCutaway } from './cutaway.js';
 import { ViewShadows, treeDepthMaterial } from './view-shadows.js';
+import { addMaterialPatch } from './tsl/patch-registry.js';
 import { StaticShadows } from './static-shadows.js';
 import {
   groundHeight,
@@ -205,6 +206,7 @@ function boostEnvironmentVibrancy(terrain, actors, saturation = PRESENTATION.ren
         );
       };
       material.customProgramCacheKey = () => originalKey + ':environment-vibrancy-' + saturation;
+      addMaterialPatch(material, { name: 'environmentVibrancy', gain: saturation });
       material.userData.environmentVibrancy = saturation;
       material.needsUpdate = true;
     }

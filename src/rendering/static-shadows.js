@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addMaterialPatch, getShared, hasShared, registerShared } from './tsl/patch-registry.js';
 
 const installedMaterials = new WeakMap();
 
@@ -23,14 +24,25 @@ export class StaticShadows {
       throw new RangeError('static shadow depth bias must be from0 to.05 world units');
     this.depthBias = depthBias;
     this.normalBias = normalBias;
-    this.uniforms = {
-      bakedShadowEnabled: { value: 0 },
-      bakedShadowMap: { value: null },
-      bakedShadowMatrix: { value: new THREE.Matrix4() },
-      bakedShadowTexel: { value: new THREE.Vector2(1 / mapSize, 1 / mapSize) },
-      bakedShadowBias: { value: 0 },
-      bakedShadowOffset: { value: new THREE.Vector3() },
-    };
+    // One holder set for the page's lifetime: node materials bind these objects
+    // when their graph is built, so a replacement level resets them in place.
+    this.uniforms = hasShared('bakedShadowUniforms')
+      ? getShared('bakedShadowUniforms')
+      : {
+          bakedShadowEnabled: { value: 0 },
+          bakedShadowMap: { value: null },
+          bakedShadowMatrix: { value: new THREE.Matrix4() },
+          bakedShadowTexel: { value: new THREE.Vector2() },
+          bakedShadowBias: { value: 0 },
+          bakedShadowOffset: { value: new THREE.Vector3() },
+        };
+    this.uniforms.bakedShadowEnabled.value = 0;
+    this.uniforms.bakedShadowMap.value = null;
+    this.uniforms.bakedShadowMatrix.value.identity();
+    this.uniforms.bakedShadowTexel.value.set(1 / mapSize, 1 / mapSize);
+    this.uniforms.bakedShadowBias.value = 0;
+    this.uniforms.bakedShadowOffset.value.set(0, 0, 0);
+    registerShared('bakedShadowUniforms', this.uniforms);
     this.light = null;
     this.staticCasters = new Set();
     this.bakes = 0;
@@ -49,6 +61,9 @@ export class StaticShadows {
     }
     // Stable holders let cached programs follow a replacement level without
     // retaining every shader ever compiled by a shared source material.
+    addMaterialPatch(material, { name: 'staticShadow', uniforms: 'bakedShadowUniforms' });
+    // Set by the WebGPU renderer setup; the GLSL path never registers it.
+    if (hasShared('bakedShadowContext')) material.contextNode = getShared('bakedShadowContext');
     const state = { source: this.uniforms, uniforms: {} };
     for (const name of Object.keys(this.uniforms)) {
       state.uniforms[name] = Object.defineProperty({}, 'value', {
@@ -169,8 +184,18 @@ export class StaticShadows {
     light.shadow.camera.updateProjectionMatrix();
     light.shadow.autoUpdate = false;
     light.shadow.needsUpdate = true;
-    scene.add(light, light.target);
-    scene.updateMatrixWorld(true);
+    // A renderer with a depth-bake hook (WebGPURenderer) builds its own map
+    // from the casters; the throwaway light only supplies the fitted camera.
+    const nodeBake = renderer.flockDepthBake;
+    if (nodeBake) {
+      light.shadow.camera.coordinateSystem = renderer.coordinateSystem;
+      light.shadow.camera.updateProjectionMatrix();
+      light.updateMatrixWorld(true);
+      light.target.updateMatrixWorld(true);
+    } else {
+      scene.add(light, light.target);
+      scene.updateMatrixWorld(true);
+    }
     light.shadow.updateMatrices(light);
     const lightBounds = bounds.clone().applyMatrix4(light.shadow.camera.matrixWorldInverse);
     Object.assign(light.shadow.camera, {
@@ -186,6 +211,10 @@ export class StaticShadows {
     // interval. Reusing the live map's normalized bias would erase thin rails
     // on a large meadow, whose light depth interval is hundreds of metres.
     this.uniforms.bakedShadowBias.value = -this.depthBias / (light.shadow.camera.far - light.shadow.camera.near);
+    if (nodeBake) {
+      this.bakeNode(nodeBake, { renderer, scene, light, direction });
+      return;
+    }
     const originalSunCasting = sun.castShadow;
     const flags = [];
     scene.traverse((object) => {
@@ -219,6 +248,35 @@ export class StaticShadows {
     }
   }
 
+  async bakeNode(nodeBake, { renderer, scene, light, direction }) {
+    let baked;
+    try {
+      baked = await nodeBake({ renderer, scene, casters: this.staticCasters, camera: light.shadow.camera });
+    } catch (error) {
+      // Leave the live shadow pass in charge of the static casters rather than
+      // losing their shadows, and let a later bake retry.
+      if (this.light === light) this.releaseStaticCasters();
+      console.error('Static shadow bake failed; falling back to live shadows.', error);
+      return;
+    }
+    // The level may have been replaced while pipelines compiled.
+    if (this.light !== light) return baked.dispose();
+    light.shadow.updateMatrices(light);
+    this.bakes++;
+    this.nodeBake = baked;
+    this.uniforms.bakedShadowTexel.value.set(1 / baked.size, 1 / baked.size);
+    this.uniforms.bakedShadowMatrix.value.copy(light.shadow.matrix);
+    this.uniforms.bakedShadowOffset.value.copy(direction).multiplyScalar(this.normalBias);
+    this.uniforms.bakedShadowMap.value = baked.texture;
+    this.uniforms.bakedShadowEnabled.value = 1;
+  }
+
+  releaseStaticCasters() {
+    for (const object of this.staticCasters) object.castShadow = true;
+    this.staticCasters.clear();
+    this.light = null;
+  }
+
   enforceStaticCasters() {
     for (const object of this.staticCasters) object.castShadow = false;
   }
@@ -226,6 +284,8 @@ export class StaticShadows {
   dispose() {
     this.uniforms.bakedShadowEnabled.value = 0;
     this.uniforms.bakedShadowMap.value = null;
+    this.nodeBake?.dispose();
+    this.nodeBake = null;
     this.light?.shadow.map?.depthTexture?.dispose();
     this.light?.shadow.dispose();
     this.light = null;

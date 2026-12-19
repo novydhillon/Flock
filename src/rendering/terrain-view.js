@@ -6,6 +6,7 @@ import { TERRAIN } from '../world/terrain.js';
 import settings from '../config/presentation.json' with { type: 'json' };
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import { resolveConfig } from '../config/resolve.js';
+import { addMaterialPatch, registerShared } from './tsl/patch-registry.js';
 
 const SETTINGS = resolveConfig(settings, 'presentation', CONFIG_CONTRACTS.presentation).terrain;
 
@@ -48,6 +49,15 @@ export function installSlopeSoil(material, soilMap, soilBumpMap) {
     );
   };
   material.customProgramCacheKey = () => key + ':slope-soil-v1';
+  registerShared('meadowSoilMap', soilMap);
+  registerShared('meadowSoilBumpMap', soilBumpMap);
+  addMaterialPatch(material, {
+    name: 'slopeSoil',
+    soil: 'meadowSoilMap',
+    soilBump: 'meadowSoilBumpMap',
+    cosFull: Math.cos((TERRAIN.soilFullDegrees * Math.PI) / 180),
+    cosStart: Math.cos((TERRAIN.soilStartDegrees * Math.PI) / 180),
+  });
   material.needsUpdate = true;
   return material;
 }
@@ -94,6 +104,15 @@ export function installTerrainRelief(material, enabled) {
   material.customProgramCacheKey = function () {
     return cacheKey.call(this) + ':terrain-relief-v1';
   };
+  registerShared('terrainReliefEnabled', enabled);
+  addMaterialPatch(material, {
+    name: 'terrainRelief',
+    enabled: 'terrainReliefEnabled',
+    floor: -TERRAIN.channelDepth - TERRAIN.downstreamDrop,
+    range: TERRAIN.valleyLift + TERRAIN.waveAmplitude + 2 * TERRAIN.downstreamDrop,
+    low: SETTINGS.reliefLowBrightness,
+    high: SETTINGS.reliefHighBrightness,
+  });
   material.needsUpdate = true;
   return material;
 }
