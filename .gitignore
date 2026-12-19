@@ -4,3 +4,6 @@ _site/
 .superdesign/
 review-artifacts/
 .worktrees/
+.handoffs/
+.agent-logs/
+.scratch/
