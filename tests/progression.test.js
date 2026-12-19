@@ -206,3 +206,14 @@ test('each permitted tier produces a stronger gameplay effect', () => {
   assert.equal(upgradeEffects({}).helper, false);
   assert.deepEqual(upgradeEffects({ speed: true }, 2), upgradeEffects({ speed: 1 }, 2));
 });
+
+test('upgrade catalog text describes the dogs and livestock as animals, never robots', () => {
+  for (const item of UPGRADE_CATALOG) {
+    const text = [item.name, item.description, ...item.tierNames, ...item.tierDescriptions];
+    assert.ok(
+      text.every((line) => typeof line === 'string' && line.length > 0),
+      `${item.id} has empty text`,
+    );
+    for (const line of text) assert.doesNotMatch(line, /robot/i, `${item.id}: ${line}`);
+  }
+});

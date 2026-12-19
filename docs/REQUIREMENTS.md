@@ -23,10 +23,10 @@ All numbers below are public meadow numbers. Reaching a milestone makes the slot
 | Slot | Available from | Control | How the player fills it |
 | --- | --- | --- | --- |
 | 1 | Meadow 1 | Player | Already open with Buddy. Assign another owned dog from the kennel when desired. |
-| 2 | Meadow 20 | CPU | Buy the slot with bones. Existing Pip-start saves without Buddy still receive Buddy with this purchase. |
-| 3 | Meadow 40 | CPU | Buy the slot with bones and assign an owned dog. |
+| 2 | Meadow 20 | CPU | Buy the slot for 600 bones (provisional). Existing Pip-start saves without Buddy still receive Buddy with this purchase. |
+| 3 | Meadow 40 | CPU | Buy the slot for 850 bones (provisional) and assign an owned dog. |
 
-The highest unlocked campaign meadow determines purchase eligibility. Reaching the threshold, paying for a slot, owning a dog and assigning a dog are distinct steps. Every opened slot can be used in an earlier meadow replay, and any owned dog can be assigned to an opened slot regardless of when it became adoptable. A player with three opened slots can take a full lineup into meadow 1. The preview shows the lineup that will play. The three slot cards share one horizontal row. Locked slots display the required meadow. After the meadow is reached, the card displays a bone icon and the price. Older four-slot saves retain their owned dogs and first three slots.
+Slot 1 is free. The 600 and 850 bone prices are provisional playtest values from the old Buddy tier prices; `src/config/kennel.json` holds the gates and prices. The highest unlocked campaign meadow determines purchase eligibility. Reaching the threshold, paying for a slot, owning a dog and assigning a dog are distinct steps. Every opened slot can be used in an earlier meadow replay, and any owned dog can be assigned to an opened slot regardless of when it became adoptable. A player with three opened slots can take a full lineup into meadow 1. The preview shows the lineup that will play. The three slot cards share one horizontal row. Locked slots display the required meadow. After the meadow is reached, the card displays a bone icon and the price. Older four-slot saves retain their owned dogs and first three slots.
 
 Players can own more dogs than they have opened slots. Proposed defaults are sequential slot purchases, an optional empty CPU slot, and one assignment per owned dog. Multiple copies of the same dog can play together. Every meadow entry, including restart and replay, opens team selection. Choose Player or a numbered Partner, then choose an owned dog by portrait. Enter meadow commits the displayed team and any position purchases. Cancel discards the draft. The animated 3D crew preview mirrors the staged assignments and uses each dog’s model and coat. The kennel handles adoption and individual training.
 
@@ -78,7 +78,7 @@ Apply trained attributes to the actual dog assigned to each slot. Player input, 
 
 Before implementation, resolve these design decisions:
 
-- Set prices for slots 2–3, gates and prices for additional copies of Pip and Buddy, and prices and gates for speed, agility and bark. Use spendable bone totals and reward ledgers at slot and adoption milestones to test typical and low-scoring play and check that sensible earlier spending leaves a route to each slot.
+- Confirm the provisional slot prices (600 and 850 bones for slots 2–3), and set gates and prices for additional copies of Pip and Buddy, and prices and gates for speed, agility and bark. Use spendable bone totals and reward ledgers at slot and adoption milestones to test typical and low-scoring play and check that sensible earlier spending leaves a route to each slot.
 - Confirm repeat-adoption presentation, coat/name selection, wardrobe limits if any, and assignment timing. Decide how to show slot eligibility, adoption availability and next-tier prices before a player can act. Confirm whether training tier effects on replay follow campaign ownership or the meadow being played.
 - Confirm how CPU dogs coordinate around the same herd, how upgraded influence combines across dogs, how advanced Buddy behaviors work under the new model, and how bark strength and charges progress.
 

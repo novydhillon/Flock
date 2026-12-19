@@ -13,6 +13,13 @@ const walk = (level, route, radius) => {
   return distance(body, level.target) < 0.001;
 };
 
+test('meadow briefs name the livestock as animals across the first, second and last levels', () => {
+  for (const index of [0, 1, 99]) {
+    const level = createLevel(index);
+    assert.doesNotMatch(level.description, /robot/i, `level ${index + 1}: ${level.description}`);
+    if (index > 0) assert.match(level.description, new RegExp(`^Bring ${level.animals.length} animals to the `));
+  }
+});
 test('seeded gate layouts include gate-free meadows and complete closed-panel alternatives', () => {
   let gated = 0,
     free = 0,

@@ -799,7 +799,7 @@ export function createLevel(index = 0, seed = index * 7919 + 42) {
     description:
       index === 0
         ? 'Move behind the sheep and gently guide all five into the sunny pen.'
-        : `Bring ${count} robots to the ${target.type}. ${routeCount > 1 ? 'Choose a crossing and lead your flock through the meadow.' : 'Follow the winding trail and use the crossings.'}`,
+        : `Bring ${count} animals to the ${target.type}. ${routeCount > 1 ? 'Choose a crossing and lead your flock through the meadow.' : 'Follow the winding trail and use the crossings.'}`,
     bounds,
     boundary,
     spawn,
