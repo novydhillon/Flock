@@ -8,7 +8,7 @@
 
 Flock renders with `THREE.WebGLRenderer` from `three` 0.180.0 (`src/rendering/render.js`, and a second renderer in `src/rendering/dog-preview.js`). It uses `PCFSoftShadowMap` and ACES filmic tone mapping. Custom shading is written in GLSL: `ShaderMaterial` or `onBeforeCompile` patches in about a dozen rendering modules (terrain, surfaces, static and view shadows, models, the border collie, tree geometry, river details, thruster glow) and in the QA overlay. Vegetation, rain and particles are updated per frame on the CPU.
 
-The human wants as much per-frame work as possible moved from the CPU to the GPU, and the game must run in Chrome and Edge on Windows, on Android and on iOS (in the browser first, then in a native wrapper, ADR 0004).
+The human wants as much per-frame work as possible moved from the CPU to the GPU, and the game must run in Chrome and Edge on Windows, on Android and on iOS (in the browser first, then in a native wrapper, proposed in parallel as ADR 0004 on epic FLOCK-89).
 
 What the platforms offer today (checked 18 December 2026):
 
@@ -43,8 +43,8 @@ Each step is its own FLOCK issue in epic FLOCK-88, merged only after review:
 1. **Baseline** (FLOCK-99): record frame-time and CPU numbers on the current renderer, on a desktop and on an Android device, so the migration can be measured.
 2. **Upgrade and flag** (FLOCK-100): upgrade `three` from 0.180.0 to the current release, and add `WebGPURenderer` behind a development-only flag (`?renderer=webgpu`, plus a way to force its WebGL 2 backend). Release builds keep `WebGLRenderer` and contain no flag code. The upgrade handles the breaking changes between the two versions, including replacing `PCFSoftShadowMap` with a supported shadow type.
 3. **Port by area** (FLOCK-101 to FLOCK-104): terrain, ground and shadows; characters and models; water, nature and gates; then GPU compute for rain, particles and instancing. During the port each area keeps its GLSL path for `WebGLRenderer` and gains a TSL path for `WebGPURenderer`, checked side by side under the flag.
-4. **Flip** (FLOCK-105): make `WebGPURenderer` the default in every build, then delete `WebGLRenderer`, the GLSL paths and the flag.
-5. **Device checks** (FLOCK-106, human): play on each platform in the matrix below and record what was seen.
+4. **Flip** (FLOCK-105): make `WebGPURenderer` the default in every build, then delete `WebGLRenderer`, the GLSL paths and the flag. The flip is gated: before it merges, the human plays the flagged build, deployed to `/Flock/dev/`, on each platform in the matrix below (iOS included) and records the backend seen and frame time on FLOCK-105. If any device is slower than the baseline or renders wrongly, the flip waits.
+5. **Final device checks** (FLOCK-106, human): after the flip, play the deployed default build on each platform once more and record what was seen, to confirm nothing changed between the flagged and the default build.
 
 ### Platform matrix
 
@@ -52,7 +52,7 @@ Each step is its own FLOCK issue in epic FLOCK-88, merged only after review:
 | --- | --- |
 | Chrome and Edge on Windows | WebGPU |
 | Chrome on Android 12+ (Mali, Adreno) | WebGPU |
-| Android System WebView (native wrapper, ADR 0004) | WebGPU where the device has it, else WebGL 2 |
+| Android System WebView (native wrapper, proposed ADR 0004) | WebGPU where the device has it, else WebGL 2 |
 | Safari on iOS 26+ | WebGPU |
 | `WKWebView` on iOS (native wrapper) | WebGL 2 until WebGPU there is confirmed on a device |
 | Anything older | WebGL 2 |
@@ -63,7 +63,7 @@ A browser with neither WebGPU nor WebGL 2 gets the existing "WebGL 2 required" e
 
 - **Upgrade cost.** Seven `three` releases of breaking changes to work through in one issue, before any shader moves. The shadow type changes, so shadows will look slightly different and need a device check.
 - **Port cost.** Every GLSL patch is rewritten, not wrapped. During steps 2 and 3 there are two shader paths per ported area; step 4 removes the old one, so this is temporary.
-- **Testing.** Headless Node tests and cloud sessions can't create a GPU context, so they can't show that either backend renders correctly. Tests cover what doesn't need a GPU: TSL graphs build without errors, the flag selects the right renderer, release builds contain no flag or QA code, and the simulation's results don't change. Rendered appearance, frame time and the fallback on real devices are device checks, recorded as pending until someone sees them on the device (FLOCK-106).
+- **Testing.** Headless Node tests and cloud sessions can't create a GPU context, so they can't show that either backend renders correctly. Tests cover what doesn't need a GPU: TSL graphs build without errors, the flag selects the right renderer, release builds contain no flag or QA code, and the simulation's results don't change. Rendered appearance, frame time and the fallback on real devices are device checks, recorded as pending until someone sees them on the device (the pre-flip gate in FLOCK-105, then FLOCK-106).
 - **Startup.** `WebGPURenderer` initializes asynchronously (`await renderer.init()`), so the loading flow waits for it before the first frame.
 - **Bundle size** grows with the node-material system; measured in FLOCK-100 against the baseline.
 - **Performance target.** The migration should lower CPU frame time on Android and keep frame rate at least as good as the baseline; FLOCK-105 doesn't flip the default if a device in the matrix gets slower.
