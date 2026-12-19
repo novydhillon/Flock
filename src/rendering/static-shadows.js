@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addMaterialPatch, registerShared } from './tsl/patch-registry.js';
 
 const installedMaterials = new WeakMap();
 
@@ -31,6 +32,7 @@ export class StaticShadows {
       bakedShadowBias: { value: 0 },
       bakedShadowOffset: { value: new THREE.Vector3() },
     };
+    registerShared('bakedShadowUniforms', this.uniforms);
     this.light = null;
     this.staticCasters = new Set();
     this.bakes = 0;
@@ -49,6 +51,7 @@ export class StaticShadows {
     }
     // Stable holders let cached programs follow a replacement level without
     // retaining every shader ever compiled by a shared source material.
+    addMaterialPatch(material, { name: 'staticShadow', uniforms: 'bakedShadowUniforms' });
     const state = { source: this.uniforms, uniforms: {} };
     for (const name of Object.keys(this.uniforms)) {
       state.uniforms[name] = Object.defineProperty({}, 'value', {
@@ -169,8 +172,18 @@ export class StaticShadows {
     light.shadow.camera.updateProjectionMatrix();
     light.shadow.autoUpdate = false;
     light.shadow.needsUpdate = true;
-    scene.add(light, light.target);
-    scene.updateMatrixWorld(true);
+    // A renderer with a depth-bake hook (WebGPURenderer) builds its own map
+    // from the casters; the throwaway light only supplies the fitted camera.
+    const nodeBake = renderer.flockDepthBake;
+    if (nodeBake) {
+      light.shadow.camera.coordinateSystem = renderer.coordinateSystem;
+      light.shadow.camera.updateProjectionMatrix();
+      light.updateMatrixWorld(true);
+      light.target.updateMatrixWorld(true);
+    } else {
+      scene.add(light, light.target);
+      scene.updateMatrixWorld(true);
+    }
     light.shadow.updateMatrices(light);
     const lightBounds = bounds.clone().applyMatrix4(light.shadow.camera.matrixWorldInverse);
     Object.assign(light.shadow.camera, {
@@ -186,6 +199,10 @@ export class StaticShadows {
     // interval. Reusing the live map's normalized bias would erase thin rails
     // on a large meadow, whose light depth interval is hundreds of metres.
     this.uniforms.bakedShadowBias.value = -this.depthBias / (light.shadow.camera.far - light.shadow.camera.near);
+    if (nodeBake) {
+      this.bakeNode(nodeBake, { renderer, scene, light, mapSize, direction });
+      return;
+    }
     const originalSunCasting = sun.castShadow;
     const flags = [];
     scene.traverse((object) => {
@@ -219,6 +236,25 @@ export class StaticShadows {
     }
   }
 
+  async bakeNode(nodeBake, { renderer, scene, light, mapSize, direction }) {
+    const baked = await nodeBake({
+      renderer,
+      scene,
+      casters: this.staticCasters,
+      camera: light.shadow.camera,
+      mapSize,
+    });
+    // The level may have been replaced while pipelines compiled.
+    if (this.light !== light) return baked.dispose();
+    light.shadow.updateMatrices(light);
+    this.bakes++;
+    this.nodeBake = baked;
+    this.uniforms.bakedShadowMatrix.value.copy(light.shadow.matrix);
+    this.uniforms.bakedShadowOffset.value.copy(direction).multiplyScalar(this.normalBias);
+    this.uniforms.bakedShadowMap.value = baked.texture;
+    this.uniforms.bakedShadowEnabled.value = 1;
+  }
+
   enforceStaticCasters() {
     for (const object of this.staticCasters) object.castShadow = false;
   }
@@ -226,6 +262,8 @@ export class StaticShadows {
   dispose() {
     this.uniforms.bakedShadowEnabled.value = 0;
     this.uniforms.bakedShadowMap.value = null;
+    this.nodeBake?.dispose();
+    this.nodeBake = null;
     this.light?.shadow.map?.depthTexture?.dispose();
     this.light?.shadow.dispose();
     this.light = null;

@@ -1,9 +1,12 @@
+import { Matrix4, Vector2, Vector3 } from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   Fn,
   attribute,
   clamp,
+  context,
   faceDirection,
+  select,
   float,
   materialColor,
   materialOpacity,
@@ -18,8 +21,10 @@ import {
   uniform,
   uv,
   vec2,
+  vec3,
   vec4,
 } from 'three/tsl';
+import { bakeDepthTexture, bakeStaticDepth } from './depth-bake.js';
 import { getShared, materialPatches } from './patch-registry.js';
 
 // Same surface-gradient bump perturbation as three's BumpMapNode, but over any
@@ -71,16 +76,51 @@ const BUILDERS = {
       height = smoothstep(0, 1, positionWorld.y.sub(floor).div(range));
     chain.shade = (chain.shade ?? float(1)).mul(mix(1, mix(low, high, height), active));
   },
+  staticShadow(chain, material, { uniforms }) {
+    chain.bakedVisibility = bakedVisibility(uniforms);
+  },
   // Road ribbons fade out at their ends through hashed coverage.
   roadFade(chain) {
     chain.opacity = materialOpacity.mul(clamp(attribute('roadOpacity', 'float'), 0, 1));
   },
 };
 
+// The sun's baked depth map is sampled with a 3x3 comparison filter and scales
+// the live sun shadow, matching the GLSL path that scaled direct light. The
+// map's y axis follows the WebGPU convention used by three's own shadow nodes.
+function bakedVisibility(name) {
+  // Resolved on every update: a replacement level installs a fresh uniform set.
+  const live = () => getShared(name);
+  const sampleMap = (at) => texture(bakeDepthTexture, at),
+    enabled = uniform(0).onRenderUpdate(() => live().bakedShadowEnabled.value),
+    matrix = uniform(new Matrix4()).onRenderUpdate(() => live().bakedShadowMatrix.value),
+    texel = uniform(new Vector2()).onRenderUpdate(() => live().bakedShadowTexel.value),
+    bias = uniform(0).onRenderUpdate(() => live().bakedShadowBias.value),
+    offset = uniform(new Vector3()).onRenderUpdate(() => live().bakedShadowOffset.value),
+    clip = matrix.mul(vec4(positionWorld.add(offset), 1)),
+    p = clip.xyz.div(clip.w),
+    inside = p.x
+      .greaterThanEqual(0)
+      .and(p.x.lessThanEqual(1))
+      .and(p.y.greaterThanEqual(0))
+      .and(p.y.lessThanEqual(1))
+      .and(p.z.greaterThanEqual(0))
+      .and(p.z.lessThanEqual(1)),
+    uvBase = vec2(p.x, float(1).sub(p.y)),
+    depth = p.z.add(bias);
+  let visible = float(0);
+  for (let y = -1; y <= 1; y++)
+    for (let x = -1; x <= 1; x++) visible = visible.add(sampleMap(uvBase.add(texel.mul(vec2(x, -y)))).compare(depth));
+  const node = select(enabled.greaterThan(0.5).and(inside), visible.div(9), float(1));
+  return node;
+}
+
 export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
   setup(builder) {
     const patches = materialPatches(this);
-    if (patches.length && !this.flockChainApplied) {
+    // Rebuilt on every program build: patches can be added after the first one
+    // (the static shadow receiver is installed once the level has loaded).
+    if (patches.length) {
       const chain = {};
       for (const patch of patches) BUILDERS[patch.name]?.(chain, this, patch);
       if (chain.color || chain.shade) {
@@ -89,7 +129,10 @@ export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
       }
       if (chain.height) this.normalNode = bumpFromHeight(chain.height, this.bumpScale);
       if (chain.opacity) this.opacityNode = chain.opacity;
-      this.flockChainApplied = true;
+      if (chain.bakedVisibility)
+        this.contextNode = context({
+          getShadow: ({ shadowColorNode }) => shadowColorNode.mul(chain.bakedVisibility),
+        });
     }
     return super.setup(builder);
   }
@@ -97,5 +140,7 @@ export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
 
 /** Route every MeshStandardMaterial through the patched node material. */
 export function installFlockNodeMaterials(renderer) {
-  renderer.library.addMaterial(FlockStandardNodeMaterial, 'MeshStandardMaterial');
+  // addMaterial refuses to replace the built-in mapping, so set it directly.
+  renderer.library.materialNodes.set('MeshStandardMaterial', FlockStandardNodeMaterial);
+  renderer.flockDepthBake = bakeStaticDepth;
 }
