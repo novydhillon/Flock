@@ -1,6 +1,6 @@
 # ADR 0003: WebGPU renderer with WebGL 2 fallback and TSL shaders
 
-- **Status:** Proposed — needs human approval
+- **Status:** Accepted — approved by the project owner on 2026-12-18 (FLOCK-98)
 - **Issue:** FLOCK-97 (epic FLOCK-88)
 - **Date:** 2026-12-18
 
