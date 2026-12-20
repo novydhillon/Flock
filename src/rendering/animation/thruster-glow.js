@@ -70,6 +70,7 @@ export class ThrusterGroundGlow {
       );
     };
     material.customProgramCacheKey = () => baseKey + '|pip-ground-glow-v3';
+    // One shared name: the game has a single glow, so a second instance would replace the first.
     registerShared('thrusterGlow', this);
     addMaterialPatch(material, {
       name: 'thrusterGlow',

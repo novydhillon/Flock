@@ -233,7 +233,7 @@ function borderCollie(puppy, coat, highDetail) {
   return dog;
 }
 
-function applyCoatVariation(material, from, to) {
+export function applyCoatVariation(material, from, to) {
   const coatMatrix = (coat) => {
     const colors = coatPalette(coat);
     return new THREE.Matrix3().fromArray(

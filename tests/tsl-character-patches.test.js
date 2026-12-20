@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createAnimalGestureDepthMaterial } from '../src/rendering/models.js';
 import { ThrusterGroundGlow } from '../src/rendering/animation/thruster-glow.js';
+import rig from '../src/assets/actors/dog-rig.json' with { type: 'json' };
+import { applyCoatVariation } from '../src/rendering/border-collie.js';
 import { getShared, materialPatches } from '../src/rendering/tsl/patch-registry.js';
 
 test('animal gesture materials record the gesture patch for the node path', () => {
@@ -29,4 +31,19 @@ test('a cloned thruster material keeps its patch and does not duplicate it', () 
     clone = glow.install(new THREE.MeshStandardMaterial()).clone();
   glow.install(clone);
   assert.equal(materialPatches(clone).length, 1);
+});
+
+test('dog coat variation records two 9-float matrices that match the GLSL uniforms', () => {
+  const material = new THREE.MeshStandardMaterial();
+  const [from, to] = Object.keys(rig.coats);
+  applyCoatVariation(material, from, to);
+  const shader = { uniforms: {}, vertexShader: '#include <color_vertex>', fragmentShader: '#include <map_fragment>' };
+  material.onBeforeCompile(shader);
+  const [patch] = materialPatches(material);
+  assert.equal(patch.name, 'dogCoat');
+  assert.equal(patch.from.length, 9);
+  assert.equal(patch.to.length, 9);
+  assert.deepEqual(patch.from, shader.uniforms.dogCoatFrom.value.toArray());
+  assert.deepEqual(patch.to, shader.uniforms.dogCoatTo.value.toArray());
+  assert.notDeepEqual(patch.from, patch.to);
 });
