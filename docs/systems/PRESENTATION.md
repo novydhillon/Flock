@@ -541,3 +541,13 @@ FLOCK-99 adds `MeadowRenderer.setFrameProbe(probe)`. A non-null observer receive
 FLOCK-101 ports the terrain, road, vibrancy and static-shadow shaders to TSL for the experimental `WebGPURenderer` (ADR 0003). The GLSL `onBeforeCompile` hooks stay for `WebGLRenderer`. Each one also records a plain-data patch on the material through `tsl/patch-registry.js` (`slopeSoil`, `terrainRelief`, `roadFade`, `environmentVibrancy`, `staticShadow`); patches live in `material.userData` so `Material.clone` keeps them, and shared textures or uniform holders are looked up by name. After `renderer.init()`, `installFlockNodeMaterials` maps `MeshStandardMaterial` to `FlockStandardNodeMaterial`, which turns the recorded patches into node graphs on every program build.
 
 The static shadow bake cannot reuse the GLSL light-camera pass. `tsl/depth-bake.js` draws the static casters from a private proxy scene into a float colour target holding light-space depth, then copies it to the published target that receivers sample with texel loads and a 3×3 comparison. Bakes run one at a time. Receivers apply the result through the shadow `contextNode`, so the live sun shadow still multiplies on top. Water, river, tree deformation and cast-shadow positions, characters and GPU effects remain GLSL-only until FLOCK-102, 103 and 104; their materials log `Material "ShaderMaterial" is not compatible` under the flag. Rendered correctness on phones and the WebGL 2 fallback on real devices are pending device checks.
+
+## TSL node patches for animals, dog coats and thruster glow — 19 December 2026
+
+FLOCK-102 adds three builders to `src/rendering/tsl/flock-node-materials.js`. Each GLSL `onBeforeCompile` hook still runs under `WebGLRenderer` and records a plain-data patch beside it, so both renderers draw from the same description.
+
+- `animalGesture` (`models.js`): ear, tail, blink and chew offsets from the per-instance `animalGesture` vec4. `positionNode` runs after three applies the instance matrix, so the offset is worked out in object space and carried through the matrix's linear part. The lighting normal is turned the same way by assigning `normalLocal` inside that node. Setting `normalNode` instead lit the wool too dark, because it runs before instancing.
+- `dogCoat` (`border-collie.js`): recolours the baked coat atlas from the `uv1`/`uv2` mask.
+- `thrusterGlow` (`thruster-glow.js`): ground glow under the robot dogs, with live uniforms shared by name. Nothing in `src/` constructs `ThrusterGroundGlow` today, so this path has no visible effect yet.
+
+Known limits under `WebGPURenderer`: shadow passes read the original material, so animal shadows ignore the gesture offset. The kennel dog coat and thruster glow are unchecked on screen. Device checks stay pending.
