@@ -12,6 +12,7 @@ import {
   normalGeometry,
   normalLocal,
   normalize,
+  transformNormal,
   positionGeometry,
   positionLocal,
   reference,
@@ -25,11 +26,9 @@ import {
 import { materialPatches } from './patch-registry.js';
 
 // Deformers move vertices in the object's own space. three applies the instance
-// matrix before positionNode runs, so each one works out an object-space offset
-// and carries it through the matrix's linear part. They also reassign
-// normalLocal there, which is read later, so lighting follows the deformation.
-// The carry uses the matrix itself, not a normal matrix: fine for the uniform
-// scales these meshes use, wrong under non-uniform scale.
+// matrix before positionNode runs, so each one works out the deformed position
+// and normal in object space and applies the instance matrix to them itself.
+// They reassign normalLocal there, which is read later, so lighting follows.
 // The instance matrix three itself would bind (see createInstanceMatrixNode in
 // three's Instance.js). Meshes with many attributes exceed the 8 vertex buffers
 // WebGPU allows, so three reads the matrices from a uniform buffer or from
@@ -47,15 +46,14 @@ function instanceMatrixNode(builder) {
   return mat4(...[0, 4, 8, 12].map((offset) => bind(new InterleavedBufferAttribute(matrices, 4, offset))));
 }
 
-const instanceCarry = (builder) => {
+// Positions get the deformation as an object-space offset carried through the
+// matrix's linear part. The normal is replaced outright by the deformed object
+// normal, then transformed the way three transforms instance normals, so it
+// stays correct under any instance scale.
+const applyDeformation = (builder, positionDelta, deformedNormal) => {
   const matrix = builder.object.isInstancedMesh ? instanceMatrixNode(builder) : null;
-  return (delta) => (matrix ? matrix.mul(vec4(delta, 0)).xyz : delta);
-};
-
-const applyDeformation = (builder, positionDelta, normalDelta) => {
-  const carry = instanceCarry(builder);
-  normalLocal.assign(normalize(normalLocal.add(carry(normalDelta))));
-  return positionLocal.add(carry(positionDelta));
+  normalLocal.assign(matrix ? transformNormal(deformedNormal, matrix) : normalize(deformedNormal));
+  return positionLocal.add(matrix ? matrix.mul(vec4(positionDelta, 0)).xyz : positionDelta);
 };
 
 const DEFORMERS = {
@@ -93,7 +91,7 @@ const DEFORMERS = {
         ),
         n = normalGeometry,
         rotated = vec3(c.mul(n.x).sub(s.mul(n.y)), s.mul(n.x).add(c.mul(n.y)), n.z);
-      return applyDeformation(builder, to.sub(from), select(swings, rotated.sub(n), vec3(0)));
+      return applyDeformation(builder, to.sub(from), select(swings, rotated, n));
     })(),
   // Trunk and branch width scale about each tree's own center. Batched trees
   // read a per-instance width; a lone tree reads the material's shared value.
@@ -109,7 +107,7 @@ const DEFORMERS = {
         n1 = attribute('treeNormal1', 'vec3'),
         n2 = attribute('treeNormal2', 'vec3'),
         wooden = normalize(n0.add(width.mul(n1)).add(width.mul(width).mul(n2)));
-      return applyDeformation(builder, width.sub(1).mul(from.sub(center)), wooden.sub(normalGeometry));
+      return applyDeformation(builder, width.sub(1).mul(from.sub(center)), wooden);
     })(),
 };
 
