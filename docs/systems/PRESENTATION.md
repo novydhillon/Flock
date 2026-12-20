@@ -550,4 +550,15 @@ FLOCK-102 adds three builders to `src/rendering/tsl/flock-node-materials.js`. Ea
 - `dogCoat` (`border-collie.js`): recolours the baked coat atlas from the `uv1`/`uv2` mask.
 - `thrusterGlow` (`thruster-glow.js`): ground glow under the robot dogs, with live uniforms shared by name. Nothing in `src/` constructs `ThrusterGroundGlow` today, so this path has no visible effect yet.
 
-Known limits under `WebGPURenderer`: shadow passes read the original material, so animal shadows ignore the gesture offset. The kennel dog coat and thruster glow are unchecked on screen. Device checks stay pending.
+Known limits under `WebGPURenderer`: the kennel dog coat and thruster glow are unchecked on screen. Device checks stay pending.
+
+## TSL node patches for the river wake and trees — 19 December 2026
+
+FLOCK-103 moves the last two `ShaderMaterial` and `onBeforeCompile` users in these areas to TSL, and fixes the black river triangles.
+
+- **River wake** (`water/river-details.js`): the wake material is a `WakeMaterial` with type `FlockWakeMaterial`. `WebGLRenderer` treats it as any `ShaderMaterial`. `installFlockNodeMaterials` maps that type to `FlockWakeNodeMaterial`, which reads the same uniforms. The wake colour is decoded to linear so the output matches the GLSL's raw colour write.
+- **Tree width** (`environment/tree-geometry.js`): the `treeWidth` patch scales trunk and branches about each tree's centre, using the per-instance width when batched.
+- **Vertex deformers** (`tsl/vertex-deformers.js`): `animalGesture` and `treeWidth` now live here. three applies the instance matrix before `positionNode`, so each deformer computes an object-space offset and carries it through the instance matrix. The matrix is bound the way three binds it, and falls back to a uniform buffer or interleaved columns when a mesh has more than 8 vertex attributes (trees do).  Normals are replaced by the deformed object normal and transformed with the instance matrix's normal transform, so they hold under any instance scale.
+- **Shadows**: shadow passes read `castShadowPositionNode` from the original material, so `installShadowDeformers` adds that accessor to `Material.prototype`. Tree and animal shadows now follow the deformation, in the live shadow pass and in the static shadow bake (`depth-bake.js` gives deforming casters their own override material). `treeDepthMaterial` in `view-shadows.js` stays GLSL-only: `WebGPURenderer` ignores custom depth materials.
+
+Not changed: the CPU work that remains each frame is wildlife matrices in `nature.js` and scalar updates (river UV offsets, bounded puddles and splashes) in `water-effects.js`; vegetation and water vegetation are static after the level loads. Whether any of it should move into vertex code is FLOCK-117. Device checks stay pending.

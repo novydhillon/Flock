@@ -10,6 +10,7 @@ import {
 } from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { cameraProjectionMatrix, positionView, vec4 } from 'three/tsl';
+import { vertexDeformer } from './vertex-deformers.js';
 
 // WebGPURenderer builds its shadow maps lazily inside material nodes, so the
 // GLSL bake (render once with a throwaway shadow-casting light, keep its map)
@@ -60,12 +61,25 @@ function snapshotCasters(casters, camera) {
   // Receivers compare against a [0, 1] depth; WebGL's clip space is [-1, 1].
   const ndcZ = clip.z.div(clip.w);
   override.colorNode = vec4(camera.coordinateSystem === WebGLCoordinateSystem ? ndcZ.mul(0.5).add(0.5) : ndcZ, 0, 0, 1);
+  // Casters that deform in the vertex stage (batched trees) cast the deformed
+  // shape, as they do in the live shadow pass.
+  const deformed = new Map();
+  const overrideFor = (material) => {
+    const deformer = vertexDeformer(material);
+    if (!deformer) return override;
+    if (!deformed.has(material)) {
+      const clone = override.clone();
+      clone.positionNode = deformer;
+      deformed.set(material, clone);
+    }
+    return deformed.get(material);
+  };
   const scene = new Scene();
   scene.background = new Color(1, 1, 1);
   for (const object of casters) {
     if (!object.isMesh) continue;
     const proxy = object.clone(false);
-    proxy.material = override;
+    proxy.material = overrideFor(object.material);
     proxy.matrixAutoUpdate = false;
     proxy.matrix.copy(object.matrixWorld);
     proxy.layers.mask = 1;
@@ -73,10 +87,10 @@ function snapshotCasters(casters, camera) {
     scene.add(proxy);
   }
   scene.updateMatrixWorld(true);
-  return { scene, override };
+  return { scene, overrides: [override, ...deformed.values()] };
 }
 
-async function drawDepth(renderer, camera, { scene: bakeScene, override }) {
+async function drawDepth(renderer, camera, { scene: bakeScene, overrides }) {
   const mapSize = BAKE_MAP_SIZE;
   const target = bakeTarget;
   // Pipelines compile asynchronously on WebGPU and a draw issued before then
@@ -98,7 +112,7 @@ async function drawDepth(renderer, camera, { scene: bakeScene, override }) {
       renderer.setRenderTarget(previous);
     }
   } finally {
-    override.dispose();
+    for (const material of overrides) material.dispose();
     // The clones own copies of the instance buffers.
     for (const proxy of bakeScene.children) proxy.dispose?.();
   }
