@@ -186,6 +186,15 @@ function wakeGeometry(sites, tris, y, heightAt) {
   return geometry;
 }
 
+// A distinct type lets the WebGPU node library map this material to its TSL
+// version (see FlockWakeNodeMaterial); WebGLRenderer treats it as any ShaderMaterial.
+class WakeMaterial extends THREE.ShaderMaterial {
+  constructor(parameters) {
+    super(parameters);
+    this.type = 'FlockWakeMaterial';
+  }
+}
+
 /** Presentation-only rocks and clipped, current-aligned wakes. Built once per level. */
 export class RiverDetails {
   constructor(root, river, seed = 0, vegetationSites = []) {
@@ -282,7 +291,7 @@ export class RiverDetails {
       ...vegetationSites.map((site) => ({ ...site, kind: 'vegetation', direction: tangent(river, site) })),
     );
     const geometry = wakeGeometry(this.sites, tris, y + wake.verticalOffset, river.heightAt),
-      material = new THREE.ShaderMaterial({
+      material = new WakeMaterial({
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,

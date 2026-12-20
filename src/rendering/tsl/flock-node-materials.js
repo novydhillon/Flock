@@ -1,17 +1,12 @@
-import { MeshStandardNodeMaterial } from 'three/webgpu';
+import { MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   Fn,
   attribute,
   clamp,
-  cos,
-  sin,
-  referenceAttribute,
   uniformArray,
   length,
   materialEmissive,
   normalWorld,
-  positionGeometry,
-  normalGeometry,
   sRGBTransferEOTF,
   normalize,
   context,
@@ -19,6 +14,7 @@ import {
   max,
   faceDirection,
   select,
+  sin,
   float,
   ivec2,
   floor,
@@ -28,7 +24,6 @@ import {
   mix,
   min,
   normalLocal,
-  positionLocal,
   normalView,
   positionView,
   positionWorld,
@@ -44,6 +39,7 @@ import {
 } from 'three/tsl';
 import { BAKE_MAP_SIZE, bakeDepthTexture, bakeStaticDepth } from './depth-bake.js';
 import { getShared, materialPatches, registerShared } from './patch-registry.js';
+import { installShadowDeformers, vertexDeformer } from './vertex-deformers.js';
 
 // Same surface-gradient bump perturbation as three's BumpMapNode, but over any
 // height function so two textures can be blended before the gradient is taken.
@@ -100,50 +96,6 @@ const BUILDERS = {
   // Saturation gain after lighting, before fog and tone mapping.
   environmentVibrancy(chain, material, { gain }) {
     chain.vibrancy = gain;
-  },
-  // Ears, tail, blink and chew are driven per instance from one vec4 buffer
-  // (see animalGestureMaterial in models.js). The offset is worked out in the
-  // object's own space and carried through the instance matrix, because
-  // positionNode runs after three has already applied that matrix.
-  animalGesture(chain, material, patch, builder) {
-    if (!builder.geometry.hasAttribute('animalGesture')) return;
-    const part = attribute('animalGesturePart', 'vec2'),
-      pivot = attribute('animalGesturePivot', 'vec3'),
-      gesture = attribute('animalGesture', 'vec4'),
-      kind = part.x,
-      isEar = kind.greaterThan(0.5).and(kind.lessThan(1.5)),
-      isTail = kind.greaterThan(1.5).and(kind.lessThan(2.5)),
-      isBlink = kind.greaterThan(2.5).and(kind.lessThan(3.5)),
-      isChew = kind.greaterThan(3.5),
-      angle = select(isEar, gesture.x.mul(part.y), select(isTail, gesture.y, float(0))),
-      c = cos(angle),
-      s = sin(angle),
-      from = positionGeometry,
-      offset = from.sub(pivot),
-      swingY = pivot.y.add(s.mul(offset.x)).add(c.mul(offset.y)),
-      to = vec3(
-        select(isEar.or(isTail), pivot.x.add(c.mul(offset.x)).sub(s.mul(offset.y)), from.x),
-        select(
-          isEar.or(isTail),
-          swingY,
-          select(
-            isBlink,
-            pivot.y.add(offset.y.mul(float(1).sub(gesture.z))),
-            select(isChew, from.y.add(gesture.w), from.y),
-          ),
-        ),
-        from.z,
-      ),
-      n = normalGeometry,
-      rotatedNormal = vec3(c.mul(n.x).sub(s.mul(n.y)), s.mul(n.x).add(c.mul(n.y)), n.z),
-      matrix = builder.object.isInstancedMesh ? referenceAttribute('instanceMatrix', 'mat4') : null,
-      carry = (delta) => (matrix ? matrix.mul(vec4(delta, 0)).xyz : delta);
-    // normalLocal is already instance-transformed here; the carried delta
-    // keeps the lighting normal turning with the ear or tail.
-    chain.position = Fn(() => {
-      normalLocal.assign(normalize(normalLocal.add(carry(select(isEar.or(isTail), rotatedNormal.sub(n), vec3(0))))));
-      return positionLocal.add(carry(to.sub(from)));
-    })();
   },
   // Recolors a coat atlas blend: the mask arrives in uv1 and uv2.x.
   dogCoat(chain, material, { from, to }) {
@@ -240,7 +192,8 @@ export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
         const base = chain.color ?? vec4(materialColor.rgb, this.map ? materialColor.a : 1);
         this.colorNode = vec4(base.rgb.mul(chain.shade ?? 1).mul(chain.tint ?? 1), base.a);
       }
-      if (chain.position) this.positionNode = chain.position;
+      const deformer = vertexDeformer(this);
+      if (deformer) this.positionNode = deformer;
       if (chain.emissive) this.emissiveNode = materialEmissive.add(chain.emissive);
       if (chain.height) this.normalNode = bumpFromHeight(chain.height, this.bumpScale);
       if (chain.opacity) this.opacityNode = chain.opacity;
@@ -260,6 +213,32 @@ export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
   }
 }
 
+/**
+ * TSL twin of the wake ShaderMaterial in river-details.js. The GLSL writes its
+ * color straight to the screen, so the color is decoded to linear here and the
+ * renderer's output conversion brings it back to the same display value.
+ */
+export class FlockWakeNodeMaterial extends MeshBasicNodeMaterial {
+  setup(builder) {
+    const read = (key, type) => reference('value', type, this.uniforms[key]).setGroup(renderGroup),
+      wave = read('wave', 'vec4'),
+      fade = read('fade', 'vec2'),
+      edge = uv().x.sub(0.5).abs().mul(2),
+      phase = uv()
+        .y.mul(wave.x)
+        .sub(edge.mul(wave.y))
+        .sub(read('time', 'float').mul(read('speed', 'float')).mul(wave.z)),
+      crest = sin(phase).max(0).pow(wave.w);
+    this.colorNode = vec4(sRGBTransferEOTF(vec4(read('wakeColor', 'vec3'), 1)).rgb, 1);
+    this.opacityNode = crest
+      .mul(float(1).sub(uv().y))
+      .mul(float(1).sub(smoothstep(fade.x, 1, edge)))
+      .mul(smoothstep(0, fade.y, uv().y))
+      .mul(read('strength', 'float'));
+    return super.setup(builder);
+  }
+}
+
 /** Route every MeshStandardMaterial through the patched node material. */
 export function installFlockNodeMaterials(renderer) {
   // NodeBuilder reads a material's contextNode from the original material
@@ -276,5 +255,7 @@ export function installFlockNodeMaterials(renderer) {
   );
   // addMaterial refuses to replace the built-in mapping, so set it directly.
   renderer.library.materialNodes.set('MeshStandardMaterial', FlockStandardNodeMaterial);
+  renderer.library.materialNodes.set('FlockWakeMaterial', FlockWakeNodeMaterial);
+  installShadowDeformers();
   renderer.flockDepthBake = bakeStaticDepth;
 }
