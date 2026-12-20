@@ -30,7 +30,6 @@ F-PERF-002 updates glow once after current Pip/Buddy transforms instead of twice
 
 F-CAMERA-001 changes only the shared presentation camera defaults: world Y 36 → 27 and center-relative Z 29 → 37.089640571384126. The ground target remains `(center.x, 0, center.z - 2)` and the orbit radius remains sqrt(36² + 31²). Orthographic view heights and planar follow behavior are unchanged. Terrain never lifts the camera or target. The shared pose applies to landing and gameplay.
 
-
 ## Double-height experiment presentation — 6 November 2026
 
 `feat/double-terrain-height` keeps the accepted static camera and shared support normals while raising actual ground relief. Crest/valley shading already derives its scale from the terrain configuration, so grass and road materials adapt to the 9 m ceiling without separate surface offsets. Terrain bounds continue setting the view-shadow maximum caster height dynamically. A small sun vertical adjustment from 32 to 33 m retains the existing 45,000 nearby-scenery triangle budget on the higher field; horizontal sun offset and accepted ambient/directional gains are unchanged. Flat introductory levels retain neutral relief shading. Phone framing, readability and FPS remain playtest checks.
@@ -67,18 +66,15 @@ Enabled landing autoplay remains the first attempt. Normal touchend/click/pointe
 
 Landing, gameplay, menus, workshop, reset confirmation, completion, QA and level/landing transitions share one music context, score position and scheduler. `FarmAudio.start()` returns without changing an already-running transport. `setGameplayPaused()` independently gates weather/birds and livestock clocks/voices, allowing music to continue while simulation is paused. Only page background/focus suspension uses full `pause()`; return activates music while leaving gameplay safely paused in its menu. Explicit mute remains global and retains the existing 0.63 music mix and proportional 0.24 thunder duck when re-enabled. Landing playback is attempted when ready; a browser that blocks autoplay waits for a normal user gesture, which retries safely without requiring a separate screen.
 
-
 ## Music mix follow-up — 25 October 2026
 
 The requested 50% music-volume increase changes the music bus from 0.42 to 0.63 at initialization, activation and restoration. Thunder ducks it to 0.24 instead of 0.16, preserving the same relative duck depth before returning to 0.63. Pause still fades to near silence; master, effects, ambience and animal gains remain unchanged. The score and instrument envelopes are unchanged.
-
 
 ## Chill lo-fi soundtrack — 25 October 2026
 
 The current `music.js` score is a 70 BPM, 16-bar cycle with extended Am/F/C/G/Dm voicings, soft electric-piano partials, restrained bass and sparse diatonic call/answer motifs. Alternate eighths lean late; rounded sine kick/taps avoid noise percussion and crackle. Voices use gradual attacks, filtered timbres and envelopes that reach zero before source stop. Quiet, slow pitch drift varies sustained keys without consuming any shared random sequence.
 
 FarmAudio retains transport and the existing music bus, including thunder ducking, master mute and activation race guards. `LoFiMusic.scheduleStep(step, time, eighth)` renders one future score step; `stop()` releases running notes and cancels future attacks; `dispose()` synchronously disconnects all owned nodes. Ended voices remove themselves from both the module and FarmAudio's bounded source set. The module creates neither context nor scheduler. Accepted animal recordings, gain, cadence, pitch and UI effects are unchanged. Source checks do not establish headphone/phone listening quality.
-
 
 ## Current sheep and cow call tuning — 25 October 2026
 
@@ -164,10 +160,7 @@ The latest F-053 size target is 1.0125 (75% of the published 1.35), superseding 
 
 Novy explicitly signed off all pending Review items: **F-022, F-023, F-024 and F-040 are Done**. Acceptance applies to the live development build at Pages `bf26e67732434e902fdbaef10cac72d6814c33b0`, runtime source `1909c87bc1f70c4e53f4b38d64beaa2d4bb6d3aa`, including full-view/angled rain, no storm wildlife, accumulating puddles, deeper variable 3-5 second reverberant thunder after lightning, the 50% master volume increase and brighter lightning. This is user acceptance; historical headless checks and device-performance evidence retain their original limits. **At that weather sign-off checkpoint no items remained in Review.** The later flock-behavior batch F-035/F-037/F-039/F-041 is now Review. Open queued items remain Open; F-008 clouds remain Deferred. Older Review/pending wording below describes earlier checkpoints and is superseded by this sign-off. Documentation only; game bytes are unchanged.
 
-
 Current weather repairs: [requirements](../REQUIREMENTS.md#weather-follow-up---15-october-2026-1222-vancouver). Weather is Done by user acceptance on 15 October 2026 at 16:34 Vancouver; clouds remain Deferred.
-
-
 
 This describes the implementation at the documentation baseline, not a promise that the open art requests are complete. The application uses Three.js 0.180.0 and generated geometry/textures; there is no ThreeRust runtime, downloaded model pipeline or recorded soundtrack. Source behavior and headless tests are inspectable; real browser rendering, phone performance and perceived sound balance remain unverified here. See [quality scope](../QUALITY.md) and the [open issue tracker](../ISSUES.md).
 
@@ -193,24 +186,22 @@ The frame interval is capped at `.05` seconds. Simulation and event sounds run o
 The integration has this shape (abridged from `main.js`; mode handling is essential):
 
 ```js
-const dt = Math.min((now - last) / 1000, .05);
+const dt = Math.min((now - last) / 1000, 0.05);
 if (mode === 'playing') {
   const result = stepSimulation(level, dog, input, dt, profile.upgrades);
-  for (const event of result.events)
-    if (event.type === 'animalSaved') audio.play('saved');
+  for (const event of result.events) if (event.type === 'animalSaved') audio.play('saved');
 }
-renderer.update(level, dog,
-  ['playing', 'intro', 'complete'].includes(mode) ? dt : 0,
-  mode === 'intro');
-if (mode === 'playing')
-  audio.updateAmbience(dt, { weather: renderer.nature.weather });
+renderer.update(level, dog, ['playing', 'intro', 'complete'].includes(mode) ? dt : 0, mode === 'intro');
+if (mode === 'playing') audio.updateAmbience(dt, { weather: renderer.nature.weather });
 
 // Inside MeadowRenderer.setLevel/update, abridged:
-this.nature.setLevel(level);                 // creates the one shared weather state
+this.nature.setLevel(level); // creates the one shared weather state
 this.atmosphere.setLevel(level, this.nature.weather);
 this.waterEffects.setLevel(level, {
-  grassMaterials: [this.grass], pathMaterials: [this.path], waterMaterial: this.water,
-  rivers: riverViews // { mesh, points, width, heading } per rendered river
+  grassMaterials: [this.grass],
+  pathMaterials: [this.path],
+  waterMaterial: this.water,
+  rivers: riverViews, // { mesh, points, width, heading } per rendered river
 });
 this.nature.update(dt, { dog, animals, paused: dt <= 0 }); // advances weather exactly once
 const weather = this.nature.weather;
@@ -218,19 +209,19 @@ this.atmosphere.update(dt, { weather, camera, paused: dt <= 0 });
 this.waterEffects.update(dt, { weather, movers, paused: dt <= 0 });
 ```
 
-| Interface | Consumer / responsibility |
-| --- | --- |
-| `new MeadowRenderer(canvas)` | Creates WebGL renderer, camera, shared materials, scene groups and nature root. Requires browser Canvas/WebGL globals. |
-| `setLevel(level)` | Replaces level-owned presentation resources; builds terrain, structures, scenery and species batches. |
-| `update(level, dog, dt, preview=false)` | Camera follow, poses, nature, particles, per-instance culling, final draw. Animal array order must match the last `setLevel`. |
-| `resize()` | Reads viewport size and aspect; projection changes on the next update. |
-| `bark()` / `celebrate(x,z)` | Presentation effects triggered by application actions/events. |
-| `drawMap(canvas, level, dog)` | Separate Canvas 2D map derived from world coordinates, not a scene render. Main updates it at roughly 10 Hz. |
-| `MeadowNature.setLevel/update/dispose` | Owns cosmetic weather/fauna state and all its per-level GPU resources. |
-| `Atmosphere.setLevel/update/dispose` | Dormant cloud module retained for future work; the game renderer does not instantiate or update it after the 15 October cloud-removal request. |
-| `WaterEffects.setLevel/update/dispose` | Owns local-arc-length river overlays, wetness material snapshots, up to eight puddles and 12 reusable splashes. |
-| `createGateControl` / `createGateView` / `createStoneWallView` | Contextual one-thumb gate action and render groups whose state/geometry matches world collision. |
-| `FarmAudio.start/resume/pause/setMuted/play/updateAmbience/dispose` | Owns Web Audio lifecycle, music timer, procedural sources and cleanup. |
+| Interface                                                           | Consumer / responsibility                                                                                                                      |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new MeadowRenderer(canvas)`                                        | Creates WebGL renderer, camera, shared materials, scene groups and nature root. Requires browser Canvas/WebGL globals.                         |
+| `setLevel(level)`                                                   | Replaces level-owned presentation resources; builds terrain, structures, scenery and species batches.                                          |
+| `update(level, dog, dt, preview=false)`                             | Camera follow, poses, nature, particles, per-instance culling, final draw. Animal array order must match the last `setLevel`.                  |
+| `resize()`                                                          | Reads viewport size and aspect; projection changes on the next update.                                                                         |
+| `bark()` / `celebrate(x,z)`                                         | Presentation effects triggered by application actions/events.                                                                                  |
+| `drawMap(canvas, level, dog)`                                       | Separate Canvas 2D map derived from world coordinates, not a scene render. Main updates it at roughly 10 Hz.                                   |
+| `MeadowNature.setLevel/update/dispose`                              | Owns cosmetic weather/fauna state and all its per-level GPU resources.                                                                         |
+| `Atmosphere.setLevel/update/dispose`                                | Dormant cloud module retained for future work; the game renderer does not instantiate or update it after the 15 October cloud-removal request. |
+| `WaterEffects.setLevel/update/dispose`                              | Owns local-arc-length river overlays, wetness material snapshots, up to eight puddles and 12 reusable splashes.                                |
+| `createGateControl` / `createGateView` / `createStoneWallView`      | Contextual one-thumb gate action and render groups whose state/geometry matches world collision.                                               |
+| `FarmAudio.start/resume/pause/setMuted/play/updateAmbience/dispose` | Owns Web Audio lifecycle, music timer, procedural sources and cleanup.                                                                         |
 
 ## Scene construction and materials
 
@@ -246,12 +237,12 @@ Material textures are generated locally. Models use deterministic 128-square cla
 
 Static scenery and flock animals have separate submission paths:
 
-| Path | Construction | Per-frame submission |
-| --- | --- | --- |
-| Static scenery | `batchScenery()` groups eligible terrain pieces by **geometry identity + material identity**. It skips world-owned geometry and transparent materials; groups smaller than two remain meshes. Tufts/reeds are explicitly instanced. | `trackScenery()` retains immutable source matrices and transformed bounding spheres. `cullScenery()` compacts visible matrices into the front of each instance buffer and updates `count` and upload range. |
-| Sheep/cows | One logical `Object3D` pose per animal; separate `InstancedMesh` for every baked body/limb material piece of each species. Original animal indices are stored in the species batch. | A conservative species radius includes limb pivot envelopes. The same compacted `visibleIndices` order feeds every body/leg mesh; gait uses original indices, so disappearing/reappearing animals retain their phase and pose. |
-| Pip/helpers | Normal articulated scene groups; helper meshes are keyed by helper type. | Pip and ground helper legs/tails animate; drone propellers rotate and it bobs above ground. The map is designed for one helper per type. |
-| Nature / rain | Batched wildlife body/wing/paw instances and optional `RainView` line segments; no cloud/shadow batch. | Updates wildlife matrices and bounded rain streaks, with pause handling and owned resource cleanup. |
+| Path           | Construction                                                                                                                                                                                                                        | Per-frame submission                                                                                                                                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Static scenery | `batchScenery()` groups eligible terrain pieces by **geometry identity + material identity**. It skips world-owned geometry and transparent materials; groups smaller than two remain meshes. Tufts/reeds are explicitly instanced. | `trackScenery()` retains immutable source matrices and transformed bounding spheres. `cullScenery()` compacts visible matrices into the front of each instance buffer and updates `count` and upload range.                    |
+| Sheep/cows     | One logical `Object3D` pose per animal; separate `InstancedMesh` for every baked body/limb material piece of each species. Original animal indices are stored in the species batch.                                                 | A conservative species radius includes limb pivot envelopes. The same compacted `visibleIndices` order feeds every body/leg mesh; gait uses original indices, so disappearing/reappearing animals retain their phase and pose. |
+| Pip/helpers    | Normal articulated scene groups; helper meshes are keyed by helper type.                                                                                                                                                            | Pip and ground helper legs/tails animate; drone propellers rotate and it bobs above ground. The map is designed for one helper per type.                                                                                       |
+| Nature / rain  | Batched wildlife body/wing/paw instances and optional `RainView` line segments; no cloud/shadow batch.                                                                                                                              | Updates wildlife matrices and bounded rain streaks, with pause handling and owned resource cleanup.                                                                                                                            |
 
 The renderer creates its own camera frustum before both scenery and animal culling. Automatic aggregate `InstancedMesh` frustum culling is disabled for these batches. Scenery spheres receive two extra world units; flock bounds receive three, retaining edge silhouettes and nearby sun shadows. Only the compacted prefix is uploaded. This reduces submitted instances, while CPU work still scans the stored instances/animals each frame. Only batched fence parts cast shadows in the static batching path; other eligible batched scenery does not inherit arbitrary original shadow flags.
 
@@ -259,7 +250,8 @@ Flock locomotion uses a stop-motion pose clock, `Math.floor(time * 12) / 12`. Ro
 
 ```js
 // Same transform contract used by createAnimal and updateAnimalBatches.
-const limbWorld = animalWorld.clone()
+const limbWorld = animalWorld
+  .clone()
   .multiply(new THREE.Matrix4().makeTranslation(...pivot))
   .multiply(new THREE.Matrix4().makeRotationX(gait));
 ```
@@ -290,15 +282,15 @@ Nature has an independent `resources` set. `clear()` disposes instance resources
 
 `MeadowNature.update` remains the sole weather-time owner. `stepWeather` advances only elapsed time and storm lightning events, never kind/rain/wind/severity/daylight. Presentation time runs during visible playing/intro/results; menus, QA, pause and hidden tabs freeze effects. Lightning begins 8–12 seconds into a storm, repeats at 24-second intervals, peaks at .90 and fades over .22 seconds; thunder uses the same event ID with .8–1.6-second delay. Weather labels in the mission panel identify the fixed condition without a waiting period.
 
-| Source candidate | Behavior and limits |
-| --- | --- |
-| `Atmosphere` | Disabled at Novy’s 11:22 Vancouver request on 15 October 2026. Neither cloud puffs nor cloud ground shadows are created or updated in the game. The source and standalone tests remain dormant for future work. |
-| Wildlife | Seeded area-scaled populations: squirrels 1–7, rabbits 1–8, birds 2–6, butterflies 0–8. Spawn search tries up to 240 deterministic candidates per animal and hides unavailable slots. Each squirrel/rabbit uses a merged vertex-colored anatomical body batch and a separate animated paw batch; rabbits advance in push/air phases and crouch on landing. Ground fauna can cross fences and travel at most `.45` units beyond the field boundary; trees, water, barn walls and stone walls remain obstacles. |
-| Shelter response | Candidate severity thresholds are butterfly `.54`, squirrel `.58`, bird `.64`, rabbit `.76`; shelter motion builds toward nearby trees at severity and retreats with `.12` hysteresis when severity drops. Light-rain severity `.28` remains below these thresholds. Heavy-rain severity `.6` shelters smaller fauna; fixed storms spawn no ambient wildlife at all. Rendered shelter and return readability still need review. |
-| Precipitation | `RainView` in `rain-view.js` renders bounded downward line streaks rather than pollen-like points: 96 light, 176 heavy and 256 storm drops, with .8/1.3/1.8-unit streaks and 16/23/30-unit-per-second fall speeds. Rain is a camera-local foreground curtain with depth testing disabled, overscanning +/-1.25 screen coordinates, initialized across the view and recycled beyond its top/side edges. Storm wind visibly slants streaks. It advances only while unpaused. No snow texture/particle path remains. |
-| Lightning/audio | Only fixed storm levels produce deterministic events, first after 8–12 seconds and then once per 24 seconds; flash peaks at `.38` and fades over `.22s`. Audio schedules low-pass synthesized thunder from the same event ID after `.8`–`1.6s`, if audio is active in time. |
-| Water and wetness | `WaterEffects` supplies one locally oriented, procedural flow overlay per river ribbon; it snapshots only explicit grass/path/water materials. A fixed rainy meadow starts with a small existing wetness (.03 light, .35 heavy, .60 storm); all rainy tiers start with a seeded choice of no puddles or 1-3 puddles at area fraction .10-.20. Area and opacity grow over longest-route length / 2 plus the delivery countdown, clamped to 45-240 seconds. Up to eight safe-land puddles become visible above area fraction .008. Restart restores the same baseline; dry levels have no accumulation. Actor splashes require movement through the actual grown ellipse; at most 12 ring splashes are reused. The full puddle perimeter is sampled against collision/bounds so puddles do not overlap rivers, decks, barriers, trees or leave the playable field. |
-| Gates/walls and vegetation | Gates are operable at public level 20+; contextual opening requires Pip within 3.2 units and a clear approach. The panel slides along its barrier and there is no close action. Stone barrier segments appear on selected levels from public level 8; collision remains world-owned. `vegetation.js` generates seeded, non-colliding bush groups away from roads, water, obstacles, fences, spawn and goal. |
+| Source candidate           | Behavior and limits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Atmosphere`               | Disabled at Novy’s 11:22 Vancouver request on 15 October 2026. Neither cloud puffs nor cloud ground shadows are created or updated in the game. The source and standalone tests remain dormant for future work.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Wildlife                   | Seeded area-scaled populations: squirrels 1–7, rabbits 1–8, birds 2–6, butterflies 0–8. Spawn search tries up to 240 deterministic candidates per animal and hides unavailable slots. Each squirrel/rabbit uses a merged vertex-colored anatomical body batch and a separate animated paw batch; rabbits advance in push/air phases and crouch on landing. Ground fauna can cross fences and travel at most `.45` units beyond the field boundary; trees, water, barn walls and stone walls remain obstacles.                                                                                                                                                                                                                                                                                                                                                    |
+| Shelter response           | Candidate severity thresholds are butterfly `.54`, squirrel `.58`, bird `.64`, rabbit `.76`; shelter motion builds toward nearby trees at severity and retreats with `.12` hysteresis when severity drops. Light-rain severity `.28` remains below these thresholds. Heavy-rain severity `.6` shelters smaller fauna; fixed storms spawn no ambient wildlife at all. Rendered shelter and return readability still need review.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Precipitation              | `RainView` in `rain-view.js` renders bounded downward line streaks rather than pollen-like points: 96 light, 176 heavy and 256 storm drops, with .8/1.3/1.8-unit streaks and 16/23/30-unit-per-second fall speeds. Rain is a camera-local foreground curtain with depth testing disabled, overscanning +/-1.25 screen coordinates, initialized across the view and recycled beyond its top/side edges. Storm wind visibly slants streaks. It advances only while unpaused. No snow texture/particle path remains.                                                                                                                                                                                                                                                                                                                                                |
+| Lightning/audio            | Only fixed storm levels produce deterministic events, first after 8–12 seconds and then once per 24 seconds; flash peaks at `.38` and fades over `.22s`. Audio schedules low-pass synthesized thunder from the same event ID after `.8`–`1.6s`, if audio is active in time.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Water and wetness          | `WaterEffects` supplies one locally oriented, procedural flow overlay per river ribbon; it snapshots only explicit grass/path/water materials. A fixed rainy meadow starts with a small existing wetness (.03 light, .35 heavy, .60 storm); all rainy tiers start with a seeded choice of no puddles or 1-3 puddles at area fraction .10-.20. Area and opacity grow over longest-route length / 2 plus the delivery countdown, clamped to 45-240 seconds. Up to eight safe-land puddles become visible above area fraction .008. Restart restores the same baseline; dry levels have no accumulation. Actor splashes require movement through the actual grown ellipse; at most 12 ring splashes are reused. The full puddle perimeter is sampled against collision/bounds so puddles do not overlap rivers, decks, barriers, trees or leave the playable field. |
+| Gates/walls and vegetation | Gates are operable at public level 20+; contextual opening requires Pip within 3.2 units and a clear approach. The panel slides along its barrier and there is no close action. Stone barrier segments appear on selected levels from public level 8; collision remains world-owned. `vegetation.js` generates seeded, non-colliding bush groups away from roads, water, obstacles, fences, spawn and goal.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 Novy approved the original squirrel/rabbit/vegetation/gate/wall/tail/wander and fence-crossing implementations on 15 October 2026. The weather visibility repair remains a P1 candidate pending fresh visual acceptance. New gate/wall/progression enhancements are queued separately in F-030–F-039. Focused source tests cover determinism, shared-state time advancement, pause/resource cleanup, collisions and bounded pools, including seeded rainy growth and a bent river's UV flow; puddle footprint safety samples the perimeter against collision and bounds. The tests do not verify rendered pixel quality, transparency ordering, real touch reachability, perceived storm intensity, frame rate or human pacing. Independent source reviews are recorded in QUALITY.md; physical/device acceptance remains pending. F-013 and F-015 remain Open.
 
@@ -354,7 +346,6 @@ F-001/F-002/F-010/F-016 are Done by Novy’s user acceptance on 14 October 2026.
 
 Decorative instanced grass blades are an opacity-one transparent pass with depth testing enabled and depth writes disabled. They render over the opaque meadow normally. Bark renders afterward (`renderOrder=1`) while keeping depth testing; opaque fences and bridge rails still supply depth and hide the lower ring. This specifically prevents blade tips from cutting holes in the bark without raising it above rails or disabling scene depth globally. A real Three.js blade/ring/fence ray-and-queue regression supports the policy; actual transparent-pass appearance still requires device rendering.
 
-
 ### Delivered-animal roaming (F-028)
 
 Delivered animals use their simulated velocity and heading for the same body/leg gait as the active flock; the renderer must not replace saved headings with a fixed decorative angle. Their motion is confined by simulation to the shared goal footprint. Barn cutaways continue to treat delivered animals as covered actors. Result-screen movement is saved-only and cannot change results or rewards; menus, QA editing and hidden-page state freeze it.
@@ -369,23 +360,17 @@ The rain loop still scales with intensity, with an additional tier multiplier: g
 
 Mission and minimap align horizontally. Tip lifetime uses active gameplay time and resets on each displayed message; automatic dismissal exposes the help toggle. Manual help remains open until hidden. The renderer owns a disposable triangle outside Pip’s halo, cancels dog rotation and aims directly at the goal; the old route/distance chip is removed. Phone visual acceptance remains pending.
 
-
 F-051 evidence: implementation commit `1e000ce` on `flock_3D_chatgpt-work`; controller/markup/styles are in `src/app/main.js`, `index.html`, `src/ui/style.css`; the goal triangle is in `src/rendering/render.js`. `tests/ui.test.js` exercises tip expiry, reopening, hiding and meadow reset. `npm test` passes 275 tests; `npm run build` plus the release mode check passes with zero QA assets, and `npm run build:dev` plus the development mode check passes with two QA assets. Generated documentation checks pass. These are source/DOM/build checks; there is no dedicated pointer render regression or native phone evidence for halo placement or portrait usability.
-
 
 F-051 follow-up: every tutorial tip must remain visible for its full display interval. Early animal delivery must not skip tip 02 or shorten its interval. The automatic sequence advances at most once per frame; reopening/dismissing help and final-tip expiry retain their existing behavior. Source regression includes delivery before the second tip.
 
-
 F-051 reopened-help refinement: pressing ? to unhide help resets the applicable tip list to 01 and starts a repeating 14-second cycle. After the final tip it returns to 01 until toggled/dismissed; pause freezes this timer. The initial automatic sequence still finishes and hides, exposing ?. New meadows reset help state.
 
-
 F-052: `src/qa/qa.js` owns the gear launcher and accessible QA/test-session identity; `src/qa/qa.css` anchors it at bottom center with safe-area spacing. Existing QA lifecycle and release exclusion remain unchanged.
-
 
 ## Pip hover presentation (F-053)
 
 Player Pip uses a reference-inspired angular silver body, plate ears, expressive eyes and four fixed hover pods. Buddy now uses a separate rounded silver puppy shell with a proportionally larger face, short muzzle and mismatched folded ears. Its .82 relative renderer scale is a legibility choice, not a collider change. Both use independent floating/body/head pose histories and blue ring pools without flame meshes. Each has four receiving-surface blue glows at terrain/bridge height. Rendering owns the motion trail and does not change simulation position, collision or herding. Pause freezes both poses and trails; level recreation clears their histories and owned materials.
-
 
 ## Tree appearance request (F-054)
 
@@ -393,12 +378,9 @@ Current acceptance: Novy approved the welded-tree appearance in dev2 on 17 Octob
 
 The latest F-054 request follows the phone visual failures in IMG8395 and IMG8396: the earlier segmented-looking wood mesh must become one genuinely contiguous, smooth trunk-and-branch surface. Forks must be welded into the same continuous surface, with no detached rings, chunk steps, seams, caps or separate-looking branch pieces. Retain the slightly bent, gradually tapered trunk and curved limbs; the first fork sits around mid-height, with additional forks staggered upward. Fork radii follow Leonardo branching exponent 2: parent radius² equals the sum of child radii², including the continuing trunk. Apply seeded yaw variation across trees. Use varied overlapping foliage in several clusters around the center, with more foliage on larger trees. Reduce trunk thickness by 30% at the smallest and 10% at the largest supported rendered size, interpolating linearly. Crown mesh sizes grow near the trunk axis and shrink farther away. The fork rule is described in [PLOS ONE](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0093535). These visual requirements do not change tree placement or gameplay collision contracts in [WORLD.md](WORLD.md). Prior publications and source-only reviews, including the earlier `bf5bb48` and organic branching candidate, are historical; they did not establish phone pixels for this new contiguous-surface request. Status remains Review pending fresh visual sign-off on `pip_update` / `dev2`. The user selected `gpt-6-astra` at high effort for implementation and final mesh/visual review.
 
-
 Historical organic-branching source candidate (`5399dcc`): nine bounded palette/maturity models have 7/9/11 overlapping crowns, including three central clusters. Skeleton limbs share an open tapered frustum geometry and joint-cover geometry; curved centerlines use short connected segments. Four staggered forks solve continuing radius as `sqrt(parentRadius² - sideRadius²)`. This source description and its review do not demonstrate that the rendered tree is a truly contiguous smooth surface; the phone references IMG8395 and IMG8396 expose a segmented appearance that the new implementation must fix. Prior source reviews did not establish phone pixels. Do not treat these historical implementation details or validation as completion of the latest request. Native appearance remains pending.
 
-
 Current contiguous implementation: `src/rendering/environment/tree-geometry.js` builds three cached wood variants, each a single indexed, closed surface (274 vertices / 544 triangles). Side patches of the trunk are replaced by branch surfaces that reuse their boundary vertices. Smooth normals follow the continuous width deformation; a dedicated tree material uses subtle vertex-color grain instead of the former cylindrical bark texture. The first fork is at 1.56m of a 3.15m trunk, with three further forks staggered upward. A continuous bent centerline, tapered radii and curved limbs preserve the handmade silhouette. Instanced width attributes compact with instance matrices during culling; batch-owned geometry is disposed on level recreation. Ordinary bush bark remains independent. Nine bounded palette/maturity prototypes retain 7/9/11 overlapping foliage meshes, including multiple central clusters.
-
 
 ## F-064 cow art — 18 October 2026
 
@@ -414,28 +396,23 @@ F-055–F-059 development publication is verified at source `d47ae6c` / Pages `c
 
 18 October F-056/F-057 follow-up: the map frame grows from 92 to 132 CSS pixels on phones, 126 to 166 on desktop, and 108 to 132 in short landscape. Its canvas retains a 3:2 aspect ratio. A deep forest background separates the map from the meadow; routes, rivers, boundaries and outlined actor markers have stronger contrast. Mission headings show only Level N, with destination retained in the accessible mission label and brief objective. Inline Delivered/Score rows reduce panel width; the active countdown occupies reserved heading space rather than squeezing the numeric rows. Font-metric diagnostics support maximum numeric fit; native appearance requires new user acceptance. This follow-up is live on dev2 at source `e2f55d2` / Pages `dbdf3c1`, with all 17 files verified and production unchanged. [Evidence](../validation/UI-minimap-followup-publication.json).
 
-
 ## F-064 cow proportions and herd size variation — 18 October 2026
 
 Requested follow-up on `art_update_cow`: lengthen the cow torso 25% along its forward/back axis, moving attached anatomy to suit. Then assign each cow one of four uniform sizes: 100%, 108⅓%, 116⅔%, 125% of that revised base cow. These are linear scale factors, not volume percentages. Assign using a separate seeded random stream at herd creation; preserve layout, sheep and stable sizes during animation/pause/restart. Each choice has equal probability; small herds need not contain all four. Share the same baked mesh/materials, scaling both body and articulated hip transforms per instance and conservative culling bounds. Physical clearance/separation, bridge traversal, delivery and QA placement must honor the selected cow size. Status: In progress; final appearance sign-off remains Review.
 
 Approach: adjust the procedural cow anatomy and scale existing instanced poses; avoid four duplicate geometry sets. Geometry/rendering and generation/physical sizing use disjoint agent ownership. Follow established independent source review and full build/check process before dev publication.
 
-
 ## F-064 varied cow coats and horn placement — 18 October 2026
 
 On `art_update_cow`, vary the black/cream patch layout between herd cows while retaining the organic Holstein clay appearance. Patterns must remain stable for each animal across animation, camera culling, pause and level restart, and vary independently from the four existing body sizes. Move both horns slightly toward the front of the head (+0.05 local forward Z); preserve body proportions, size range, sheep and physical gameplay. Keep geometry/material resource use bounded and avoid duplicating every cow body/limb batch just for coat variation. Source implementation and fresh blind review precede development publication; user rendered acceptance remains Review.
-
 
 ## F-064 production acceptance — 18 October 2026
 
 Novy approved the current cow update at 17:30 America/Creston and authorized merging `art_update_cow` into main and production-root deployment. F-064 is Done by user acceptance, superseding prior Review/hold wording for this cow work. Accepted dev runtime `b3fb4f5` / Pages `90ee1f5`; current source docs `e05bf79`. Production source must preserve accepted UI/Buddy behavior and exclude QA. Runtime identity and publication verification follow separately; user acceptance adds no independent device FPS measurement.
 
-
 ## Pip favicon and Home Screen artwork
 
 `public/icons/` contains a closeup on grass-green `#779c4d` of the actual `createPip()` head mesh. `index.html` links browser SVG/PNG and Apple touch PNG variants. `public/site.webmanifest` keeps start URL, scope and identity relative so production and dev installations stay separate. No service worker or offline cache is introduced. `scripts/generate-pip-icons.mjs` uses Three SVGRenderer and jsdom to project the existing geometry with simplified material lighting (no texture sampling). Run `node scripts/generate-pip-icons.mjs` at repository root with Inkscape and Python/Pillow installed; it regenerates SVG and every PNG in one command. PNG backgrounds are fully opaque grass green, matching the base field texture colour. iOS final appearance requires device review.
-
 
 ## P2 loading, landing and HUD presentation - 28 October 2026
 
@@ -451,7 +428,6 @@ The landing showcase now selects a randomized generated field and retains its co
 
 The follow-up landing range is generated indexes 2-4 (public field designs 3-5), with each design's full 11, 14 or 17 animals. An independent seed varies layout and rotation. Placement chooses each heading first, then checks the exact shared muzzle-and-hoof grazing footprint, actor spacing and body collision, reserving six metres around Pip's initial position; a bounded grid fallback uses the same safety checks and fails rather than silently placing an invalid actor. The smaller range keeps actors legible in portrait framing. Source-focused renderer and configuration checks passed 53 tests, covering fog removal, the 1.25 shader multiplier, retained material hooks, actor exclusions and non-stacking color changes on level replacement; final integrated checks and user visual acceptance remain separate.
 
-
 The follow-up placement and animation now share `grazingFootprint` from `src/rendering/animation/grazing.js`, so validation uses the actual muzzle and hoof contact positions at the chosen heading rather than an approximate ring. `renderer.environmentSaturation` in presentation configuration controls the 1.25 gain, with supported bounds 0-2 and an explicit contract. Environment clones preserve original compilation hooks/cache identity and are owned and disposed per level; shared actor originals remain unchanged. Marker presence, rather than truthiness, guards shader installation so zero saturation is a valid non-stacking setting. Earlier focused counts describe interim checkpoints; current focused evidence is 64 landing/controller/grazing and 53 renderer/configuration tests.
 
 ## F-UI-016 landing camera and system chrome - 28 October 2026
@@ -460,26 +436,21 @@ Landing restores configured view heights50portrait/44landscape and scans occupie
 
 The reported remaining fade is specifically the iOS clock/signal/battery area, not renderer fog. Entry HTML now explicitly requests web-app capability and default (non-translucent) status-bar style; theme/manifest/page backgrounds match flat grass. Safe-area HUD spacing remains. This changes supported presentation configuration, not the iOS system compositor; actual iPhone appearance and installed-app configuration caching remain pending device verification. Relaunch, and only if configuration demonstrably remains stale, re-add the Home Screen app for a fresh-install comparison. No native fix is claimed from metadata tests.
 
-
 ## In-water vegetation ownership — 28 October 2026
 
 `water-vegetation.js` samples the triangulated water surface with presentation-only seeded randomness. One independent 20% eligibility roll gates each body. Area sampling with distance-to-boundary rejection favors edges, while a complete wet footprint, bridge clearance and bounded spacing constrain placement. Standing grass, reed stems and brown heads use up to three owned instanced batches per body. `WaterEffects` creates/disposes each body owner; `RiverDetails` adds one current-aligned clipped obstacle wake per clump alongside existing rock/footing wakes. Plants never affect navigation or simulation. Tunable presence, density, clump cap, edge falloff and heights live in presentation JSON with validated contracts. Current water generation supplies rivers, and the surface sampler also accepts pond geometry; no new pond generation is added.
-
 
 ## Static grass/reed shadow correction — 28 October 2026
 
 Grass/reed shadows are baked into fixed projected geometry when each level is built, using the configured sun direction. Thin plant meshes opt out of casting and receiving realtime shadow maps; moving actors and other scenery retain existing shadow behavior. Static water silhouettes are clipped to the water surface and exclude bridge decks. Owned unlit shadow materials use depth testing and coplanar offset; no per-frame baking or camera-dependent shadow updates are permitted. Plant wakes retain existing current/weather-driven animation. Device checks must confirm the reported camera-motion flicker is gone; source geometry and flag assertions are separate evidence.
 
-
 ## F-WATER-002 grass/reed shadows removed — 28 October 2026
 
 Novy explicitly requested removing grass/reed shadows and deploying to dev, with “No need for blind review.” This is an explicit blind-review waiver for this change. Field grass, bank reeds and in-water clumps neither cast nor receive realtime shadows; all baked vegetation shadow creation and unused helper/configuration are removed. Preserve standing plants, seeded placement, animated obstacle wakes and other scenery/animal shadows. Earlier baked-shadow requirements are superseded by this request. Validate shadow absence through camera travel and level replacement, full regression and both artifact modes; device appearance remains separate. Authorized destination is `/Flock/dev/`, not production or main merge.
 
-
 ## F-WATER-003 natural vegetation and rocks — 28 October 2026
 
 Novy requests slender multi-blade grass/reed clumps everywhere, randomized bank spacing/offsets and randomly placed rocks across more of the water width. This supersedes fixed paired bank reeds and single broad ground cones. Preserve 20% per-water-body plant eligibility, in-water edge bias, no plant shadows, bridge/body-clear geometry, seeded restart and current/weather-responsive obstacle wakes. Validate distribution and actual rendered-scene instance contracts without claiming device appearance/FPS; phone portrait/landscape pan in sun/rain, restart and bridge approaches remain manual smoke checks.
-
 
 ## F-WATER-003 downstream reed curvature — 29 October 2026
 
@@ -503,24 +474,17 @@ The first terrain candidate was rejected on device: solid color polygons and spa
 
 Novy explicitly authorizes up to30-degree slopes and4.5m total height difference in the playable area, superseding the earlier12-degree/1.5-unit limits. This changes the actual generated terrain as well as its supported bounds; it is not approval to claim a larger hill from configuration alone. Retain smooth slope transitions/no visible triangulation, grounded livestock and correct hover clearance, terrain-following fences/gates/structures, safe routes and coherent downhill rivers/level lowland pools. Large standing pools still require grades below3degrees. Keep firstfivelevels flat unless separately requested. Blackflatground vertex-color regression is part of this same candidate. Previous source reviews/builds of the lowerrelief terrain do not validate the expanded scope; rerun focused/full checks and freshmediumreview, with high implementation. New visual/phoneacceptance remains pending.
 
-
 ## Elevated bridge presentation — 29 October 2026
 
 Terrain-following bridge boards deform vertically while retaining their authored horizontal footprint, avoiding the width loss of tilting a rigid box across a slope. Bounded cross-width subdivisions and analytic support-gradient normals retain the complete visible deck; temporary construction geometry is disposed after baking. Planks, rails, nails, posts, actor roots and hover illumination use the shared elevated support. Actual merged-model/scene ray tests cover both landing ends, lateral deck edges, rotated normals and rail clearance. These source/geometry checks do not establish rendered phone appearance.
 
-
-
 ## Joystick response — 29 October 2026
 
-F-INPUT-001: main.js maps radial pointer travel to speed using log1p(k * min(1, distance / (radius * fullSpeedFraction))) / log1p(k), with controls.json defaults radius 84 CSS pixels, fraction 0.85 and strength 9. Direction stays normalized separately; the thumb tracks physical travel clamped to the radius, independent of speed shaping. Visible rings double to 220/212/192 pixels diameter for desktop/phone/short landscape. Idle ring placement keeps the bottom-third preference but clamps above the bottom safe area for short screens. Keyboard input and pointer lifecycle are unchanged.
-
-
-
+F-INPUT-001: main.js maps radial pointer travel to speed using log1p(k _ min(1, distance / (radius _ fullSpeedFraction))) / log1p(k), with controls.json defaults radius 84 CSS pixels, fraction 0.85 and strength 9. Direction stays normalized separately; the thumb tracks physical travel clamped to the radius, independent of speed shaping. Visible rings double to 220/212/192 pixels diameter for desktop/phone/short landscape. Idle ring placement keeps the bottom-third preference but clamps above the bottom safe area for short screens. Keyboard input and pointer lifecycle are unchanged.
 
 ## Odd vegetation clump contract — 9 November 2026
 
 F-VEG-001 uses shared oddBladeCount and plantBladeHeight helpers for3/5/7/9/11-stem, mixed-height plants. Land renderers use one seeded odd-count geometry per category/level, varying across seeds; larger clumps retain an evenly spaced subset of sites to preserve the existing stem budget; water plants retain four instanced batches and per-clump groups. Water decoration RNG is separate from body eligibility and simulation RNG. Water grass has a25% interior acceptance floor, reeds6%, with1.2m bank falloff; target22m²/clump capped at30. Land bank offsets are widened. No per-frame geometry or plant shadows.
-
 
 ## Wider grass blade spread — 9 November 2026
 
@@ -541,3 +505,13 @@ FLOCK-99 adds `MeadowRenderer.setFrameProbe(probe)`. A non-null observer receive
 FLOCK-101 ports the terrain, road, vibrancy and static-shadow shaders to TSL for the experimental `WebGPURenderer` (ADR 0003). The GLSL `onBeforeCompile` hooks stay for `WebGLRenderer`. Each one also records a plain-data patch on the material through `tsl/patch-registry.js` (`slopeSoil`, `terrainRelief`, `roadFade`, `environmentVibrancy`, `staticShadow`); patches live in `material.userData` so `Material.clone` keeps them, and shared textures or uniform holders are looked up by name. After `renderer.init()`, `installFlockNodeMaterials` maps `MeshStandardMaterial` to `FlockStandardNodeMaterial`, which turns the recorded patches into node graphs on every program build.
 
 The static shadow bake cannot reuse the GLSL light-camera pass. `tsl/depth-bake.js` draws the static casters from a private proxy scene into a float colour target holding light-space depth, then copies it to the published target that receivers sample with texel loads and a 3×3 comparison. Bakes run one at a time. Receivers apply the result through the shadow `contextNode`, so the live sun shadow still multiplies on top. Water, river, tree deformation and cast-shadow positions, characters and GPU effects remain GLSL-only until FLOCK-102, 103 and 104; their materials log `Material "ShaderMaterial" is not compatible` under the flag. Rendered correctness on phones and the WebGL 2 fallback on real devices are pending device checks.
+
+## TSL node patches for animals, dog coats and thruster glow — 19 December 2026
+
+FLOCK-102 adds three builders to `src/rendering/tsl/flock-node-materials.js`. Each GLSL `onBeforeCompile` hook still runs under `WebGLRenderer` and records a plain-data patch beside it, so both renderers draw from the same description.
+
+- `animalGesture` (`models.js`): ear, tail, blink and chew offsets from the per-instance `animalGesture` vec4. `positionNode` runs after three applies the instance matrix, so the offset is worked out in object space and carried through the matrix's linear part. The lighting normal is turned the same way by assigning `normalLocal` inside that node. Setting `normalNode` instead lit the wool too dark, because it runs before instancing.
+- `dogCoat` (`border-collie.js`): recolours the baked coat atlas from the `uv1`/`uv2` mask.
+- `thrusterGlow` (`thruster-glow.js`): ground glow under the robot dogs, with live uniforms shared by name. Nothing in `src/` constructs `ThrusterGroundGlow` today, so this path has no visible effect yet.
+
+Known limits under `WebGPURenderer`: shadow passes read the original material, so animal shadows ignore the gesture offset. The kennel dog coat and thruster glow are unchecked on screen. Device checks stay pending.

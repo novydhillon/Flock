@@ -3,6 +3,17 @@ import {
   Fn,
   attribute,
   clamp,
+  cos,
+  sin,
+  referenceAttribute,
+  uniformArray,
+  length,
+  materialEmissive,
+  normalWorld,
+  positionGeometry,
+  normalGeometry,
+  sRGBTransferEOTF,
+  normalize,
   context,
   dot,
   max,
@@ -15,7 +26,9 @@ import {
   materialOpacity,
   materialReference,
   mix,
+  min,
   normalLocal,
+  positionLocal,
   normalView,
   positionView,
   positionWorld,
@@ -88,6 +101,88 @@ const BUILDERS = {
   environmentVibrancy(chain, material, { gain }) {
     chain.vibrancy = gain;
   },
+  // Ears, tail, blink and chew are driven per instance from one vec4 buffer
+  // (see animalGestureMaterial in models.js). The offset is worked out in the
+  // object's own space and carried through the instance matrix, because
+  // positionNode runs after three has already applied that matrix.
+  animalGesture(chain, material, patch, builder) {
+    if (!builder.geometry.hasAttribute('animalGesture')) return;
+    const part = attribute('animalGesturePart', 'vec2'),
+      pivot = attribute('animalGesturePivot', 'vec3'),
+      gesture = attribute('animalGesture', 'vec4'),
+      kind = part.x,
+      isEar = kind.greaterThan(0.5).and(kind.lessThan(1.5)),
+      isTail = kind.greaterThan(1.5).and(kind.lessThan(2.5)),
+      isBlink = kind.greaterThan(2.5).and(kind.lessThan(3.5)),
+      isChew = kind.greaterThan(3.5),
+      angle = select(isEar, gesture.x.mul(part.y), select(isTail, gesture.y, float(0))),
+      c = cos(angle),
+      s = sin(angle),
+      from = positionGeometry,
+      offset = from.sub(pivot),
+      swingY = pivot.y.add(s.mul(offset.x)).add(c.mul(offset.y)),
+      to = vec3(
+        select(isEar.or(isTail), pivot.x.add(c.mul(offset.x)).sub(s.mul(offset.y)), from.x),
+        select(
+          isEar.or(isTail),
+          swingY,
+          select(
+            isBlink,
+            pivot.y.add(offset.y.mul(float(1).sub(gesture.z))),
+            select(isChew, from.y.add(gesture.w), from.y),
+          ),
+        ),
+        from.z,
+      ),
+      n = normalGeometry,
+      rotatedNormal = vec3(c.mul(n.x).sub(s.mul(n.y)), s.mul(n.x).add(c.mul(n.y)), n.z),
+      matrix = builder.object.isInstancedMesh ? referenceAttribute('instanceMatrix', 'mat4') : null,
+      carry = (delta) => (matrix ? matrix.mul(vec4(delta, 0)).xyz : delta);
+    // normalLocal is already instance-transformed here; the carried delta
+    // keeps the lighting normal turning with the ear or tail.
+    chain.position = Fn(() => {
+      normalLocal.assign(normalize(normalLocal.add(carry(select(isEar.or(isTail), rotatedNormal.sub(n), vec3(0))))));
+      return positionLocal.add(carry(to.sub(from)));
+    })();
+  },
+  // Recolors a coat atlas blend: the mask arrives in uv1 and uv2.x.
+  dogCoat(chain, material, { from, to }) {
+    const mask = vec3(uv(1), uv(2).x),
+      coverage = dot(mask, vec3(1)),
+      weights = mask.div(max(coverage, 0.00001)),
+      blend = (m) =>
+        sRGBTransferEOTF(
+          vec4(
+            vec3(m[0], m[1], m[2])
+              .mul(weights.x)
+              .add(vec3(m[3], m[4], m[5]).mul(weights.y))
+              .add(vec3(m[6], m[7], m[8]).mul(weights.z)),
+            1,
+          ),
+        ).rgb;
+    chain.tint = mix(vec3(1), blend(to).div(max(blend(from), vec3(0.00001))), min(coverage, 1));
+  },
+  // Thruster light that pools on the ground under the robot dogs.
+  thrusterGlow(chain, material, { source, heightFalloff, gradeFalloff }) {
+    const glow = getShared(source),
+      read = (holder, type) => reference('value', type, holder).setGroup(renderGroup),
+      pods = (centers, radius) => {
+        const array = uniformArray(centers.value, 'vec3'),
+          r = read(radius, 'float');
+        let amount = float(0);
+        for (let i = 0; i < 4; i++) {
+          const offset = positionWorld.sub(array.element(i)),
+            falloff = float(1).sub(smoothstep(0, r, length(offset.xz)));
+          amount = amount.add(
+            falloff.mul(falloff).mul(float(1).sub(smoothstep(heightFalloff[0], heightFalloff[1], offset.y.abs()))),
+          );
+        }
+        return amount;
+      },
+      amount = pods(glow.centers, glow.radius).add(pods(glow.buddyCenters, glow.buddyRadius)),
+      grade = smoothstep(gradeFalloff[0], gradeFalloff[1], normalWorld.y);
+    chain.emissive = read(glow.tint, 'color').mul(min(amount, 1)).mul(read(glow.strength, 'float')).mul(grade);
+  },
   // Road ribbons fade out at their ends through hashed coverage.
   roadFade(chain) {
     chain.opacity = materialOpacity.mul(clamp(attribute('roadOpacity', 'float'), 0, 1));
@@ -140,11 +235,13 @@ export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
     // (the static shadow receiver is installed once the level has loaded).
     if (patches.length) {
       const chain = {};
-      for (const patch of patches) BUILDERS[patch.name]?.(chain, this, patch);
-      if (chain.color || chain.shade) {
+      for (const patch of patches) BUILDERS[patch.name]?.(chain, this, patch, builder);
+      if (chain.color || chain.shade || chain.tint) {
         const base = chain.color ?? vec4(materialColor.rgb, this.map ? materialColor.a : 1);
-        this.colorNode = chain.shade ? vec4(base.rgb.mul(chain.shade), base.a) : base;
+        this.colorNode = vec4(base.rgb.mul(chain.shade ?? 1).mul(chain.tint ?? 1), base.a);
       }
+      if (chain.position) this.positionNode = chain.position;
+      if (chain.emissive) this.emissiveNode = materialEmissive.add(chain.emissive);
       if (chain.height) this.normalNode = bumpFromHeight(chain.height, this.bumpScale);
       if (chain.opacity) this.opacityNode = chain.opacity;
       this.vibrancyGain = chain.vibrancy ?? null;
