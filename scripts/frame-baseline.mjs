@@ -27,6 +27,17 @@ export async function describeRenderer({ document, navigator }) {
   return `${backend}: ${name}${adapter.info?.isFallbackAdapter ? ' (fallback adapter)' : ''}`;
 }
 
+// Runs in the page. The Play button and QA toggle exist and are visible under the loading overlay,
+// but the overlay makes them inert and swallows every click until its reveal ends and it removes itself.
+export function gameReady({ document, window }) {
+  return (
+    !document.getElementById('loading') &&
+    !!window.flockFrameProfile &&
+    !!document.querySelector('#qa-toggle') &&
+    !!document.querySelector('#play')?.offsetParent
+  );
+}
+
 export function parseArgs(argv) {
   const args = {
     levels: [1, 24, 38],
@@ -261,15 +272,9 @@ async function capture(args) {
     for (const level of args.levels) {
       await send('Page.navigate', { url });
       await waitFor(
-        () =>
-          evaluate(
-            `!!window.flockFrameProfile && !!document.querySelector('#qa-toggle') && !!document.querySelector('#play')?.offsetParent`,
-          ),
+        () => evaluate(`(${gameReady})({ document, window })`),
         'the game to finish loading (QA hooks and the Play button)',
       );
-      // Opening QA in the first seconds after the Play button appears can hang the session start (the
-      // intro level is still settling), so give the page a moment before using the QA panel.
-      await sleep(4000);
       await evaluate(`document.querySelector('#qa-toggle').click()`);
       await waitFor(
         () => evaluate(`document.querySelector('#qa-status').textContent.includes('frozen while editing')`),

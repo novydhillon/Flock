@@ -346,7 +346,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/chokepoints.test.js` | Mixed-crowd deck crossing without surging, lanes, open gate and entrance queues, opposing groups, early commit rules, player turn-back inside and outside the commit zone, bounded yielding, state cleanup and large-herd spacing |
 | `tests/qa.test.js` | QA mapping, edit constraints, isolated controller state and build gating |
 | `tests/frame-profile.test.js` | Frame aggregation, dropped samples, percentiles and asynchronous GPU queries |
-| `tests/frame-baseline-script.test.js` | Capture arguments, Markdown reporting and the in-page renderer probe on both backends; importing never launches Chrome |
+| `tests/frame-baseline-script.test.js` | Capture arguments, Markdown reporting and the in-page renderer probe on both backends; the in-page readiness check that waits out the loading overlay; importing never launches Chrome |
 | `tests/renderer-switch.test.js` | Game renderer creation and initialization, backend naming and the development `?forceWebGL=1` switch |
 | `tests/webgpu-only.test.js` | No `WebGLRenderer`, `ShaderMaterial`, `onBeforeCompile`, GLSL string or custom depth material in `src/` |
 | `tests/deploy-pages.test.js` | Validated relative assets, destination guards, byte-preserving plans and concurrent-publication rejection |
