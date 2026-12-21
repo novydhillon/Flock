@@ -3,6 +3,7 @@ import { createLevel } from '../simulation/simulation.js';
 import { canOccupy, hasClearGroundPath, containsTarget } from '../world/world.js';
 import { canGrazeAt, grazingFootprint } from '../rendering/animation/grazing.js';
 import { animalRadius } from '../simulation/animal-size.js';
+import { iconMarkup } from './icons.js';
 
 const escape = (value) =>
   String(value).replace(
@@ -38,7 +39,7 @@ export function meadowPage(profile, page = 0) {
 }
 export function meadowSelectorHTML(profile, page) {
   const data = meadowPage(profile, page);
-  return `<p id="meadow-range" role="status" aria-live="polite">Levels ${data.start}–${data.end} of 100</p><div class="meadow-key"><span>✓ Completed</span><span>● Current</span><span>🔒 Locked</span></div><div class="meadow-grid">${data.levels.map((item) => `<button data-level="${item.index}" class="${item.current ? 'current ' : ''}${item.completed ? 'completed' : ''}" aria-label="${item.label}" ${item.current ? 'aria-current="step"' : ''} ${item.locked ? 'disabled' : ''}>${item.index + 1}<small aria-hidden="true">${item.locked ? '🔒' : item.completed ? '✓' : item.current ? '●' : '·'}</small></button>`).join('')}</div><nav class="meadow-pagination" aria-label="Meadow pages"><button id="meadows-prev" ${data.page === 0 ? 'disabled' : ''}>Previous</button><span>${data.page + 1} / 5</span><button id="meadows-next" ${data.page === 4 ? 'disabled' : ''}>Next</button></nav>`;
+  return `<p id="meadow-range" role="status" aria-live="polite">Levels ${data.start}–${data.end} of 100</p><div class="meadow-key"><span>${iconMarkup('check')} Completed</span><span>● Current</span><span>${iconMarkup('lock')} Locked</span></div><div class="meadow-grid">${data.levels.map((item) => `<button data-level="${item.index}" class="${item.current ? 'current ' : ''}${item.completed ? 'completed' : ''}" aria-label="${item.label}" ${item.current ? 'aria-current="step"' : ''} ${item.locked ? 'disabled' : ''}>${item.index + 1}<small aria-hidden="true">${item.locked ? iconMarkup('lock') : item.completed ? iconMarkup('check') : item.current ? '●' : '·'}</small></button>`).join('')}</div><nav class="meadow-pagination" aria-label="Meadow pages"><button id="meadows-prev" ${data.page === 0 ? 'disabled' : ''}>Previous</button><span>${data.page + 1} / 5</span><button id="meadows-next" ${data.page === 4 ? 'disabled' : ''}>Next</button></nav>`;
 }
 const baseBenefits = {
   speed: 'Standard running speed',

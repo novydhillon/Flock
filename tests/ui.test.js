@@ -19,6 +19,8 @@ import * as gatesAPI from '../src/simulation/gates.js';
 import * as worldAPI from '../src/world/world.js';
 import * as barkAPI from '../src/simulation/bark.js';
 import * as landingUI from '../src/ui/landing-ui.js';
+import * as iconsAPI from '../src/ui/icons.js';
+import * as tooltipAPI from '../src/ui/tooltip.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { Context, DeferredContext, withAudio } from './audio-fixture.js';
 import { stripModuleSyntax } from './helpers/source.js';
@@ -68,6 +70,7 @@ function launch({
     hidden: false,
     activeElement: null,
     createElement: (tag) => new Element('', { tag }),
+    querySelectorAll: () => [],
     getElementById: (id) => modalDocument.getElementById(id) || elements.get(id) || null,
     addEventListener: (event, handler) => documentEvents.set(event, handler),
   };
@@ -183,6 +186,8 @@ function launch({
     ...gatesAPI,
     ...barkAPI,
     ...landingUI,
+    ...iconsAPI,
+    ...tooltipAPI,
     mountKennel,
     mountMeadowParty,
     prepareMeadowLineup,
@@ -190,7 +195,20 @@ function launch({
     document,
     window: {
       matchMedia: () => orientation,
-      addEventListener: (event, handler) => windowEvents.set(event, handler),
+      // Like the real thing, several listeners may watch one event (the controller and the tooltips both do).
+      addEventListener: (event, handler) => {
+        const earlier = windowEvents.get(event);
+        windowEvents.set(
+          event,
+          earlier
+            ? (...args) => {
+                earlier(...args);
+                handler(...args);
+              }
+            : handler,
+        );
+      },
+      removeEventListener() {},
     },
     navigator: {},
     performance: { now: () => clock },
@@ -1105,12 +1123,13 @@ test('mission identifies fixed weather without requiring a wait or affecting the
     renderer = ui.app.state().renderer;
   renderer.nature = { weather: { kind: 'heavy-rain', type: 'rain' } };
   ui.tick();
-  assert.equal(ui.el('weather-status').textContent, '☂');
+  assert.equal(ui.el('weather-status').dataset.icon, 'rain-heavy');
+  assert.match(ui.el('weather-status').innerHTML, /^<svg [^>]*aria-hidden="true"/);
   assert.equal(ui.el('weather-status').attrs['aria-label'], 'Heavy rain');
-  assert.equal(ui.el('weather-status').attrs.title, 'Heavy rain');
+  assert.equal(ui.el('weather-status').attrs.title, undefined, 'the tooltip replaces the native title');
   renderer.nature.weather = { kind: 'storm', type: 'rain' };
   ui.tick();
-  assert.equal(ui.el('weather-status').textContent, 'ϟ');
+  assert.equal(ui.el('weather-status').dataset.icon, 'storm');
   assert.equal(ui.el('weather-status').attrs['aria-label'], 'Thunderstorm');
   assert.ok(ui.el('saved'));
   assert.ok(ui.el('total'));

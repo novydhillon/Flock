@@ -4,7 +4,15 @@ import { readFileSync } from 'node:fs';
 
 const read = (name) =>
   readFileSync(new URL(`../src/ui/${name}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const SCREENS = ['style.css', 'landing-ui.css', 'kennel-ui.css', 'meadow-party.css', 'loading.css', 'dog-preview.css'];
+const SCREENS = [
+  'style.css',
+  'landing-ui.css',
+  'kennel-ui.css',
+  'meadow-party.css',
+  'loading.css',
+  'dog-preview.css',
+  'tooltip.css',
+];
 const tokensCss = read('tokens.css');
 const screens = Object.fromEntries(SCREENS.map((name) => [name, read(name)]));
 

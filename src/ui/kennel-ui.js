@@ -1,4 +1,4 @@
-import { kennelIcon } from './kennel-icons.js';
+import { kennelIcon } from './icons.js';
 import { mountDogPreview } from '../rendering/dog-preview.js';
 import { KENNEL_CATALOG, adoptKennelDog, adoptionAvailability, validateKennel } from '../progression/kennel.js';
 
@@ -199,7 +199,7 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
     name.placeholder = entry.name;
     adopt.disabled = !state.available;
     adopt.setAttribute('aria-label', `Adopt ${entry.name} for ${bonePrice(state.cost)}`);
-    adopt.title = adopt.getAttribute('aria-label');
+    adopt.setAttribute('data-tooltip', '');
     if (state.reason === 'points') {
       adoptionState.textContent = boneShortfall(state.cost - profile.points);
       adoptionState.hidden = false;
@@ -243,7 +243,7 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
       const info = button('kennel-training-info', progress);
       info.setAttribute('aria-controls', tip.id);
       info.setAttribute('aria-expanded', 'false');
-      info.title = skill.name;
+      info.setAttribute('data-tooltip', skill.name);
       info.addEventListener('click', () => {
         const willShow = activeHelp !== info;
         activeHelp?.setAttribute('aria-expanded', 'false');
@@ -264,7 +264,7 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
           .filter(Boolean)
           .join('. ');
         const action = button('kennel-action', label);
-        action.title = label;
+        action.setAttribute('data-tooltip', '');
         action.dataset.kennelTrain = skill.id;
         action.disabled = !state.available;
         action.append(icon('bone'), node('span', '', state.cost.toLocaleString()));
