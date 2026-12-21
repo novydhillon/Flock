@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
-import { createLoading, requireGraphics } from '../src/ui/loading.js';
+import { createLoading, graphicsUnavailable, requireGraphics } from '../src/ui/loading.js';
 
 function launch({ reduced = false } = {}) {
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'));
@@ -168,6 +168,41 @@ test('initialization submits and paints the scene before revealing or starting t
   assert.ok(calls.indexOf('render') < calls.indexOf('qa'));
   assert.ok(calls.indexOf('qa') < calls.indexOf('ready'), 'QA installs with a ready renderer before input is released');
   assert.equal(rafs.length, 1, 'only the gameplay frame loop remains scheduled');
+});
+
+test('a renderer that cannot start on either backend reports unavailable graphics, not a connection fault', async () => {
+  const source = readFileSync(new URL('../src/app/main.js', import.meta.url), 'utf8');
+  const init = source
+    .slice(source.indexOf('export async function initializeMeadow'), source.indexOf('// Vite removes'))
+    .replace('export ', '');
+  const cause = new Error('No available adapters, and WebGL 2 failed');
+  let built = false;
+  const context = {
+    requireGraphics: () => ({ backend: 'webgpu' }),
+    developmentForceWebGL: async () => false,
+    createGameRenderer: async () => {
+      throw cause;
+    },
+    graphicsUnavailable,
+    $: () => ({}),
+    MeadowRenderer: class {
+      constructor() {
+        built = true;
+      }
+    },
+    requestAnimationFrame: (fn) => setImmediate(fn),
+  };
+  vm.runInNewContext(init + ';globalThis.initialize=initializeMeadow', context);
+  let failure;
+  await context.initialize({ stage() {} }).catch((error) => (failure = error));
+  assert.equal(failure?.code, 'GRAPHICS_UNAVAILABLE');
+  assert.equal(failure.cause, cause, 'the renderer error is kept for the console');
+  assert.equal(built, false);
+  const run = launch();
+  run.loading.fail(failure);
+  assert.match(run.document.getElementById('loading-detail').textContent, /Graphics acceleration/);
+  run.loading.dispose();
+  run.dom.window.close();
 });
 
 const graphicsOptions = {

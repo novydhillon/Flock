@@ -1,4 +1,4 @@
-import { requireGraphics } from '../ui/loading.js';
+import { graphicsUnavailable, requireGraphics } from '../ui/loading.js';
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import settings from '../config/controls.json' with { type: 'json' };
 import presentationSettings from '../config/presentation.json' with { type: 'json' };
@@ -860,7 +860,11 @@ export async function initializeMeadow(loading) {
   await paint();
   const forceWebGL = await developmentForceWebGL();
   requireGraphics($('world'), { forceWebGL });
-  renderer = new MeadowRenderer(await createGameRenderer($('world'), { forceWebGL }));
+  // navigator.gpu can exist without a usable adapter; if neither backend starts, say so.
+  const created = await createGameRenderer($('world'), { forceWebGL }).catch((cause) => {
+    throw graphicsUnavailable(cause);
+  });
+  renderer = new MeadowRenderer(created);
   loading.stage('Preparing the dogs and flock...');
   await paint();
   setupShowcase();

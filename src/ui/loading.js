@@ -131,10 +131,13 @@ export function requireGraphics(canvas, { forceWebGL = false, navigator = global
   } catch {
     /* Context creation can be refused. */
   }
-  if (!context) {
-    const error = new Error('Graphics context unavailable');
-    error.code = 'GRAPHICS_UNAVAILABLE';
-    throw error;
-  }
+  if (!context) throw graphicsUnavailable();
   return { backend: 'webgl2', context };
+}
+
+/** The error the loading screen reports as unavailable graphics, keeping what caused it. */
+export function graphicsUnavailable(cause) {
+  const error = new Error('Graphics context unavailable', cause === undefined ? undefined : { cause });
+  error.code = 'GRAPHICS_UNAVAILABLE';
+  return error;
 }

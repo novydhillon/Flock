@@ -21,14 +21,16 @@ export function mountDogPreview(container, { solo = false, createRenderer = crea
   const win = container.ownerDocument.defaultView;
   const noPreview = { show() {}, dispose() {} };
   if (!win?.navigator?.gpu && !win?.WebGL2RenderingContext) return noPreview;
-  const canvas = container.ownerDocument.createElement('canvas');
-  canvas.setAttribute('aria-hidden', 'true');
   let renderer;
   try {
-    renderer = createRenderer({ canvas, alpha: true, antialias: true });
+    // No `canvas` option: three then owns the canvas, and disposing the WebGL 2 backend loses its
+    // context. With a supplied canvas it keeps the context alive, leaking one per closed preview.
+    renderer = createRenderer({ alpha: true, antialias: true });
   } catch {
     return noPreview;
   }
+  const canvas = renderer.domElement;
+  canvas.setAttribute('aria-hidden', 'true');
   renderer.setPixelRatio(Math.min(win.devicePixelRatio || 1, 1.5));
 
   const scene = new THREE.Scene();
@@ -253,7 +255,8 @@ export function mountDogPreview(container, { solo = false, createRenderer = crea
     clearActors();
     shadowGeo.dispose();
     shadowMat.dispose();
-    renderer.dispose();
+    // WebGPURenderer.dispose is async and waits for init, so a failed start would reject here.
+    Promise.resolve(renderer.dispose()).catch(() => {});
     canvas.remove();
   }
   return { show, dispose };
