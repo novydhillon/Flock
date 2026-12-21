@@ -50,8 +50,8 @@ import { MeadowNature } from '../src/rendering/environment/nature.js';
 import { ribbon, roadNetwork, createRoadMaterial, barkSurface } from '../src/rendering/surfaces.js';
 import { createGateView, createStoneWallView } from '../src/rendering/gate-view.js';
 import { StructureCutaway } from '../src/rendering/cutaway.js';
-import { ViewShadows, treeDepthMaterial } from '../src/rendering/view-shadows.js';
-import { addMaterialPatch } from '../src/rendering/tsl/patch-registry.js';
+import { ViewShadows } from '../src/rendering/view-shadows.js';
+import { addMaterialPatch, materialPatches } from '../src/rendering/tsl/patch-registry.js';
 import { StaticShadows } from '../src/rendering/static-shadows.js';
 import { stripModuleSyntax } from './helpers/source.js';
 
@@ -124,7 +124,7 @@ test('small elevated crown is retained when only its directional ground shadow i
   );
 });
 
-test('scene wildlife and immutable scenery retain directional shadows and owned depth resources across restart', () => {
+test('scene wildlife and immutable scenery retain directional shadows with GPU-deformed casters across restart', () => {
   const renderer = setup(),
     level = createLevel(19, 201);
   renderer.setLevel(level);
@@ -133,7 +133,8 @@ test('scene wildlife and immutable scenery retain directional shadows and owned 
   for (const { batch } of wood) {
     assert.ok(batch.userData.bakedStaticShadow && batch.receiveShadow);
     assert.equal(batch.castShadow, false);
-    assert.ok(batch.customDepthMaterial);
+    // The shadow pass reads the deformer from the visible material, so trunks cast their real width.
+    assert.ok(materialPatches(batch.material).some((p) => p.name === 'treeWidth'));
     assert.equal(batch.geometry.attributes.treeInstanceWidth.count, batch.instanceMatrix.count);
   }
   const fauna = Object.entries(renderer.nature.batches).filter(([name]) => /rabbit|squirrel|bird/.test(name));
@@ -155,33 +156,17 @@ test('scene wildlife and immutable scenery retain directional shadows and owned 
   );
   const gestured = renderer.animalBatches.flatMap((b) => b.meshes).filter((m) => m.geometry.attributes.animalGesture);
   assert.ok(gestured.length);
-  const depth = gestured[0].customDepthMaterial;
-  assert.ok(depth);
-  assert.ok(
-    gestured.every((m) => m.customDepthMaterial === depth),
-    'one owned depth material serves all animated herd parts',
-  );
-  const materialDisposals = new Map([...wood.map((v) => v.batch.customDepthMaterial), depth].map((m) => [m, 0]));
-  for (const m of materialDisposals.keys())
-    m.addEventListener('dispose', () => materialDisposals.set(m, materialDisposals.get(m) + 1));
-  const source = gestured[0].material,
-    makeShader = () => ({
-      uniforms: {},
-      vertexShader: '#include <beginnormal_vertex>\n#include <begin_vertex>',
-      fragmentShader: '',
-    }),
-    surfaceShader = makeShader(),
-    depthShader = makeShader();
-  source.onBeforeCompile(surfaceShader);
-  depth.onBeforeCompile(depthShader);
-  assert.equal(
-    depthShader.vertexShader,
-    surfaceShader.vertexShader.slice(surfaceShader.vertexShader.indexOf('attribute vec2 animalGesturePart')),
-    'ear, tail, blink and chew deformation uses the identical visible/depth vertex program before receiver-only projection',
-  );
+  for (const mesh of gestured)
+    assert.ok(
+      materialPatches(mesh.material).some((p) => p.name === 'animalGesture'),
+      'ears, tails, blinks and chews deform identically in the visible and shadow passes',
+    );
+  const owned = gestured.filter((m) => m.userData.ownedGeometry).map((m) => m.geometry);
+  assert.ok(owned.length, 'each level owns its gesture buffers');
+  const disposals = new Map(owned.map((g) => [g, 0]));
+  for (const g of owned) g.addEventListener('dispose', () => disposals.set(g, disposals.get(g) + 1));
   renderer.setLevel(createLevel(0, 201));
-  for (const count of materialDisposals.values())
-    assert.equal(count, 1, 'restart disposes each owned depth material exactly once');
+  for (const count of disposals.values()) assert.equal(count, 1, 'restart disposes each owned gesture buffer once');
 });
 
 test('scenery batching separates identical geometry with different cast or receive flags', () => {
@@ -225,10 +210,15 @@ function setup({
   );
   const document = { createElement: () => ({ width: 0, height: 0, getContext: () => draw }) };
   globalThis.document = document;
+  // Stands in for an initialized WebGPURenderer (createGameRenderer), including the static
+  // shadow bake hook that installFlockNodeMaterials adds.
   class GPUStub {
     constructor() {
-      assert.equal(rendererOptions?.renderer, undefined, 'injected renderer must bypass WebGLRenderer construction');
       this.shadowMap = {};
+      this.coordinateSystem = THREE.WebGPUCoordinateSystem;
+    }
+    async flockDepthBake() {
+      return { texture: new THREE.Texture(), size: 2048, dispose() {} };
     }
     setPixelRatio(ratio) {
       this.pixelRatio = ratio;
@@ -271,7 +261,6 @@ function setup({
     ...minimap,
     StaticShadows,
     ViewShadows,
-    treeDepthMaterial,
     settings,
     resolveConfig,
     CONFIG_CONTRACTS,
@@ -280,7 +269,7 @@ function setup({
     updateAnimalTurn,
     animalGaitSpeed,
     animalScale,
-    THREE: { ...THREE, WebGLRenderer: GPUStub },
+    THREE,
     ...models,
     createGateView,
     createStoneWallView,
@@ -310,30 +299,31 @@ function setup({
     devicePixelRatio: pixelRatio,
     performance: { now: () => 1000 },
     requestAnimationFrame() {},
-    rendererOptions,
+    rendererOptions: rendererOptions ?? { renderer: new GPUStub(), backend: 'WebGPU' },
   };
-  vm.runInNewContext(`${source}\nglobalThis.renderer=new MeadowRenderer({}, rendererOptions);`, context);
+  vm.runInNewContext(`${source}\nglobalThis.renderer=new MeadowRenderer(rendererOptions);`, context);
   return context.renderer;
 }
 
-test('MeadowRenderer uses an injected WebGPU renderer with comparison shadows', () => {
-  const fake = {
-    shadowMap: {},
-    setPixelRatio() {},
-    setSize() {},
-  };
-  const renderer = setup({ rendererOptions: { renderer: fake, backend: 'WebGPU' } });
-  assert.equal(renderer.renderer, fake);
-  assert.equal(renderer.backend, 'WebGPU');
-  assert.equal(fake.shadowMap.enabled, true);
-  assert.equal(fake.shadowMap.type, THREE.PCFShadowMap);
-});
+for (const backend of ['WebGPU', 'WebGL 2']) {
+  test(`MeadowRenderer drives the initialized renderer on its ${backend} backend with comparison shadows`, () => {
+    const fake = {
+      shadowMap: {},
+      setPixelRatio() {},
+      setSize() {},
+    };
+    const renderer = setup({ rendererOptions: { renderer: fake, backend } });
+    assert.equal(renderer.renderer, fake);
+    assert.equal(renderer.backend, backend);
+    assert.equal(fake.shadowMap.enabled, true);
+    assert.equal(fake.shadowMap.type, THREE.PCFShadowMap);
+    assert.equal(fake.outputColorSpace, THREE.SRGBColorSpace);
+    assert.equal(fake.toneMapping, THREE.ACESFilmicToneMapping);
+  });
+}
 
-test('MeadowRenderer defaults to WebGL 2 with comparison shadows', () => {
-  const renderer = setup();
-  assert.equal(renderer.backend, 'WebGL 2');
-  assert.equal(renderer.renderer.shadowMap.enabled, true);
-  assert.equal(renderer.renderer.shadowMap.type, THREE.PCFShadowMap);
+test('MeadowRenderer refuses to start without an initialized renderer', () => {
+  assert.throws(() => setup({ rendererOptions: {} }), /initialized renderer/);
 });
 
 test('landing and gameplay animate grounded dogs independently and freeze their poses on pause', () => {
@@ -472,14 +462,9 @@ test('road fade clones preserve weather baselines and once-only replacement disp
   for (const material of materials) {
     assert.notEqual(material, renderer.path);
     assert.notEqual(material, renderer.pathShoulder);
-    const shader = {
-      uniforms: {},
-      vertexShader: '#include <begin_vertex>\n#include <project_vertex>',
-      fragmentShader: '#include <emissivemap_fragment>\n#include <alphahash_fragment>',
-    };
-    material.onBeforeCompile(shader);
-    assert.equal(shader.uniforms.pipGlowCenters, undefined);
-    assert.match(shader.fragmentShader, /vRoadOpacity/);
+    const names = materialPatches(material).map((p) => p.name);
+    assert.ok(names.includes('roadFade'));
+    assert.ok(!names.includes('thrusterGlow'));
   }
   const core = roads.find((o) => o.material.map === renderer.path.map).material;
   assert.ok(renderer.waterEffects.materialSnapshots.some((s) => s.material === core));
@@ -523,13 +508,7 @@ test('flat angular playable turf is triangulated from the physical boundary and 
       ) < 1e-6,
     );
   }
-  const shader = {
-    uniforms: {},
-    vertexShader: '#include <project_vertex>',
-    fragmentShader: '#include <emissivemap_fragment>',
-  };
-  ground.material.onBeforeCompile(shader);
-  assert.equal(shader.uniforms.pipGlowCenters, undefined);
+  assert.ok(!materialPatches(ground.material).some((p) => p.name === 'thrusterGlow'));
   const polygonArea =
     Math.abs(
       level.boundary.reduce((sum, p, i) => {
@@ -1795,7 +1774,7 @@ test('ground bark draws over real decorative blades while opaque fence rails ret
   assert.equal(ring.material.depthTest, true);
   assert.equal(rail.material.depthWrite, true);
   // Resolve this ray with the same opaque/transparent queues, order and depth
-  // rules as WebGLRenderer. Geometry intersections above reproduce the defect;
+  // rules as three's renderers. Geometry intersections above reproduce the defect;
   // this checks the selective drawing policy rather than material flags alone.
   function visible(meshes) {
     let depth = Infinity,
@@ -2160,48 +2139,41 @@ test('a 1080 by 1920 native viewport renders at half width and height with the e
   assert.equal(renderer.staticShadows.mapSize, 4096);
 });
 
-test('environment saturation preserves actor materials and existing surface hooks', () => {
+test('environment saturation preserves actor materials and existing surface patches', () => {
   const renderer = setup();
   renderer.setLevel(createLevel(3, 201));
   assert.equal(renderer.scene.fog, null, 'distance haze must not wash out the upper field');
   assert.equal(renderer.grass.userData.environmentVibrancy, 1.125);
-  const shader = {
-    uniforms: {},
-    vertexShader: '#include <begin_vertex>',
-    fragmentShader: '#include <emissivemap_fragment>\n#include <tonemapping_fragment>',
-  };
-  renderer.grass.onBeforeCompile(shader);
-  assert.match(shader.fragmentShader, /mix\(vec3\(environmentLuma\), gl_FragColor.rgb, 1\.125\)/);
+  const vibrancy = (material) => materialPatches(material).filter((p) => p.name === 'environmentVibrancy');
+  assert.deepEqual(
+    vibrancy(renderer.grass).map((p) => p.gain),
+    [1.125],
+  );
+  assert.ok(
+    materialPatches(renderer.grass).some((p) => p.name === 'slopeSoil'),
+    'existing surface patches are kept',
+  );
   const actorMaterials = new Set();
   renderer.actors.traverse((object) => {
     for (const material of Array.isArray(object.material) ? object.material : [object.material])
       if (material) actorMaterials.add(material);
   });
   for (const material of actorMaterials) assert.equal(material.userData.environmentVibrancy, undefined);
+  const key = renderer.grass.customProgramCacheKey();
   renderer.setLevel(createLevel(4, 202));
-  const next = {
-    uniforms: {},
-    vertexShader: '#include <begin_vertex>',
-    fragmentShader: '#include <emissivemap_fragment>\n#include <tonemapping_fragment>',
-  };
-  renderer.grass.onBeforeCompile(next);
-  assert.equal(
-    (next.fragmentShader.match(/float environmentLuma/g) || []).length,
-    1,
-    'level changes never stack the saturation adjustment',
-  );
+  assert.equal(vibrancy(renderer.grass).length, 1, 'level changes never stack the saturation adjustment');
+  assert.equal(renderer.grass.customProgramCacheKey(), key);
 });
 
-test('shared actor materials get one owned environment clone with their shader behavior retained', () => {
+test('shared actor materials get one owned environment clone with their shading patches retained', () => {
   const source = readFileSync(new URL('../src/rendering/render.js', import.meta.url), 'utf8');
   const start = source.indexOf('function boostEnvironmentVibrancy(');
   const end = source.indexOf('function label(', start);
   const context = { addMaterialPatch };
   vm.runInNewContext(source.slice(start, end) + ';this.boost=boostEnvironmentVibrancy;', context);
   const material = new THREE.MeshStandardMaterial({ color: '#79a551' });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.originalSurface = { value: 7 };
-  };
+  addMaterialPatch(material, { name: 'roadFade' });
+  material.customProgramCacheKey = () => 'original-surface';
   const terrain = new THREE.Group(),
     actors = new THREE.Group();
   const a = new THREE.Mesh(new THREE.BoxGeometry(), material);
@@ -2213,10 +2185,19 @@ test('shared actor materials get one owned environment clone with their shader b
   assert.equal(a.material, b.material, 'environment reuse keeps a single cloned material');
   assert.equal(a.userData.ownedMaterial, true);
   assert.equal(material.userData.environmentVibrancy, undefined);
-  const shader = { uniforms: {}, fragmentShader: '#include <tonemapping_fragment>' };
-  a.material.onBeforeCompile(shader);
-  assert.equal(shader.uniforms.originalSurface.value, 7);
-  assert.match(shader.fragmentShader, /environmentLuma/);
+  assert.deepEqual(
+    materialPatches(a.material).map((p) => [p.name, p.gain]),
+    [
+      ['roadFade', undefined],
+      ['environmentVibrancy', 1.25],
+    ],
+  );
+  assert.deepEqual(
+    materialPatches(material).map((p) => p.name),
+    ['roadFade'],
+    'the shared actor material stays unboosted',
+  );
+  assert.equal(a.material.customProgramCacheKey(), 'original-surface:environment-vibrancy-1.25');
   const clone = a.material;
   context.boost(terrain, actors, 1.25);
   assert.equal(a.material, clone, 'install is idempotent');
@@ -2244,19 +2225,14 @@ test('zero environment saturation remains idempotent across reused surfaces and 
     renderer.terrain.add(new THREE.Mesh(sharedSurfaces[0].geometry, renderer.grass));
     context.boost(renderer.terrain, renderer.actors, 0);
     context.boost(renderer.terrain, renderer.actors, 0);
-    const shader = {
-      uniforms: {},
-      vertexShader: '#include <begin_vertex>',
-      fragmentShader: '#include <emissivemap_fragment>\n#include <tonemapping_fragment>',
-    };
-    renderer.grass.onBeforeCompile(shader);
     assert.equal(renderer.grass.userData.environmentVibrancy, 0);
-    assert.equal(
-      (shader.fragmentShader.match(/float environmentLuma/g) || []).length,
-      1,
-      'zero gain must not install duplicate declarations per surface or level',
+    assert.deepEqual(
+      materialPatches(renderer.grass)
+        .filter((p) => p.name === 'environmentVibrancy')
+        .map((p) => p.gain),
+      [0],
+      'zero gain must not install duplicate adjustments per surface or level',
     );
-    assert.match(shader.fragmentShader, /mix\(vec3\(environmentLuma\), gl_FragColor.rgb, 0\.0\)/);
   }
 });
 

@@ -1,65 +1,9 @@
-/** Development-only ground diagnostic. Heights come from the rendered meadow,
- * so contour lines describe the visible surface without extra mesh work. */
-export function installQAContours(material) {
-  if (!material) return { setEnabled() {}, dispose() {} };
-  const compile = material.onBeforeCompile;
-  const cacheKey = material.customProgramCacheKey;
-  const enabled = { value: 0 };
-  material.onBeforeCompile = function (shader, renderer) {
-    compile.call(this, shader, renderer);
-    shader.uniforms.qaContourEnabled = enabled;
-    shader.vertexShader =
-      'varying float qaContourHeight;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nqaContourHeight = position.y + 0.035;',
-      );
-    shader.fragmentShader =
-      `varying float qaContourHeight;
-      uniform float qaContourEnabled;
-      float qaContourLine(float interval) {
-        float h = qaContourHeight / interval;
-        float distanceToLine = abs(fract(h + 0.5) - 0.5);
-        // A flat surface can coincide with an entire contour elevation.
-        // Suppress its zero-width footprint rather than filling the meadow.
-        float footprint = fwidth(h);
-        float pixel = max(footprint, 0.00001);
-        return smoothstep(0.000001, 0.00001, footprint)
-          * (1.0 - smoothstep(pixel * 0.6, pixel * 1.6, distanceToLine));
-      }
-      ` +
-      shader.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-        float minorContour = qaContourLine(0.5);
-        float majorContour = qaContourLine(2.0);
-        outgoingLight = mix(outgoingLight, vec3(0.06, 0.035, 0.015),
-          qaContourEnabled * max(minorContour * 0.65, majorContour * 0.95));
-        #include <opaque_fragment>`,
-      );
-  };
-  material.customProgramCacheKey = function () {
-    return cacheKey.call(this) + ':qa-contours';
-  };
-  material.needsUpdate = true;
-  return {
-    setEnabled(value) {
-      enabled.value = value ? 1 : 0;
-    },
-    dispose() {
-      enabled.value = 0;
-      material.onBeforeCompile = compile;
-      material.customProgramCacheKey = cacheKey;
-      material.needsUpdate = true;
-    },
-  };
-}
-
 import { animalRadius } from '../simulation/animal-size.js';
 import { grantKennelCatalog } from '../progression/kennel.js';
 import './qa.css';
 import { splitFrame, createFrameProfile, createGpuTimer } from './frame-profile.js';
 import { RENDERER_CHOICES, parseRendererFlags, rendererChoice, searchForChoice } from './renderer-switch.js';
+import { installQAContours } from './terrain-contours.js';
 
 /** The displayed number is the next eligible animal's scheduled check. Read only. */
 export function nextQAWanderCheck(level) {
@@ -226,7 +170,7 @@ export function installQA(bridge, doc = document) {
     };
   const contours = installQAContours(renderer?.grass);
   const $ = (id) => panel.querySelector(`#${id}`);
-  // Switching renderer reloads the page with the matching query flags (ADR 0003, development only).
+  // Switching backend reloads the page with the matching query flag (ADR 0003, development only).
   const win = doc.defaultView;
   const rendererSelect = $('qa-renderer');
   for (const { id, label } of RENDERER_CHOICES) rendererSelect.append(new win.Option(label, id));
@@ -263,7 +207,7 @@ export function installQA(bridge, doc = document) {
   const syncProbe = () => {
     const enabled = recording || $('qa-frame-timing').checked;
     if (enabled && gpuTimer === undefined) {
-      // Timer queries need the plain WebGL renderer's context; WebGPURenderer reports n/a until FLOCK-104.
+      // Timer queries need a WebGL 2 context, so only the WebGL 2 backend has them; WebGPU reports n/a.
       const gl = renderer?.backend === 'WebGL 2' ? renderer.renderer.getContext?.() : null;
       gpuTimer = gl ? createGpuTimer(gl) : null;
     }

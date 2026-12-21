@@ -1,7 +1,7 @@
-// Backend-neutral record of the shader patches a material carries. The GLSL
-// install functions (WebGLRenderer) call addMaterialPatch next to their
-// onBeforeCompile hook; the TSL node materials (WebGPURenderer) read the same
-// list in flock-node-materials.js. Patches are plain data so Material.clone()
+// Record of the shader patches a material carries. The install functions in
+// the rendering modules call addMaterialPatch; the TSL node materials read the
+// list when WebGPURenderer builds the program (flock-node-materials.js and
+// vertex-deformers.js). Patches are plain data so Material.clone()
 // copies them (three clones userData through JSON). Anything that cannot
 // survive a JSON copy, such as a texture or a shared uniform, is registered
 // once by name and referenced from the patch.
@@ -11,6 +11,13 @@ const shared = new Map();
 export function addMaterialPatch(material, patch) {
   const patches = (material.userData[PATCH_KEY] ??= []);
   if (!patches.some((p) => p.name === patch.name)) patches.push(patch);
+  return material;
+}
+
+export function removeMaterialPatch(material, name) {
+  const patches = materialPatches(material);
+  const index = patches.findIndex((p) => p.name === name);
+  if (index >= 0) patches.splice(index, 1);
   return material;
 }
 

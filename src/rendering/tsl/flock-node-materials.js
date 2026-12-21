@@ -60,9 +60,10 @@ const bumpFromHeight = (heightAt, scale) => {
   })();
 };
 
-// TSL counterparts of the GLSL install functions in terrain-view.js and
-// surfaces.js. Each builder edits the color/normal/opacity chain that a
-// standard node material would otherwise derive from its map and color.
+// One builder per patch name (see the install functions in terrain-view.js,
+// surfaces.js and the other rendering modules). Each builder edits the
+// color/normal/opacity chain that a standard node material would otherwise
+// derive from its map and color.
 const BUILDERS = {
   // Grass above ~18 degrees of slope fades to soil; steep banks are all soil.
   slopeSoil(chain, material, { soil, soilBump, cosFull, cosStart }) {
@@ -141,9 +142,20 @@ const BUILDERS = {
   },
 };
 
+/**
+ * Adds a builder for patches that live outside the release modules (the
+ * development QA overlay). A builder may push `chain.lit` stages: functions
+ * from the lit color (vec3) to a new one, applied in patch order before the
+ * environment vibrancy gain.
+ */
+export function registerPatchBuilder(name, build) {
+  if (BUILDERS[name] && BUILDERS[name] !== build) throw new Error(`Patch builder "${name}" is already registered`);
+  BUILDERS[name] = build;
+}
+
 // The sun's baked depth map is sampled with a 3x3 comparison filter and scales
-// the live sun shadow, matching the GLSL path that scaled direct light. The
-// map's y axis follows the WebGPU convention used by three's own shadow nodes.
+// the live sun shadow, so only direct sunlight is dimmed. The map's y axis
+// follows the WebGPU convention used by three's own shadow nodes.
 function bakedVisibility(name) {
   const holders = getShared(name),
     read = (key, type) => reference('value', type, holders[key]).setGroup(renderGroup),
@@ -178,6 +190,7 @@ function bakedVisibility(name) {
 export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
   constructor(parameters) {
     super(parameters);
+    this.litStages = [];
     this.vibrancyGain = null;
   }
 
@@ -197,6 +210,7 @@ export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
       if (chain.emissive) this.emissiveNode = materialEmissive.add(chain.emissive);
       if (chain.height) this.normalNode = bumpFromHeight(chain.height, this.bumpScale);
       if (chain.opacity) this.opacityNode = chain.opacity;
+      this.litStages = chain.lit ?? [];
       this.vibrancyGain = chain.vibrancy ?? null;
       // Read back by the shadow context (see installFlockNodeMaterials).
       if (chain.bakedVisibility) builder.addContext({ bakedVisibility: chain.bakedVisibility });
@@ -205,6 +219,11 @@ export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
   }
 
   setupOutput(builder, outputNode) {
+    if (this.litStages.length)
+      outputNode = vec4(
+        this.litStages.reduce((rgb, stage) => stage(rgb), outputNode.rgb),
+        outputNode.a,
+      );
     if (this.vibrancyGain !== null) {
       const luma = dot(outputNode.rgb, vec3(0.2126, 0.7152, 0.0722));
       outputNode = vec4(max(vec3(0), mix(vec3(luma), outputNode.rgb, this.vibrancyGain)), outputNode.a);
@@ -214,11 +233,17 @@ export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
 }
 
 /**
- * TSL twin of the wake ShaderMaterial in river-details.js. The GLSL writes its
- * color straight to the screen, so the color is decoded to linear here and the
- * renderer's output conversion brings it back to the same display value.
+ * River wake crests (see RiverDetails). `uniforms` holds `{ value }` objects
+ * that the river updates each frame. The wake color is authored as a display
+ * value, so it is decoded to linear here and the renderer's output conversion
+ * brings it back to the same value on screen.
  */
 export class FlockWakeNodeMaterial extends MeshBasicNodeMaterial {
+  constructor({ uniforms, ...parameters } = {}) {
+    super(parameters);
+    this.uniforms = uniforms;
+  }
+
   setup(builder) {
     const read = (key, type) => reference('value', type, this.uniforms[key]).setGroup(renderGroup),
       wave = read('wave', 'vec4'),
@@ -255,7 +280,6 @@ export function installFlockNodeMaterials(renderer) {
   );
   // addMaterial refuses to replace the built-in mapping, so set it directly.
   renderer.library.materialNodes.set('MeshStandardMaterial', FlockStandardNodeMaterial);
-  renderer.library.materialNodes.set('FlockWakeMaterial', FlockWakeNodeMaterial);
   installShadowDeformers();
   renderer.flockDepthBake = bakeStaticDepth;
 }

@@ -44,7 +44,10 @@ before(async () => {
 
 after(() => loadModelAssets({}, { loadAsync() {} }));
 
-function fixture(solo, width = 360, height = 160) {
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+// Substitutes the GPU renderer only. WebGPURenderer starts asynchronously, so the fixture waits for init.
+async function fixture(solo, width = 360, height = 160, { init = async () => {} } = {}) {
   const { window } = new JSDOM('<main></main>', { pretendToBeVisual: true });
   const stage = window.document.querySelector('main');
   Object.defineProperties(stage, { clientWidth: { value: width }, clientHeight: { value: height } });
@@ -61,22 +64,26 @@ function fixture(solo, width = 360, height = 160) {
   let dogs;
   let camera;
   let disposalCount = 0;
+  let renderer;
   const preview = mountDogPreview(stage, {
     solo,
-    createRenderer: () => ({
-      setPixelRatio() {},
-      setSize() {},
-      render(scene, shot) {
-        dogs = scene.children.filter((child) => child.userData.motion);
-        camera = shot;
-      },
-      dispose() {
-        disposalCount++;
-      },
-      forceContextLoss() {},
-    }),
+    createRenderer: () =>
+      (renderer = {
+        init,
+        setPixelRatio() {},
+        setSize() {},
+        render(scene, shot) {
+          dogs = scene.children.filter((child) => child.userData.motion);
+          camera = shot;
+        },
+        dispose() {
+          disposalCount++;
+        },
+      }),
   });
+  await settle();
   return {
+    renderer,
     stage,
     preference,
     preview,
@@ -177,7 +184,7 @@ test('the starter preview tails have a wider skinned silhouette than their gamep
   }
 });
 
-test('both previews show the selected preview skin across aspect ratios with Pip and Buddy at head height', (t) => {
+test('both previews show the selected preview skin across aspect ratios with Pip and Buddy at head height', async (t) => {
   for (const [solo, width, height, selection] of [
     [true, 300, 235, [pip]],
     [true, 600, 135, [buddy]],
@@ -185,7 +192,7 @@ test('both previews show the selected preview skin across aspect ratios with Pip
     [false, 300, 168, [pip, fern, buddy, scout]],
     [false, 600, 105, [pip, buddy]],
   ]) {
-    const stage = fixture(solo, width, height);
+    const stage = await fixture(solo, width, height);
     t.after(stage.preview.dispose);
     stage.preference.matches = true;
     stage.preview.show(selection);
@@ -217,8 +224,8 @@ test('both previews show the selected preview skin across aspect ratios with Pip
   }
 });
 
-test('solo preview runs the old dog off right and brings the latest selection in from the left', () => {
-  const stage = fixture(true);
+test('solo preview runs the old dog off right and brings the latest selection in from the left', async () => {
+  const stage = await fixture(true);
   stage.preview.show([pip]);
   stage.tick();
   const first = stage.dogs[0];
@@ -239,7 +246,7 @@ test('solo preview runs the old dog off right and brings the latest selection in
   assert.equal(stage.active, false);
 });
 
-test('solo preview stands in place before stepping out of each idle pose', (t) => {
+test('solo preview stands in place before stepping out of each idle pose', async (t) => {
   for (const [pose, index, selection, random] of [
     ['sit', 0, pip, 0.01],
     ['play bow', 1, buddy, 0.01],
@@ -247,7 +254,7 @@ test('solo preview stands in place before stepping out of each idle pose', (t) =
     ['scratch', 3, pip, 0.99],
     ['roll over', 4, pip, 0.3],
   ]) {
-    const stage = fixture(true);
+    const stage = await fixture(true);
     t.after(stage.preview.dispose);
     stage.preview.show([selection]);
     stage.tick();
@@ -281,8 +288,8 @@ test('solo preview stands in place before stepping out of each idle pose', (t) =
   }
 });
 
-test('crew preview keeps independent rigs, and WebGL loss cleans up and restores portrait fallback', () => {
-  const stage = fixture(false);
+test('crew preview keeps independent rigs, and a lost device cleans up and restores portrait fallback', async () => {
+  const stage = await fixture(false);
   stage.preview.show([pip, fern, buddy]);
   stage.tick();
   const [first, second, third] = stage.dogs;
@@ -310,8 +317,9 @@ test('crew preview keeps independent rigs, and WebGL loss cleans up and restores
   stage.preference.matches = true;
   stage.tick();
   assert.equal(first.userData.motion.time, 0);
-  const event = new stage.stage.ownerDocument.defaultView.Event('webglcontextlost');
-  stage.stage.querySelector('canvas').dispatchEvent(event);
+  // WebGPURenderer reports a lost device (or, on its WebGL 2 backend, a lost context) here.
+  stage.renderer.onDeviceLost({ api: 'WebGPU', message: 'lost' });
+  assert.equal(stage.stage.querySelector('canvas'), null);
   assert.equal(stage.stage.classList.contains('dog-preview-active'), false);
   assert.equal(stage.active, false);
   stage.preview.show([pip]);
@@ -327,7 +335,6 @@ test('a late preview model never replaces a newer kennel selection', async (t) =
     [scoutId, getModelAsset(scoutId)],
   ]);
   const finish = new Map();
-  const settle = () => new Promise((resolve) => setImmediate(resolve));
   await loadModelAssets(
     {},
     {
@@ -338,7 +345,7 @@ test('a late preview model never replaces a newer kennel selection', async (t) =
     },
     { [pipId]: pipId, [scoutId]: scoutId },
   );
-  const stage = fixture(true);
+  const stage = await fixture(true);
   t.after(stage.preview.dispose);
   stage.preference.matches = true;
   stage.preview.show([pip]);
@@ -353,4 +360,32 @@ test('a late preview model never replaces a newer kennel selection', async (t) =
   stage.tick();
   assert.equal(stage.dogs.length, 1);
   assert.equal(geometrySignature(dogSkin(stage.dogs[0])), geometrySignature(dogSkin(assets.get(scoutId).scene)));
+});
+
+test('a preview draws nothing until its renderer has started', async (t) => {
+  let start;
+  const stage = await fixture(true, 360, 160, { init: () => new Promise((resolve) => (start = resolve)) });
+  t.after(stage.preview.dispose);
+  stage.preview.show([pip]);
+  stage.tick(3);
+  assert.equal(stage.dogs, undefined, 'render before init would throw on WebGPURenderer');
+  start();
+  await settle();
+  stage.tick();
+  assert.equal(stage.dogs.length, 1);
+});
+
+test('a preview whose renderer cannot start disposes itself and leaves the portrait', async () => {
+  const stage = await fixture(true, 360, 160, {
+    init: async () => {
+      throw new Error('no adapter and no WebGL 2');
+    },
+  });
+  assert.equal(stage.disposalCount, 1);
+  assert.equal(stage.active, false);
+  assert.equal(stage.stage.querySelector('canvas'), null);
+  stage.preview.show([pip]);
+  stage.preview.dispose();
+  assert.equal(stage.disposalCount, 1, 'disposal happens once');
+  assert.equal(stage.stage.classList.contains('dog-preview-active'), false);
 });

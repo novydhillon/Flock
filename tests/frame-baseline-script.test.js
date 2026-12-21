@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseArgs, formatReport } from '../scripts/frame-baseline.mjs';
+import { parseArgs, formatReport, describeRenderer } from '../scripts/frame-baseline.mjs';
 import { createFrameProfile } from '../src/qa/frame-profile.js';
 
 test('capture defaults select public baselines and local server', () => {
@@ -58,4 +58,52 @@ test('report formats one row per level with rounded metrics, GPU n/a and softwar
   assert.ok(!formatReport([{ ...first, renderer: 'Hardware GPU' }]).includes('WARNING'));
   assert.ok(formatReport([{ ...first, fps: 143.456 }]).includes('| 143.46 |'));
   assert.ok(formatReport([first]).includes('| n/a |'));
+});
+
+// Page substitutes: the probe runs in Chrome against the game canvas and navigator.gpu.
+function page({ backend, gl = null, adapter = null }) {
+  const canvas = { getContext: (type) => (type === 'webgl2' ? gl : null) };
+  return {
+    document: {
+      querySelector: (selector) =>
+        selector === '#world' ? canvas : backend === undefined ? null : { textContent: backend },
+    },
+    navigator: {
+      gpu: { requestAdapter: async (options) => (assert.equal(options.powerPreference, 'high-performance'), adapter) },
+    },
+  };
+}
+
+test('renderer probe names the WebGL 2 backend GPU from the game context', async () => {
+  const gl = {
+    RENDERER: 7937,
+    getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 37446 }),
+    getParameter: (key) => (key === 37446 ? 'ANGLE (NVIDIA GeForce RTX 4070)' : 'WebKit WebGL'),
+  };
+  assert.equal(await describeRenderer(page({ backend: 'WebGL 2', gl })), 'WebGL 2: ANGLE (NVIDIA GeForce RTX 4070)');
+  assert.equal(
+    await describeRenderer(page({ backend: 'WebGL 2', gl: { ...gl, getExtension: () => null } })),
+    'WebGL 2: WebKit WebGL',
+  );
+});
+
+test('renderer probe names the WebGPU adapter and flags software fallbacks as invalid', async () => {
+  const hardware = { info: { vendor: 'nvidia', architecture: 'ada', device: '', description: 'RTX 4070' } };
+  const named = await describeRenderer(page({ backend: 'WebGPU', adapter: hardware }));
+  assert.equal(named, 'WebGPU: nvidia ada RTX 4070');
+  assert.ok(
+    !formatReport([{ level: 1, renderer: named, summary: createFrameProfile().summary() }]).includes('WARNING'),
+  );
+  for (const info of [
+    { vendor: 'google', architecture: 'swiftshader' },
+    { vendor: 'unknown', isFallbackAdapter: true },
+  ]) {
+    const renderer = await describeRenderer(page({ backend: undefined, adapter: { info } }));
+    assert.match(renderer, /^unknown backend: /);
+    assert.ok(
+      formatReport([{ level: 1, renderer, summary: createFrameProfile().summary() }]).includes('INVALID'),
+      renderer,
+    );
+  }
+  await assert.rejects(describeRenderer(page({ backend: 'WebGPU' })), /No WebGL 2 context or WebGPU adapter/);
 });

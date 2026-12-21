@@ -3,6 +3,7 @@ import staging from '../assets/actors/dog-preview.json' with { type: 'json' };
 import motion from '../assets/actors/dog-motion.json' with { type: 'json' };
 import { createDogModel, loadDogModels } from './border-collie.js';
 import { applyDogPose, createPipMotionState, updatePipPose } from './animation/pip-motion.js';
+import { createWebGPURenderer } from './game-renderer.js';
 
 const { preview } = motion;
 
@@ -16,13 +17,10 @@ function removeDog(actor) {
 }
 
 // Previews own their rigs and never step the live meadow or its dogs.
-export function mountDogPreview(
-  container,
-  { solo = false, createRenderer = (options) => new THREE.WebGLRenderer(options) } = {},
-) {
+export function mountDogPreview(container, { solo = false, createRenderer = createWebGPURenderer } = {}) {
   const win = container.ownerDocument.defaultView;
   const noPreview = { show() {}, dispose() {} };
-  if (!win?.WebGL2RenderingContext) return noPreview;
+  if (!win?.navigator?.gpu && !win?.WebGL2RenderingContext) return noPreview;
   const canvas = container.ownerDocument.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   let renderer;
@@ -103,7 +101,7 @@ export function mountDogPreview(
 
   function frame(now) {
     requestId = win.requestAnimationFrame(frame);
-    if (container.ownerDocument.hidden || (previousTime !== null && now - previousTime < 31)) return;
+    if (!ready || container.ownerDocument.hidden || (previousTime !== null && now - previousTime < 31)) return;
     const dt = previousTime === null ? 1 / 30 : Math.min(0.05, (now - previousTime) / 1000);
     previousTime = now;
     if (reduced !== reduceMotion.matches) {
@@ -234,18 +232,28 @@ export function mountDogPreview(
   }
 
   container.append(canvas);
-  canvas.addEventListener('webglcontextlost', dispose, { once: true });
+  // Either backend reports a lost device or context here; the stage falls back to its portrait.
+  renderer.onDeviceLost = dispose;
+  // WebGPURenderer starts asynchronously and cannot draw before then. A preview that fails to
+  // start disposes itself, as a lost device does.
+  let ready = false;
+  Promise.resolve()
+    .then(() => renderer.init())
+    .then(
+      () => {
+        ready = true;
+      },
+      () => dispose(),
+    );
   requestId = win.requestAnimationFrame(frame);
   function dispose() {
     if (disposed) return;
     disposed = true;
-    canvas.removeEventListener('webglcontextlost', dispose);
     win.cancelAnimationFrame(requestId);
     clearActors();
     shadowGeo.dispose();
     shadowMat.dispose();
     renderer.dispose();
-    renderer.forceContextLoss();
     canvas.remove();
   }
   return { show, dispose };

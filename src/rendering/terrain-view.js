@@ -15,39 +15,8 @@ const SETTINGS = resolveConfig(settings, 'presentation', CONFIG_CONTRACTS.presen
  * Both textures share the meadow UV transform and its existing weather tint.
  */
 export function installSlopeSoil(material, soilMap, soilBumpMap) {
-  const compile = material.onBeforeCompile,
-    key = material.customProgramCacheKey();
-  material.onBeforeCompile = function (shader, renderer) {
-    compile.call(this, shader, renderer);
-    shader.uniforms.meadowSoilMap = { value: soilMap };
-    shader.uniforms.meadowSoilBumpMap = { value: soilBumpMap };
-    shader.vertexShader =
-      'varying float meadowNormalY;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmeadowNormalY = normal.y;');
-    shader.fragmentShader =
-      `varying float meadowNormalY;
-      uniform sampler2D meadowSoilMap;
-      uniform sampler2D meadowSoilBumpMap;
-      float meadowSoilWeight() {
-        return 1.0 - smoothstep(${Math.cos((TERRAIN.soilFullDegrees * Math.PI) / 180)}, ${Math.cos((TERRAIN.soilStartDegrees * Math.PI) / 180)}, meadowNormalY);
-      }
-      ` + shader.fragmentShader;
-    // 18 to 32 degrees: gentle ground retains grass, steep banks expose soil.
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      THREE.ShaderChunk.map_fragment.replace(
-        'diffuseColor *= sampledDiffuseColor;',
-        'sampledDiffuseColor = mix(sampledDiffuseColor, texture2D(meadowSoilMap, vMapUv), meadowSoilWeight());\ndiffuseColor *= sampledDiffuseColor;',
-      ),
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <bumpmap_pars_fragment>',
-      THREE.ShaderChunk.bumpmap_pars_fragment.replace(
-        /texture2D\( bumpMap, ([^)]*) \)\.x/g,
-        'mix(texture2D(bumpMap, $1).x, texture2D(meadowSoilBumpMap, $1).x, meadowSoilWeight())',
-      ),
-    );
-  };
+  const key = material.customProgramCacheKey();
+  // Distinct keys keep patched and plain materials from sharing a compiled program.
   material.customProgramCacheKey = () => key + ':slope-soil-v1';
   registerShared('meadowSoilMap', soilMap);
   registerShared('meadowSoilBumpMap', soilBumpMap);
@@ -67,40 +36,7 @@ export function installSlopeSoil(material, soilMap, soilBumpMap) {
  * wrappers, so replacing a level cannot leave a flat meadow shaded as a valley.
  */
 export function installTerrainRelief(material, enabled) {
-  const compile = material.onBeforeCompile,
-    cacheKey = material.customProgramCacheKey;
-  material.onBeforeCompile = function (shader, renderer) {
-    compile.call(this, shader, renderer);
-    shader.uniforms.terrainReliefEnabled = enabled;
-    shader.uniforms.terrainReliefFloor = { value: -TERRAIN.channelDepth - TERRAIN.downstreamDrop };
-    shader.uniforms.terrainReliefRange = {
-      value: TERRAIN.valleyLift + TERRAIN.waveAmplitude + 2 * TERRAIN.downstreamDrop,
-    };
-    shader.uniforms.terrainReliefLow = { value: SETTINGS.reliefLowBrightness };
-    shader.uniforms.terrainReliefHigh = { value: SETTINGS.reliefHighBrightness };
-    shader.vertexShader =
-      'varying float vTerrainReliefHeight;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvTerrainReliefHeight = (modelMatrix * vec4(position, 1.0)).y;',
-      );
-    shader.fragmentShader =
-      `varying float vTerrainReliefHeight;
-      uniform float terrainReliefEnabled;
-      uniform float terrainReliefFloor;
-      uniform float terrainReliefRange;
-      uniform float terrainReliefLow;
-      uniform float terrainReliefHigh;
-      ` +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-        #include <color_fragment>
-        float reliefHeight = smoothstep(0.0, 1.0,
-          (vTerrainReliefHeight - terrainReliefFloor) / terrainReliefRange);
-        diffuseColor.rgb *= mix(1.0, mix(terrainReliefLow, terrainReliefHigh, reliefHeight), terrainReliefEnabled);`,
-      );
-  };
+  const cacheKey = material.customProgramCacheKey;
   material.customProgramCacheKey = function () {
     return cacheKey.call(this) + ':terrain-relief-v1';
   };

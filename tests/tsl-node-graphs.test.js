@@ -2,63 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { WGSLNodeBuilder, GLSLNodeBuilder } from 'three/webgpu';
-import { context } from 'three/tsl';
 import { configureTreeMaterial } from '../src/rendering/environment/tree-geometry.js';
 import { RiverDetails } from '../src/rendering/water/river-details.js';
-import {
-  FlockStandardNodeMaterial,
-  FlockWakeNodeMaterial,
-  installFlockNodeMaterials,
-} from '../src/rendering/tsl/flock-node-materials.js';
+import { FlockWakeNodeMaterial } from '../src/rendering/tsl/flock-node-materials.js';
 import { addMaterialPatch } from '../src/rendering/tsl/patch-registry.js';
+import { buildNodeGraph } from './helpers/node-builder.js';
 
-// Only renderer/backend services are substituted; both builders run the real graphs.
-// Building source headlessly does not validate GPU compilation or appearance.
-function renderer(uniformLimit) {
-  const fake = {
-    isRenderer: true,
-    contextNode: context({}),
-    coordinateSystem: THREE.WebGPUCoordinateSystem,
-    outputColorSpace: THREE.SRGBColorSpace,
-    lighting: { enabled: false },
-    debug: { diagnostics: { keywords: false } },
-    getRenderTarget: () => null,
-    getMRT: () => null,
-    hasFeature: () => false,
-    backend: {
-      capabilities: { getUniformBufferLimit: () => uniformLimit },
-      extensions: { has: () => false },
-      has: () => false,
-    },
-    library: {
-      materialNodes: new Map(),
-      fromMaterial(material) {
-        if (material.isNodeMaterial) return material;
-        const converted = new (this.materialNodes.get(material.type))();
-        // NodeLibrary.fromMaterial deliberately copies enumerable properties.
-        for (const key in material) converted[key] = material[key];
-        return converted;
-      },
-    },
-  };
-  installFlockNodeMaterials(fake);
-  assert.equal(fake.library.materialNodes.get('FlockWakeMaterial'), FlockWakeNodeMaterial);
-  assert.equal(fake.library.materialNodes.get('MeshStandardMaterial'), FlockStandardNodeMaterial);
-  return fake;
-}
-
-function build(Builder, object, uniformLimit = 65536) {
-  const fake = renderer(uniformLimit);
-  if (Builder === GLSLNodeBuilder) fake.coordinateSystem = THREE.WebGLCoordinateSystem;
-  const builder = new Builder(object, fake);
-  builder.scene = new THREE.Scene();
-  builder.scene.add(object);
-  builder.camera = new THREE.PerspectiveCamera();
-  assert.doesNotThrow(() => builder.build());
-  assert.equal(typeof builder.vertexShader, 'string');
-  assert.ok(builder.vertexShader.trim().length > 0);
-  return builder.vertexShader;
-}
+const build = (Builder, object, uniformLimit) => buildNodeGraph(Builder, object, uniformLimit).vertexShader;
 
 function geometry(attributes) {
   const result = new THREE.BufferGeometry();
@@ -97,7 +47,7 @@ for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
       3,
     );
     try {
-      assert.equal(details.wakes.material.type, 'FlockWakeMaterial');
+      assert.ok(details.wakes.material instanceof FlockWakeNodeMaterial);
       build(Builder, details.wakes);
     } finally {
       details.dispose();

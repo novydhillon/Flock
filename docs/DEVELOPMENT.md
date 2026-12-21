@@ -346,7 +346,9 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/chokepoints.test.js` | Mixed-crowd deck crossing without surging, lanes, open gate and entrance queues, opposing groups, early commit rules, player turn-back inside and outside the commit zone, bounded yielding, state cleanup and large-herd spacing |
 | `tests/qa.test.js` | QA mapping, edit constraints, isolated controller state and build gating |
 | `tests/frame-profile.test.js` | Frame aggregation, dropped samples, percentiles and asynchronous GPU queries |
-| `tests/frame-baseline-script.test.js` | Capture arguments and Markdown reporting; importing never launches Chrome |
+| `tests/frame-baseline-script.test.js` | Capture arguments, Markdown reporting and the in-page renderer probe on both backends; importing never launches Chrome |
+| `tests/renderer-switch.test.js` | Game renderer creation and initialization, backend naming and the development `?forceWebGL=1` switch |
+| `tests/webgpu-only.test.js` | No `WebGLRenderer`, `ShaderMaterial`, `onBeforeCompile`, GLSL string or custom depth material in `src/` |
 | `tests/deploy-pages.test.js` | Validated relative assets, destination guards, byte-preserving plans and concurrent-publication rejection |
 | `tests/review-packet.test.js` | Review tier boundaries, `--min-tier` raising only, packet contents, delta rounds and excluded files, against throwaway git repositories |
 | `tests/deployment-workflow.test.js` | Preflight authorization inputs, exact Pages commit selection, native errors, bounded polling and CDN verification retries |
@@ -682,3 +684,17 @@ In a development build, open QA and enable **Frame timing**, then resume play. T
 For a repeatable capture, run `node scripts/frame-baseline.mjs --url http://localhost:4173 --levels 1,24,38 --seconds 20` against `npm run build:dev` plus `npm run preview`. Omit `--url` to start local development Vite. Level 38 is the largest generated boundary area. See the [capture tool runbook](../scripts/README.md#frame-time-baseline--19-december-2026) for inputs, output locations, workload and limits. QA exposes `window.flockFrameProfile.start()`, `stop()`, `reset()` and `summary()`; start records without showing the overlay. The checkbox also records while visible; stop removes the probe only when the checkbox is off.
 
 Windows Chrome hardware baselines on FLOCK-99 and Android/iOS performance checks are pending. Headless tests establish aggregation and release isolation, not rendered appearance or phone FPS.
+
+## WebGPU default device smoke checks — 21 December 2026
+
+FLOCK-105 makes `WebGPURenderer` the default in every build ([architecture](ARCHITECTURE.md#webgpurenderer-by-default--21-december-2026)). Headless tests only build the node graphs; everything below is pending until someone observes it on the device. Record the device, browser, build SHA, the backend shown in QA (**Renderer** row) and the frame-time numbers on FLOCK-105 or FLOCK-106.
+
+On each platform in ADR 0003's matrix (Chrome and Edge on Windows, Chrome on Android 12+, Safari on iOS 26+, and an older browser without WebGPU), open the `/Flock/dev/` build:
+
+1. **Backend.** Open QA and read the backend: WebGPU where the platform has it, WebGL 2 elsewhere. Switch the QA renderer to **WebGL 2 backend (forced)**; the page reloads with `?forceWebGL=1` and shows WebGL 2. Switch back to **Automatic**.
+2. **Look, on both backends.** Play public levels 1, 6, 12, 24 and 38 in portrait and landscape. Compare with the pre-flip build: grass-to-soil on steep banks with its bump, valley and hill shading on rolling levels, road ends fading out, the environment saturation, baked static shadows under trees, fences, bridges and barns with live shadows on animals and gate panels, river wakes moving with the current and weather, tree trunks and branches the right width with matching shadows, sheep and cows moving ears, tails, eyes and jaws (shadows too), and each kennel dog's coat colours, with two different coats in one meadow.
+3. **Previews.** Open the kennel and the meadow party picker: dogs appear and animate, switch selections, then leave and return. With reduced motion, poses stay still.
+4. **QA contours.** Turn on **Terrain contours** on a rolling level: thin lines every 0.5 m, bold every 2 m, none on flat levels; turning them off restores the meadow.
+5. **Frame time.** Enable **Frame timing** or run `node scripts/frame-baseline.mjs` (add `?forceWebGL=1` to `--url` for the WebGL 2 backend) on levels 1, 24 and 38, and compare with the FLOCK-99 baseline on the same machine. ADR 0003 holds the flip if any device is slower or renders wrongly.
+6. **Failure screens.** In a browser with neither WebGPU nor WebGL 2, the loading screen reports that graphics are unavailable and offers a retry; no console errors on a normal start.
+

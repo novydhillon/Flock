@@ -23,6 +23,7 @@ import { animalRadius } from '../src/simulation/animal-size.js';
 import { stripModuleSyntax } from './helpers/source.js';
 import * as frameProfile from '../src/qa/frame-profile.js';
 import * as rendererSwitch from '../src/qa/renderer-switch.js';
+import * as terrainContours from '../src/qa/terrain-contours.js';
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 function launch({ music = false } = {}) {
@@ -82,6 +83,7 @@ function launch({ music = false } = {}) {
     ...barkAPI,
     ...frameProfile,
     ...rendererSwitch,
+    ...terrainContours,
     ...landingUI,
     document,
     window: dom.window,

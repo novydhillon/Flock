@@ -31,9 +31,8 @@ const signatures = [
   'qa-unlock-kennel',
   'flockFrameProfile',
   'qa-frame-timing',
-  // The WebGPU renderer is development-only until FLOCK-105 makes it the default; remove these then.
+  // The QA backend switch. WebGPURenderer itself ships in every build since FLOCK-105.
   'renderer-switch',
-  'WebGPURenderer',
 ];
 if (
   mode === 'release' &&

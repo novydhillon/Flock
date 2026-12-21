@@ -9,7 +9,23 @@ import { createServer } from 'node:net';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-const software = (renderer) => /SwiftShader|llvmpipe/i.test(renderer);
+const software = (renderer) => /SwiftShader|llvmpipe|fallback adapter/i.test(renderer);
+
+// Runs in the page. The game canvas holds a WebGPU context on the default backend, where
+// getContext('webgl2') returns null, so the GPU is then named from a matching WebGPU adapter.
+export async function describeRenderer({ document, navigator }) {
+  const backend = document.querySelector('#qa-renderer-backend')?.textContent || 'unknown backend';
+  const gl = document.querySelector('#world').getContext('webgl2');
+  if (gl) {
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return `${backend}: ${ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)}`;
+  }
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) throw Error('No WebGL 2 context or WebGPU adapter');
+  const { vendor, architecture, device, description } = adapter.info ?? {};
+  const name = [vendor, architecture, device, description].filter(Boolean).join(' ') || 'unnamed adapter';
+  return `${backend}: ${name}${adapter.info?.isFallbackAdapter ? ' (fallback adapter)' : ''}`;
+}
 
 export function parseArgs(argv) {
   const args = {
@@ -270,9 +286,7 @@ async function capture(args) {
       );
       await evaluate(`document.querySelector('#qa-resume').click(); document.activeElement?.blur()`);
       await sleep(3000);
-      const renderer = await evaluate(
-        `(() => { const gl = document.querySelector('#world').getContext('webgl2'); if (!gl) throw Error('No WebGL 2 context'); const ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); })()`,
-      );
+      const renderer = await evaluate(`(${describeRenderer})({ document, navigator })`);
       if (software(renderer))
         process.stderr.write(`WARNING: SOFTWARE RENDERING (${renderer}); baseline numbers are INVALID.\n`);
       // Keep every frame of the capture, however fast the display refreshes.
@@ -335,7 +349,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const args = parseArgs(process.argv.slice(2));
     if (args.help)
       console.log(
-        'Usage: node scripts/frame-baseline.mjs [--chrome PATH] [--url QA_URL] [--levels 1,24,38] [--seconds 20] [--out FILE]\nDefaults: levels 1, 24 (storm), 38 (largest generated boundary area); launches local Vite when --url is absent. Node 22+ and installed Chrome required. Headful capture; software/headless numbers are invalid.',
+        'Usage: node scripts/frame-baseline.mjs [--chrome PATH] [--url QA_URL] [--levels 1,24,38] [--seconds 20] [--out FILE]\nDefaults: levels 1, 24 (storm), 38 (largest generated boundary area); launches local Vite when --url is absent. Node 22+ and installed Chrome required. Headful capture; software/headless numbers are invalid. Add ?forceWebGL=1 to a development QA_URL to measure the WebGL 2 backend.',
       );
     else await capture(args);
   } catch (error) {

@@ -112,11 +112,11 @@ export function createLoading({
   return { stage, ready, fail, dispose };
 }
 
-// The experimental WebGPU renderer (development flag only) creates its own context on the canvas, so a
-// context probe must not claim the world canvas first: a canvas keeps the first context type it opens.
-export function requireGraphics(canvas, { webgpu = false, forceWebGL = false, navigator = globalThis.navigator } = {}) {
-  if (webgpu && !forceWebGL && navigator?.gpu) return { backend: 'webgpu' };
-  const target = webgpu ? canvas.ownerDocument.createElement('canvas') : canvas;
+// WebGPURenderer creates its own context on the world canvas, so the WebGL 2 probe uses a scratch
+// canvas: a canvas keeps the first context type it opens. `forceWebGL` (QA only) skips WebGPU.
+export function requireGraphics(canvas, { forceWebGL = false, navigator = globalThis.navigator } = {}) {
+  if (!forceWebGL && navigator?.gpu) return { backend: 'webgpu' };
+  const target = canvas.ownerDocument.createElement('canvas');
   let context;
   try {
     context = target.getContext('webgl2', {

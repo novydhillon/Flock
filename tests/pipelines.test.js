@@ -62,7 +62,7 @@ test('the build-mode check refuses a missing or unknown mode', () => {
 
 for (const [name, filename, content, rejected] of [
   ['ordinary release', 'game.js', 'console.log("meadow ready");', false],
-  ['WebGPU renderer text', 'game.js', 'class WebGPURenderer {}', true],
+  ['WebGPU renderer text, the default renderer since FLOCK-105', 'game.js', 'class WebGPURenderer {}', false],
   ['renderer switch text', 'game.js', 'const moduleName = "renderer-switch";', true],
   ['renderer switch filename', 'renderer-switch.js', 'export const enabled = true;', true],
 ]) {

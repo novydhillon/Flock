@@ -85,18 +85,3 @@ export class ViewShadows {
     });
   }
 }
-
-// The depth pass must use the same per-instance trunk width as its visible
-// material. A normal MeshDepthMaterial would cast the undeformed wide trunk.
-export function treeDepthMaterial() {
-  const material = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = 'attribute vec3 treeCenter;\nattribute float treeInstanceWidth;\n' + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      'vec3 transformed = treeCenter + treeInstanceWidth * (position - treeCenter);',
-    );
-  };
-  material.customProgramCacheKey = () => 'tree-depth-width-v1';
-  return material;
-}

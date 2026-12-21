@@ -380,53 +380,19 @@ function actorGroup(parent, materials, pieces, pivot) {
   return group;
 }
 const animalGestureMaterials = new WeakMap();
+// Ears, tail, blink and chew are deformed on the GPU (the animalGesture vertex
+// deformer), in the visible pass and in the shadow pass alike.
 function animalGestureMaterial(source) {
   if (animalGestureMaterials.has(source)) return animalGestureMaterials.get(source);
   const material = source.clone(),
-    previous = source.onBeforeCompile;
-  material.onBeforeCompile = (shader) => {
-    previous?.call(material, shader);
-    shader.vertexShader =
-      'attribute vec2 animalGesturePart;\nattribute vec3 animalGesturePivot;\nattribute vec4 animalGesture;\n' +
-      shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-      vec3 gestureOffset=transformed-animalGesturePivot;
-      float gestureAngle=0.0;
-      if(animalGesturePart.x>0.5&&animalGesturePart.x<1.5)gestureAngle=animalGesture.x*animalGesturePart.y;
-      if(animalGesturePart.x>1.5&&animalGesturePart.x<2.5)gestureAngle=animalGesture.y;
-      if(animalGesturePart.x>0.5&&animalGesturePart.x<2.5){
-        float gc=cos(gestureAngle),gs=sin(gestureAngle);
-        transformed=animalGesturePivot+vec3(gc*gestureOffset.x-gs*gestureOffset.y,gs*gestureOffset.x+gc*gestureOffset.y,gestureOffset.z);
-      }
-      if(animalGesturePart.x>2.5&&animalGesturePart.x<3.5)transformed.y=animalGesturePivot.y+gestureOffset.y*(1.0-animalGesture.z);
-      if(animalGesturePart.x>3.5)transformed.y+=animalGesture.w;
-    `,
-    );
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <beginnormal_vertex>',
-      `#include <beginnormal_vertex>
-      float normalAngle=animalGesturePart.x>0.5&&animalGesturePart.x<1.5?animalGesture.x*animalGesturePart.y:animalGesturePart.x>1.5&&animalGesturePart.x<2.5?animalGesture.y:0.0;
-      float nc=cos(normalAngle),ns=sin(normalAngle);
-      objectNormal.xy=mat2(nc,ns,-ns,nc)*objectNormal.xy;
-    `,
-    );
-  };
-  material.customProgramCacheKey = () => source.customProgramCacheKey() + '|animal-gestures-v1';
+    key = source.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + '|animal-gestures-v1';
   addMaterialPatch(material, { name: 'animalGesture' });
-  material.defaultAttributeValues = { animalGesture: [0, 0, 0, 0] };
   animalGestureMaterials.set(source, material);
   return material;
 }
 // Only the instance gesture buffer belongs to the level. Cached static buffers
 // remain shared; no geometry or material is created while a frame is updated.
-export function createAnimalGestureDepthMaterial() {
-  const source = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }),
-    material = animalGestureMaterial(source);
-  source.dispose();
-  return material;
-}
 export function createAnimalGestureGeometry(source, count) {
   const geometry = new THREE.BufferGeometry();
   geometry.index = source.index;
