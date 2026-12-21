@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseArgs, formatReport, describeRenderer } from '../scripts/frame-baseline.mjs';
+import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
+import { parseArgs, formatReport, describeRenderer, gameReady } from '../scripts/frame-baseline.mjs';
+import { createLoading } from '../src/ui/loading.js';
 import { createFrameProfile } from '../src/qa/frame-profile.js';
 
 test('capture defaults select public baselines and local server', () => {
@@ -106,4 +109,50 @@ test('renderer probe names the WebGPU adapter and flags software fallbacks as in
     );
   }
   await assert.rejects(describeRenderer(page({ backend: 'WebGPU' })), /No WebGL 2 context or WebGPU adapter/);
+});
+
+// JSDOM has no layout, so the Play button is given the visible state Chrome reports under the overlay.
+function pageUnderLoading() {
+  const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8')),
+    { window } = dom,
+    { document } = window,
+    timers = [];
+  window.setTimeout = (fn) => timers.push(fn);
+  window.clearTimeout = () => {};
+  window.matchMedia = () => ({ matches: false });
+  Object.defineProperty(document.getElementById('play'), 'offsetParent', { value: document.body, configurable: true });
+  const toggle = document.createElement('button');
+  toggle.id = 'qa-toggle';
+  let opened = 0;
+  toggle.onclick = () => opened++;
+  document.body.append(toggle);
+  window.flockFrameProfile = {};
+  const loading = createLoading({ document, window, reload() {} });
+  return { dom, document, window, toggle, loading, timers, opened: () => opened };
+}
+
+test('the capture does not open QA until the loading overlay has finished revealing the game', async () => {
+  const page = pageUnderLoading();
+  assert.equal(gameReady(page), false, 'still loading');
+  const ready = page.loading.ready();
+  assert.equal(gameReady(page), false, 'the overlay is fading out and still swallowing clicks');
+  page.toggle.click();
+  assert.equal(page.opened(), 0, 'a click during the reveal never reaches the QA toggle');
+  page.timers.forEach((fn) => fn());
+  await ready;
+  assert.equal(gameReady(page), true);
+  page.toggle.click();
+  assert.equal(page.opened(), 1);
+  page.dom.window.close();
+});
+test('the capture waits for the QA hooks and a visible Play button as well', () => {
+  const page = pageUnderLoading();
+  page.loading.dispose();
+  assert.equal(gameReady(page), true);
+  delete page.window.flockFrameProfile;
+  assert.equal(gameReady(page), false);
+  page.window.flockFrameProfile = {};
+  Object.defineProperty(page.document.getElementById('play'), 'offsetParent', { value: null, configurable: true });
+  assert.equal(gameReady(page), false);
+  page.dom.window.close();
 });
