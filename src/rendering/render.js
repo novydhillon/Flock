@@ -353,7 +353,6 @@ export class MeadowRenderer {
   setLevel(level) {
     this.staticShadows?.dispose();
     this.staticShadows = new StaticShadows({
-      mapSize: PRESENTATION.renderer.staticShadowMapSize,
       depthBias: PRESENTATION.renderer.staticShadowDepthBias,
       normalBias: PRESENTATION.lighting.shadowNormalBias,
     });

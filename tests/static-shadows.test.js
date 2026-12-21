@@ -68,7 +68,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 test('static bake captures complete static geometry once and reserves live sun for actors and moving panels', async () => {
   const f = fixture(),
-    baked = new StaticShadows({ mapSize: 1024 }),
+    baked = new StaticShadows(),
     children = f.scene.children.length;
   baked.bake(f.renderer, f.scene, f.sun, f.terrain);
   for (const object of [f.bridge, f.fence, f.barn]) assert.equal(object.castShadow, false, 'off the live pass at once');
@@ -214,7 +214,7 @@ test('explicit static water-effect rocks join the bake and bounds without captur
 
 test('a failed node bake leaves static casters on the live shadow pass and allows a retry', async () => {
   const f = fixture(),
-    baked = new StaticShadows({ mapSize: 1024 }),
+    baked = new StaticShadows(),
     logged = test.mock.method(console, 'error', () => {});
   const working = f.renderer.flockDepthBake;
   f.renderer.flockDepthBake = async () => {
@@ -238,7 +238,7 @@ test('a failed node bake leaves static casters on the live shadow pass and allow
 
 test('a node bake that finishes after the level was replaced is discarded', async () => {
   const f = fixture(),
-    baked = new StaticShadows({ mapSize: 1024 });
+    baked = new StaticShadows();
   let finish,
     disposed = 0;
   f.renderer.flockDepthBake = () => new Promise((resolve) => (finish = resolve));
