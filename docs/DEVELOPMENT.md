@@ -347,6 +347,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/qa.test.js` | QA mapping, edit constraints, isolated controller state and build gating |
 | `tests/frame-profile.test.js` | Frame aggregation, dropped samples, percentiles and asynchronous GPU queries |
 | `tests/frame-baseline-script.test.js` | Capture arguments, Markdown reporting and the in-page renderer probe on both backends; the in-page readiness check that waits out the loading overlay; importing never launches Chrome |
+| `tests/ui-viewport-check.test.js` | Viewport matrix and arguments, every layout rule with deliberate failures, the in-page collector's visibility, clipping, modal, scroller and fixed-element handling through a substitute layout engine, and report grouping |
 | `tests/renderer-switch.test.js` | Game renderer creation and initialization, backend naming and the development `?forceWebGL=1` switch |
 | `tests/webgpu-only.test.js` | No `WebGLRenderer`, `ShaderMaterial`, `onBeforeCompile`, GLSL string or custom depth material in `src/` |
 | `tests/deploy-pages.test.js` | Validated relative assets, destination guards, byte-preserving plans and concurrent-publication rejection |
@@ -698,3 +699,13 @@ On each platform in ADR 0003's matrix (Chrome and Edge on Windows, Chrome on And
 5. **Frame time.** Enable **Frame timing** or run `node scripts/frame-baseline.mjs` (add `?forceWebGL=1` to `--url` for the WebGL 2 backend) on levels 1, 24 and 38, and compare with the FLOCK-99 baseline on the same machine. ADR 0003 holds the flip if any device is slower or renders wrongly.
 6. **Failure screens.** In a browser with neither WebGPU nor WebGL 2, the loading screen reports that graphics are unavailable and offers a retry; no console errors on a normal start.
 
+## Landscape viewport checks — 21 December 2026
+
+Requirements: [landscape phone viewports and no vertical scrolling](REQUIREMENTS.md#landscape-phone-viewports-and-no-vertical-scrolling--21-december-2026). Run `node scripts/ui-viewport-check.mjs` (add `--out <folder>` to keep the screenshots; see the [runbook](../scripts/README.md#ui-viewport-check--21-december-2026)) after any change to a screen's layout or CSS, and read the screenshots as well as the findings. A clean run is required for the UI overhaul stories that own each screen once they land. It runs in Chrome with device emulation, so it neither shows real notch or browser-bar behaviour nor replaces the phone checks below, which are pending until someone observes them.
+
+On at least one small phone (about 568 to 667 px wide), one tall-notch phone and one 21:9 phone, in landscape and with the browser bars showing:
+
+1. **Fit.** Open the landing page, meadow selector, kennel, team picker, an in-game level, the pause menu and the results screen. None needs a vertical swipe to reach any button or text, and nothing is cut off.
+2. **Safe areas.** With a notch or cutout on either side, no control or text sits under it; the joystick, Woof button, minimap and pause button stay clear of the rounded corners and the home indicator.
+3. **Touch.** Every button can be hit with a thumb without hitting a neighbour; text is readable at arm's length.
+4. **Rotation and bars.** Rotate away and back, and show and hide the browser bars: layout settles without overlaps.
