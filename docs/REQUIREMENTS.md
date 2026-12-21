@@ -851,7 +851,7 @@ FLOCK-136 records two requirements from the user: "The UI must work on a variety
 - **Legibility and touch.** Visible text is at least 12 CSS px and every touch target at least 44 × 44 CSS px. Controls neither overlap nor extend past the screen.
 - **How it is checked.** `scripts/ui-viewport-check.mjs` ([runbook](../scripts/README.md#ui-viewport-check--21-december-2026)) opens each screen at the matrix of viewports in Chrome, saves screenshots and fails on breaches of the rules above. It runs on emulated devices: it neither replaces nor stands in for checks on real phones, which stay pending. The UI overhaul stories (FLOCK-67) own fixing what it reports.
 
-
+## Dog roster requirement references
 
 - F-DOG-001 records the model and animation requirements for Pip and Buddy.
 - F-DOG-002 records ten additional breeds, including pug, Chihuahua and Newfoundland, with distinct speeds and capabilities, upgrades and boosts.

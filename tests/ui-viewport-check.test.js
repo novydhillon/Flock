@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { parseArgs, listMatrix } from '../scripts/ui-viewport-check.mjs';
+import { exitCodeFor, parseArgs, listMatrix } from '../scripts/ui-viewport-check.mjs';
 import {
   IGNORED,
   MIN_TEXT_PX,
@@ -121,6 +121,37 @@ test('a control or text past a screen edge is off-screen, but rounding noise is 
   assert.deepEqual(rules(fact({ control: true, outside: { left: 0.5, right: 0, top: 0, bottom: TOLERANCE_PX } })), []);
 });
 
+const notchFacts = (...elements) => ({
+  ...facts(...elements),
+  insets: { top: 0, right: 47, bottom: 21, left: 47 },
+});
+const box = (left, top, right, bottom) => ({ left, top, right, bottom });
+
+test('controls and text under a notch or cutout are reported with the side and depth', () => {
+  const under = fact({ name: '#joystick', control: true, box: box(10, 100, 210, 300) });
+  const found = analyzeLayout(notchFacts(under));
+  assert.deepEqual(
+    found.map((finding) => [finding.rule, finding.element]),
+    [['safe-area', '#joystick']],
+  );
+  assert.match(found[0].detail, /37px into the left safe-area inset \(47px\)/);
+  const bottom = fact({ name: '#bark', control: true, box: box(700, 300, 790, 380) });
+  assert.match(analyzeLayout(notchFacts(bottom))[0].detail, /11px into the bottom safe-area inset \(21px\)/);
+  const right = fact({ name: '#pause', fontSize: 14, box: box(760, 10, 840, 40) });
+  assert.match(analyzeLayout(notchFacts(right))[0].detail, /right safe-area inset/);
+});
+
+test('inside the insets, with no insets, or touching them exactly, is fine, and text is judged by its glyphs', () => {
+  const inside = fact({ control: true, box: box(47, 0, 797, 369) });
+  assert.deepEqual(analyzeLayout(notchFacts(inside)), []);
+  const edge = fact({ control: true, box: box(10, 0, 100, 50) });
+  assert.deepEqual(analyzeLayout(facts(edge)), [], 'a phone with no notch has nothing to clear');
+  const wideBlock = fact({ fontSize: 14, box: box(0, 0, 844, 20), textBox: box(60, 0, 200, 20) });
+  assert.deepEqual(analyzeLayout(notchFacts(wideBlock)), []);
+  const scrolled = fact({ control: true, scrolledOut: true, box: box(0, 0, 20, 20) });
+  assert.deepEqual(analyzeLayout(notchFacts(scrolled)), []);
+});
+
 test('content cut off by a clipping ancestor is reported with the ancestor named', () => {
   const found = analyzeLayout(
     facts(fact({ name: '#card button', control: true, clipped: { x: 0, y: 18, by: '#card' } })),
@@ -211,7 +242,7 @@ test('items that merely touch, nest, scroll away or sit under a sticky bar do no
  * jsdom has no layout, so each element states its own geometry: data-box="left,top,width,height" (no box means
  * not rendered), data-style='{"overflowY":"auto"}' and data-scroll-height. The collector runs unchanged.
  */
-function load(body, { width = 844, height = 390 } = {}) {
+function load(body, { width = 844, height = 390, insets = {} } = {}) {
   const { window } = new JSDOM(`<!doctype html><body>${body}</body>`);
   const { document } = window;
   const defaults = {
@@ -238,13 +269,43 @@ function load(body, { width = 844, height = 390 } = {}) {
   const stub = {
     innerWidth: width,
     innerHeight: height,
-    getComputedStyle: (element) => ({ ...defaults, ...JSON.parse(element.dataset.style ?? '{}') }),
+    getComputedStyle: (element) =>
+      element.id === 'flock-safe-area-probe'
+        ? {
+            paddingTop: `${insets.top ?? 0}px`,
+            paddingRight: `${insets.right ?? 0}px`,
+            paddingBottom: `${insets.bottom ?? 0}px`,
+            paddingLeft: `${insets.left ?? 0}px`,
+          }
+        : { ...defaults, ...JSON.parse(element.dataset.style ?? '{}') },
   };
   const run = () => collectLayoutFacts({ document, window: stub, ignored: IGNORED, tolerance: TOLERANCE_PX });
   return { document, run };
 }
 const names = (collected) => collected.elements.map((element) => element.name);
 const findings = (body, size) => analyzeLayout(load(body, size).run());
+
+test('the collector reads the safe-area insets and leaves no probe behind', () => {
+  const insets = { top: 0, left: 47, right: 47, bottom: 21 };
+  const { document, run } = load('<button id="b" data-box="10,0,100,50">Go</button>', { insets });
+  const collected = run();
+  assert.deepEqual(collected.insets, insets);
+  assert.equal(document.getElementById('flock-safe-area-probe'), null);
+  assert.deepEqual(names(collected), ['#b']);
+  assert.deepEqual(load('<p>x</p>').run().insets, { top: 0, right: 0, bottom: 0, left: 0 });
+});
+
+test('deliberate failure through the collector: a control under the notch fails and one clear of it passes', () => {
+  const body = (left) => `<button id="go" data-box="${left},100,100,50">Go</button>`;
+  const notch = { insets: { top: 0, left: 47, right: 47, bottom: 21 } };
+  const under = analyzeLayout(load(body(10), notch).run());
+  assert.deepEqual(
+    under.map((finding) => [finding.rule, finding.element]),
+    [['safe-area', '#go']],
+  );
+  assert.deepEqual(analyzeLayout(load(body(50), notch).run()), []);
+  assert.deepEqual(analyzeLayout(load(body(10)).run()), []);
+});
 
 test('hidden, inert, transparent, zero-size and screen-reader-only elements are ignored', () => {
   const { run } = load(`
@@ -318,6 +379,18 @@ test('a horizontal strip may scroll sideways, and a vertical scroller is reporte
   assert.match(list[0].detail, /400px tall in 100px \(scrollable\)/);
 });
 
+test('text scrolled or clipped out of its card is measured only where it can be seen', () => {
+  const { document, run } = load(
+    '<div data-box="0,0,100,40" data-style=\'{"overflowY":"hidden","overflowX":"hidden"}\' data-scroll-height="80"><p data-box="0,30,100,40">Late</p></div>',
+  );
+  document.createRange = () => ({
+    selectNodeContents() {},
+    getClientRects: () => [{ left: 0, top: 30, right: 150, bottom: 70 }],
+  });
+  const text = run().elements.find((element) => element.text === 'Late');
+  assert.deepEqual(text.textBox, { left: 0, top: 30, right: 100, bottom: 40 });
+});
+
 test('the collector measures text glyphs when the browser can, and falls back to the box when it cannot', () => {
   const { document, run } = load(
     '<p id="line" data-box="0,0,800,20">Hello</p><button data-box="0,40,100,50">Go</button>',
@@ -326,12 +399,12 @@ test('the collector measures text glyphs when the browser can, and falls back to
   document.createRange = () => ({
     selectNodeContents() {},
     getClientRects: () => [
-      { left: 0, top: 2, right: 30, bottom: 18 },
-      { left: 0, top: 18, right: 45, bottom: 34 },
+      { left: 0, top: 2, right: 30, bottom: 10 },
+      { left: 0, top: 10, right: 45, bottom: 18 },
     ],
   });
   const [line, button] = run().elements;
-  assert.deepEqual(line.textBox, { left: 0, top: 2, right: 45, bottom: 34 });
+  assert.deepEqual(line.textBox, { left: 0, top: 2, right: 45, bottom: 18 });
   assert.equal(button.textBox, null, 'controls are measured by their whole box');
 });
 
@@ -355,6 +428,20 @@ test('the page itself scrolling or being cut off is reported', () => {
   assert.deepEqual(tall(), { mode: 'scrollable', scrollHeight: 700, clientHeight: 390 });
   assert.equal(tall({ overflowY: 'hidden' }).mode, 'cut off');
   assert.equal(load('<p>x</p>').run().page, null);
+});
+
+test('the exit code is 0 when clean, 1 on findings and 2 when the tool could not run', () => {
+  const clean = { screen: 'landing', viewport: 'a', findings: [] };
+  const dirty = { screen: 'kennel', viewport: 'a', findings: [{ rule: 'small-text', element: '#x', detail: 'd' }] };
+  assert.equal(exitCodeFor({ results: [clean, clean] }), 0);
+  assert.equal(exitCodeFor({ results: [] }), 0);
+  assert.equal(exitCodeFor({ results: [clean, dirty] }), 1);
+  assert.equal(exitCodeFor({ error: Error('Chrome not found') }), 2);
+  assert.equal(
+    exitCodeFor({ error: Error('boom'), results: [dirty] }),
+    2,
+    'a failed run is never reported as findings',
+  );
 });
 
 // ---- reporting ------------------------------------------------------------------------------------------------

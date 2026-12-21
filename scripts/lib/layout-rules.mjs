@@ -109,12 +109,40 @@ export function collectLayoutFacts({ document, window, ignored, tolerance }) {
     }
     return box;
   };
+  // Only the part of the text that is not scrolled or clipped away counts.
+  const visibleTextBox = (text, x, y) =>
+    text && {
+      left: Math.min(Math.max(text.left, x.low), x.high),
+      right: Math.max(Math.min(text.right, x.high), x.low),
+      top: Math.min(Math.max(text.top, y.low), y.high),
+      bottom: Math.max(Math.min(text.bottom, y.high), y.low),
+    };
   // Sticky bars (and everything in them) float over scrolled content on purpose.
   const stuck = (element) => {
     for (let node = element; node && node !== html; node = node.parentElement)
       if (style(node).position === 'sticky') return true;
     return false;
   };
+
+  // The safe-area insets the browser reports (a notch or cutout), read through env() in a throwaway element.
+  const readInsets = () => {
+    const probe = document.createElement('div');
+    probe.id = 'flock-safe-area-probe';
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.append(probe);
+    const computed = window.getComputedStyle(probe);
+    const read = (value) => parseFloat(value) || 0;
+    const insets = {
+      top: read(computed.paddingTop),
+      right: read(computed.paddingRight),
+      bottom: read(computed.paddingBottom),
+      left: read(computed.paddingLeft),
+    };
+    probe.remove();
+    return insets;
+  };
+  const insets = readInsets();
 
   const modal = document.getElementById('modal');
   const modalOpen = !!modal && shown(modal.getBoundingClientRect()) && !modal.closest('[hidden]');
@@ -201,7 +229,7 @@ export function collectLayoutFacts({ document, window, ignored, tolerance }) {
       fontSize: ownText ? parseFloat(style(element).fontSize) : null,
       rect: { width: rect.width, height: rect.height },
       box: { left: x.low, top: y.low, right: x.high, bottom: y.high },
-      textBox: control || !ownText ? null : textBox(element),
+      textBox: control || !ownText ? null : visibleTextBox(textBox(element), x, y),
       clipped: { x: clippedX, y: clippedY, by: clippedBy },
       outside: {
         left: Math.max(0, -x.low),
@@ -231,6 +259,7 @@ export function collectLayoutFacts({ document, window, ignored, tolerance }) {
   const rootOverflow = style(html).overflowY !== 'visible' ? style(html).overflowY : style(document.body).overflowY;
   return {
     viewport: { width, height },
+    insets,
     page:
       scrolling.scrollHeight - scrolling.clientHeight > tolerance
         ? {
@@ -261,6 +290,18 @@ export function analyzeLayout(facts) {
   for (const fact of facts.elements) {
     const isContent = fact.control || fact.fontSize !== null;
     if (isContent && !fact.scrolledOut) {
+      // Controls and text must clear a notch or cutout, not just the screen edge.
+      const { width, height } = facts.viewport;
+      const inset = facts.insets ?? { top: 0, right: 0, bottom: 0, left: 0 };
+      const shown = fact.textBox ?? fact.box;
+      for (const [side, overlap] of [
+        ['left', inset.left - shown.left],
+        ['right', shown.right - (width - inset.right)],
+        ['top', inset.top - shown.top],
+        ['bottom', shown.bottom - (height - inset.bottom)],
+      ])
+        if (inset[side] > 0 && overlap > TOLERANCE_PX)
+          add('safe-area', fact.name, `reaches ${px(overlap)} into the ${side} safe-area inset (${px(inset[side])})`);
       for (const side of ['left', 'right', 'top', 'bottom'])
         if (fact.outside[side] > TOLERANCE_PX)
           add('offscreen', fact.name, `extends ${px(fact.outside[side])} past the ${side} edge of the screen`);
@@ -310,7 +351,15 @@ export function analyzeLayout(facts) {
   return findings;
 }
 
-export const RULES = ['offscreen', 'clipped', 'overlap', 'touch-target', 'small-text', 'vertical-overflow'];
+export const RULES = [
+  'offscreen',
+  'safe-area',
+  'clipped',
+  'overlap',
+  'touch-target',
+  'small-text',
+  'vertical-overflow',
+];
 
 /** One entry per screen, rule and element, listing every viewport where it happens. */
 export function groupFindings(results) {

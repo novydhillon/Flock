@@ -80,6 +80,12 @@ export function parseArgs(argv) {
   return args;
 }
 
+/** 0: clean. 1: layout findings. 2: the tool could not run, whatever was captured before that. */
+export function exitCodeFor({ results = [], error } = {}) {
+  if (error) return 2;
+  return results.some((result) => result.findings.length) ? 1 : 0;
+}
+
 export function listMatrix() {
   const lines = ['Screens: ' + SCREENS.join(', '), '', 'Viewports (CSS size @ device pixel ratio):'];
   for (const v of VIEWPORTS) {
@@ -151,6 +157,8 @@ function screenSteps(page) {
         await click('#qa-toggle');
         await until(`document.querySelector('#qa-status')?.textContent.includes('frozen while editing')`, 'QA');
         // Tutorial meadow: Pip starts west of the pen and the pen lies due east. Read the pen from the export.
+        // The export is a file download; deny downloads so nothing lands in the player's Downloads folder.
+        await page.send('Browser.setDownloadBehavior', { behavior: 'deny' });
         await page.evaluate(
           `window.__flockLayoutBlob = null; const make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => ((window.__flockLayoutBlob = b), make(b)); document.querySelector('#qa-export').click()`,
         );
@@ -291,10 +299,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       const report = await capture(args);
       console.log(formatReport(report.results, report));
       console.log(`\nScreenshots and report.json: ${args.out}`);
-      process.exitCode = report.results.some((result) => result.findings.length) ? 1 : 0;
+      process.exitCode = exitCodeFor({ results: report.results });
     }
   } catch (error) {
     console.error(error.message);
-    process.exitCode = 2;
+    process.exitCode = exitCodeFor({ error });
   }
 }
