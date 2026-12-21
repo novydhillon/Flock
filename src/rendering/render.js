@@ -85,6 +85,8 @@ const DOG_BODY_CENTER_HEIGHT = 0.65;
 // Ground radius, per unit of scale, that a tree trunk base or a bush must sit on.
 const TREE_FOOTPRINT = 0.75;
 const BUSH_FOOTPRINT = 0.6;
+// A bush is a rounded mound; burying its lower part keeps the rim on the ground instead of hovering.
+const BUSH_SINK = 0.3;
 const cameraDepth = PRESENTATION.camera.positionOffsetZ - PRESENTATION.camera.lookOffsetZ;
 const screenUpY = cameraDepth / Math.hypot(PRESENTATION.camera.positionY, cameraDepth);
 function assignedDogMesh(actor, fallbackModel) {
@@ -332,6 +334,11 @@ export class MeadowRenderer {
     this.height = innerHeight;
     this.renderer.setSize(this.width, this.height, false);
     this.aspect = this.width / this.height;
+  }
+  placeBush(bush, x, z, scale) {
+    this.place(bush, x, z, scale, false, BUSH_FOOTPRINT);
+    bush.position.y -= BUSH_SINK * scale;
+    return bush;
   }
   place(group, x, z, scale = 1, owned = false, footprint = 0) {
     const groundAt = (px, pz) => groundHeight(this.level, px, pz);
@@ -707,13 +714,11 @@ export class MeadowRenderer {
       // A rounded root hedge marks the invisible collision disk on some trees.
       for (let i = 0; i < (hasRootHedge(level, obstacle) ? 4 : 0); i++) {
         const angle = (i * Math.PI) / 2;
-        this.place(
+        this.placeBush(
           createBush(i),
           obstacle.x + Math.cos(angle) * obstacle.radius * 0.48,
           obstacle.z + Math.sin(angle) * obstacle.radius * 0.48,
           obstacle.radius * 0.7,
-          false,
-          BUSH_FOOTPRINT,
         );
       }
     }
@@ -846,7 +851,7 @@ export class MeadowRenderer {
       this.place(tree, x, z, treeScale, false, TREE_FOOTPRINT);
     }
     this.bushPlacements = generateBushClusters(level);
-    for (const b of this.bushPlacements) this.place(createBush(b.variant), b.x, b.z, b.scale, false, BUSH_FOOTPRINT);
+    for (const b of this.bushPlacements) this.placeBush(createBush(b.variant), b.x, b.z, b.scale);
     this.nature.setLevel(level);
     this.waterEffects.setLevel(level, {
       grassMaterials: [this.grass],

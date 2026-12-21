@@ -2707,3 +2707,23 @@ test('land clump variants cover all odd sizes across campaign seeds without incr
     );
   }
 });
+
+test('bushes are partly buried so their rim sits on the ground instead of hovering', () => {
+  const renderer = setup(),
+    level = createLevel(2);
+  renderer.setLevel(level);
+  const x = level.spawn.x + 6,
+    z = level.spawn.z;
+  const bush = renderer.placeBush(models.createBush(0), x, z, 1.5);
+  const lowestSurface = Math.min(
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
+      groundHeight(level, x + Math.cos((i * Math.PI) / 4) * 0.9, z + Math.sin((i * Math.PI) / 4) * 0.9),
+    ),
+    groundHeight(level, x, z),
+  );
+  assert.ok(
+    bush.position.y < lowestSurface - 0.3 * 1.5 + 1e-9,
+    'the bush origin is sunk below the lowest ground under it',
+  );
+  assert.ok(bush.position.y > lowestSurface - 1.5, 'but not so far that the mound disappears');
+});
