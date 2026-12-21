@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import legacy from '../../assets/actors/legacy-robot-effects.json' with { type: 'json' };
 
+import { addMaterialPatch, registerShared } from '../tsl/patch-registry.js';
+
 const glow = legacy.groundGlow;
 
 /** Shade the receiving surface itself: no hovering planes or extra lights. */
@@ -68,6 +70,14 @@ export class ThrusterGroundGlow {
       );
     };
     material.customProgramCacheKey = () => baseKey + '|pip-ground-glow-v3';
+    // One shared name: the game has a single glow, so a second instance would replace the first.
+    registerShared('thrusterGlow', this);
+    addMaterialPatch(material, {
+      name: 'thrusterGlow',
+      source: 'thrusterGlow',
+      heightFalloff: glow.heightFalloff,
+      gradeFalloff: glow.gradeFalloff,
+    });
     material.needsUpdate = true;
     return material;
   }

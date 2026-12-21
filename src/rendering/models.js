@@ -2,6 +2,7 @@ import { getModelAsset, getModelNode } from './model-assets.js';
 import materialAsset from '../assets/environment/materials.json' with { type: 'json' };
 import scenery from '../assets/environment/scenery.json' with { type: 'json' };
 import * as THREE from 'three';
+import { addMaterialPatch } from './tsl/patch-registry.js';
 import actorAssets from '../assets/actors/livestock-rigs.json' with { type: 'json' };
 import actorMotion from '../assets/actors/livestock-motion.json' with { type: 'json' };
 import { createTreeWood, configureTreeMaterial } from './environment/tree-geometry.js';
@@ -413,6 +414,7 @@ function animalGestureMaterial(source) {
     );
   };
   material.customProgramCacheKey = () => source.customProgramCacheKey() + '|animal-gestures-v1';
+  addMaterialPatch(material, { name: 'animalGesture' });
   material.defaultAttributeValues = { animalGesture: [0, 0, 0, 0] };
   animalGestureMaterials.set(source, material);
   return material;

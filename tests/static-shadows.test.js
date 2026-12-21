@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { StaticShadows } from '../src/rendering/static-shadows.js';
 import { createRoadMaterial } from '../src/rendering/surfaces.js';
 
-function fixture() {
+function fixture({ withDepthTexture = true } = {}) {
   const scene = new THREE.Scene(),
     terrain = new THREE.Group();
   scene.add(terrain);
@@ -34,7 +34,9 @@ function fixture() {
   scene.add(sun, sun.target);
   const camera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.1, 100);
   let renders = 0,
+    depthDisposals = 0,
     capture;
+  const depthTexture = { dispose: () => depthDisposals++ };
   const renderer = {
     render(scene) {
       renders++;
@@ -50,6 +52,7 @@ function fixture() {
       if (light) {
         light.shadow.updateMatrices(light);
         light.shadow.map = new THREE.WebGLRenderTarget(32, 32);
+        if (withDepthTexture) light.shadow.map.depthTexture = depthTexture;
       }
     },
   };
@@ -66,6 +69,10 @@ function fixture() {
     sun,
     camera,
     renderer,
+    depthTexture,
+    get depthDisposals() {
+      return depthDisposals;
+    },
     get renders() {
       return renders;
     },
@@ -82,6 +89,8 @@ test('static bake captures complete static geometry once and reserves live sun f
   assert.deepEqual(f.capture, { static: true, actor: false, gate: false, grass: false, sun: false });
   assert.equal(f.renders, 1);
   assert.equal(baked.uniforms.bakedShadowEnabled.value, 1);
+  assert.equal(baked.uniforms.bakedShadowMap.value, f.depthTexture);
+  assert.notEqual(baked.uniforms.bakedShadowMap.value, baked.light.shadow.map.texture);
   assert.equal(baked.light.shadow.autoUpdate, false);
   assert.equal(baked.light.castShadow, false);
   assert.equal(baked.light.parent, null, 'bake light cannot enter subsequent render passes');
@@ -117,7 +126,19 @@ test('static bake captures complete static geometry once and reserves live sun f
   baked.dispose();
   baked.dispose();
   assert.equal(disposals, 1);
+  assert.equal(f.depthDisposals, 1);
   assert.equal(baked.uniforms.bakedShadowEnabled.value, 0);
+  assert.equal(baked.uniforms.bakedShadowMap.value, null);
+});
+
+test('a color target without a depth texture leaves baked shadows disabled', () => {
+  const f = fixture({ withDepthTexture: false }),
+    baked = new StaticShadows();
+  baked.bake(f.renderer, f.scene, f.camera, f.sun, f.terrain);
+  assert.ok(baked.light.shadow.map.texture);
+  assert.equal(baked.uniforms.bakedShadowEnabled.value, 0);
+  assert.equal(baked.uniforms.bakedShadowMap.value, null);
+  baked.dispose();
 });
 
 test('baked receiver shader composes previous hooks, applies only direct-light visibility and supports instancing', () => {
@@ -142,6 +163,11 @@ test('baked receiver shader composes previous hooks, applies only direct-light v
   assert.match(shader.fragmentShader, /reflectedLight.directDiffuse \*= bakedVisibility/);
   assert.match(shader.fragmentShader, /reflectedLight.directSpecular \*= bakedVisibility/);
   assert.doesNotMatch(shader.fragmentShader, /outgoingLight \*=/);
+  assert.match(shader.vertexShader, /FLOCK_STATIC_SHADOW_BAKE_V1/);
+  assert.match(shader.fragmentShader, /uniform sampler2DShadow bakedShadowMap;/);
+  assert.match(shader.fragmentShader, /texture\(bakedShadowMap, vec3\(/);
+  assert.doesNotMatch(shader.fragmentShader, /texture2D\(bakedShadowMap/);
+  assert.doesNotMatch(shader.fragmentShader, /dot\(depthTexel/);
   const replacement = new StaticShadows();
   replacement.install(material);
   const nextTexture = new THREE.Texture();
@@ -151,19 +177,24 @@ test('baked receiver shader composes previous hooks, applies only direct-light v
     nextTexture,
     'cached materials point at the replacement level map',
   );
-  assert.match(material.customProgramCacheKey(), /static-shadow-bake-v1/);
+  assert.match(material.customProgramCacheKey(), /:static-shadow-bake-v2$/);
 });
 
 test('failed capture restores live flags and releases the failed target for a retry', () => {
   const f = fixture(),
     baked = new StaticShadows();
+  let targetDisposals = 0;
   const bad = {
-    render() {
+    render(scene) {
+      f.renderer.render(scene);
+      baked.light.shadow.map.addEventListener('dispose', () => targetDisposals++);
       throw Error('GPU capture failed');
     },
   };
   assert.throws(() => baked.bake(bad, f.scene, f.camera, f.sun, f.terrain), /GPU capture failed/);
   assert.equal(baked.light, null);
+  assert.equal(f.depthDisposals, 1);
+  assert.equal(targetDisposals, 1);
   assert.equal(f.bridge.castShadow, true);
   assert.equal(f.actor.castShadow, true);
   assert.equal(f.sun.castShadow, true);
@@ -243,4 +274,57 @@ test('explicit static water-effect rocks join the bake and bounds without captur
     'distant moving wildlife cannot inflate the static bake bounds',
   );
   baked.dispose();
+});
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('node bake publishes the baked map once the depth pass resolves', async () => {
+  const f = fixture(),
+    baked = new StaticShadows({ mapSize: 1024 }),
+    texture = { isTexture: true };
+  let disposed = 0,
+    request;
+  f.renderer.flockDepthBake = async (options) => {
+    request = options;
+    return { texture, size: 2048, dispose: () => disposed++ };
+  };
+  baked.bake(f.renderer, f.scene, f.camera, f.sun, f.terrain);
+  await settle();
+  assert.equal(f.renders, 0, 'the GLSL light pass is skipped');
+  assert.equal(request.casters, baked.staticCasters);
+  assert.equal(baked.uniforms.bakedShadowEnabled.value, 1);
+  assert.equal(baked.uniforms.bakedShadowMap.value, texture);
+  assert.equal(baked.uniforms.bakedShadowTexel.value.x, 1 / 2048);
+  baked.dispose();
+  assert.equal(disposed, 1);
+});
+
+test('a failed node bake leaves static casters on the live shadow pass and allows a retry', async () => {
+  const f = fixture(),
+    baked = new StaticShadows({ mapSize: 1024 }),
+    logged = test.mock.method(console, 'error', () => {});
+  f.renderer.flockDepthBake = async () => {
+    throw new Error('device lost');
+  };
+  baked.bake(f.renderer, f.scene, f.camera, f.sun, f.terrain);
+  await settle();
+  logged.mock.restore();
+  assert.equal(baked.uniforms.bakedShadowEnabled.value, 0);
+  assert.equal(baked.light, null);
+  assert.equal(baked.staticCasters.size, 0);
+  for (const object of [f.bridge, f.fence, f.barn]) assert.equal(object.castShadow, true);
+});
+
+test('a node bake that finishes after the level was replaced is discarded', async () => {
+  const f = fixture(),
+    baked = new StaticShadows({ mapSize: 1024 });
+  let finish,
+    disposed = 0;
+  f.renderer.flockDepthBake = () => new Promise((resolve) => (finish = resolve));
+  baked.bake(f.renderer, f.scene, f.camera, f.sun, f.terrain);
+  baked.dispose();
+  finish({ texture: {}, size: 2048, dispose: () => disposed++ });
+  await settle();
+  assert.equal(disposed, 1);
+  assert.equal(baked.uniforms.bakedShadowEnabled.value, 0);
 });

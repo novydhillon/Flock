@@ -29,8 +29,19 @@ const signatures = [
   'qa-wander-debug',
   'qa-wander-countdown',
   'qa-unlock-kennel',
+  'flockFrameProfile',
+  'qa-frame-timing',
+  // The WebGPU renderer is development-only until FLOCK-105 makes it the default; remove these then.
+  'renderer-switch',
+  'WebGPURenderer',
 ];
-if (mode === 'release' && (qaFiles.length || signatures.some((s) => text.includes(s))))
+if (
+  mode === 'release' &&
+  (qaFiles.length ||
+    files.some((p) => /frame-profile|renderer-switch/.test(p)) ||
+    text.includes('frame-profile') ||
+    signatures.some((s) => text.includes(s)))
+)
   throw Error('Release artifact contains development QA code or assets.');
 if (
   mode === 'development' &&

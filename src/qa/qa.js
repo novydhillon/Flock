@@ -58,6 +58,8 @@ export function installQAContours(material) {
 import { animalRadius } from '../simulation/animal-size.js';
 import { grantKennelCatalog } from '../progression/kennel.js';
 import './qa.css';
+import { splitFrame, createFrameProfile, createGpuTimer } from './frame-profile.js';
+import { RENDERER_CHOICES, parseRendererFlags, rendererChoice, searchForChoice } from './renderer-switch.js';
 
 /** The displayed number is the next eligible animal's scheduled check. Read only. */
 export function nextQAWanderCheck(level) {
@@ -200,6 +202,8 @@ export function installQA(bridge, doc = document) {
     <form id="qa-bolts"><label>Bones to add / remove <input id="qa-amount" type="number" min="0" step="1" value="100"></label><div><button value="add">Add bones</button><button value="remove">Remove bones</button></div><output id="qa-balance"></output></form>
     <label class="qa-check"><input id="qa-wander-debug" type="checkbox"> Flock debug: next check countdown and wander/bolt tints</label>
     <label class="qa-check"><input id="qa-contours" type="checkbox"> Terrain contours · 0.5 m lines, bold every 2 m</label>
+    <label class="qa-check"><input id="qa-frame-timing" type="checkbox"> Frame timing</label>
+    <label class="qa-check">Renderer <select id="qa-renderer"></select> <output id="qa-renderer-backend"></output></label>
     <button id="qa-close" class="qa-close" aria-label="Close QA">×</button>
     <form id="qa-move" hidden><label>Individual flock animal <select id="qa-animal"></select></label><div class="qa-coordinates"><label>World X <input id="qa-x" type="number" step="any" required></label><label>World Z <input id="qa-z" type="number" step="any" required></label></div><p id="qa-bounds"></p><label class="qa-check"><input id="qa-override" type="checkbox"> Allow invalid placement (water, fences, trees); meadow bounds still apply</label><button>Move selected animal</button></form>
     <div class="qa-actions"><button id="qa-unlock-kennel" type="button">Unlock all kennel dogs</button><button id="qa-reset">Reset test session</button><button id="qa-export">Export scenario JSON</button><button id="qa-resume">Resume test play</button></div><p id="qa-status" role="status" aria-live="polite"></p>`;
@@ -222,6 +226,69 @@ export function installQA(bridge, doc = document) {
     };
   const contours = installQAContours(renderer?.grass);
   const $ = (id) => panel.querySelector(`#${id}`);
+  // Switching renderer reloads the page with the matching query flags (ADR 0003, development only).
+  const win = doc.defaultView;
+  const rendererSelect = $('qa-renderer');
+  for (const { id, label } of RENDERER_CHOICES) rendererSelect.append(new win.Option(label, id));
+  rendererSelect.value = rendererChoice(parseRendererFlags(win.location.search));
+  $('qa-renderer-backend').textContent = renderer?.backend ?? 'unknown';
+  rendererSelect.onchange = () => {
+    win.location.search = searchForChoice(win.location.search, rendererSelect.value);
+  };
+  const frameOutput = doc.createElement('output');
+  frameOutput.id = 'qa-frame-timing-output';
+  frameOutput.hidden = true;
+  doc.body.append(frameOutput);
+  let frameProfile = createFrameProfile();
+  let recording = false,
+    renderStart = 0,
+    renderSample = null,
+    lastReadout = -Infinity;
+  let gpuTimer;
+  const probe = {
+    beforeRender() {
+      gpuTimer?.begin();
+      renderStart = performance.now();
+    },
+    afterRender(info) {
+      const renderMs = performance.now() - renderStart;
+      gpuTimer?.end();
+      renderSample = {
+        renderMs, // WebGPURenderer counts render() calls in `calls`; its per-frame draws are `drawCalls`.
+        drawCalls: info.render.drawCalls ?? info.render.calls,
+        triangles: info.render.triangles,
+      };
+    },
+  };
+  const syncProbe = () => {
+    const enabled = recording || $('qa-frame-timing').checked;
+    if (enabled && gpuTimer === undefined) {
+      // Timer queries need the plain WebGL renderer's context; WebGPURenderer reports n/a until FLOCK-104.
+      const gl = renderer?.backend === 'WebGL 2' ? renderer.renderer.getContext?.() : null;
+      gpuTimer = gl ? createGpuTimer(gl) : null;
+    }
+    renderer?.setFrameProbe?.(enabled ? probe : null);
+    frameOutput.hidden = !$('qa-frame-timing').checked;
+  };
+  const profileAPI = {
+    // A capture passes a window big enough for its whole duration; the overlay keeps the default rolling window.
+    start({ windowSize } = {}) {
+      if (windowSize) frameProfile = createFrameProfile({ windowSize });
+      recording = true;
+      syncProbe();
+    },
+    stop() {
+      recording = false;
+      syncProbe();
+    },
+    reset() {
+      frameProfile.reset();
+      renderSample = null;
+    },
+    summary: () => frameProfile.summary(),
+  };
+  if (doc.defaultView) doc.defaultView.flockFrameProfile = profileAPI;
+  $('qa-frame-timing').onchange = syncProbe;
   $('qa-wander-debug').onchange = () => {
     debugEnabled = $('qa-wander-debug').checked;
   };
@@ -390,7 +457,31 @@ export function installQA(bridge, doc = document) {
   };
   doc.addEventListener('keydown', keydown, true);
   return {
-    update() {
+    update(marks) {
+      const gpuMs = gpuTimer?.poll() ?? null;
+      if ((recording || $('qa-frame-timing').checked) && renderSample && marks) {
+        const split = splitFrame({ ...marks, renderMs: renderSample.renderMs });
+        frameProfile.record(split ? { ...renderSample, ...split, gpuMs } : null);
+      }
+      renderSample = null;
+      const now = performance.now();
+      if (!frameOutput.hidden && now - lastReadout >= 500) {
+        lastReadout = now;
+        const { fields, frames } = frameProfile.summary();
+        const number = (n) => (n === null ? 'n/a' : n.toFixed(2));
+        frameOutput.textContent =
+          `Frame timing · ${frames} frames\n` +
+          [
+            ['Simulation', 'simMs'],
+            ['Scene update', 'sceneMs'],
+            ['Render submission', 'renderMs'],
+            ['CPU total', 'cpuMs'],
+            ['GPU', 'gpuMs'],
+          ]
+            .map(([label, key]) => `${label}: ${number(fields[key].mean)} / ${number(fields[key].p95)} ms (mean / p95)`)
+            .join('\n') +
+          `\nDraw calls: ${number(fields.drawCalls.mean)} · Triangles: ${number(fields.triangles.mean)}`;
+      }
       const { level } = bridge.getState();
       contours.setEnabled($('qa-contours').checked && !!level.terrain?.enabled);
       countdown.hidden =
@@ -399,6 +490,11 @@ export function installQA(bridge, doc = document) {
       countdown.textContent = seconds === null ? '—' : seconds.toFixed(1);
     },
     destroy() {
+      renderer?.setFrameProbe?.(null);
+      gpuTimer?.dispose();
+      gpuTimer = undefined;
+      frameOutput.remove();
+      if (doc.defaultView?.flockFrameProfile === profileAPI) delete doc.defaultView.flockFrameProfile;
       contours.dispose();
       if (originalBatches) {
         applyQAWanderTints(renderer, bridge.getState().level, false);

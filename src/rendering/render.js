@@ -24,6 +24,7 @@ import { MeadowNature } from './environment/nature.js';
 import { createGateView, createStoneWallView } from './gate-view.js';
 import { StructureCutaway } from './cutaway.js';
 import { ViewShadows, treeDepthMaterial } from './view-shadows.js';
+import { addMaterialPatch } from './tsl/patch-registry.js';
 import { StaticShadows } from './static-shadows.js';
 import {
   groundHeight,
@@ -205,6 +206,7 @@ function boostEnvironmentVibrancy(terrain, actors, saturation = PRESENTATION.ren
         );
       };
       material.customProgramCacheKey = () => originalKey + ':environment-vibrancy-' + saturation;
+      addMaterialPatch(material, { name: 'environmentVibrancy', gain: saturation });
       material.userData.environmentVibrancy = saturation;
       material.needsUpdate = true;
     }
@@ -232,11 +234,15 @@ function label(text, color = '#45684d') {
 }
 
 export class MeadowRenderer {
-  constructor(canvas) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // `renderer` and `backend` let the development-only renderer switch supply a WebGPURenderer (ADR 0003).
+  constructor(canvas, { renderer, backend = 'WebGL 2' } = {}) {
+    this.frameProbe = null;
+    this.backend = backend;
+    this.renderer =
+      renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(devicePixelRatio * PRESENTATION.renderer.renderScale);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = PRESENTATION.renderer.exposure;
@@ -1253,6 +1259,9 @@ export class MeadowRenderer {
       }
     }
   }
+  setFrameProbe(probe) {
+    this.frameProbe = probe;
+  }
   update(level, dog, dt, preview = false) {
     this.time += dt;
     const enteringPlay = this.preview && !preview;
@@ -1477,7 +1486,12 @@ export class MeadowRenderer {
     this.particles = this.particles.filter((p) => p.life > 0);
     this.cullScenery();
     this.updateAnimalBatches(level, poseTime);
-    this.renderer.render(this.scene, this.camera);
+    const probe = this.frameProbe;
+    if (probe) {
+      probe.beforeRender?.();
+      this.renderer.render(this.scene, this.camera);
+      probe.afterRender?.(this.renderer.info);
+    } else this.renderer.render(this.scene, this.camera);
   }
   celebrate(x, z) {
     const confetti = feedback.confetti;

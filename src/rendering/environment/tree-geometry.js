@@ -1,5 +1,6 @@
 import asset from '../../assets/environment/tree-wood.json' with { type: 'json' };
 import * as THREE from 'three';
+import { addMaterialPatch } from '../tsl/patch-registry.js';
 
 const cache = new Map();
 const { trunk, branches, grain } = asset;
@@ -226,4 +227,5 @@ export function configureTreeMaterial(material) {
     );
   };
   material.customProgramCacheKey = () => 'continuous-tree-v1';
+  addMaterialPatch(material, { name: 'treeWidth' });
 }

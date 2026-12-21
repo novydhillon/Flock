@@ -5,3 +5,6 @@
 
 /* Keep the bottom-left gear beside the resting joystick in development. */
 body:has(> .qa-toggle) { --joystick-left-gap: 60px; }
+
+#qa-frame-timing-output{position:fixed;top:12px;left:12px;z-index:1000;white-space:pre;font:12px/1.5 monospace;color:white;background:#14251ee8;padding:10px;pointer-events:none}
+#qa-frame-timing-output[hidden]{display:none}

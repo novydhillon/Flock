@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinnedScene } from 'three/addons/utils/SkeletonUtils.js';
 import { BUDDY_BODY_SCALE, createPipMotionState, applyDogPose } from './animation/pip-motion.js';
+import { addMaterialPatch } from './tsl/patch-registry.js';
 import { ensureModelAsset, getModelAsset, hasDeferredModelAsset } from './model-assets.js';
 import source from '../assets/actors/dog-rig.json' with { type: 'json' };
 import kennel from '../config/kennel.json' with { type: 'json' };
@@ -232,7 +233,7 @@ function borderCollie(puppy, coat, highDetail) {
   return dog;
 }
 
-function applyCoatVariation(material, from, to) {
+export function applyCoatVariation(material, from, to) {
   const coatMatrix = (coat) => {
     const colors = coatPalette(coat);
     return new THREE.Matrix3().fromArray(
@@ -270,6 +271,7 @@ function applyCoatVariation(material, from, to) {
       );
   };
   material.customProgramCacheKey = () => 'flock-dog-coat-mask';
+  addMaterialPatch(material, { name: 'dogCoat', from: original.toArray(), to: changed.toArray() });
 }
 
 export function createDogModel(dog, { variant = 'gameplay' } = {}) {

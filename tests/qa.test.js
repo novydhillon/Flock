@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { createLevel, canOccupy, defaultProfile } from '../src/simulation/simulation.js';
+import { RENDERER_CHOICES, searchForChoice } from '../src/qa/renderer-switch.js';
 
 // Remove browser CSS and resolve JS imports for the data-URL harness.
 const source = (await readFile(new URL('../src/qa/qa.js', import.meta.url), 'utf8'))
   .replace("import './qa.css';", '')
+  .replace("'./renderer-switch.js'", JSON.stringify(new URL('../src/qa/renderer-switch.js', import.meta.url).href))
+  .replace("'./frame-profile.js'", JSON.stringify(new URL('../src/qa/frame-profile.js', import.meta.url).href))
   .replace(
     "'../simulation/animal-size.js'",
     JSON.stringify(new URL('../src/simulation/animal-size.js', import.meta.url).href),
@@ -15,6 +18,168 @@ const source = (await readFile(new URL('../src/qa/qa.js', import.meta.url), 'utf
 const { qaLevelIndex, adjustQABolts, moveQAAnimal, exportQAScenario, installQA, installQAContours } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
 );
+
+for (const [search, choice] of [
+  ['', 'webgl'],
+  ['?renderer=webgpu', 'webgpu'],
+  ['?renderer=webgpu&forceWebGL=1', 'webgpu-webgl2'],
+]) {
+  test(`QA renderer choices reflect the location search ${JSON.stringify(search)}`, (t) => {
+    const dom = new JSDOM('<body></body>', { url: `https://flock.test/${search}` });
+    t.after(() => dom.window.close());
+    const qa = installQA({}, dom.window.document);
+    t.after(() => qa.destroy());
+    const select = dom.window.document.querySelector('#qa-renderer');
+    assert.deepEqual(
+      Array.from(select.options, ({ value, textContent }) => ({ id: value, label: textContent })),
+      RENDERER_CHOICES,
+    );
+    assert.equal(select.value, choice);
+  });
+}
+
+for (const backend of ['WebGPU', 'WebGL 2', 'WebGL 2 (WebGPU renderer)', undefined]) {
+  test(`QA reports backend ${backend ?? 'unknown'} and limits GPU timers to plain WebGL 2`, (t) => {
+    const dom = new JSDOM('<body></body>');
+    t.after(() => dom.window.close());
+    let contextCalls = 0,
+      extensionCalls = 0;
+    const renderer = {
+      backend,
+      renderer: {
+        getContext() {
+          contextCalls++;
+          return {
+            getExtension(name) {
+              assert.equal(name, 'EXT_disjoint_timer_query_webgl2');
+              extensionCalls++;
+              return null;
+            },
+          };
+        },
+      },
+      setFrameProbe() {},
+    };
+    const qa = installQA({ getRenderer: () => renderer }, dom.window.document);
+    t.after(() => qa.destroy());
+    assert.equal(dom.window.document.querySelector('#qa-renderer-backend').textContent, backend ?? 'unknown');
+    assert.equal(contextCalls, 0, 'timer remains lazy until recording starts');
+    dom.window.flockFrameProfile.start();
+    assert.equal(contextCalls, backend === 'WebGL 2' ? 1 : 0);
+    assert.equal(extensionCalls, backend === 'WebGL 2' ? 1 : 0);
+  });
+}
+
+test('QA displays an unknown backend without a renderer bridge', (t) => {
+  const dom = new JSDOM('<body></body>');
+  t.after(() => dom.window.close());
+  const qa = installQA({}, dom.window.document);
+  t.after(() => qa.destroy());
+  assert.equal(dom.window.document.querySelector('#qa-renderer-backend').textContent, 'unknown');
+});
+
+test('QA renderer changes rewrite the location search and retain unrelated parameters', (t) => {
+  const dom = new JSDOM('<body></body>');
+  t.after(() => dom.window.close());
+  const doc = dom.window.document;
+  // jsdom cannot navigate; replace only the window boundary used by the select.
+  const location = { search: '?level=12&note=a%20b&renderer=webgpu&forceWebGL=1' };
+  Object.defineProperty(doc, 'defaultView', { value: { location, Option: dom.window.Option } });
+  const qa = installQA({}, doc);
+  t.after(() => qa.destroy());
+  const select = doc.querySelector('#qa-renderer');
+  for (const choice of ['webgpu', 'webgl', 'webgpu-webgl2']) {
+    const previous = location.search;
+    select.value = choice;
+    select.dispatchEvent(new dom.window.Event('change'));
+    assert.equal(location.search, searchForChoice(previous, choice));
+    const params = new URLSearchParams(location.search);
+    assert.equal(params.get('level'), '12');
+    assert.equal(params.get('note'), 'a b');
+    assert.equal(params.get('renderer'), choice === 'webgl' ? null : 'webgpu');
+    assert.equal(params.get('forceWebGL'), choice === 'webgpu-webgl2' ? '1' : null);
+  }
+});
+
+for (const [render, expected] of [
+  [{ drawCalls: 42, calls: 1, triangles: 1234 }, 42],
+  [{ drawCalls: 0, calls: 1, triangles: 0 }, 0],
+  [{ calls: 17, triangles: 1234 }, 17],
+]) {
+  test(`QA frame profile records draw calls from ${JSON.stringify(render)}`, (t) => {
+    const dom = new JSDOM('<body></body>');
+    t.after(() => dom.window.close());
+    let probe;
+    const qa = installQA(
+      {
+        getRenderer: () => ({
+          setFrameProbe(value) {
+            probe = value;
+          },
+        }),
+        getState: () => ({ level: createLevel(0) }),
+        isPaused: () => false,
+      },
+      dom.window.document,
+    );
+    t.after(() => qa.destroy());
+    const api = dom.window.flockFrameProfile;
+    api.start();
+    probe.beforeRender();
+    probe.afterRender({ render });
+    qa.update({ start: 0, simEnd: 2, updateEnd: 100 });
+    assert.equal(api.summary().frames, 1);
+    assert.equal(api.summary().fields.drawCalls.mean, expected);
+  });
+}
+
+test('frame recording installs a probe only while requested and cleans up the readout API', () => {
+  const dom = new JSDOM('<body></body>');
+  const doc = dom.window.document;
+  let probe = null;
+  const renderer = {
+    setFrameProbe(value) {
+      probe = value;
+    },
+  };
+  const qa = installQA(
+    { getRenderer: () => renderer, getState: () => ({ level: createLevel(0) }), isPaused: () => false },
+    doc,
+  );
+  const api = dom.window.flockFrameProfile;
+  const output = doc.querySelector('#qa-frame-timing-output');
+  assert.equal(probe, null);
+  assert.equal(output.hidden, true);
+  api.start();
+  assert.ok(probe);
+  assert.equal(output.hidden, true);
+  probe.beforeRender();
+  probe.afterRender({ render: { calls: 42, triangles: 1234 } });
+  qa.update({ start: 0, simEnd: 2, updateEnd: 100 });
+  assert.equal(api.summary().frames, 1);
+  assert.equal(api.summary().fields.drawCalls.mean, 42);
+  assert.equal(api.summary().fields.triangles.mean, 1234);
+  api.stop();
+  assert.equal(probe, null);
+  api.reset();
+  assert.equal(api.summary().frames, 0);
+  const checkbox = doc.querySelector('#qa-frame-timing');
+  checkbox.checked = true;
+  checkbox.dispatchEvent(new dom.window.Event('change'));
+  assert.ok(probe);
+  assert.equal(output.hidden, false);
+  qa.update();
+  assert.match(output.textContent, /Simulation: n\/a/);
+  api.stop();
+  assert.ok(probe);
+  checkbox.checked = false;
+  checkbox.dispatchEvent(new dom.window.Event('change'));
+  assert.equal(probe, null);
+  assert.equal(output.hidden, true);
+  qa.destroy();
+  assert.equal(dom.window.flockFrameProfile, undefined);
+  assert.equal(doc.querySelector('#qa-frame-timing-output'), null);
+});
 
 test('QA tutorial alias and every public level map to exactly 100 campaign entries', () => {
   assert.equal(qaLevelIndex(0), 0);

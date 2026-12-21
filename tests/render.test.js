@@ -51,6 +51,7 @@ import { ribbon, roadNetwork, createRoadMaterial, barkSurface } from '../src/ren
 import { createGateView, createStoneWallView } from '../src/rendering/gate-view.js';
 import { StructureCutaway } from '../src/rendering/cutaway.js';
 import { ViewShadows, treeDepthMaterial } from '../src/rendering/view-shadows.js';
+import { addMaterialPatch } from '../src/rendering/tsl/patch-registry.js';
 import { StaticShadows } from '../src/rendering/static-shadows.js';
 import { stripModuleSyntax } from './helpers/source.js';
 
@@ -206,7 +207,14 @@ import { gateButtons, updateGateContacts } from '../src/simulation/gates.js';
 
 // This exercises actual scene/model/matrix construction. It substitutes the
 // GPU and Canvas drawing surface; it is not a rendered-pixel or FPS test.
-function setup({ width = 390, height = 844, pixelRatio = 2, treeYaw = true, settings = presentationSettings } = {}) {
+function setup({
+  width = 390,
+  height = 844,
+  pixelRatio = 2,
+  treeYaw = true,
+  settings = presentationSettings,
+  rendererOptions,
+} = {}) {
   const draw = new Proxy(
     {
       createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
@@ -219,6 +227,7 @@ function setup({ width = 390, height = 844, pixelRatio = 2, treeYaw = true, sett
   globalThis.document = document;
   class GPUStub {
     constructor() {
+      assert.equal(rendererOptions?.renderer, undefined, 'injected renderer must bypass WebGLRenderer construction');
       this.shadowMap = {};
     }
     setPixelRatio(ratio) {
@@ -244,6 +253,7 @@ function setup({ width = 390, height = 844, pixelRatio = 2, treeYaw = true, sett
     sceneryAsset,
     installSlopeSoil,
     installTerrainRelief,
+    addMaterialPatch,
     pastureGrassSites,
     pastureClumpGeometry,
     pastureRockGeometry,
@@ -298,10 +308,31 @@ function setup({ width = 390, height = 844, pixelRatio = 2, treeYaw = true, sett
     devicePixelRatio: pixelRatio,
     performance: { now: () => 1000 },
     requestAnimationFrame() {},
+    rendererOptions,
   };
-  vm.runInNewContext(`${source}\nglobalThis.renderer=new MeadowRenderer({});`, context);
+  vm.runInNewContext(`${source}\nglobalThis.renderer=new MeadowRenderer({}, rendererOptions);`, context);
   return context.renderer;
 }
+
+test('MeadowRenderer uses an injected WebGPU renderer with comparison shadows', () => {
+  const fake = {
+    shadowMap: {},
+    setPixelRatio() {},
+    setSize() {},
+  };
+  const renderer = setup({ rendererOptions: { renderer: fake, backend: 'WebGPU' } });
+  assert.equal(renderer.renderer, fake);
+  assert.equal(renderer.backend, 'WebGPU');
+  assert.equal(fake.shadowMap.enabled, true);
+  assert.equal(fake.shadowMap.type, THREE.PCFShadowMap);
+});
+
+test('MeadowRenderer defaults to WebGL 2 with comparison shadows', () => {
+  const renderer = setup();
+  assert.equal(renderer.backend, 'WebGL 2');
+  assert.equal(renderer.renderer.shadowMap.enabled, true);
+  assert.equal(renderer.renderer.shadowMap.type, THREE.PCFShadowMap);
+});
 
 test('landing and gameplay animate grounded dogs independently and freeze their poses on pause', () => {
   const renderer = setup();
@@ -2163,7 +2194,7 @@ test('shared actor materials get one owned environment clone with their shader b
   const source = readFileSync(new URL('../src/rendering/render.js', import.meta.url), 'utf8');
   const start = source.indexOf('function boostEnvironmentVibrancy(');
   const end = source.indexOf('function label(', start);
-  const context = {};
+  const context = { addMaterialPatch };
   vm.runInNewContext(source.slice(start, end) + ';this.boost=boostEnvironmentVibrancy;', context);
   const material = new THREE.MeshStandardMaterial({ color: '#79a551' });
   material.onBeforeCompile = (shader) => {
@@ -2195,7 +2226,7 @@ test('zero environment saturation remains idempotent across reused surfaces and 
   const renderer = setup({ settings });
   const source = readFileSync(new URL('../src/rendering/render.js', import.meta.url), 'utf8');
   const start = source.indexOf('function boostEnvironmentVibrancy(');
-  const context = {};
+  const context = { addMaterialPatch };
   vm.runInNewContext(
     source.slice(start, source.indexOf('function label(', start)) + ';this.boost=boostEnvironmentVibrancy;',
     context,

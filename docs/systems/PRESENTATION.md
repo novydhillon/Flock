@@ -532,6 +532,37 @@ F-SHADOW-001 separates immutable environment capture from moving shadows. `stati
 
 Each level owns one bounded static map and releases it on replacement. Shared material uniforms retarget the new map. The configured texture size trades full-world thin-object detail against fixed memory; world-space depth tolerance is converted after fitting, preserving low fence shadows on large maps. Device visual detail and memory/performance remain separate checks.
 
+## Frame probe contract — 19 December 2026
+
+FLOCK-99 adds `MeadowRenderer.setFrameProbe(probe)`. A non-null observer receives `beforeRender()` immediately before the main render submission and `afterRender(renderer.info)` immediately afterward. The null path performs one probe check and renders as before. Simulation never reads this observer. The lazy development QA module owns CPU marks, bounded aggregation, asynchronous WebGL GPU queries and the optional readout. Production retains only the neutral renderer hook; QA marks, profiler module and browser API are removed by the build guard.
+
+## TSL node-material layer for terrain, ground and shadows — 19 December 2026
+
+FLOCK-101 ports the terrain, road, vibrancy and static-shadow shaders to TSL for the experimental `WebGPURenderer` (ADR 0003). The GLSL `onBeforeCompile` hooks stay for `WebGLRenderer`. Each one also records a plain-data patch on the material through `tsl/patch-registry.js` (`slopeSoil`, `terrainRelief`, `roadFade`, `environmentVibrancy`, `staticShadow`); patches live in `material.userData` so `Material.clone` keeps them, and shared textures or uniform holders are looked up by name. After `renderer.init()`, `installFlockNodeMaterials` maps `MeshStandardMaterial` to `FlockStandardNodeMaterial`, which turns the recorded patches into node graphs on every program build.
+
+The static shadow bake cannot reuse the GLSL light-camera pass. `tsl/depth-bake.js` draws the static casters from a private proxy scene into a float colour target holding light-space depth, then copies it to the published target that receivers sample with texel loads and a 3×3 comparison. Bakes run one at a time. Receivers apply the result through the shadow `contextNode`, so the live sun shadow still multiplies on top. Water, river, tree deformation and cast-shadow positions, characters and GPU effects remain GLSL-only until FLOCK-102, 103 and 104; their materials log `Material "ShaderMaterial" is not compatible` under the flag. Rendered correctness on phones and the WebGL 2 fallback on real devices are pending device checks.
+
+## TSL node patches for animals, dog coats and thruster glow — 19 December 2026
+
+FLOCK-102 adds three builders to `src/rendering/tsl/flock-node-materials.js`. Each GLSL `onBeforeCompile` hook still runs under `WebGLRenderer` and records a plain-data patch beside it, so both renderers draw from the same description.
+
+- `animalGesture` (`models.js`): ear, tail, blink and chew offsets from the per-instance `animalGesture` vec4. `positionNode` runs after three applies the instance matrix, so the offset is worked out in object space and carried through the matrix's linear part. The lighting normal is turned the same way by assigning `normalLocal` inside that node. Setting `normalNode` instead lit the wool too dark, because it runs before instancing.
+- `dogCoat` (`border-collie.js`): recolours the baked coat atlas from the `uv1`/`uv2` mask.
+- `thrusterGlow` (`thruster-glow.js`): ground glow under the robot dogs, with live uniforms shared by name. Nothing in `src/` constructs `ThrusterGroundGlow` today, so this path has no visible effect yet.
+
+Known limits under `WebGPURenderer`: the kennel dog coat and thruster glow are unchecked on screen. Device checks stay pending.
+
+## TSL node patches for the river wake and trees — 19 December 2026
+
+FLOCK-103 moves the last two `ShaderMaterial` and `onBeforeCompile` users in these areas to TSL, and fixes the black river triangles.
+
+- **River wake** (`water/river-details.js`): the wake material is a `WakeMaterial` with type `FlockWakeMaterial`. `WebGLRenderer` treats it as any `ShaderMaterial`. `installFlockNodeMaterials` maps that type to `FlockWakeNodeMaterial`, which reads the same uniforms. The wake colour is decoded to linear so the output matches the GLSL's raw colour write.
+- **Tree width** (`environment/tree-geometry.js`): the `treeWidth` patch scales trunk and branches about each tree's centre, using the per-instance width when batched.
+- **Vertex deformers** (`tsl/vertex-deformers.js`): `animalGesture` and `treeWidth` now live here. three applies the instance matrix before `positionNode`, so each deformer computes an object-space offset and carries it through the instance matrix. The matrix is bound the way three binds it, and falls back to a uniform buffer or interleaved columns when a mesh has more than 8 vertex attributes (trees do).  Normals are replaced by the deformed object normal and transformed with the instance matrix's normal transform, so they hold under any instance scale.
+- **Shadows**: shadow passes read `castShadowPositionNode` from the original material, so `installShadowDeformers` adds that accessor to `Material.prototype`. Tree and animal shadows now follow the deformation, in the live shadow pass and in the static shadow bake (`depth-bake.js` gives deforming casters their own override material). `treeDepthMaterial` in `view-shadows.js` stays GLSL-only: `WebGPURenderer` ignores custom depth materials.
+
+Not changed: the CPU work that remains each frame is wildlife matrices in `nature.js` and scalar updates (river UV offsets, bounded puddles and splashes) in `water-effects.js`; vegetation and water vegetation are static after the level loads. Whether any of it should move into vertex code is FLOCK-117. Device checks stay pending.
+
 ## Wildlife update CPU cost — 20 December 2026
 
 The wildlife update (`MeadowNature.update`, `stepWildlife`) now allocates nothing per frame in steady state and skips redundant work, with identical behaviour for the same seed:
