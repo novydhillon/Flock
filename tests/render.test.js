@@ -2127,7 +2127,7 @@ test('presentation settings reach the real renderer budget, exposure and camera 
   assert.ok(Math.abs(renderer.camera.top - renderer.camera.bottom - 40 / (844 / 390)) < 1e-9);
 });
 
-test('a 1080 by 1920 native viewport renders at half width and height with the existing shadow sizes', () => {
+test('a 1080 by 1920 native viewport renders at half width and height with the existing shadow size', () => {
   const renderer = setup({ width: 360, height: 640, pixelRatio: 3 });
   renderer.resize();
   assert.equal(renderer.renderer.drawingBufferWidth, 540);
@@ -2135,8 +2135,6 @@ test('a 1080 by 1920 native viewport renders at half width and height with the e
   assert.equal(renderer.renderer.updateStyle, false);
   assert.equal(renderer.aspect, 360 / 640);
   assert.deepEqual(renderer.sun.shadow.mapSize.toArray(), [1024, 1024]);
-  renderer.setLevel(createLevel(0));
-  assert.equal(renderer.staticShadows.mapSize, 4096);
 });
 
 test('environment saturation preserves actor materials and existing surface patches', () => {

@@ -15,11 +15,7 @@ function movingEnvironmentPart(object, root) {
  * on the largest meadow; camera travel never changes its projection or pixels.
  */
 export class StaticShadows {
-  constructor({ mapSize = 4096, depthBias = 0.005, normalBias = 0.03 } = {}) {
-    if (!Number.isInteger(mapSize) || mapSize < 128 || mapSize > 4096 || (mapSize & (mapSize - 1)) !== 0) {
-      throw new RangeError('static shadow map size must be a power of two from 128 to4096');
-    }
-    this.mapSize = mapSize;
+  constructor({ depthBias = 0.005, normalBias = 0.03 } = {}) {
     if (!Number.isFinite(depthBias) || depthBias < 0 || depthBias > 0.05)
       throw new RangeError('static shadow depth bias must be from0 to.05 world units');
     this.depthBias = depthBias;
