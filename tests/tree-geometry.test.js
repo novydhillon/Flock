@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
 import {
   createTreeWood,
   deformTreeGeometry,
@@ -198,4 +199,15 @@ test('exposed wood and fork transitions have no opposing smooth corner normals',
       }
       geometry.dispose();
     }
+});
+
+test('the trunk continues below the soil line so uneven ground never shows its underside', () => {
+  const asset = JSON.parse(readFileSync(new URL('../src/assets/environment/tree-wood.json', import.meta.url)));
+  const baseY = asset.trunk.baseProfile[0].y;
+  for (const variant of [0, 1, 2]) {
+    const position = createTreeWood(variant).attributes.position;
+    let lowest = Infinity;
+    for (let i = 0; i < position.count; i++) lowest = Math.min(lowest, position.getY(i));
+    assert.ok(lowest <= baseY - 0.4, `variant ${variant} lowest vertex ${lowest}`);
+  }
 });
