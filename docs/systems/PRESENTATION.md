@@ -574,3 +574,7 @@ The wildlife update (`MeadowNature.update`, `stepWildlife`) now allocates nothin
 - Ground movement probes reuse one scratch point instead of building closures and objects.
 
 Desktop Node benchmark (24 creatures, level 100): 205 µs to 107 µs per frame, worst level 233 µs to 109 µs. `tests/nature.test.js` pins the seeded fingerprint (positions every half second plus the final instance matrices) for levels 1, 25 and 100. Phone frame cost is a separate pending device check.
+
+## Tree-base bushes and ground seating — 20 December 2026
+
+Root bushes (the hedge that marks a tree's collision disk) now go to about one tree in three. `hasRootHedge` hashes the tree's position and the level seed, so the choice never consumes the decoration random stream and the rest of the scenery keeps its placement. Trees and every bush are seated with `footprintGround`: the lowest of the centre and eight points on the prop's footprint, so a base on a slope or dip never hangs above the surface. The trunk mesh gains a skirt ring half a unit below its old base, so uneven ground cannot expose its underside. Checked headless in WebGL 2 and WebGPU; the look on a phone is a pending device check.

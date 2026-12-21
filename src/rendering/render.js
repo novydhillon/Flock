@@ -18,7 +18,7 @@ import { updateAnimalTurn, animalGaitSpeed } from './animation/animal-turn.js';
 import { updateGrazing, grazingAngle } from './animation/grazing.js';
 import * as THREE from 'three';
 import { animalScale } from '../simulation/animal-size.js';
-import { generateBushClusters } from './environment/vegetation.js';
+import { generateBushClusters, hasRootHedge, footprintGround } from './environment/vegetation.js';
 import { WaterEffects } from './water/water-effects.js';
 import { MeadowNature } from './environment/nature.js';
 import { createGateView, createStoneWallView } from './gate-view.js';
@@ -82,6 +82,9 @@ const { hover, rotor } = actorMotion.drone.clips;
 const DOG_MODEL_SCALE = 1.35 * 0.75;
 const DOG_BODY_LENGTH = 1.8;
 const DOG_BODY_CENTER_HEIGHT = 0.65;
+// Ground radius, per unit of scale, that a tree trunk base or a bush must sit on.
+const TREE_FOOTPRINT = 0.75;
+const BUSH_FOOTPRINT = 0.6;
 const cameraDepth = PRESENTATION.camera.positionOffsetZ - PRESENTATION.camera.lookOffsetZ;
 const screenUpY = cameraDepth / Math.hypot(PRESENTATION.camera.positionY, cameraDepth);
 function assignedDogMesh(actor, fallbackModel) {
@@ -330,8 +333,9 @@ export class MeadowRenderer {
     this.renderer.setSize(this.width, this.height, false);
     this.aspect = this.width / this.height;
   }
-  place(group, x, z, scale = 1, owned = false) {
-    group.position.set(x, groundHeight(this.level, x, z), z);
+  place(group, x, z, scale = 1, owned = false, footprint = 0) {
+    const groundAt = (px, pz) => groundHeight(this.level, px, pz);
+    group.position.set(x, footprint ? footprintGround(groundAt, x, z, footprint * scale) : groundAt(x, z), z);
     group.scale.multiplyScalar(scale);
     group.traverse((o) => {
       if (o.userData.treeWidth !== undefined) {
@@ -699,15 +703,17 @@ export class MeadowRenderer {
       const treeScale = obstacle.radius * 1.45;
       const tree = createTree(Math.floor(r() * 3), treeScale < 1.7 ? 0 : treeScale < 2.4 ? 1 : 2);
       tree.rotation.y = treeRotation() * Math.PI * 2;
-      this.place(tree, obstacle.x, obstacle.z, treeScale);
-      // A rounded root hedge shows the otherwise invisible tree collision disk.
-      for (let i = 0; i < 4; i++) {
+      this.place(tree, obstacle.x, obstacle.z, treeScale, false, TREE_FOOTPRINT);
+      // A rounded root hedge marks the invisible collision disk on some trees.
+      for (let i = 0; i < (hasRootHedge(level, obstacle) ? 4 : 0); i++) {
         const angle = (i * Math.PI) / 2;
         this.place(
           createBush(i),
           obstacle.x + Math.cos(angle) * obstacle.radius * 0.48,
           obstacle.z + Math.sin(angle) * obstacle.radius * 0.48,
           obstacle.radius * 0.7,
+          false,
+          BUSH_FOOTPRINT,
         );
       }
     }
@@ -837,10 +843,10 @@ export class MeadowRenderer {
       const treeScale = 1.3 + r() * 1.8;
       const tree = createTree(i % 3, treeScale < 1.7 ? 0 : treeScale < 2.4 ? 1 : 2);
       tree.rotation.y = treeRotation() * Math.PI * 2;
-      this.place(tree, x, z, treeScale);
+      this.place(tree, x, z, treeScale, false, TREE_FOOTPRINT);
     }
     this.bushPlacements = generateBushClusters(level);
-    for (const b of this.bushPlacements) this.place(createBush(b.variant), b.x, b.z, b.scale);
+    for (const b of this.bushPlacements) this.place(createBush(b.variant), b.x, b.z, b.scale, false, BUSH_FOOTPRINT);
     this.nature.setLevel(level);
     this.waterEffects.setLevel(level, {
       grassMaterials: [this.grass],

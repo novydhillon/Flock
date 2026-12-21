@@ -44,7 +44,7 @@ import {
   hasClearGroundPath,
 } from '../src/world/world.js';
 import { goalSurface, goalOutline, drawGoalMap } from '../src/rendering/goal-view.js';
-import { generateBushClusters } from '../src/rendering/environment/vegetation.js';
+import { generateBushClusters, hasRootHedge, footprintGround } from '../src/rendering/environment/vegetation.js';
 import { WaterEffects } from '../src/rendering/water/water-effects.js';
 import { MeadowNature } from '../src/rendering/environment/nature.js';
 import { ribbon, roadNetwork, createRoadMaterial, barkSurface } from '../src/rendering/surfaces.js';
@@ -294,6 +294,8 @@ function setup({
     drawGoalMap,
     WaterEffects,
     generateBushClusters,
+    hasRootHedge,
+    footprintGround,
     MeadowNature,
     feedback,
     actorMotion,

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { addMaterialPatch } from '../tsl/patch-registry.js';
 
 const cache = new Map();
+const ROOT_SKIRT = 0.5;
+const ROOT_SKIRT_FLARE = 0.03;
 const { trunk, branches, grain } = asset;
 const sides = trunk.sides;
 const v = (a) => new THREE.Vector3(...a);
@@ -72,7 +74,13 @@ export function createTreeWood(variant = 0) {
     return id;
   };
   const tri = (a, b, c) => indices.push(a, b, c);
-  const specifications = [...trunk.baseProfile];
+  // The trunk continues below the soil line so uneven ground never exposes its
+  // underside; the buttress keeps fading from the original base height.
+  const baseY = trunk.baseProfile[0].y;
+  const specifications = [
+    { y: baseY - ROOT_SKIRT, r: trunk.baseProfile[0].r + ROOT_SKIRT_FLARE },
+    ...trunk.baseProfile,
+  ];
   let parentRadius = branches.firstParentRadius;
   for (let i = 0; i < branches.count; i++) {
     const y = branches.firstHeight + branches.stepHeight * i,
@@ -96,7 +104,7 @@ export function createTreeWood(variant = 0) {
       // The root buttress belongs to the same surface and closes below soil.
       const radius =
         r +
-        Math.max(0, 1 - (y - trunk.baseProfile[0].y) / trunk.buttressHeight) *
+        Math.min(1, Math.max(0, 1 - (y - baseY) / trunk.buttressHeight)) *
           trunk.buttressRadius *
           Math.pow(Math.cos(angle * 2 + variant * 0.2), 4);
       ring.push(add([center[0] + radius * Math.cos(angle), y, center[2] + radius * Math.sin(angle)], center));
