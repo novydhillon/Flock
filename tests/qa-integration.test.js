@@ -13,6 +13,8 @@ import * as world from '../src/world/world.js';
 import * as gates from '../src/simulation/gates.js';
 import * as barkAPI from '../src/simulation/bark.js';
 import * as landingUI from '../src/ui/landing-ui.js';
+import * as iconsAPI from '../src/ui/icons.js';
+import * as tooltipAPI from '../src/ui/tooltip.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { grantKennelCatalog, KENNEL_CATALOG } from '../src/progression/kennel.js';
 import { mountKennel } from '../src/ui/kennel-ui.js';
@@ -85,6 +87,8 @@ function launch({ music = false } = {}) {
     ...rendererSwitch,
     ...terrainContours,
     ...landingUI,
+    ...iconsAPI,
+    ...tooltipAPI,
     document,
     window: dom.window,
     navigator: dom.window.navigator,
