@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { createHash } from 'node:crypto';
+import { createLevel } from '../src/world/world.js';
 import {
   MeadowNature,
   weatherForLevel,
@@ -406,4 +408,71 @@ test('butterfly wings share the requested palette in one batch with reproducible
   assert.notDeepEqual(colors(37), original);
   assert.deepEqual(colors(42), original);
   nature.dispose();
+});
+
+// FLOCK-118: the CPU optimisations must not change what the wildlife does. The
+// fingerprint covers every creature's state every half second and the final
+// instance matrices, with a dog crossing the meadow so some creatures flee and
+// birds take off and land. Expected hashes were recorded before the change.
+function wildlifeFingerprint(index, frames = 2400) {
+  const level = createLevel(index);
+  const nature = new MeadowNature(new THREE.Scene());
+  nature.setLevel(level);
+  const hash = createHash('sha1');
+  const b = level.bounds;
+  for (let f = 0; f < frames; f++) {
+    const u = (f % 1200) / 1200;
+    level.dog.x = b.minX + (b.maxX - b.minX) * (f < 1200 ? u : 1 - u);
+    level.dog.z = (b.minZ + b.maxZ) / 2 + Math.sin(f / 90) * (b.maxZ - b.minZ) * 0.3;
+    nature.update(1 / 60, { dog: level.dog, animals: level.animals });
+    if (f % 30 === 0)
+      for (const a of nature.wildlife)
+        hash.update(
+          [a.x, a.z, a.heading, a.altitude, a.shelter, +!!a.moving, +!!a.fleeing, a.birdState]
+            .map((v) => (typeof v === 'number' ? v.toFixed(6) : String(v)))
+            .join(',') + ';',
+        );
+  }
+  for (const m of Object.values(nature.batches)) hash.update(Buffer.from(m.instanceMatrix.array.buffer));
+  return hash.digest('hex');
+}
+
+test('wildlife behaviour and poses are pinned for seeded levels', () => {
+  const expected = {
+    0: '93d047901a2853e7d86803fa40103e9a83ab583e',
+    24: '83fa25c1230da8041b8be1ad8fd1ff906509ab90',
+    99: '9f97e69328bff4c9787224da3b992d80465cf072',
+  };
+  for (const [index, hash] of Object.entries(expected))
+    assert.equal(wildlifeFingerprint(Number(index)), hash, `level ${Number(index) + 1}`);
+});
+
+test('a foraging bird stays put while its spot is safe and takes off when an obstacle covers it', () => {
+  const level = createLevel(0);
+  const nature = new MeadowNature(new THREE.Scene());
+  nature.setLevel(level);
+  const bird = nature.wildlife.find((a) => a.kind === 'bird');
+  for (let i = 0; i < 600 && bird.birdState !== 'forage'; i++)
+    stepWildlife(level, bird, 1 / 60, [], i / 60, level.weather);
+  assert.equal(bird.birdState, 'forage');
+  bird.forageRemaining = 1e9;
+  bird.hopElapsed = bird.peckElapsed = undefined;
+  bird.gestureWait = 1e9;
+  for (let i = 0; i < 120; i++) stepWildlife(level, bird, 1 / 60, [], 20 + i / 60, level.weather);
+  assert.equal(bird.birdState, 'forage', 'a safe, unchanged spot keeps the bird foraging');
+  level.obstacles.push({ x: bird.x, z: bird.z, radius: 2 });
+  stepWildlife(level, bird, 1 / 60, [], 30, level.weather);
+  assert.equal(bird.birdState, 'takeoff', 'a newly blocked spot is not served from the cached check');
+});
+
+test('threat collection skips missing entries, includes helpers and reuses one buffer', () => {
+  const nature = new MeadowNature(new THREE.Scene());
+  nature.level = { helpers: [{ x: 3, z: 3 }, null] };
+  const dog = { x: 1, z: 1 },
+    sheep = { x: 2, z: 2 };
+  const first = nature.collectThreats(dog, [sheep, undefined]);
+  assert.deepEqual(first, [dog, sheep, { x: 3, z: 3 }]);
+  const second = nature.collectThreats(undefined, []);
+  assert.equal(second, first, 'the same array is refilled every frame');
+  assert.deepEqual(second, [{ x: 3, z: 3 }]);
 });
