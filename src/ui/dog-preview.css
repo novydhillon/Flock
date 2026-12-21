@@ -2,9 +2,9 @@
   display: none;
   position: relative;
   overflow: hidden;
-  border: 1px solid #ccd9b8;
-  border-radius: 14px;
-  background: radial-gradient(ellipse at 50% 56%, #ebf1d9, #d8e5be 74%, #cbdab4);
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-sm);
+  background: var(--art-dog-stage);
 }
 
 .dog-preview-active {
