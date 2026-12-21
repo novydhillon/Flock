@@ -1,131 +1,116 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  parseRendererFlags,
-  rendererChoice,
-  searchForChoice,
-  createExperimentalRenderer,
-} from '../src/qa/renderer-switch.js';
+import { parseRendererFlags, rendererChoice, searchForChoice } from '../src/qa/renderer-switch.js';
+import { backendName, createGameRenderer, createWebGPURenderer } from '../src/rendering/game-renderer.js';
+import { FlockStandardNodeMaterial } from '../src/rendering/tsl/flock-node-materials.js';
 
 for (const [search, expected] of [
-  ['', { webgpu: false, forceWebGL: false }],
-  [undefined, { webgpu: false, forceWebGL: false }],
-  ['?renderer=webgpu', { webgpu: true, forceWebGL: false }],
-  ['?renderer=webgpu&forceWebGL=1', { webgpu: true, forceWebGL: true }],
-  ['?renderer=webgpu&forceWebGL=true', { webgpu: true, forceWebGL: true }],
-  ['?forceWebGL=1', { webgpu: false, forceWebGL: false }],
-  ['?forceWebGL=true', { webgpu: false, forceWebGL: false }],
-  ['?renderer=other', { webgpu: false, forceWebGL: false }],
-  ['?renderer=other&forceWebGL=1', { webgpu: false, forceWebGL: false }],
-  ['?renderer=webgpu&forceWebGL=false', { webgpu: true, forceWebGL: false }],
+  ['', { forceWebGL: false }],
+  [undefined, { forceWebGL: false }],
+  ['?forceWebGL=1', { forceWebGL: true }],
+  ['?forceWebGL=true', { forceWebGL: true }],
+  ['?forceWebGL=false', { forceWebGL: false }],
+  ['?forceWebGL=', { forceWebGL: false }],
+  // The pre-flip opt-in flag no longer selects anything.
+  ['?renderer=webgpu', { forceWebGL: false }],
+  ['?renderer=webgpu&forceWebGL=1', { forceWebGL: true }],
 ]) {
   test(`parseRendererFlags handles ${String(search) || 'empty search'}`, () => {
     assert.deepEqual(parseRendererFlags(search), expected);
   });
 }
 
-const choices = [
-  ['webgl', { webgpu: false, forceWebGL: false }, ''],
-  ['webgpu', { webgpu: true, forceWebGL: false }, '?renderer=webgpu'],
-  ['webgpu-webgl2', { webgpu: true, forceWebGL: true }, '?renderer=webgpu&forceWebGL=1'],
-];
-
-for (const [choice, flags, search] of choices) {
+for (const [choice, flags, search] of [
+  ['auto', { forceWebGL: false }, ''],
+  ['webgl2', { forceWebGL: true }, '?forceWebGL=1'],
+]) {
   test(`rendererChoice selects ${choice}`, () => {
     assert.equal(rendererChoice(flags), choice);
   });
 
   test(`searchForChoice writes and round-trips ${choice}`, () => {
     assert.equal(searchForChoice('', choice), search);
-    for (const previous of [
-      '',
-      '?level=5&renderer=webgpu&forceWebGL=1',
-      '?level=5&renderer=other&renderer=webgpu&forceWebGL=true&forceWebGL=1',
-    ]) {
+    for (const previous of ['', '?level=5&forceWebGL=1', '?level=5&renderer=webgpu&forceWebGL=true&forceWebGL=1']) {
       const result = searchForChoice(previous, choice);
       const params = new URLSearchParams(result);
       assert.equal(rendererChoice(parseRendererFlags(result)), choice);
-      assert.equal(params.getAll('renderer').length, flags.webgpu ? 1 : 0);
+      assert.equal(params.getAll('renderer').length, 0, 'the retired opt-in flag is dropped');
       assert.equal(params.getAll('forceWebGL').length, flags.forceWebGL ? 1 : 0);
       assert.equal(params.get('level'), previous ? '5' : null);
       assert.equal(searchForChoice(result, choice), result, 'repeated selection is idempotent');
     }
-    if (choice === 'webgl') {
-      assert.equal(searchForChoice('?level=5&renderer=webgpu&forceWebGL=1', choice), '?level=5');
-    }
   });
+}
+
+// Substitutes only the renderer class (the GPU boundary); the node-material installation is real.
+function fakeRendererClass(backend, init = async () => {}) {
+  const created = [];
+  class WebGPURenderer {
+    constructor(options) {
+      this.options = options;
+      this.backend = backend;
+      this.library = { materialNodes: new Map() };
+      created.push(this);
+    }
+    init() {
+      return init(this);
+    }
+  }
+  return { WebGPURenderer, created };
 }
 
 for (const forceWebGL of [false, true]) {
   for (const [backend, label] of [
     [{ isWebGPUBackend: true }, 'WebGPU'],
-    [{ isWebGPUBackend: false }, 'WebGL 2 (WebGPU renderer)'],
-    [undefined, 'WebGL 2 (WebGPU renderer)'],
+    [{ isWebGPUBackend: false }, 'WebGL 2'],
+    [undefined, 'WebGL 2'],
   ]) {
-    test(`experimental renderer initializes before returning ${label}, forceWebGL=${forceWebGL}, backend=${JSON.stringify(backend)}`, async () => {
+    test(`game renderer initializes before returning ${label}, forceWebGL=${forceWebGL}, backend=${JSON.stringify(backend)}`, async () => {
       const canvas = {};
-      let instance,
-        options,
-        finishInit,
-        initStarted = false,
+      let finishInit,
         settled = false;
-      const initialized = new Promise((resolve) => {
-        finishInit = resolve;
-      });
-      class WebGPURenderer {
-        constructor(received) {
-          options = received;
-          instance = this;
-          this.backend = backend;
-        }
-        async init() {
-          initStarted = true;
-          await initialized;
-        }
-      }
-      const patched = [];
-      const pending = createExperimentalRenderer(
-        canvas,
-        { webgpu: true, forceWebGL },
-        async () => ({ WebGPURenderer }),
-        async () => ({ installFlockNodeMaterials: (renderer) => patched.push(renderer) }),
-      );
-      const observed = pending.then((result) => {
+      const initialized = new Promise((resolve) => (finishInit = resolve));
+      const { WebGPURenderer, created } = fakeRendererClass(backend, () => initialized);
+      const pending = createGameRenderer(canvas, { forceWebGL }, WebGPURenderer).then((result) => {
         settled = true;
         return result;
       });
-      try {
-        await Promise.resolve();
-        await Promise.resolve();
-        assert.equal(initStarted, true);
-        assert.equal(settled, false, 'the renderer must wait for init to finish');
-        assert.deepEqual(options, { canvas, antialias: true, powerPreference: 'high-performance', forceWebGL });
-        assert.equal(options.canvas, canvas);
-      } finally {
-        finishInit();
-      }
-      const result = await observed;
-      assert.equal(result.renderer, instance);
+      await Promise.resolve();
+      await Promise.resolve();
+      assert.equal(created.length, 1);
+      assert.equal(settled, false, 'the renderer must wait for init to finish');
+      assert.deepEqual(created[0].options, {
+        canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+        forceWebGL,
+      });
+      assert.equal(
+        created[0].library.materialNodes.get('MeshStandardMaterial'),
+        FlockStandardNodeMaterial,
+        'node materials are mapped before the first program build',
+      );
+      finishInit();
+      const result = await pending;
+      assert.equal(result.renderer, created[0]);
       assert.equal(result.backend, label);
-      assert.deepEqual(patched, [instance], 'node materials are installed on the initialized renderer');
+      assert.equal(backendName(created[0]), label);
     });
   }
 }
 
-test('experimental renderer propagates the original initialization error', async () => {
+test('game renderer propagates the original initialization error', async () => {
   const error = new Error('GPU initialization failed');
-  class WebGPURenderer {
-    async init() {
-      throw error;
-    }
-  }
-  await assert.rejects(
-    createExperimentalRenderer(
-      {},
-      { webgpu: true, forceWebGL: false },
-      async () => ({ WebGPURenderer }),
-      async () => ({ installFlockNodeMaterials() {} }),
-    ),
-    (received) => received === error,
-  );
+  const { WebGPURenderer } = fakeRendererClass(undefined, async () => {
+    throw error;
+  });
+  await assert.rejects(createGameRenderer({}, {}, WebGPURenderer), (received) => received === error);
+});
+
+test('the preview renderer keeps its own options and gets the node materials without waiting', () => {
+  const { WebGPURenderer, created } = fakeRendererClass({ isWebGPUBackend: true });
+  const renderer = createWebGPURenderer({ canvas: 'preview', alpha: true }, WebGPURenderer);
+  assert.equal(renderer, created[0]);
+  assert.deepEqual(renderer.options, { canvas: 'preview', alpha: true, antialias: true });
+  assert.equal(renderer.library.materialNodes.get('MeshStandardMaterial'), FlockStandardNodeMaterial);
 });

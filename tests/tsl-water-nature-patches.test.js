@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { configureTreeMaterial } from '../src/rendering/environment/tree-geometry.js';
 import { RiverDetails } from '../src/rendering/water/river-details.js';
+import { FlockWakeNodeMaterial } from '../src/rendering/tsl/flock-node-materials.js';
 import { addMaterialPatch, materialPatches } from '../src/rendering/tsl/patch-registry.js';
 import { installShadowDeformers, vertexDeformer } from '../src/rendering/tsl/vertex-deformers.js';
 
@@ -17,7 +18,7 @@ test('tree materials record the width patch and keep the live width holder', () 
   assert.equal(material.userData.treeWidth.value, 1);
 });
 
-test('river wakes use a distinct material type so the node library can map them', () => {
+test('river wakes use the TSL wake material with live uniform holders', () => {
   const surface = new THREE.Mesh(
       new THREE.PlaneGeometry(40, 40, 1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial(),
@@ -32,8 +33,14 @@ test('river wakes use a distinct material type so the node library can map them'
       bridges: [],
     },
     details = new RiverDetails(new THREE.Group(), river, 3);
-  assert.equal(details.wakes.material.type, 'FlockWakeMaterial');
-  assert.equal(details.wakes.material.isShaderMaterial, true);
+  const material = details.wakes.material;
+  assert.ok(material instanceof FlockWakeNodeMaterial);
+  assert.equal(material.transparent, true);
+  assert.equal(material.depthWrite, false);
+  assert.equal(material.toneMapped, false);
+  const time = material.uniforms.time.value;
+  details.update(0.5, 0);
+  assert.ok(material.uniforms.time.value > time, 'the river advances the holder the graph reads');
   details.dispose();
 });
 

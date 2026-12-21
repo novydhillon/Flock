@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { stripModuleSyntax } from './helpers/source.js';
 import * as frameProfile from '../src/qa/frame-profile.js';
 import * as rendererSwitch from '../src/qa/renderer-switch.js';
+import * as terrainContours from '../src/qa/terrain-contours.js';
 
 test('VM module loading preserves executable code and module-like text across multiline declarations', () => {
   const source = `import {
@@ -29,7 +30,7 @@ test('VM module loading preserves executable code and module-like text across mu
 });
 
 function api() {
-  const context = { ...frameProfile, ...rendererSwitch, performance };
+  const context = { ...frameProfile, ...rendererSwitch, ...terrainContours, performance };
   const source = stripModuleSyntax(readFileSync(new URL('../src/qa/qa.js', import.meta.url), 'utf8'));
   vm.runInNewContext(source + '\nglobalThis.api={nextQAWanderCheck,applyQAWanderTints,installQA};', context);
   return context.api;

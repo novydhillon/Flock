@@ -3,26 +3,32 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { createLevel, canOccupy, defaultProfile } from '../src/simulation/simulation.js';
+import * as THREE from 'three';
+import { GLSLNodeBuilder, WGSLNodeBuilder } from 'three/webgpu';
 import { RENDERER_CHOICES, searchForChoice } from '../src/qa/renderer-switch.js';
+import { contourLine, installQAContours } from '../src/qa/terrain-contours.js';
+import { addMaterialPatch, getShared, materialPatches } from '../src/rendering/tsl/patch-registry.js';
+import { buildNodeGraph } from './helpers/node-builder.js';
 
 // Remove browser CSS and resolve JS imports for the data-URL harness.
 const source = (await readFile(new URL('../src/qa/qa.js', import.meta.url), 'utf8'))
   .replace("import './qa.css';", '')
   .replace("'./renderer-switch.js'", JSON.stringify(new URL('../src/qa/renderer-switch.js', import.meta.url).href))
+  .replace("'./terrain-contours.js'", JSON.stringify(new URL('../src/qa/terrain-contours.js', import.meta.url).href))
   .replace("'./frame-profile.js'", JSON.stringify(new URL('../src/qa/frame-profile.js', import.meta.url).href))
   .replace(
     "'../simulation/animal-size.js'",
     JSON.stringify(new URL('../src/simulation/animal-size.js', import.meta.url).href),
   )
   .replace("'../progression/kennel.js'", JSON.stringify(new URL('../src/progression/kennel.js', import.meta.url).href));
-const { qaLevelIndex, adjustQABolts, moveQAAnimal, exportQAScenario, installQA, installQAContours } = await import(
+const { qaLevelIndex, adjustQABolts, moveQAAnimal, exportQAScenario, installQA } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
 );
 
 for (const [search, choice] of [
-  ['', 'webgl'],
-  ['?renderer=webgpu', 'webgpu'],
-  ['?renderer=webgpu&forceWebGL=1', 'webgpu-webgl2'],
+  ['', 'auto'],
+  ['?renderer=webgpu', 'auto'],
+  ['?forceWebGL=1', 'webgl2'],
 ]) {
   test(`QA renderer choices reflect the location search ${JSON.stringify(search)}`, (t) => {
     const dom = new JSDOM('<body></body>', { url: `https://flock.test/${search}` });
@@ -38,8 +44,8 @@ for (const [search, choice] of [
   });
 }
 
-for (const backend of ['WebGPU', 'WebGL 2', 'WebGL 2 (WebGPU renderer)', undefined]) {
-  test(`QA reports backend ${backend ?? 'unknown'} and limits GPU timers to plain WebGL 2`, (t) => {
+for (const backend of ['WebGPU', 'WebGL 2', undefined]) {
+  test(`QA reports backend ${backend ?? 'unknown'} and limits GPU timers to the WebGL 2 backend`, (t) => {
     const dom = new JSDOM('<body></body>');
     t.after(() => dom.window.close());
     let contextCalls = 0,
@@ -88,7 +94,7 @@ test('QA renderer changes rewrite the location search and retain unrelated param
   const qa = installQA({}, doc);
   t.after(() => qa.destroy());
   const select = doc.querySelector('#qa-renderer');
-  for (const choice of ['webgpu', 'webgl', 'webgpu-webgl2']) {
+  for (const choice of ['auto', 'webgl2', 'auto']) {
     const previous = location.search;
     select.value = choice;
     select.dispatchEvent(new dom.window.Event('change'));
@@ -96,8 +102,8 @@ test('QA renderer changes rewrite the location search and retain unrelated param
     const params = new URLSearchParams(location.search);
     assert.equal(params.get('level'), '12');
     assert.equal(params.get('note'), 'a b');
-    assert.equal(params.get('renderer'), choice === 'webgl' ? null : 'webgpu');
-    assert.equal(params.get('forceWebGL'), choice === 'webgpu-webgl2' ? '1' : null);
+    assert.equal(params.get('renderer'), null);
+    assert.equal(params.get('forceWebGL'), choice === 'webgl2' ? '1' : null);
   }
 });
 
@@ -328,66 +334,78 @@ test('QA editor hides positioning, closes safely, and isolates background contro
   assert.equal(doc.querySelector('#qa-toggle'), null);
 });
 
-test('terrain contour toggle updates compiled uniforms and restores existing material hooks', () => {
-  let calls = 0;
-  const compile = (shader) => {
-    calls++;
-    shader.fragmentShader += '// existing hook';
-  };
-  const key = () => 'existing-material';
-  const material = { onBeforeCompile: compile, customProgramCacheKey: key };
+test('terrain contour toggle drives one holder and restores the meadow material on dispose', () => {
+  const material = new THREE.MeshStandardMaterial();
+  const key = (material.customProgramCacheKey = () => 'existing-material');
+  addMaterialPatch(material, { name: 'terrainRelief' });
+  const version = material.version;
   const overlay = installQAContours(material);
-  const shader = {
-    uniforms: {},
-    vertexShader: '#include <begin_vertex>',
-    fragmentShader: '#include <opaque_fragment>',
-  };
-  material.onBeforeCompile(shader);
-  assert.equal(calls, 1);
-  assert.equal(shader.uniforms.qaContourEnabled.value, 0);
+  const patch = materialPatches(material).find((p) => p.name === 'qaContours');
+  assert.ok(patch, 'the contour patch is added after existing patches');
+  assert.deepEqual(
+    materialPatches(material).map((p) => p.name),
+    ['terrainRelief', 'qaContours'],
+  );
+  const enabled = getShared(patch.enabled);
+  assert.equal(enabled.value, 0);
+  assert.equal(material.customProgramCacheKey(), 'existing-material:qa-contours');
+  assert.ok(material.version > version, 'the meadow program is rebuilt once with the patch');
+  const built = material.version;
   overlay.setEnabled(true);
-  assert.equal(shader.uniforms.qaContourEnabled.value, 1);
-  assert.match(shader.fragmentShader, /qaContourLine\(0.5\)/);
-  assert.match(shader.fragmentShader, /qaContourLine\(2.0\)/);
+  assert.equal(enabled.value, 1);
   overlay.setEnabled(false);
-  assert.equal(shader.uniforms.qaContourEnabled.value, 0);
+  assert.equal(enabled.value, 0);
+  assert.equal(material.version, built, 'toggling never rebuilds the program');
+  overlay.setEnabled(true);
   overlay.dispose();
-  assert.equal(material.onBeforeCompile, compile);
+  assert.equal(enabled.value, 0);
+  assert.deepEqual(
+    materialPatches(material).map((p) => p.name),
+    ['terrainRelief'],
+  );
   assert.equal(material.customProgramCacheKey, key);
+  assert.ok(material.version > built);
+  material.dispose();
 });
 
-test('actual contour shader leaves constant-height planes unshaded, including exact contour heights', () => {
-  const material = {
-    onBeforeCompile() {},
-    customProgramCacheKey() {
-      return 'test';
-    },
-  };
-  installQAContours(material);
-  const shader = {
-    uniforms: {},
-    vertexShader: '#include <begin_vertex>',
-    fragmentShader: '#include <opaque_fragment>',
-  };
-  material.onBeforeCompile(shader);
-  const body = shader.fragmentShader
-    .match(/float qaContourLine\(float interval\) \{([\s\S]*?)\}/)[1]
-    .replace(/float /g, 'let ');
-  const evaluate = new Function('qaContourHeight', 'interval', 'fwidth', 'abs', 'fract', 'max', 'smoothstep', body);
+test('without a meadow material the contour overlay is inert', () => {
+  const overlay = installQAContours(undefined);
+  assert.doesNotThrow(() => overlay.setEnabled(true));
+  assert.doesNotThrow(() => overlay.dispose());
+});
+
+test('the contour shader graph builds for both backends and leaves after dispose', () => {
+  for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
+    const material = new THREE.MeshStandardMaterial();
+    const fragment = () => buildNodeGraph(Builder, new THREE.Mesh(new THREE.PlaneGeometry(), material)).fragmentShader;
+    const plain = fragment();
+    assert.doesNotMatch(plain, /fwidth/, Builder.name);
+    const overlay = installQAContours(material);
+    assert.match(fragment(), /fwidth/, `${Builder.name} draws screen-space contour lines`);
+    overlay.dispose();
+    assert.equal(fragment(), plain, `${Builder.name} restores the meadow program`);
+    material.dispose();
+  }
+});
+
+test('contour lines leave constant-height planes unshaded, including exact contour heights', () => {
   const smoothstep = (a, b, x) => {
     const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
+  // The same function the shader uses, evaluated on numbers with a fixed screen-space gradient.
   const weight = (height, interval, gradient) =>
-    evaluate(
-      height,
-      interval,
-      () => gradient,
-      Math.abs,
-      (x) => x - Math.floor(x),
-      Math.max,
+    contourLine(height, interval, {
+      add: (a, b) => a + b,
+      sub: (a, b) => a - b,
+      mul: (a, b) => a * b,
+      div: (a, b) => a / b,
+      abs: Math.abs,
+      fract: (x) => x - Math.floor(x),
+      max: Math.max,
       smoothstep,
-    );
+      fwidth: () => gradient,
+    });
   for (const interval of [0.5, 2])
     for (const height of [0, 0.5, 2, -2, 0.27]) assert.equal(weight(height, interval, 0), 0);
   assert.ok(weight(2, 0.5, 0.01) > 0.99, 'sloped contour crossing remains visible');

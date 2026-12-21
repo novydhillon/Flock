@@ -240,38 +240,12 @@ export function applyCoatVariation(material, from, to) {
       ['coat', 'cheek', 'cream'].flatMap((key) => colors[key].clone().convertLinearToSRGB().toArray()),
     );
   };
-  const original = coatMatrix(from);
-  const changed = coatMatrix(to);
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.dogCoatFrom = { value: original };
-    shader.uniforms.dogCoatTo = { value: changed };
-    shader.vertexShader =
-      `#ifndef USE_UV1
-       attribute vec2 uv1;
-       #endif
-       #ifndef USE_UV2
-       attribute vec2 uv2;
-       #endif
-       varying vec3 vDogCoatMask;\n` +
-      shader.vertexShader.replace(
-        '#include <color_vertex>',
-        '#include <color_vertex>\nvDogCoatMask = vec3(uv1, uv2.x);',
-      );
-    shader.fragmentShader =
-      'uniform mat3 dogCoatFrom, dogCoatTo; varying vec3 vDogCoatMask;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-         // Match the baked atlas blend in sRGB, then transfer the shade in linear light.
-         float coverage = dot(vDogCoatMask, vec3(1.0));
-         vec3 coatWeights = vDogCoatMask / max(coverage, 0.00001);
-         vec3 originalCoat = sRGBTransferEOTF(vec4(dogCoatFrom * coatWeights, 1.0)).rgb;
-         vec3 changedCoat = sRGBTransferEOTF(vec4(dogCoatTo * coatWeights, 1.0)).rgb;
-         diffuseColor.rgb *= mix(vec3(1.0), changedCoat / max(originalCoat, vec3(0.00001)), min(coverage, 1.0));`,
-      );
-  };
-  material.customProgramCacheKey = () => 'flock-dog-coat-mask';
-  addMaterialPatch(material, { name: 'dogCoat', from: original.toArray(), to: changed.toArray() });
+  // sRGB values: the dogCoat patch matches the baked atlas blend in sRGB, then transfers the shade in linear light.
+  const patch = { name: 'dogCoat', from: coatMatrix(from).toArray(), to: coatMatrix(to).toArray() };
+  // The patch bakes the coat colours into the program, so each coat pair needs its own program.
+  const key = `flock-dog-coat-mask:${patch.from.join()}:${patch.to.join()}`;
+  material.customProgramCacheKey = () => key;
+  addMaterialPatch(material, patch);
 }
 
 export function createDogModel(dog, { variant = 'gameplay' } = {}) {

@@ -23,7 +23,7 @@ import { WaterEffects } from './water/water-effects.js';
 import { MeadowNature } from './environment/nature.js';
 import { createGateView, createStoneWallView } from './gate-view.js';
 import { StructureCutaway } from './cutaway.js';
-import { ViewShadows, treeDepthMaterial } from './view-shadows.js';
+import { ViewShadows } from './view-shadows.js';
 import { addMaterialPatch } from './tsl/patch-registry.js';
 import { StaticShadows } from './static-shadows.js';
 import {
@@ -57,7 +57,6 @@ import {
 } from './minimap-markers.js';
 import { ribbon, roadNetwork, createRoadMaterial, barkSurface } from './surfaces.js';
 import {
-  createAnimalGestureDepthMaterial,
   createAnimalGestureGeometry,
   createDogModel,
   updatePipPose,
@@ -172,7 +171,6 @@ function lineDistance(x, z, points) {
 // Install once on environment-only materials. Saturation is applied after surface
 // lighting, so textures, instance colors and wet-weather colors share the gain.
 function boostEnvironmentVibrancy(terrain, actors, saturation = PRESENTATION.renderer.environmentSaturation) {
-  const shaderGain = Number.isInteger(saturation) ? saturation.toFixed(1) : String(saturation);
   const actorMaterials = new Set();
   actors.traverse((object) => {
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
@@ -186,7 +184,6 @@ function boostEnvironmentVibrancy(terrain, actors, saturation = PRESENTATION.ren
       if (!source || !actorMaterials.has(source)) return source;
       if (!environmentClones.has(source)) {
         const clone = source.clone();
-        clone.onBeforeCompile = source.onBeforeCompile;
         const sourceKey = source.customProgramCacheKey();
         clone.customProgramCacheKey = () => sourceKey;
         environmentClones.set(source, clone);
@@ -197,19 +194,7 @@ function boostEnvironmentVibrancy(terrain, actors, saturation = PRESENTATION.ren
     if (object.material) object.material = Array.isArray(object.material) ? materials : materials[0];
     for (const material of materials) {
       if (!material || material.userData.environmentVibrancy !== undefined) continue;
-      const originalCompile = material.onBeforeCompile;
       const originalKey = material.customProgramCacheKey();
-      material.onBeforeCompile = function (shader, renderer) {
-        originalCompile.call(this, shader, renderer);
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <tonemapping_fragment>',
-          'float environmentLuma = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n' +
-            'gl_FragColor.rgb = max(vec3(0.0), mix(vec3(environmentLuma), gl_FragColor.rgb, ' +
-            shaderGain +
-            '));\n' +
-            '#include <tonemapping_fragment>',
-        );
-      };
       material.customProgramCacheKey = () => originalKey + ':environment-vibrancy-' + saturation;
       addMaterialPatch(material, { name: 'environmentVibrancy', gain: saturation });
       material.userData.environmentVibrancy = saturation;
@@ -239,12 +224,12 @@ function label(text, color = '#45684d') {
 }
 
 export class MeadowRenderer {
-  // `renderer` and `backend` let the development-only renderer switch supply a WebGPURenderer (ADR 0003).
-  constructor(canvas, { renderer, backend = 'WebGL 2' } = {}) {
+  // `renderer` is an initialized WebGPURenderer and `backend` the backend it chose (createGameRenderer, ADR 0003).
+  constructor({ renderer, backend } = {}) {
+    if (!renderer) throw new TypeError('MeadowRenderer needs an initialized renderer from createGameRenderer');
     this.frameProbe = null;
     this.backend = backend;
-    this.renderer =
-      renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = renderer;
     this.renderer.setPixelRatio(devicePixelRatio * PRESENTATION.renderer.renderScale);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -392,7 +377,6 @@ export class MeadowRenderer {
         if (o.userData.ownedGeometry) geometries.add(o.geometry);
         if (o.userData.ownedMaterial)
           for (const material of Array.isArray(o.material) ? o.material : [o.material]) materials.add(material);
-        if (o.userData.ownedDepthMaterial) materials.add(o.customDepthMaterial);
         if (o.userData.ownedLabel) {
           o.material.map.dispose();
           materials.add(o.material);
@@ -953,15 +937,8 @@ export class MeadowRenderer {
         ...coats.map((batch) => ({ ...batch, radius })),
       );
     }
-    let animalDepth = null;
-    for (const batch of this.animalBatches)
-      for (const mesh of batch.meshes)
-        if (mesh.geometry.attributes.animalGesture) {
-          mesh.customDepthMaterial = animalDepth ||= createAnimalGestureDepthMaterial();
-          mesh.userData.ownedDepthMaterial = true;
-        }
     boostEnvironmentVibrancy(this.terrain, this.actors);
-    this.staticShadows.bake(this.renderer, this.scene, this.camera, this.sun, this.terrain);
+    this.staticShadows.bake(this.renderer, this.scene, this.sun, this.terrain);
     this.center.set(
       level.spawn.x +
         (this.aspect <= 1 ? PRESENTATION.camera.previewPortraitOffsetX : PRESENTATION.camera.previewLandscapeOffsetX),
@@ -1134,8 +1111,6 @@ export class MeadowRenderer {
       if (wood) {
         batch.userData.ownedGeometry = true;
         batch.userData.treeWood = true;
-        batch.customDepthMaterial = treeDepthMaterial();
-        batch.userData.ownedDepthMaterial = true;
       }
       pieces.forEach((piece, i) => {
         batch.setMatrixAt(i, piece.matrixWorld);

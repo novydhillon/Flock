@@ -1,4 +1,4 @@
-import { requireGraphics } from '../ui/loading.js';
+import { graphicsUnavailable, requireGraphics } from '../ui/loading.js';
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import settings from '../config/controls.json' with { type: 'json' };
 import presentationSettings from '../config/presentation.json' with { type: 'json' };
@@ -22,6 +22,7 @@ import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-600.css';
 import '@fontsource/dm-sans/latin-700.css';
 import { MeadowRenderer } from '../rendering/render.js';
+import { createGameRenderer } from '../rendering/game-renderer.js';
 import { loadDogModels } from '../rendering/border-collie.js';
 import { FarmAudio } from '../audio/audio.js';
 import { createLevel, stepSimulation, stepSavedRoaming } from '../simulation/simulation.js';
@@ -857,9 +858,13 @@ export async function initializeMeadow(loading) {
   const paint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   loading.stage('Opening the 3D meadow...');
   await paint();
-  const experimental = await createExperimentalRendererIfFlagged($('world'));
-  if (!experimental) requireGraphics($('world'));
-  renderer = new MeadowRenderer($('world'), experimental ?? {});
+  const forceWebGL = await developmentForceWebGL();
+  requireGraphics($('world'), { forceWebGL });
+  // navigator.gpu can exist without a usable adapter; if neither backend starts, say so.
+  const created = await createGameRenderer($('world'), { forceWebGL }).catch((cause) => {
+    throw graphicsUnavailable(cause);
+  });
+  renderer = new MeadowRenderer(created);
   loading.stage('Preparing the dogs and flock...');
   await paint();
   setupShowcase();
@@ -877,18 +882,14 @@ export async function initializeMeadow(loading) {
   void activateMusic();
 }
 
-// Vite removes this entire branch and its module from production builds. The WebGPU renderer is a
-// development-only experiment until FLOCK-105; the flag is read from the page address.
-async function createExperimentalRendererIfFlagged(canvas) {
+// Vite removes this entire branch and its module from production builds, so players always get
+// WebGPURenderer's automatic backend choice. QA can pin the WebGL 2 backend from the page address.
+async function developmentForceWebGL() {
   if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) {
-    const { parseRendererFlags, createExperimentalRenderer } = await import('../qa/renderer-switch.js');
-    const flags = parseRendererFlags(globalThis.location?.search);
-    if (flags.webgpu) {
-      requireGraphics(canvas, { webgpu: true, forceWebGL: flags.forceWebGL });
-      return createExperimentalRenderer(canvas, flags);
-    }
+    const { parseRendererFlags } = await import('../qa/renderer-switch.js');
+    return parseRendererFlags(globalThis.location?.search).forceWebGL;
   }
-  return null;
+  return false;
 }
 
 // Vite removes this entire branch and its module from production builds.

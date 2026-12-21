@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
-import { createLoading, requireGraphics } from '../src/ui/loading.js';
+import { createLoading, graphicsUnavailable, requireGraphics } from '../src/ui/loading.js';
 
 function launch({ reduced = false } = {}) {
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'));
@@ -84,11 +84,12 @@ test('reduced motion reveals immediately and loading animation pauses when hidde
 });
 
 test('only an unavailable context produces graphics-specific recovery; retry preserves storage', () => {
+  const probing = (context) => ({ ownerDocument: { createElement: () => ({ getContext: () => context }) } });
   assert.throws(
-    () => requireGraphics({ getContext: () => null }),
+    () => requireGraphics(probing(null), { navigator: {} }),
     (error) => error.code === 'GRAPHICS_UNAVAILABLE',
   );
-  assert.equal(requireGraphics({ getContext: () => ({ usable: true }) }).context.usable, true);
+  assert.equal(requireGraphics(probing({ usable: true }), { navigator: {} }).context.usable, true);
   const run = launch();
   run.loading.fail(new Error('network fetch failed'));
   assert.match(run.document.getElementById('loading-detail').textContent, /connection/);
@@ -114,14 +115,21 @@ test('initialization submits and paints the scene before revealing or starting t
     canvas = {},
     loading = { stage: (s) => calls.push(s), ready: async () => calls.push('ready') };
   const context = {
-    requireGraphics: () => calls.push('graphics'),
-    createExperimentalRendererIfFlagged: async () => null,
+    requireGraphics: (target, options) => calls.push(['graphics', target, options]),
+    developmentForceWebGL: async () => false,
+    createGameRenderer: async (target, options) => {
+      calls.push(['renderer', target, options]);
+      return { renderer: 'initialized', backend: 'WebGPU' };
+    },
     $: () => canvas,
     renderer: null,
     level: {},
     dog: {},
     last: 0,
     MeadowRenderer: class {
+      constructor(options) {
+        calls.push(['meadow', options]);
+      }
       update() {
         calls.push('render');
       }
@@ -146,11 +154,55 @@ test('initialization submits and paints the scene before revealing or starting t
     await Promise.resolve();
   }
   await pending;
+  // The probe, then the initialized WebGPURenderer, both on the world canvas, before the meadow is built.
+  const steps = calls.slice(1, 4);
+  assert.deepEqual(JSON.parse(JSON.stringify(steps)), [
+    ['graphics', {}, { forceWebGL: false }],
+    ['renderer', {}, { forceWebGL: false }],
+    ['meadow', { renderer: 'initialized', backend: 'WebGPU' }],
+  ]);
+  assert.equal(steps[0][1], canvas);
+  assert.equal(steps[1][1], canvas);
   assert.ok(calls.indexOf('render') < calls.indexOf('ready'));
   assert.ok(calls.indexOf('ready') < calls.indexOf('music'));
   assert.ok(calls.indexOf('render') < calls.indexOf('qa'));
   assert.ok(calls.indexOf('qa') < calls.indexOf('ready'), 'QA installs with a ready renderer before input is released');
   assert.equal(rafs.length, 1, 'only the gameplay frame loop remains scheduled');
+});
+
+test('a renderer that cannot start on either backend reports unavailable graphics, not a connection fault', async () => {
+  const source = readFileSync(new URL('../src/app/main.js', import.meta.url), 'utf8');
+  const init = source
+    .slice(source.indexOf('export async function initializeMeadow'), source.indexOf('// Vite removes'))
+    .replace('export ', '');
+  const cause = new Error('No available adapters, and WebGL 2 failed');
+  let built = false;
+  const context = {
+    requireGraphics: () => ({ backend: 'webgpu' }),
+    developmentForceWebGL: async () => false,
+    createGameRenderer: async () => {
+      throw cause;
+    },
+    graphicsUnavailable,
+    $: () => ({}),
+    MeadowRenderer: class {
+      constructor() {
+        built = true;
+      }
+    },
+    requestAnimationFrame: (fn) => setImmediate(fn),
+  };
+  vm.runInNewContext(init + ';globalThis.initialize=initializeMeadow', context);
+  let failure;
+  await context.initialize({ stage() {} }).catch((error) => (failure = error));
+  assert.equal(failure?.code, 'GRAPHICS_UNAVAILABLE');
+  assert.equal(failure.cause, cause, 'the renderer error is kept for the console');
+  assert.equal(built, false);
+  const run = launch();
+  run.loading.fail(failure);
+  assert.match(run.document.getElementById('loading-detail').textContent, /Graphics acceleration/);
+  run.loading.dispose();
+  run.dom.window.close();
 });
 
 const graphicsOptions = {
@@ -163,35 +215,6 @@ const graphicsOptions = {
   preserveDrawingBuffer: false,
 };
 
-test('default graphics probe opens WebGL 2 on the supplied canvas', () => {
-  const context = {};
-  const calls = [];
-  const result = requireGraphics({
-    getContext: (...args) => {
-      calls.push(args);
-      return context;
-    },
-  });
-  assert.deepEqual(calls, [['webgl2', graphicsOptions]]);
-  assert.deepEqual(result, { backend: 'webgl2', context });
-  assert.equal(result.context, context);
-});
-
-for (const throws of [false, true]) {
-  test(`default graphics probe reports GRAPHICS_UNAVAILABLE when getContext ${throws ? 'throws' : 'returns null'}`, () => {
-    assert.throws(
-      () =>
-        requireGraphics({
-          getContext() {
-            if (throws) throw new Error('context refused');
-            return null;
-          },
-        }),
-      { code: 'GRAPHICS_UNAVAILABLE' },
-    );
-  });
-}
-
 test('WebGPU availability leaves the world canvas unclaimed', () => {
   let calls = 0;
   const canvas = {
@@ -200,12 +223,12 @@ test('WebGPU availability leaves the world canvas unclaimed', () => {
       throw new Error('world canvas claimed');
     },
   };
-  assert.deepEqual(requireGraphics(canvas, { webgpu: true, navigator: { gpu: {} } }), { backend: 'webgpu' });
+  assert.deepEqual(requireGraphics(canvas, { navigator: { gpu: {} } }), { backend: 'webgpu' });
   assert.equal(calls, 0);
 });
 
 for (const outcome of ['context', 'null', 'throw']) {
-  test(`WebGPU without navigator.gpu probes only a scratch canvas: ${outcome}`, () => {
+  test(`without navigator.gpu the WebGL 2 probe uses only a scratch canvas: ${outcome}`, () => {
     const context = {};
     const created = [],
       probes = [];
@@ -228,7 +251,7 @@ for (const outcome of ['context', 'null', 'throw']) {
         },
       },
     };
-    const probe = () => requireGraphics(canvas, { webgpu: true, navigator: {} });
+    const probe = () => requireGraphics(canvas, { navigator: {} });
     if (outcome === 'context') {
       const result = probe();
       assert.deepEqual(result, { backend: 'webgl2', context });
@@ -261,7 +284,7 @@ test('forced WebGL probes a scratch canvas even when navigator.gpu is available'
       },
     },
   };
-  assert.throws(() => requireGraphics(canvas, { webgpu: true, forceWebGL: true, navigator: { gpu: {} } }), {
+  assert.throws(() => requireGraphics(canvas, { forceWebGL: true, navigator: { gpu: {} } }), {
     code: 'GRAPHICS_UNAVAILABLE',
   });
   assert.deepEqual(created, ['canvas']);

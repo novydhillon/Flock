@@ -15,6 +15,9 @@ import {
 import { roadNetwork } from '../src/rendering/surfaces.js';
 import { createFlowerPatch, createBridge } from '../src/rendering/models.js';
 import { createGateView, createStoneWallView } from '../src/rendering/gate-view.js';
+import { WGSLNodeBuilder, GLSLNodeBuilder } from 'three/webgpu';
+import { addMaterialPatch, getShared, materialPatches } from '../src/rendering/tsl/patch-registry.js';
+import { buildNodeGraph } from './helpers/node-builder.js';
 
 function rollingLevel() {
   for (let seed = 200; seed < 220; seed++) {
@@ -398,73 +401,52 @@ test('graded bridge planks keep their complete physical width, support and norma
     }
 });
 
-test('grass and road relief shading composes material hooks and shares a resettable rolling-level switch', () => {
+test('grass and road relief shading composes material patches and shares a resettable rolling-level switch', () => {
   const enabled = { value: 0 };
-  let calls = 0;
   const material = new THREE.MeshStandardMaterial();
-  material.onBeforeCompile = (shader) => {
-    calls++;
-    shader.uniforms.previousHook = { value: 7 };
-  };
+  addMaterialPatch(material, { name: 'roadFade' });
   installTerrainRelief(material, enabled);
-  const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>' };
-  material.onBeforeCompile(shader);
-  assert.equal(calls, 1);
-  assert.equal(shader.uniforms.previousHook.value, 7);
-  assert.equal(shader.uniforms.terrainReliefEnabled, enabled);
-  const low = shader.uniforms.terrainReliefLow.value,
-    high = shader.uniforms.terrainReliefHigh.value;
-  assert.ok(low < 1 && high > 1 && high / low < 1.5, 'bounded contrast darkens valleys and brightens crests');
-  assert.match(
-    shader.vertexShader,
-    /modelMatrix \* vec4\(position, 1.0\)/,
-    'road and meadow vertices use world elevation',
+  const patches = materialPatches(material);
+  assert.deepEqual(
+    patches.map((p) => p.name),
+    ['roadFade', 'terrainRelief'],
   );
-  assert.match(shader.fragmentShader, /#include <color_fragment>/, 'existing color input remains present');
+  const relief = patches[1];
+  assert.equal(getShared(relief.enabled), enabled, 'every relief material reads the one rolling-level switch');
+  assert.ok(
+    relief.low < 1 && relief.high > 1 && relief.high / relief.low < 1.5,
+    'bounded contrast darkens valleys and brightens crests',
+  );
+  assert.ok(relief.range > 0);
+  assert.match(material.customProgramCacheKey(), /:terrain-relief-v1$/);
+  const version = material.version;
   enabled.value = 1;
-  assert.equal(shader.uniforms.terrainReliefEnabled.value, 1);
   enabled.value = 0;
-  assert.equal(shader.uniforms.terrainReliefEnabled.value, 0, 'flat level disables contrast without recompiling');
+  assert.equal(material.version, version, 'flat level disables contrast without recompiling');
+  assert.doesNotThrow(() => JSON.stringify(relief));
   material.dispose();
 });
 
-test('slope soil blends granular albedo and bump while preserving existing material hooks', async () => {
+test('slope soil blends granular albedo and bump and composes with relief in both shader backends', async () => {
   const { installSlopeSoil } = await import('../src/rendering/terrain-view.js');
   const material = new THREE.MeshStandardMaterial({ map: new THREE.Texture(), bumpMap: new THREE.Texture() });
   const soil = new THREE.Texture(),
     bump = new THREE.Texture();
-  let previous = 0;
-  material.onBeforeCompile = (shader) => {
-    previous++;
-    shader.uniforms.existing = { value: 7 };
-  };
   installSlopeSoil(material, soil, bump);
   const enabled = { value: 1 };
   installTerrainRelief(material, enabled);
-  const shader = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.standard.vertexShader,
-    fragmentShader: THREE.ShaderLib.standard.fragmentShader,
-  };
-  material.onBeforeCompile(shader);
-  assert.equal(previous, 1);
-  assert.equal(shader.uniforms.existing.value, 7);
-  assert.equal(shader.uniforms.terrainReliefEnabled, enabled, 'soil composes with the accepted hill shading');
-  assert.equal(shader.uniforms.meadowSoilMap.value, soil);
-  assert.equal(shader.uniforms.meadowSoilBumpMap.value, bump);
-  assert.match(shader.vertexShader, /meadowNormalY = normal.y/);
-  assert.match(shader.fragmentShader, /mix\(sampledDiffuseColor, texture2D\(meadowSoilMap, vMapUv\)/);
-  assert.equal(
-    (shader.fragmentShader.match(/texture2D\(meadowSoilBumpMap,/g) || []).length,
-    3,
-    'all three forward bump samples use the same continuous soil blend',
-  );
-  assert.match(
-    shader.fragmentShader,
-    /#include <color_fragment>/,
-    'weather and height tint stay in the standard material pipeline',
-  );
-  assert.match(material.customProgramCacheKey(), /slope-soil-v1:terrain-relief-v1/);
+  const [slope, relief] = materialPatches(material);
+  assert.equal(slope.name, 'slopeSoil');
+  assert.equal(relief.name, 'terrainRelief', 'soil composes with the accepted hill shading');
+  assert.equal(getShared(slope.soil), soil);
+  assert.equal(getShared(slope.soilBump), bump);
+  // Grass holds to ~18 degrees and steep banks are all soil from ~32.
+  assert.ok(slope.cosStart > slope.cosFull && slope.cosFull > 0);
+  assert.match(material.customProgramCacheKey(), /slope-soil-v1:terrain-relief-v1$/);
+  for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
+    const { fragmentShader } = buildNodeGraph(Builder, new THREE.Mesh(new THREE.PlaneGeometry(), material));
+    assert.match(fragmentShader, /dFdx|dpdx/, `${Builder.name} derives the blended bump from screen-space gradients`);
+  }
   material.dispose();
   soil.dispose();
   bump.dispose();

@@ -1,5 +1,17 @@
 # Architecture and system contracts
 
+## WebGPURenderer by default — 21 December 2026
+
+FLOCK-105 completes [ADR 0003](adr/0003-webgpu-renderer-and-tsl.md). This section supersedes "Three.js renders WebGL 2" in the overview below.
+
+- **One renderer.** Every build, release and development, draws with three's `WebGPURenderer` (`three/webgpu`). It uses WebGPU where the browser has it and its own WebGL 2 backend otherwise; Flock keeps no fallback of its own. `src/rendering/game-renderer.js` creates it, maps Flock's node materials onto it (`installFlockNodeMaterials`) and awaits `renderer.init()`. `MeadowRenderer` receives that initialized renderer and the backend it chose (`'WebGPU'` or `'WebGL 2'`); it never constructs one itself.
+- **Startup.** `initializeMeadow` calls `requireGraphics` first. A browser with `navigator.gpu` passes; otherwise a WebGL 2 context is probed on a scratch canvas, so the world canvas stays free for the renderer. Neither one, or a renderer that then fails to start on both backends (for example `navigator.gpu` without a usable adapter), shows the graphics-unavailable screen, whose text now names both.
+- **Dog previews** (`dog-preview.js`) each own a `WebGPURenderer` from the same factory. three creates each preview's canvas, so disposing a preview on the WebGL 2 backend also releases its context. They draw nothing until `init()` resolves, and dispose themselves, falling back to the portrait, if it fails or the device is lost (`renderer.onDeviceLost`).
+- **Shaders are TSL only.** No `WebGLRenderer`, `ShaderMaterial`, `RawShaderMaterial`, `onBeforeCompile`, GLSL string or custom depth material is left in `src/`; `tests/webgpu-only.test.js` fails if one comes back. Install functions in the rendering modules record plain-data patches and a distinct program cache key per patch set; `FlockStandardNodeMaterial` turns the patches into node graphs, the river wake is a `FlockWakeNodeMaterial`, and vertex deformers also drive the shadow pass, so trees and animals cast their deformed shape without depth materials. See [Presentation](systems/PRESENTATION.md#webgpurenderer-is-the-default--21-december-2026).
+- **Development only.** `?forceWebGL=1` pins the WebGL 2 backend. Only the lazy QA module (`src/qa/renderer-switch.js`) reads it, so release builds always choose automatically. The QA terrain contours are a TSL patch that the QA module registers through `registerPatchBuilder`; release builds contain neither.
+- **Unchanged.** Simulation, world generation, delivery, rewards and the saved profile (`flock-foundry-v1`) do not read the renderer, as before.
+- **Reversal.** Reverting the FLOCK-105 commit restores the flag and the GLSL paths from history.
+
 ## Dog asset loading — 5 December 2026
 
 Each kennel catalog ID maps to an independent gameplay and preview GLB. The startup manifest preloads Buddy and Pip's gameplay models. Meadow entry requests any other assigned dogs' gameplay models before committing the staged party. The kennel and meadow crew picker request preview models as needed. Completed loads reuse cached source buffers and textures, while each actor owns cloned bones and its pose state. The preview handles stale selections and keeps the standing-to-exit sequence.

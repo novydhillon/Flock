@@ -222,18 +222,6 @@ export function createTreeWood(variant = 0) {
 export function configureTreeMaterial(material) {
   const width = { value: 1 };
   material.userData.treeWidth = width;
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.treeWidth = width;
-    shader.vertexShader = `attribute vec3 treeCenter;\nattribute vec3 treeNormal0;\nattribute vec3 treeNormal1;\nattribute vec3 treeNormal2;\nuniform float treeWidth;\n#ifdef USE_INSTANCING\nattribute float treeInstanceWidth;\n#endif\n${shader.vertexShader}`;
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <beginnormal_vertex>',
-      `float woodWidth = treeWidth;\n#ifdef USE_INSTANCING\nwoodWidth = treeInstanceWidth;\n#endif\nvec3 objectNormal = normalize(treeNormal0 + woodWidth * treeNormal1 + woodWidth * woodWidth * treeNormal2);`,
-    );
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      'vec3 transformed = treeCenter + woodWidth * (position - treeCenter);',
-    );
-  };
   material.customProgramCacheKey = () => 'continuous-tree-v1';
   addMaterialPatch(material, { name: 'treeWidth' });
 }
