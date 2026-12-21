@@ -211,7 +211,8 @@
 
 .kennel-paw.is-base {
   color: var(--icon-honey);
-  opacity: 1;
+  fill: currentColor;
+  stroke: none;
 }
 
 .kennel-adoption-price {
@@ -244,12 +245,17 @@
   width: 18px;
   height: 18px;
   color: var(--text-soft);
-  opacity: 0.45;
+  /* Untrained paws are outlined and trained ones filled, so the state never rests on colour alone. */
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
 }
 
 .kennel-paw.is-trained {
   color: var(--text-leaf);
-  opacity: 1;
+  fill: currentColor;
+  stroke: none;
 }
 
 .kennel-catalog {

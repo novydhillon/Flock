@@ -179,6 +179,60 @@ test('stylesheets set glyph colour only with text, icon and on-fill tokens', () 
   }
 });
 
+// Flat list of [selector, declarations] pairs; @keyframes are skipped because their opacity is an animation, not a state.
+const rules = (css) =>
+  [...css.replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [
+    m[1].trim(),
+    m[2],
+  ]);
+
+test('no text or meaningful icon is faded with opacity; only disabled controls and hidden or shown states may be', () => {
+  for (const [name, css] of Object.entries(screens)) {
+    for (const [selector, body] of rules(css)) {
+      for (const [, value] of body.matchAll(/(?<![-\w])opacity\s*:\s*([^;}]+)/g)) {
+        const amount = Number(value);
+        // 0 and 1 hide or show a thing (the bark ring, the loading fade). Disabled controls are exempt from WCAG
+        // contrast (1.4.3 inactive components), so their dimming is allowed; nothing else may be dimmed.
+        if (amount === 0 || amount === 1) continue;
+        assert.match(selector, /:disabled/, `${name}: "${selector}" fades with opacity ${amount}`);
+      }
+    }
+  }
+});
+
+test('kennel paws: untrained outlined, trained and base filled, and every paw colour clears 3:1 on its surfaces', () => {
+  // A selector can appear in several rules (a media query resizes the paw), so merge them.
+  const paws = {};
+  for (const [selector, body] of rules(screens['kennel-ui.css'])) paws[selector] = (paws[selector] ?? '') + body;
+  const untrained = paws['.kennel-paw'];
+  const trained = paws['.kennel-paw.is-trained'];
+  const base = paws['.kennel-paw.is-base'];
+  assert.ok(untrained && trained && base, 'all three paw states are styled');
+  assert.match(untrained, /fill:\s*none/);
+  assert.match(untrained, /stroke:\s*currentColor/);
+  for (const state of [trained, base]) assert.match(state, /fill:\s*currentColor/);
+  const colour = (body) => body.match(/(?<![-\w])color:\s*var\((--[\w-]+)\)/)[1];
+  // The paw meter sits in the kennel panel (sage-50), on a card (cream) and inside the frosted modal.
+  for (const surface of ['--surface-sage-50', '--cream', 'frost']) {
+    const ground = surface === 'frost' ? frostOver(grounds.meadow) : opaque(surface);
+    for (const body of [untrained, trained, base]) {
+      const ratio = contrast(opaque(colour(body)), ground);
+      assert.ok(ratio >= 3, `${colour(body)} paw on ${surface} is ${ratio.toFixed(2)}:1`);
+    }
+  }
+});
+
+test('danger tokens are used only for urgent timers and destructive actions', () => {
+  const allowed = new Set(['#countdown.urgent', '.secondary.danger']);
+  for (const [name, css] of Object.entries(screens)) {
+    for (const [selector, body] of rules(css)) {
+      if (/var\(--(?:text-danger|danger|on-danger|surface-danger)\)/.test(body)) {
+        assert.ok(allowed.has(selector), `${name}: "${selector}" uses a danger token`);
+      }
+    }
+  }
+});
+
 test('the modal backdrop is a light haze and the card is a frosted surface, not a dark slab', () => {
   const style = screens['style.css'];
   assert.match(style, /\.modal\s*\{[^}]*background:\s*var\(--scrim\)/);
