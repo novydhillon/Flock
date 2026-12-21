@@ -531,3 +531,16 @@ F-VEG-001 readability follow-up: land blade centers use5× blade radius instead 
 F-SHADOW-001 separates immutable environment capture from moving shadows. `static-shadows.js` fits a light-space camera to the complete level and renders a packed depth map once, with only static terrain casters. Standard-lit receivers sample the retained map in world space; their existing material hooks, ambient illumination and dynamic sun shadows remain intact. The ordinary sun shadow pass retains actors and moving gate panels. Static gate supports, bridges, fences, pens, barns, trees, bushes, rocks and scenery hills stop participating in recurring shadow passes. Grass/reeds remain shadow-free. The physical barn exterior remains baked even while its visual cutaway fades; cutaway state cannot restore live static casters.
 
 Each level owns one bounded static map and releases it on replacement. Shared material uniforms retarget the new map. The configured texture size trades full-world thin-object detail against fixed memory; world-space depth tolerance is converted after fitting, preserving low fence shadows on large maps. Device visual detail and memory/performance remain separate checks.
+
+
+## Wildlife update CPU cost — 20 December 2026
+
+The wildlife update (`MeadowNature.update`, `stepWildlife`) now allocates nothing per frame in steady state and skips redundant work, with identical behaviour for the same seed:
+
+- The threat list is one reused buffer (`collectThreats`), not a spread and filter every frame.
+- Paw lists and the instanced-batch list are computed once, and each creature's ground height is sampled once per frame.
+- Threat tests reject far threats on the per-axis distance before taking the square root, so the result is unchanged.
+- A foraging bird caches its landing-safety check while it stands still. The cache is keyed on its position, the level's rivers, obstacles (including their count), fence segments and goal type, so a changed level is rechecked.
+- Ground movement probes reuse one scratch point instead of building closures and objects.
+
+Desktop Node benchmark (24 creatures, level 100): 205 µs to 107 µs per frame, worst level 233 µs to 109 µs. `tests/nature.test.js` pins the seeded fingerprint (positions every half second plus the final instance matrices) for levels 1, 25 and 100. Phone frame cost is a separate pending device check.
