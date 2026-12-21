@@ -532,7 +532,6 @@ F-SHADOW-001 separates immutable environment capture from moving shadows. `stati
 
 Each level owns one bounded static map and releases it on replacement. Shared material uniforms retarget the new map. The configured texture size trades full-world thin-object detail against fixed memory; world-space depth tolerance is converted after fitting, preserving low fence shadows on large maps. Device visual detail and memory/performance remain separate checks.
 
-
 ## Wildlife update CPU cost — 20 December 2026
 
 The wildlife update (`MeadowNature.update`, `stepWildlife`) now allocates nothing per frame in steady state and skips redundant work, with identical behaviour for the same seed:
