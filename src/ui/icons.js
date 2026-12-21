@@ -42,21 +42,24 @@ const ICONS = {
     line('M9.6 9.4a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 2.2-2.5 3.8') +
     dot(12, 17.2, 1.2),
   bark:
+    '<g transform="translate(-1 0)">' +
     shape('M5.6 8.6C3.2 8.6 2.4 12.4 3.4 15.4c1.4.4 2.4-.8 2.4-2.6z') +
     shape('M14.4 8.6c2.4 0 3.2 3.8 2.2 6.8-1.4.4-2.4-.8-2.4-2.6z') +
     shape('M10 6.4a4.6 4.6 0 0 1 4.6 4.6v2.4a4.6 4.6 0 0 1-9.2 0V11A4.6 4.6 0 0 1 10 6.4z') +
     dot(8.1, 11.3) +
     dot(11.9, 11.3) +
     dot(10, 14.2, 1.4) +
-    line('M19.6 9.5a3.5 3.5 0 0 1 0 5') +
-    line('M21.9 7a7 7 0 0 1 0 10'),
-  flock:
-    '<g transform="translate(-1.4 0)">' +
-    shape('M6 15.5a3.6 3.6 0 0 1-.4-7.2A4.8 4.8 0 0 1 14.8 7.3a3.9 3.9 0 0 1 .2 8.2z') +
-    line('M8 15.5V20M12.5 15.5V20') +
     '</g>' +
-    '<ellipse cx="19.6" cy="12.5" rx="2.2" ry="3" fill="currentColor" fill-opacity=".2"/>' +
-    dot(20.2, 11.7, 0.9),
+    line('M18.4 9.6a3.4 3.4 0 0 1 0 4.8') +
+    line('M20.5 7.4a6 6 0 0 1 0 9.2'),
+  // A front-facing sheep: a woolly cap, a solid face with eye holes, and ears out to the sides.
+  flock:
+    '<path d="M12 9.6c2.7 0 4.8 1.9 4.8 4.3s-2.1 4.7-4.8 4.7-4.8-2.3-4.8-4.7 2.1-4.3 4.8-4.3zM9.2 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM12.8 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0z" fill="currentColor" fill-rule="evenodd" stroke="none"/>' +
+    '<ellipse cx="5.4" cy="12.8" rx="2.9" ry="1.4" transform="rotate(22 5.4 12.8)" fill="currentColor"/>' +
+    '<ellipse cx="18.6" cy="12.8" rx="2.9" ry="1.4" transform="rotate(-22 18.6 12.8)" fill="currentColor"/>' +
+    shape(
+      'M7 10.5a2.8 2.8 0 0 1-.9-5.2A3.3 3.3 0 0 1 12 3.2a3.3 3.3 0 0 1 5.9 2.1 2.8 2.8 0 0 1-.9 5.2c-1.4-.9-3-1.3-5-1.3s-3.6.4-5 1.3z',
+    ),
   timer:
     shape('M12 6a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z') +
     line('M9.5 2.5h5') +
@@ -77,11 +80,13 @@ const ICONS = {
       'M12 11.2c2.8 0 5.8 3.2 5.8 5.8 0 1.7-1.4 2.5-2.8 2.2-.9-.2-1.9-.5-3-.5s-2.1.3-3 .5C7.6 19.5 6.2 18.7 6.2 17c0-2.6 3-5.8 5.8-5.8z',
     ) +
     '<ellipse cx="5.2" cy="10.6" rx="1.7" ry="2.2" transform="rotate(-20 5.2 10.6)"/><ellipse cx="9.3" cy="6.2" rx="1.7" ry="2.3" transform="rotate(-8 9.3 6.2)"/><ellipse cx="14.7" cy="6.2" rx="1.7" ry="2.3" transform="rotate(8 14.7 6.2)"/><ellipse cx="18.8" cy="10.6" rx="1.7" ry="2.2" transform="rotate(20 18.8 10.6)"/>',
+  // A dog house, not a home: one wide gable, a big solid arched doorway and a bone in the gable.
   kennel:
-    shape('M4.5 11.5V20h15v-8.5') +
-    line('M2.5 12.5 12 4l9.5 8.5') +
-    line('M8.5 20v-4.5a3.5 3.5 0 0 1 7 0V20') +
-    dot(12, 8.5, 1),
+    shape('M4 20.5v-9L12 5l8 6.5v9z') +
+    '<path d="M8.5 20.5v-3.5a3.5 3.5 0 0 1 7 0v3.5z" fill="currentColor"/>' +
+    line('M10.2 10h3.6') +
+    dot(10, 10, 1.1) +
+    dot(14, 10, 1.1),
   lock:
     shape('M7.5 11h9A2.5 2.5 0 0 1 19 13.5v5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5v-5A2.5 2.5 0 0 1 7.5 11z') +
     line('M8 11V8a4 4 0 0 1 8 0v3') +

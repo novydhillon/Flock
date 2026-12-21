@@ -264,7 +264,7 @@ function openModal(html, newMode = 'paused') {
   setTimeout(() => {
     const card = $('modal-card');
     if (!$('modal').classList.contains('hidden') && !card.contains(document.activeElement)) {
-      card.querySelector('button')?.focus();
+      tooltips.focusQuietly(card.querySelector('button'));
     }
   }, CONTROLS.feedback.modalFocusDelayMs);
 }
@@ -282,7 +282,7 @@ function closeModal(resume = true) {
     visible('controls', mode === 'playing');
     audio.setGameplayPaused(mode !== 'playing');
     void activateMusic();
-    modalFocus?.focus();
+    tooltips.focusQuietly(modalFocus);
   }
   updateLevelIntroduction();
   resetInput();
@@ -323,7 +323,7 @@ function startFromLanding() {
   chooseParty(continuation(profile).index, () => {
     previousMode = 'intro';
     closeModal();
-    $('play').focus();
+    tooltips.focusQuietly($('play'));
   });
 }
 let meadowBrowsePage;
@@ -353,14 +353,14 @@ function chooseMeadow() {
         button.onclick = () =>
           chooseParty(Number(button.dataset.level), () => {
             draw();
-            $('modal-card').querySelector(`[data-level="${button.dataset.level}"]`)?.focus();
+            tooltips.focusQuietly($('modal-card').querySelector(`[data-level="${button.dataset.level}"]`));
           });
       });
     if (focusId)
       setTimeout(() => {
         const candidate = $(focusId);
         if (!candidate) return;
-        (candidate.disabled ? $('meadows-back') : candidate).focus();
+        tooltips.focusQuietly(candidate.disabled ? $('meadows-back') : candidate);
       }, CONTROLS.feedback.modalFocusDelayMs);
   };
   draw();
@@ -397,7 +397,7 @@ function menu() {
       chooseParty(level.index, () => {
         mode = 'playing';
         menu();
-        $('restart').focus();
+        tooltips.focusQuietly($('restart'));
       });
   if ($('quit')) $('quit').onclick = quitToLanding;
 }
@@ -434,7 +434,7 @@ function showLanding() {
   updateWallet();
   audio.setMuted(!profile.music);
   void activateMusic();
-  $('play').focus();
+  tooltips.focusQuietly($('play'));
 }
 function confirmRestart() {
   const returnMode = mode,
@@ -445,14 +445,14 @@ function confirmRestart() {
     if (returnMode === 'paused') {
       mode = returnPrevious;
       menu();
-      $('restart-game-menu').focus();
+      tooltips.focusQuietly($('restart-game-menu'));
     } else {
       closeModal(false);
-      modalFocus?.focus();
+      tooltips.focusQuietly(modalFocus);
     }
   };
   openModal(
-    `<button class="close-modal" id="close" aria-label="Cancel restart" data-tooltip>${iconMarkup('close')}</button><div class="eyebrow">A FRESH START</div><h2>Restart the whole game?</h2><p>This clears your meadow progress, bones, adopted dogs, partner positions and training. You’ll start again at level 1. This cannot be undone.</p><button class="secondary" id="cancel-reset">Keep my progress</button><button class="primary" id="confirm-reset">Restart Game <span>↻</span></button>`,
+    `<button class="close-modal" id="close" aria-label="Cancel restart" data-tooltip>${iconMarkup('close')}</button><div class="eyebrow">A FRESH START</div><h2>Restart the whole game?</h2><p>This clears your meadow progress, bones, adopted dogs, partner positions and training. You’ll start again at level 1. This cannot be undone.</p><button class="secondary" id="cancel-reset">Keep my progress</button><button class="primary" id="confirm-reset">Restart Game <span aria-hidden="true">${iconMarkup('restart')}</span></button>`,
     'reset-confirm',
   );
   $('close').onclick = cancel;
@@ -475,17 +475,17 @@ function kennel() {
   const back = () => {
     if (origin === 'complete') {
       complete(false);
-      $('reward-kennel').focus();
+      tooltips.focusQuietly($('reward-kennel'));
       return;
     }
     if (origin === 'paused') {
       mode = meadowMode;
       menu();
-      $('kennel-menu').focus();
+      tooltips.focusQuietly($('kennel-menu'));
     } else {
       previousMode = origin;
       closeModal();
-      $('wallet').focus();
+      tooltips.focusQuietly($('wallet'));
     }
   };
   $('close').onclick = back;
@@ -515,7 +515,7 @@ function complete(award = true) {
   const selectParty = (index, trigger) =>
     chooseParty(index, () => {
       complete(false);
-      $(trigger).focus();
+      tooltips.focusQuietly($(trigger));
     });
   $('next').onclick = () => selectParty(saved === 0 ? level.index : level.index >= 99 ? 0 : level.index + 1, 'next');
   $('reward-kennel').onclick = kennel;

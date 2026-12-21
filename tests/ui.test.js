@@ -46,6 +46,8 @@ function launch({
   const main = stripModuleSyntax(readFileSync(path.join(root, 'src/app/main.js'), 'utf8'));
   const html = readFileSync(path.join(root, 'index.html'), 'utf8');
   const elements = new Map();
+  const quietFocuses = [];
+  const timers = [];
   const documentEvents = new Map(),
     windowEvents = new Map();
   const orientation = {
@@ -188,6 +190,16 @@ function launch({
     ...landingUI,
     ...iconsAPI,
     ...tooltipAPI,
+    // The real tooltips, observed: which elements the controller moved focus to without opening a tooltip.
+    mountTooltips: (doc, win) => {
+      const tooltips = tooltipAPI.mountTooltips(doc, win);
+      const focusQuietly = tooltips.focusQuietly;
+      tooltips.focusQuietly = (element, options) => {
+        quietFocuses.push(element);
+        focusQuietly(element, options);
+      };
+      return tooltips;
+    },
     mountKennel,
     mountMeadowParty,
     prepareMeadowLineup,
@@ -220,7 +232,8 @@ function launch({
           }
         }
       : FarmAudio,
-    setTimeout: () => 1,
+    // Timers never fire on their own here; a test that needs one runs it from timers.
+    setTimeout: (callback, delay) => timers.push({ callback, delay }),
     clearTimeout() {},
     requestAnimationFrame() {},
     console: {
@@ -300,6 +313,8 @@ function launch({
     audioActors,
     audioFrames,
     windowEvents,
+    quietFocuses,
+    timers,
     rotate: (portrait) => {
       orientation.matches = portrait;
       windowEvents.get('orientation-change')?.(orientation);
@@ -1837,4 +1852,18 @@ test('joystick radial speed is progressive, continuous, and saturated over the o
   ui.emit('pointerup', gesture);
   assert.equal(ui.app.state().input.x, 0);
   assert.equal(ui.app.state().input.z, 0);
+});
+
+test('focus the controller moves into and out of dialogs goes through the tooltip layer, so it never opens a tooltip', async () => {
+  const ui = launch();
+  const pause = ui.el('pause');
+  await ui.click('pause');
+  ui.document.activeElement = null; // the page has not put focus inside the dialog yet
+  ui.timers.find(({ delay }) => delay === controlsSettings.feedback.modalFocusDelayMs.value).callback();
+  const dialogFocus = ui.document.activeElement;
+  assert.equal(dialogFocus?.id, 'close', 'the dialog took focus');
+  assert.ok(ui.quietFocuses.includes(dialogFocus), 'opening focuses the dialog quietly');
+  ui.quietFocuses.length = 0;
+  await ui.click('resume');
+  assert.ok(ui.quietFocuses.includes(pause), 'closing returns focus to the opener quietly');
 });

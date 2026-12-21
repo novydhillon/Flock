@@ -132,7 +132,7 @@ test('the roster selects individual copies with their own coats and upgrades', (
 test('training fills each paw and hides its price at max, with greyed out prices for gated upgrades', () => {
   const influence = (root) => root.querySelector('[data-kennel-train="influence"]');
   const gated = influence(kennelFixture().root);
-  assert.equal(gated.disabled, true);
+  assert.equal(gated.getAttribute('aria-disabled'), 'true');
   assert.match(gated.getAttribute('aria-label'), /Reach meadow 7/);
   gated.parentElement.querySelector('.kennel-training-info').click();
   const tip = gated.parentElement.parentElement.querySelector('.kennel-stat-tip');
@@ -142,7 +142,7 @@ test('training fills each paw and hides its price at max, with greyed out prices
   assert.equal(tip.hidden, true);
   const profile = { ...defaultProfile(), highestLevel: 19, points: 119 };
   const unaffordable = influence(kennelFixture(profile).root);
-  assert.equal(unaffordable.disabled, true);
+  assert.equal(unaffordable.getAttribute('aria-disabled'), 'true');
   assert.match(unaffordable.getAttribute('aria-label'), /Need 1 more bone/);
   profile.points = 560;
   const { root } = kennelFixture(profile);
@@ -179,4 +179,59 @@ test('unlocking the whole kennel shows one owned card per catalog entry without 
     assert.equal(root.querySelectorAll('[data-kennel-offer]').length, 0);
     assert.equal(root.querySelectorAll('.kennel-roster-badge').length, 0);
   }
+});
+
+test('unavailable adopt and train buttons stay reachable for their tooltip but can never spend or change anything', () => {
+  const press = (button, window) => {
+    button.click();
+    for (const key of ['Enter', ' ']) {
+      button.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }));
+      button.dispatchEvent(new window.KeyboardEvent('keyup', { key, bubbles: true }));
+    }
+  };
+  // Gated by meadow: Influence needs meadow 7.
+  const gated = kennelFixture();
+  const train = gated.root.querySelector('[data-kennel-train="influence"]');
+  assert.equal(train.disabled, false, 'aria-disabled, not natively disabled, so touch and keyboard can reach it');
+  assert.equal(train.getAttribute('aria-disabled'), 'true');
+  assert.ok(train.hasAttribute('data-tooltip'));
+  assert.match(train.getAttribute('aria-label'), /Reach meadow 7/);
+  const before = structuredClone(gated.changes);
+  press(train, gated.window);
+  assert.deepEqual(gated.changes, before);
+
+  // Too poor by one bone.
+  const poor = { ...defaultProfile(), highestLevel: 19, points: 119 };
+  const broke = kennelFixture(poor);
+  const unaffordable = broke.root.querySelector('[data-kennel-train="influence"]');
+  const saved = structuredClone(poor);
+  press(unaffordable, broke.window);
+  assert.deepEqual(poor, saved, 'the profile is untouched');
+  assert.equal(broke.changes.length, 0);
+  assert.match(unaffordable.getAttribute('aria-label'), /Need 1 more bone/);
+
+  // Adopt: Pip costs 100 bones; with 99 the button says so and Enter in the name field cannot adopt.
+  const short = { ...defaultProfile(), highestLevel: 2, points: 99 };
+  const adoptFixture = kennelFixture(short);
+  adoptFixture.root.querySelector('[data-kennel-offer="pip"]').click();
+  const adopt = adoptFixture.root.querySelector('.kennel-adopt');
+  assert.equal(adopt.getAttribute('aria-disabled'), 'true');
+  assert.equal(adopt.disabled, false);
+  assert.match(adopt.getAttribute('data-tooltip'), /Adopt Pip for 100 bones\. Need 1 more bone/);
+  const dogsBefore = short.kennel.dogs.length;
+  const form = adoptFixture.root.querySelector('form');
+  press(adopt, adoptFixture.window);
+  form.dispatchEvent(new adoptFixture.window.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(short.points, 99);
+  assert.equal(short.kennel.dogs.length, dogsBefore);
+  assert.equal(adoptFixture.changes.length, 0);
+
+  // Once affordable the same button is live again and carries no aria-disabled.
+  short.points = 100;
+  adoptFixture.root.querySelector('[data-kennel-offer="pip"]').click();
+  assert.equal(adopt.hasAttribute('aria-disabled'), false);
+  assert.equal(adopt.getAttribute('data-tooltip'), 'Adopt Pip for 100 bones');
+  adopt.click();
+  assert.equal(short.kennel.dogs.length, dogsBefore + 1);
+  assert.equal(short.points, 0);
 });

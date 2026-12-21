@@ -54,6 +54,8 @@ export function mountTooltips(doc, win) {
   let closeTimer = null;
   let press = null; // { target, pointerId, x, y, timer, fired }
   let swallow = null; // { target, timer }
+  let observer = null; // watches for the control being removed while its tooltip is open
+  let quietFocus = false;
 
   const textFor = (target) => (target.getAttribute('data-tooltip') || target.getAttribute('aria-label') || '').trim();
 
@@ -87,6 +89,9 @@ export function mountTooltips(doc, win) {
     hide();
     ensureTip();
     tip.textContent = text;
+    // The previous tooltip's position would constrain this one's width at the screen edge, so measure from the origin.
+    tip.style.left = '0px';
+    tip.style.top = '0px';
     const rect = target.getBoundingClientRect();
     const box = tip.getBoundingClientRect();
     const { left, top, placement } = placeTooltip({
@@ -101,12 +106,18 @@ export function mountTooltips(doc, win) {
     const prior = target.getAttribute('aria-describedby');
     target.setAttribute('aria-describedby', prior ? `${prior} ${TOOLTIP_ID}` : TOOLTIP_ID);
     active = { target, via, openedAt: Date.now(), prior };
+    // A re-render (a train click rebuilds its rows) removes the control without a blur, so watch for that.
+    observer ??= new win.MutationObserver(() => {
+      if (active && !active.target.isConnected) hide();
+    });
+    observer.observe(doc.body, { childList: true, subtree: true });
   }
 
   function hide() {
     clearTimeout(hoverTimer);
     clearTimeout(closeTimer);
     hoverTimer = closeTimer = null;
+    observer?.disconnect();
     if (!active) return;
     const { target, prior } = active;
     active = null;
@@ -212,7 +223,7 @@ export function mountTooltips(doc, win) {
 
   function onFocusIn(event) {
     const target = targetOf(event.target);
-    if (!target) return;
+    if (!target || quietFocus) return;
     let keyboard = true;
     try {
       keyboard = target.matches(':focus-visible');
@@ -258,6 +269,15 @@ export function mountTooltips(doc, win) {
 
   return {
     hide,
+    /** Moves focus without opening a tooltip, for focus the app moves itself (a dialog opening or closing). */
+    focusQuietly(element, options) {
+      quietFocus = true;
+      try {
+        element?.focus(options);
+      } finally {
+        quietFocus = false;
+      }
+    },
     dispose() {
       hide();
       cancelPress();

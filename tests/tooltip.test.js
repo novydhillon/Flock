@@ -25,7 +25,7 @@ const rect = (left, top, width = 44, height = 44) => ({
   y: top,
 });
 
-function setup({ rects = {}, padding = '8px', extraHtml = '' } = {}) {
+function setup({ rects = {}, padding = '8px', extraHtml = '', tipSize = () => TIP_SIZE } = {}) {
   const dom = new JSDOM(
     `<!doctype html><style>.flock-tooltip-layer{padding:${padding}}</style><body>
       <button id="pause" aria-label="Pause game" data-tooltip>II</button>
@@ -46,9 +46,11 @@ function setup({ rects = {}, padding = '8px', extraHtml = '' } = {}) {
     ...rects,
   };
   window.HTMLElement.prototype.getBoundingClientRect = function () {
-    return this.id === 'flock-tooltip'
-      ? rect(0, 0, TIP_SIZE.width, TIP_SIZE.height)
-      : (layout[this.id] ?? rect(0, 0, 0, 0));
+    if (this.id === 'flock-tooltip') {
+      const { width, height } = tipSize(this);
+      return rect(0, 0, width, height);
+    }
+    return layout[this.id] ?? rect(0, 0, 0, 0);
   };
   const tooltips = mountTooltips(document, window);
   const el = (id) => document.getElementById(id);
@@ -332,4 +334,68 @@ test('the stylesheet: a token surface at 14px, above the modal, with no motion u
   const z = (name) => Number(tokens.match(new RegExp(`${name}:\\s*(\\d+)`))[1]);
   assert.ok(z('--z-tooltip') > z('--z-modal'));
   assert.match(css, /env\(safe-area-inset-left\)/);
+});
+
+test('a tooltip is measured from the origin, not wrapped by where the previous one sat', () => {
+  // A real tooltip positioned near the right edge shrinks to fit what is left of the row; at the origin it has the
+  // whole row. The stand-in reproduces that: full width only when it is measured from the origin.
+  const shrunk = { width: 60, height: 60 };
+  const { el, tip } = launch({
+    rects: { custom: rect(990, 200) },
+    tipSize: (node) => (node.style.left === '0px' ? TIP_SIZE : shrunk),
+  });
+  el('custom').focus();
+  assert.equal(tip().style.left, `${1024 - 8 - TIP_SIZE.width}px`, 'clamped using the full width');
+  el('pause').focus();
+  assert.equal(tip().style.left, '62px');
+  assert.equal(tip().style.top, '156px', 'placed above using the real height, 36');
+});
+
+test('only keyboard focus opens a tooltip: a pointer-induced focus does not, and a browser without :focus-visible does', () => {
+  const { el, isOpen } = launch();
+  // :focus-visible is the browser's heuristic, so the test decides what it answers.
+  const stubMatches = (element, answer) => {
+    const real = element.matches.bind(element);
+    element.matches = (selector) => (selector === ':focus-visible' ? answer() : real(selector));
+  };
+  stubMatches(el('pause'), () => false);
+  el('pause').focus();
+  assert.equal(isOpen(), false, 'a mouse or touch focus is not a reason to explain the control');
+  el('pause').blur();
+  stubMatches(el('custom'), () => true);
+  el('custom').focus();
+  assert.equal(isOpen(), true);
+  el('custom').blur();
+  stubMatches(el('locked'), () => {
+    throw new SyntaxError(':focus-visible is not supported');
+  });
+  el('locked').focus();
+  assert.equal(isOpen(), true, 'with no support the fallback treats every focus as a keyboard focus');
+});
+
+test('a control re-rendered away while its tooltip is open takes the tooltip down with it', async () => {
+  const { document, el, isOpen } = launch();
+  el('pause').focus();
+  assert.equal(isOpen(), true);
+  el('pause').replaceWith(document.createElement('button'));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(isOpen(), false);
+});
+
+test('focus the app moves itself opens no tooltip, so one Escape still belongs to the dialog', () => {
+  const { document, tooltips, el, isOpen, key } = launch();
+  const reached = [];
+  document.addEventListener('keydown', (event) => reached.push(event.key));
+  tooltips.focusQuietly(el('pause'));
+  assert.equal(document.activeElement, el('pause'), 'focus does move');
+  assert.equal(isOpen(), false);
+  key(el('pause'), 'Escape');
+  assert.deepEqual(reached, ['Escape'], 'the dialog handler gets the Escape');
+  tooltips.focusQuietly(null);
+  // Tabbing to a control later is keyboard focus again and keeps the current Escape behaviour.
+  el('custom').focus();
+  assert.equal(isOpen(), true);
+  key(el('custom'), 'Escape');
+  assert.equal(isOpen(), false);
+  assert.deepEqual(reached, ['Escape']);
 });

@@ -228,7 +228,7 @@ test('QA kennel and party use the tested meadow and test wallet without charging
     Object.assign(ui.app.state().profile, { highestLevel: 99, completedLevels: [98], points: 10000 });
     await jump(1);
     click('wallet');
-    assert.equal(doc.querySelector('[data-kennel-train="speed"]').disabled, true);
+    assert.equal(doc.querySelector('[data-kennel-train="speed"]').getAttribute('aria-disabled'), 'true');
     click('kennel-back');
     restartParty();
     const third = doc.querySelector('[data-party-position="3"]');

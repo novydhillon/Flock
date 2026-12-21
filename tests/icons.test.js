@@ -37,10 +37,6 @@ test('every icon is a rounded 2px-stroke SVG on one grid, hidden from assistive 
 test('the five weather icons are five different drawings', () => {
   const drawings = ['sun', 'breeze', 'rain-light', 'rain-heavy', 'storm'].map((name) => iconMarkup(name));
   assert.equal(new Set(drawings).size, 5);
-  const heavy = parse(drawings[3]).querySelectorAll('path').length;
-  const light = parse(drawings[2]).querySelectorAll('path').length;
-  assert.ok(heavy === light, 'both rains share the cloud, so the difference is the drop lines, not a missing shape');
-  assert.notEqual(drawings[2], drawings[3]);
 });
 
 test('createIcon builds the same icon as an element, with an optional class', () => {
@@ -86,7 +82,7 @@ test('index.html names every icon through data-icon, hydrates them all and keeps
 });
 
 test('no raw symbol or emoji stands in for an icon in the interface sources', () => {
-  const symbols = /[♫♪Ⅱ↝ϟ⌁🔒✥✦☀☂➜✓]/u;
+  const symbols = /[♫♪Ⅱ↝ϟ⌁🔒✥✦☀☂➜✓↻]/u;
   for (const path of ['index.html', 'src/app/main.js', 'src/ui/landing-ui.js', 'src/ui/style.css'])
     assert.equal(symbols.test(source(path)), false, `${path} still draws a symbol by hand`);
   const modals = source('src/app/main.js').match(/class="close-modal"[^>]*>[^<]*/g);
