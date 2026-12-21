@@ -841,6 +841,16 @@ F-TERRAIN-BANK-001 preserves the requested compact raised bridge approaches, var
 
 F-VEG-001: modeled grass and reeds always form odd clumps of3–11 stems, with mixed heights within and between clumps. Applies to field, bank, rough pasture and water vegetation. Broaden water-grass bank distance variation while retaining edge preference. Eligible water bodies get denser grass/reed coverage (30-clump cap,22m² per target clump); retain independent seeded20% eligibility, shadow-free plants, curved downstream reeds, bridge/footprint safety and bounded resources.
 
+## Landscape phone viewports and no vertical scrolling — 21 December 2026
+
+FLOCK-136 records two requirements from the user: "The UI must work on a variety of landscape phone aspect ratios, resolutions, and dpi's." and "we need to ensure UI elements don't require vertical scrolling."
+
+- **Supported range.** Every screen (landing, meadow select, kennel, team picker, in-game HUD, pause menu, results) must lay out correctly in landscape from 16:9 to 21:9 and wider, at CSS sizes from 568 × 320 up to tablet and desktop, and at device pixel ratios from 2 to 3.5. Layout is in CSS pixels, so a higher ratio changes sharpness and never what fits.
+- **Safe areas and browser bars.** Controls and text stay inside the safe-area insets on a notch or camera cutout (left, right and bottom in landscape). Browser address and tool bars reduce the available height (a 390 px tall phone can offer 340 px); every screen must still fit.
+- **No vertical scrolling.** No screen, dialog, card or panel may need vertical scrolling or cut its content off vertically at any supported size. Content that does not fit is rearranged or condensed instead. A single strip may scroll horizontally, such as the kennel's dog portraits.
+- **Legibility and touch.** Visible text is at least 12 CSS px and every touch target at least 44 × 44 CSS px. Controls neither overlap nor extend past the screen.
+- **How it is checked.** `scripts/ui-viewport-check.mjs` ([runbook](../scripts/README.md#ui-viewport-check--21-december-2026)) opens each screen at the matrix of viewports in Chrome, saves screenshots and fails on breaches of the rules above. It runs on emulated devices: it neither replaces nor stands in for checks on real phones, which stay pending. The UI overhaul stories (FLOCK-67) own fixing what it reports.
+
 ## Dog roster requirement references
 
 - F-DOG-001 records the model and animation requirements for Pip and Buddy.

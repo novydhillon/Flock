@@ -1,14 +1,22 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, isAbsolute, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createServer } from 'node:net';
+import {
+  closeChrome,
+  closeProcess,
+  findChrome,
+  gameReady,
+  launchChrome,
+  sleep,
+  startVite,
+  waitFor,
+} from './lib/chrome-session.mjs';
+
+export { gameReady };
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const software = (renderer) => /SwiftShader|llvmpipe|fallback adapter/i.test(renderer);
 
 // Runs in the page. The game canvas holds a WebGPU context on the default backend, where
@@ -25,17 +33,6 @@ export async function describeRenderer({ document, navigator }) {
   const { vendor, architecture, device, description } = adapter.info ?? {};
   const name = [vendor, architecture, device, description].filter(Boolean).join(' ') || 'unnamed adapter';
   return `${backend}: ${name}${adapter.info?.isFallbackAdapter ? ' (fallback adapter)' : ''}`;
-}
-
-// Runs in the page. The Play button and QA toggle exist and are visible under the loading overlay,
-// but the overlay makes them inert and swallows every click until its reveal ends and it removes itself.
-export function gameReady({ document, window }) {
-  return (
-    !document.getElementById('loading') &&
-    !!window.flockFrameProfile &&
-    !!document.querySelector('#qa-toggle') &&
-    !!document.querySelector('#play')?.offsetParent
-  );
 }
 
 export function parseArgs(argv) {
@@ -98,171 +95,21 @@ export function formatReport(results) {
   return lines.join('\n');
 }
 
-function findChrome(explicit) {
-  if (explicit) {
-    if (!existsSync(explicit)) throw Error(`Chrome not found: ${explicit}`);
-    return explicit;
-  }
-  const candidates =
-    process.platform === 'win32'
-      ? [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA]
-          .filter(Boolean)
-          .map((p) => join(p, 'Google/Chrome/Application/chrome.exe'))
-      : process.platform === 'darwin'
-        ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
-        : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
-  const chrome = candidates.find(existsSync);
-  if (!chrome) throw Error('Chrome not found; pass --chrome <path>');
-  return chrome;
-}
-
-async function waitFor(check, label, describe) {
-  const deadline = Date.now() + 60000;
-  while (Date.now() < deadline) {
-    const result = await check();
-    if (result) return result;
-    await sleep(100);
-  }
-  const detail = describe ? await describe().catch(() => '') : '';
-  throw Error(`Timed out waiting for ${label}${detail ? ` (page said: ${detail})` : ''}`);
-}
-
-async function freePort() {
-  const server = createServer();
-  await new Promise((done, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', done);
-  });
-  const port = server.address().port;
-  await new Promise((done) => server.close(done));
-  return port;
-}
-
-async function connect(url) {
-  const ws = new WebSocket(url);
-  await new Promise((done, reject) => {
-    ws.addEventListener('open', done, { once: true });
-    ws.addEventListener('error', reject, { once: true });
-  });
-  let id = 0;
-  const pending = new Map();
-  const pageErrors = [];
-  ws.addEventListener('message', ({ data }) => {
-    const message = JSON.parse(data);
-    if (message.method === 'Runtime.exceptionThrown')
-      pageErrors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
-    else if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error')
-      pageErrors.push(message.params.args.map((arg) => arg.value ?? arg.description).join(' '));
-    const request = pending.get(message.id);
-    if (!request) return;
-    pending.delete(message.id);
-    clearTimeout(request.timeout);
-    if (message.error) request.reject(Error(message.error.message));
-    else request.done(message.result);
-  });
-  ws.addEventListener('close', () => {
-    for (const request of pending.values()) {
-      clearTimeout(request.timeout);
-      request.reject(Error('Chrome disconnected'));
-    }
-    pending.clear();
-  });
-  const send = (method, params = {}) =>
-    new Promise((done, reject) => {
-      const requestId = ++id;
-      const timeout = setTimeout(() => {
-        pending.delete(requestId);
-        reject(Error(`CDP timed out: ${method}`));
-      }, 60000);
-      pending.set(requestId, { done, reject, timeout });
-      ws.send(JSON.stringify({ id: requestId, method, params }));
-    });
-  return {
-    ws,
-    send,
-    pageErrors,
-    async evaluate(expression) {
-      const response = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-      if (response.exceptionDetails)
-        throw Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
-      return response.result?.value;
-    },
-  };
-}
-
-async function closeProcess(child) {
-  if (!child || child.exitCode !== null || child.signalCode !== null) return;
-  await new Promise((done) => {
-    const timeout = setTimeout(done, 5000);
-    child.once('exit', () => {
-      clearTimeout(timeout);
-      done();
-    });
-    child.kill();
-  });
-}
-
 async function capture(args) {
   // Room for every frame of the capture, however fast the display refreshes (the overlay's window is 600).
   const windowSize = Math.ceil(args.seconds * 400);
   const chrome = findChrome(args.chrome);
   const profile = await mkdtemp(join(tmpdir(), 'flock-baseline-chrome-'));
-  let browser, server, client, launchError;
+  let vite,
+    session = {};
   try {
     let url = args.url;
     if (!url) {
-      const port = await freePort();
-      url = `http://127.0.0.1:${port}`;
-      server = spawn(
-        process.execPath,
-        [join(root, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
-        { cwd: root, stdio: 'ignore', windowsHide: true },
-      );
-      server.on('error', (error) => {
-        launchError = error;
-      });
-      await waitFor(async () => {
-        if (launchError) throw launchError;
-        if (server.exitCode !== null) throw Error('Vite exited');
-        try {
-          return (await fetch(url)).ok;
-        } catch {
-          return false;
-        }
-      }, 'Vite');
+      vite = await startVite(root);
+      url = vite.url;
     }
-    browser = spawn(
-      chrome,
-      [
-        '--remote-debugging-port=0',
-        `--user-data-dir=${profile}`,
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--autoplay-policy=no-user-gesture-required',
-        // A hidden or covered window would pause requestAnimationFrame and skew every number.
-        '--disable-features=CalculateNativeWinOcclusion',
-        '--disable-backgrounding-occluded-windows',
-        '--disable-renderer-backgrounding',
-        '--disable-background-timer-throttling',
-        '--window-size=1440,900',
-        'about:blank',
-      ],
-      { stdio: 'ignore', windowsHide: true },
-    );
-    browser.on('error', (error) => {
-      launchError = error;
-    });
-    const port = await waitFor(async () => {
-      if (launchError) throw launchError;
-      if (browser.exitCode !== null) throw Error('Chrome exited');
-      try {
-        return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0];
-      } catch {
-        return false;
-      }
-    }, 'Chrome debugging port');
-    const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    client = await connect(pages.find((page) => page.type === 'page').webSocketDebuggerUrl);
+    session = await launchChrome({ chrome, profile });
+    const { client } = session;
     const { send, evaluate } = client;
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await send('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -335,16 +182,8 @@ async function capture(args) {
     );
     process.stdout.write(formatReport(results) + `\n\nJSON: ${args.out}\n`);
   } finally {
-    if (client) {
-      try {
-        await client.send('Browser.close');
-      } catch {
-        /* Chrome may close the socket first. */
-      }
-      client.ws.close();
-    }
-    await closeProcess(browser);
-    await closeProcess(server);
+    await closeChrome(session);
+    await closeProcess(vite?.process);
     await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
