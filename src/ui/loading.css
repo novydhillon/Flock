@@ -1,12 +1,11 @@
-body>#loading{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;justify-content:safe center;flex-direction:column;box-sizing:border-box;gap:12px;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:#f5f1e4;color:#42674e;text-align:center;font-family:'DM Sans',sans-serif;transition:opacity .3s ease;touch-action:pan-y;overflow:auto}
+body>#loading{position:fixed;inset:0;z-index:var(--z-loading);display:flex;align-items:center;justify-content:center;justify-content:safe center;flex-direction:column;box-sizing:border-box;gap:12px;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:var(--cream);color:var(--text-leaf);text-align:center;font-family:var(--font-body);transition:opacity .3s ease;touch-action:pan-y;overflow:auto}
 #loading.loading-ready{opacity:0;pointer-events:auto}
-#loading .brand{font-size:42px;font-weight:900;letter-spacing:-2px;line-height:1;font-family:'Outfit',sans-serif}
+#loading .brand{font-size:42px;font-weight:900;letter-spacing:-2px;line-height:1;font-family:var(--font-display)}
 #loading .brand span{display:block;font-size:8px;letter-spacing:3px;margin-top:9px}
-#loading #loading-status{font-size:15px;font-weight:600;margin:6px 0 0;color:#42674e}
-#loading #loading-detail{font-size:12px;line-height:1.6;max-width:320px;margin:0;color:#667455;min-height:20px}
-#loading-retry{border:0;border-radius:14px;padding:14px 25px;min-height:48px;background:#42674e;color:#fff8e9;font:600 14px 'DM Sans',sans-serif;cursor:pointer}
+#loading #loading-status{font-size:15px;font-weight:600;margin:6px 0 0;color:var(--text-leaf)}
+#loading #loading-detail{font-size:12px;line-height:1.6;max-width:320px;margin:0;color:var(--text-soft);min-height:20px}
+#loading-retry{border:0;border-radius:var(--radius-sm);padding:14px 25px;min-height:48px;background:var(--cta);color:var(--on-cta);font:600 14px var(--font-body);cursor:pointer}
 #loading-retry[hidden]{display:none}
-#loading-retry:focus-visible{outline:3px solid #b78649;outline-offset:4px}
 .loading-vignette{width:min(290px,76vw);height:145px;flex-shrink:0;overflow:visible}
 .loading-tail{animation:loading-wag .8s ease-in-out infinite alternate;transform-origin:56px 84px}
 .loading-sheep{animation:loading-graze 3.6s ease-in-out infinite;transform-origin:center;transform-box:fill-box}

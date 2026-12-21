@@ -6,6 +6,7 @@ import { resolveConfig } from '../config/resolve.js';
 const CONTROLS = resolveConfig(settings, 'controls', CONFIG_CONTRACTS.controls);
 const PRESENTATION = resolveConfig(presentationSettings, 'presentation', CONFIG_CONTRACTS.presentation);
 
+import '../ui/tokens.css';
 import '../ui/style.css';
 import '../ui/landing-ui.css';
 import '../ui/kennel-ui.css';

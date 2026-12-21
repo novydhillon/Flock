@@ -19,6 +19,16 @@ This section supersedes the GitHub-connector-only rule (18 October 2026), the Ma
 - Deploy only through the Deploy Flock workflow (`gh workflow run deploy-pages.yml`); workflow details are in `docs/ci.md`.
 - `CLAUDE.md` and `GEMINI.md` are now one-line `@AGENTS.md` import stubs instead of symlinks, so Windows checkouts without `core.symlinks` load the rules.
 
+## Light-and-airy UI tokens smoke check — 21 December 2026
+
+FLOCK-68. Pending until observed on a landscape phone (and one desktop browser). Headless checks cannot show the look, the blur or the hairline weight.
+
+1. Open the landing page, meadow selector, kennel, party picker, the HUD during play and the pause menu. Surfaces should be frosted warm cream over the meadow with soft sage borders, not opaque slabs or a dark backdrop. The 3D meadow stays the visual focus.
+2. Read every label, including the small ones (landing meta line, upgrade captions, kennel stat tips, the `0/5` counter and countdown) in direct sun or at high brightness. Nothing should look faint or washed out.
+3. Tab through (or use a keyboard on a tablet) the landing, a modal and the kennel. Every button shows the same two-tone ring (honey inside, dark green outside); the ring is not clipped inside the kennel catalog, the coat row or the party dog row.
+4. Check on phones of different shapes and densities (for example 568 x 320, 740 x 360, 844 x 390 and 915 x 412, at device pixel ratios 2, 2.625, 3 and 3.5): borders stay hairline-thin, the blur does not shimmer or cost frames, and no text is clipped or overlapped.
+5. Panels that scroll vertically today (meadow selector, kennel, party picker and pause menu on every landscape phone viewport) must be no taller than before; the screen stories remove that scrolling.
+
 ## Dog asset smoke check — 5 December 2026
 
 Start with Buddy, then select Pip and late catalog dogs from the kennel. Turn through different headings and wait through standing, play bow, scratching and rollover. Inspect the tail silhouette, iris, fur and paw undersides at head-height framing. Check a saved nondefault adoption coat, rapid selections, reduced motion and closing during a pending preview. Start a meadow with a late-catalog lead and two different helpers, then bark, turn at a gallop, release to idle and replay. Compare startup, frame pacing and resource use to the accepted build on iOS and Android in landscape. The browser can verify asset requests and renders. Native-device comparison and approval remain pending.
@@ -336,6 +346,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |
+| `tests/ui-tokens.test.js` | Design tokens: no raw colours or focus restyling in the screen stylesheets, every `var()` defined, WCAG AA contrast of text, icon, fill and focus-ring pairs over cream, sage, frost and the meadow |
 | `tests/delivery.test.js` | First-arrival timer, partial score, lifetime earned ledger and legacy migration |
 | `tests/goal-view.test.js` | Shared target highlight/border/floor and projected minimap corners |
 | `tests/world-geometry.test.js` | Perpendicular crossings, deck/path ratio and shared full-body target footprint |

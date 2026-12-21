@@ -56,7 +56,7 @@
   font:
     700 16px Outfit,
     sans-serif;
-  color: #765328;
+  color: var(--text-honey);
 }
 
 .kennel-wallet .currency-bone,
@@ -77,8 +77,8 @@
 .kennel-actions {
   min-width: 0;
   padding: 8px;
-  border-radius: 13px;
-  background: #eef0e1;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sage-50);
 }
 
 .kennel-detail-heading {
@@ -98,7 +98,7 @@
 
 .kennel-management .kennel-adoption-state {
   margin: 2px 0;
-  color: #52674c;
+  color: var(--text-soft);
   font-size: 12px;
   line-height: 1.3;
 }
@@ -114,10 +114,10 @@
   width: 100%;
   min-height: 44px;
   padding: 5px 9px;
-  border: 1px solid #b7c0aa;
-  border-radius: 9px;
-  background: #fbf8ed;
-  color: #294939;
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-xs);
+  background: var(--cream);
+  color: var(--text);
   font: inherit;
   font-size: 16px;
 }
@@ -126,20 +126,23 @@
   grid-column: 1 / -1;
   grid-row: 2;
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
+  /* Room for the focus ring inside the scroller, cancelled by the negative margin so the row stays the same height. */
+  padding: var(--focus-reach);
+  margin: calc(-1 * var(--focus-reach));
   overflow-x: auto;
 }
 
 .kennel-coat {
   flex: 0 0 44px;
   min-height: 44px;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   border: 2px solid transparent;
   padding: 2px;
 }
 
 .kennel-coat[aria-pressed='true'] {
-  border-color: #537557;
+  border-color: var(--text-leaf);
 }
 
 .kennel-action {
@@ -147,17 +150,17 @@
   padding: 4px 10px;
   min-height: 44px;
   min-width: 68px;
-  border-radius: 9px;
-  background: #42674e;
-  color: #fff8e9;
+  border-radius: var(--radius-xs);
+  background: var(--cta);
+  color: var(--on-cta);
   font-size: 13px;
   font-weight: 700;
 }
 
 .kennel-action:disabled {
   opacity: 1;
-  background: #d7dbd4;
-  color: #666;
+  background: var(--surface-sage-200);
+  color: var(--text-soft);
 }
 
 .kennel-action:disabled .currency-bone {
@@ -178,7 +181,7 @@
 }
 
 .kennel-training-row + .kennel-training-row {
-  border-top: 1px solid #dce2cb;
+  border-top: 1px solid var(--surface-sage-200);
 }
 
 .kennel-training {
@@ -188,9 +191,10 @@
 .kennel-training-info {
   min-width: 0;
   min-height: 42px;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
+  background: transparent;
   gap: clamp(3px, 1vw, 8px);
-  color: #34573f;
+  color: var(--text);
 }
 
 .kennel-stat-icon {
@@ -206,22 +210,24 @@
 }
 
 .kennel-paw.is-base {
-  color: #8b5c37;
+  color: var(--icon-honey);
+  fill: currentColor;
+  stroke: none;
 }
 
 .kennel-adoption-price {
   position: absolute;
-  z-index: 1;
+  z-index: var(--z-inset);
   right: 7px;
   bottom: 7px;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 4px 7px;
-  border-radius: 8px;
-  color: #684826;
-  background: #fbf8ecf5;
-  border: 1px solid #bca67b;
+  border-radius: var(--radius-xs);
+  color: var(--text-honey);
+  background: var(--surface-frost);
+  border: 1px solid var(--icon-honey);
   font-weight: 700;
   pointer-events: none;
 }
@@ -238,11 +244,18 @@
   flex: none;
   width: 18px;
   height: 18px;
-  color: #777e75;
+  color: var(--text-soft);
+  /* Untrained paws are outlined and trained ones filled, so the state never rests on colour alone. */
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
 }
 
 .kennel-paw.is-trained {
-  color: #278348;
+  color: var(--text-leaf);
+  fill: currentColor;
+  stroke: none;
 }
 
 .kennel-catalog {
@@ -251,7 +264,8 @@
   gap: 6px;
   min-width: 0;
   overflow-x: auto;
-  padding: 3px 2px 6px;
+  padding: var(--focus-reach);
+  margin: calc(-1 * var(--focus-reach));
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
   touch-action: pan-x pan-y;
@@ -264,21 +278,16 @@
   gap: 3px;
   min-width: 0;
   padding: 4px;
-  border: 1px solid #dce2cb;
-  border-radius: 10px;
-  background: #f4f3e7;
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-sm);
+  background: var(--cream);
   text-align: center;
 }
 
 .kennel-catalog-card[aria-pressed='true'] {
-  border-color: #537557;
-  background: #e4ebd6;
-  box-shadow: inset 0 0 0 1px #537557;
-}
-
-.kennel-catalog-card:focus-visible,
-.kennel-coat:focus-visible {
-  outline-offset: 0;
+  border-color: var(--text-leaf);
+  background: var(--surface-sage-100);
+  box-shadow: inset 0 0 0 1px var(--text-leaf);
 }
 
 .kennel-card-label {
@@ -299,20 +308,20 @@
 
 .kennel-card-number {
   flex: 0 0 auto;
-  color: #49654a;
+  color: var(--text-soft);
 }
 
 .kennel-management .kennel-stat-tip {
   position: absolute;
-  z-index: 1;
+  z-index: var(--z-inset);
   bottom: 100%;
   left: 0;
   margin: 0 0 4px;
   padding: 6px 9px;
-  border: 1px solid #cbd7bf;
-  border-radius: 8px;
-  background: #fbf8ed;
-  color: #345238;
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-xs);
+  background: var(--cream);
+  color: var(--text);
   font-size: 12px;
   line-height: 1.35;
   pointer-events: none;
@@ -325,9 +334,9 @@
   width: 18px;
   height: 18px;
   padding: 3px;
-  border-radius: 50%;
-  background: #fbf8ed;
-  color: #294939;
+  border-radius: var(--radius-round);
+  background: var(--cream);
+  color: var(--text);
 }
 
 @media (max-width: 520px) {
@@ -396,64 +405,64 @@
   }
 }
 .kennel-portrait {
-  --fur: #332e2d;
-  --patch: #332e2d;
-  --muzzle: #f5eee0;
+  --fur: var(--art-fur-black);
+  --patch: var(--art-fur-black);
+  --muzzle: var(--art-muzzle);
   position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  background: #dce7d0;
-  border-radius: 8px;
+  background: var(--art-portrait-ground);
+  border-radius: var(--radius-xs);
 }
 
 .kennel-portrait-featured {
   flex: 0 0 74px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
 }
 
 .kennel-portrait[data-coat='buddy-original'] {
-  --fur: #332e2d;
-  --patch: #332e2d;
-  --muzzle: #f8e8ca;
+  --fur: var(--art-fur-black);
+  --patch: var(--art-fur-black);
+  --muzzle: var(--art-muzzle-warm);
 }
 .kennel-portrait[data-coat='brown-white'] {
-  --fur: #875840;
-  --patch: #875840;
+  --fur: var(--art-fur-brown);
+  --patch: var(--art-fur-brown);
 }
 
 .kennel-portrait[data-coat='blonde-white'] {
-  --fur: #b6894b;
-  --patch: #c7a465;
+  --fur: var(--art-fur-blonde);
+  --patch: var(--art-fur-blonde-light);
 }
 
 .kennel-portrait[data-coat='auburn-white'] {
-  --fur: #a7523b;
-  --patch: #9c4836;
+  --fur: var(--art-fur-auburn);
+  --patch: var(--art-fur-auburn-deep);
 }
 
 .kennel-portrait[data-coat='black-blonde'] {
-  --muzzle: #c7a465;
+  --muzzle: var(--art-fur-blonde-light);
 }
 
 .kennel-portrait[data-coat='black-brown-white'] {
-  --patch: #875840;
+  --patch: var(--art-fur-brown);
 }
 
 .kennel-portrait[data-coat='blonde-auburn'] {
-  --fur: #c7a465;
-  --patch: #b6894b;
-  --muzzle: #a7523b;
+  --fur: var(--art-fur-blonde-light);
+  --patch: var(--art-fur-blonde);
+  --muzzle: var(--art-fur-auburn);
 }
 
 .kennel-portrait[data-coat='brown-auburn'] {
-  --fur: #875840;
-  --patch: #84553d;
-  --muzzle: #aa5a44;
+  --fur: var(--art-fur-brown);
+  --patch: var(--art-fur-chestnut);
+  --muzzle: var(--art-fur-russet);
 }
 
 .kennel-portrait[data-coat='black-auburn-white'] {
-  --patch: #a7523b;
+  --patch: var(--art-fur-auburn);
 }
 
 .kennel-portrait-head {
@@ -464,8 +473,8 @@
   margin-top: 11%;
   border-radius: 45% 45% 52% 52%;
   background:
-    radial-gradient(circle at 26% 47%, #221e1c 0 8%, #eee0bd 9% 12%, transparent 13%),
-    radial-gradient(circle at 74% 47%, #221e1c 0 8%, #eee0bd 9% 12%, transparent 13%),
+    radial-gradient(circle at 26% 47%, var(--art-eye) 0 8%, var(--art-eye-shine) 9% 12%, transparent 13%),
+    radial-gradient(circle at 74% 47%, var(--art-eye) 0 8%, var(--art-eye-shine) 9% 12%, transparent 13%),
     linear-gradient(102deg, var(--fur) 41%, var(--muzzle) 43% 56%, var(--patch) 58%);
 }
 
@@ -502,8 +511,8 @@
   height: 47%;
   border-radius: 48% 48% 55% 55%;
   background:
-    radial-gradient(ellipse at 50% 25%, #2b2423 0 19%, transparent 21%),
-    radial-gradient(ellipse at 50% 40%, transparent 37%, #3b2b28 40% 51%, transparent 55%) center 86% / 45% 40%
+    radial-gradient(ellipse at 50% 25%, var(--art-nose) 0 19%, transparent 21%),
+    radial-gradient(ellipse at 50% 40%, transparent 37%, var(--art-mouth) 40% 51%, transparent 55%) center 86% / 45% 40%
       no-repeat,
     var(--muzzle);
 }

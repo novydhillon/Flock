@@ -20,7 +20,7 @@ Many modules use long, dense lines. A file with a few hundred lines can hold ten
 | Simulation | `simulation.js`, `world.js`, `buddy.js`, `buddy-navigation.js`, `bridge-crossing.js`, `chokepoints.js`, `wandering.js`, `progression.js`, `gates.js`, `animal-size.js` | Mutates `level` and `dog`, returns events, never touches the DOM or rendering |
 | Presentation | `render.js`, `models.js`, `nature.js`, `weather.js`, `water-effects.js`, `rain-view.js`, `gate-view.js`, `goal-view.js`, `vegetation.js`, `tree-geometry.js`, `surfaces.js`, `cutaway.js`, `grazing.js`, `animal-turn.js`, `pip-motion.js`, `thruster-glow.js`, `tail-light.js`, `wildlife*.js` | Reads simulation state. Visual state must never decide collision, delivery or rewards |
 | Audio | `audio.js` | Async activation guarded by generation counters |
-| Styles | `style.css`, `gates.css` | Presentation only. `gates.css` styles the gate action button, while `gates.js` owns the gate state and rules |
+| Styles | `tokens.css`, `style.css`, `gates.css` | Presentation only. `tokens.css` is the one source of colour, radius, spacing, shadow, z-index and the focus ring; screen stylesheets use `var()` only. `gates.css` styles the gate action button, while `gates.js` owns the gate state and rules |
 | QA | `qa.js`, `qa.css` | Dynamically imported only when `__FLOCK_QA__` is true |
 | Dormant | `atmosphere.js` | Clouds are deferred (F-008). It is not constructed by the renderer |
 
