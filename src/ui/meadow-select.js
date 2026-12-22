@@ -1,61 +1,54 @@
-// The meadow selector: a 10 x 2 grid of numbered tiles for one page of twenty meadows, a range badge for the
-// dialog header and a pager of two chevrons and five dots. It builds markup from the profile and wires the
-// controls; the controller decides what picking a meadow does. It touches no simulation or rendering, so it runs
-// under jsdom. Public meadow numbers are 1-100; `index` is the saved 0-99 value.
+// The meadow selector: all 100 meadows in one two-row sideways-scrolling strip (1 above 2, 3 above 4, ...),
+// with edge fades and mouse-only paging chevrons from scroll-strip.js. It builds markup from the profile and a
+// per-meadow facts callback, and touches no simulation or rendering so it runs under jsdom. Public meadow numbers
+// are 1-100; `index` is the saved 0-99 value.
 
 import { continuation } from './landing-ui.js';
-import { iconMarkup } from './icons.js';
+import { iconMarkup, weatherFace } from './icons.js';
+import { watchScrollStrip } from './scroll-strip.js';
 
-export const MEADOW_PAGE_SIZE = 20;
-export const MEADOW_PAGE_COUNT = 5;
-
-const lastPage = MEADOW_PAGE_COUNT - 1;
-const clampPage = (page) => Math.max(0, Math.min(lastPage, Math.floor(Number(page) || 0)));
-const rangeOf = (page) => ({ start: page * MEADOW_PAGE_SIZE + 1, end: (page + 1) * MEADOW_PAGE_SIZE });
-const rangeText = (page) => {
-  const { start, end } = rangeOf(page);
-  return `${start}–${end}`;
-};
-
-/** The page that holds the meadow at `index` (0-99). */
-export const pageOfMeadow = (index) => clampPage(Math.floor(index / MEADOW_PAGE_SIZE));
+export const MEADOW_COUNT = 100;
 
 // Only finishing the current meadow moves the campaign on (replaying an older one never does), so a locked meadow
 // further ahead points at the current one: the next meadow the player can actually finish. `currentNumber` is its public number.
-function tileLabel({ number, locked, completed, current }, currentNumber) {
+function tileLabel({ number, locked, completed, current, weather, best }, currentNumber) {
   if (locked) {
     const hint = number === currentNumber + 1 ? 'to unlock it' : 'to keep going';
-    return `Meadow ${number}, locked. Finish meadow ${currentNumber} ${hint}.`;
+    return `Meadow ${number}, locked, ${weather.label}. Finish meadow ${currentNumber} ${hint}.`;
   }
   const states = [completed && 'completed', current && 'your current meadow'].filter(Boolean);
-  return `Meadow ${number}, ${states.join(', ') || 'unlocked'}`;
+  const result = best ? `${best.saved} of ${best.total} delivered` : '';
+  return [`Meadow ${number}`, states.join(', ') || 'unlocked', result, weather.label].filter(Boolean).join(', ');
 }
 
-export function meadowPage(profile, page = 0) {
+export function meadowTiles(profile, facts) {
   const current = continuation(profile).index;
   const completed = new Set(profile.completedLevels || []);
-  page = clampPage(page);
-  return {
-    page,
-    ...rangeOf(page),
-    levels: Array.from({ length: MEADOW_PAGE_SIZE }, (_, offset) => {
-      const index = page * MEADOW_PAGE_SIZE + offset;
-      const state = {
-        number: index + 1,
-        locked: index > current,
-        completed: completed.has(index),
-        current: index === current,
-      };
-      return { index, ...state, label: tileLabel(state, current + 1) };
-    }),
-  };
+  return Array.from({ length: MEADOW_COUNT }, (_, index) => {
+    const info = facts?.(index) || {};
+    const weather = weatherFace(info.weather);
+    const done = completed.has(index);
+    const best =
+      done && Number.isInteger(info.saved) && info.saved > 0 && Number.isInteger(info.total) && info.total > 0
+        ? { saved: info.saved, total: info.total }
+        : null;
+    const state = {
+      number: index + 1,
+      locked: index > current,
+      completed: done,
+      current: index === current,
+      weather,
+      best,
+    };
+    return { index, ...state, label: tileLabel(state, current + 1) };
+  });
 }
 
 // The glyph is a second cue beside the colour: a lock, a check, or nothing for the current meadow, whose ring is its cue.
 const tileGlyph = ({ locked, completed }) => (locked ? 'lock' : completed ? 'check' : '');
 
-function tilesMarkup(data) {
-  return data.levels
+function tilesMarkup(levels) {
+  return levels
     .map((item) => {
       const classes = [
         'meadow-tile',
@@ -64,75 +57,37 @@ function tilesMarkup(data) {
         item.current && 'is-current',
       ];
       const glyph = tileGlyph(item);
-      return `<button type="button" class="${classes.filter(Boolean).join(' ')}" data-level="${item.index}" aria-label="${item.label}" data-tooltip${item.locked ? ' aria-disabled="true"' : ''}${item.current ? ' aria-current="step"' : ''}><span class="meadow-tile-glyph" aria-hidden="true">${glyph ? iconMarkup(glyph) : ''}</span><span class="meadow-tile-number" aria-hidden="true">${item.number}</span></button>`;
+      const score = item.best ? `${item.best.saved}/${item.best.total}` : '';
+      return `<button type="button" class="${classes.filter(Boolean).join(' ')}" data-level="${item.index}" aria-label="${item.label}" data-tooltip${item.locked ? ' aria-disabled="true"' : ''}${item.current ? ' aria-current="step"' : ''}><span class="meadow-tile-top" aria-hidden="true"><span class="meadow-tile-glyph">${glyph ? iconMarkup(glyph) : ''}</span><span class="meadow-tile-weather">${iconMarkup(item.weather.icon)}</span></span><span class="meadow-tile-number" aria-hidden="true">${item.number}</span><span class="meadow-tile-score" aria-hidden="true">${score}</span></button>`;
     })
     .join('');
 }
 
-/** The header chip: the visible range, and a polite live region that says it in words when the page changes. */
-export function meadowRangeMarkup(page) {
-  page = clampPage(page);
-  const { start, end } = rangeOf(page);
-  return `<span class="meadow-range" data-meadow-range role="status" aria-live="polite"><span aria-hidden="true">${rangeText(page)}</span><span class="sr-only">Meadows ${start} to ${end} of 100</span></span>`;
+/** The dialog body: all 100 meadows in one two-row sideways strip with mouse-only paging chevrons. */
+export function meadowSelectMarkup(profile, facts) {
+  const levels = meadowTiles(profile, facts);
+  return `<div class="meadow-select" data-meadow-select><button type="button" class="meadow-strip-page is-prev" data-meadow-prev aria-label="Earlier meadows" data-tooltip>${iconMarkup('chevron-left')}</button><div class="meadow-grid" data-meadow-grid role="group" aria-label="Meadows">${tilesMarkup(levels)}</div><button type="button" class="meadow-strip-page is-next" data-meadow-next aria-label="More meadows" data-tooltip>${iconMarkup('chevron-right')}</button></div>`;
 }
-
-const pagerLabels = (page) => ({
-  prev: page === 0 ? 'No earlier meadows' : `Previous meadows, ${rangeText(page - 1)}`,
-  next: page === lastPage ? 'No later meadows' : `Next meadows, ${rangeText(page + 1)}`,
-});
-
-function pagerMarkup(page) {
-  const labels = pagerLabels(page);
-  const dots = Array.from(
-    { length: MEADOW_PAGE_COUNT },
-    (_, dot) =>
-      `<button type="button" class="meadow-dot" data-page="${dot}" aria-label="Meadows ${rangeText(dot)}" data-tooltip${dot === page ? ' aria-current="page"' : ''}><span aria-hidden="true"></span></button>`,
-  ).join('');
-  // The chevrons use aria-disabled, never disabled, so focus stays on one when the last page makes it inert.
-  return `<button type="button" class="meadow-step" id="meadows-prev" aria-label="${labels.prev}" data-tooltip${page === 0 ? ' aria-disabled="true"' : ''}>${iconMarkup('chevron-left')}</button><div class="meadow-dots" role="group" aria-label="Meadow pages">${dots}</div><button type="button" class="meadow-step" id="meadows-next" aria-label="${labels.next}" data-tooltip${page === lastPage ? ' aria-disabled="true"' : ''}>${iconMarkup('chevron-right')}</button>`;
-}
-
-/** The dialog body for `page`: the tile grid and the pager. */
-export function meadowSelectMarkup(profile, page) {
-  const data = meadowPage(profile, page);
-  return `<div class="meadow-select" data-meadow-select><div class="meadow-grid" data-meadow-grid>${tilesMarkup(data)}</div><nav class="meadow-pager" aria-label="Meadow pages" data-meadow-pager>${pagerMarkup(data.page)}</nav></div>`;
-}
-
-const setInert = (button, inert) =>
-  inert ? button.setAttribute('aria-disabled', 'true') : button.removeAttribute('aria-disabled');
 
 /**
- * Wires a selector drawn with `meadowSelectMarkup` and `meadowRangeMarkup` inside `card`. Changing the page
- * redraws the tiles and updates the pager and badge in place, so focus stays on the control the player used.
+ * Wires a selector drawn with `meadowSelectMarkup` inside `card`: watches the scroll strip, centres the
+ * initial tile without animation, handles clicks and 2-row arrow-key navigation, and returns a cleanup function.
  * `onPick(index)` runs for an unlocked tile; a locked one only explains itself through its tooltip.
- * `onPage(page)` reports the page the player moved to.
  */
-export function mountMeadowSelect(card, { profile, page, onPick, onPage }) {
+export function mountMeadowSelect(card, { focusIndex, onPick }) {
   const grid = card.querySelector('[data-meadow-grid]');
-  const prev = card.querySelector('#meadows-prev');
-  const next = card.querySelector('#meadows-next');
-  const dots = [...card.querySelectorAll('[data-page]')];
-  const range = card.querySelector('[data-meadow-range]');
-  let shown = clampPage(page);
+  const prev = card.querySelector('[data-meadow-prev]');
+  const next = card.querySelector('[data-meadow-next]');
+  const strip = watchScrollStrip(grid, { prev, next });
 
-  function show(target) {
-    target = clampPage(target);
-    if (target === shown) return;
-    shown = target;
-    const labels = pagerLabels(shown);
-    grid.innerHTML = tilesMarkup(meadowPage(profile, shown));
-    prev.setAttribute('aria-label', labels.prev);
-    next.setAttribute('aria-label', labels.next);
-    setInert(prev, shown === 0);
-    setInert(next, shown === lastPage);
-    for (const dot of dots) {
-      if (Number(dot.dataset.page) === shown) dot.setAttribute('aria-current', 'page');
-      else dot.removeAttribute('aria-current');
-    }
-    const { start, end } = rangeOf(shown);
-    range.firstElementChild.textContent = rangeText(shown);
-    range.lastElementChild.textContent = `Meadows ${start} to ${end} of 100`;
-    onPage?.(shown);
+  const initial =
+    (focusIndex !== undefined && grid.querySelector(`[data-level="${focusIndex}"]`)) ||
+    grid.querySelector('[aria-current="step"]');
+  if (initial) {
+    const maxScroll = Math.max(0, grid.scrollWidth - grid.clientWidth);
+    const targetLeft = initial.offsetLeft + initial.offsetWidth / 2 - grid.clientWidth / 2;
+    grid.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+    strip.update();
   }
 
   grid.addEventListener('click', (event) => {
@@ -140,7 +95,28 @@ export function mountMeadowSelect(card, { profile, page, onPick, onPage }) {
     if (!tile || tile.getAttribute('aria-disabled') === 'true') return;
     onPick(Number(tile.dataset.level));
   });
-  prev.addEventListener('click', () => show(shown - 1));
-  next.addEventListener('click', () => show(shown + 1));
-  for (const dot of dots) dot.addEventListener('click', () => show(Number(dot.dataset.page)));
+
+  grid.addEventListener('keydown', (event) => {
+    const tiles = [...grid.querySelectorAll('[data-level]')];
+    const pos = tiles.indexOf(event.target);
+    if (pos < 0) return;
+    let nextPos;
+    if (event.key === 'ArrowRight') nextPos = pos + 2 < tiles.length ? pos + 2 : pos;
+    else if (event.key === 'ArrowLeft') nextPos = pos - 2 >= 0 ? pos - 2 : pos;
+    else if (event.key === 'ArrowDown') nextPos = pos % 2 === 0 && pos + 1 < tiles.length ? pos + 1 : pos;
+    else if (event.key === 'ArrowUp') nextPos = pos % 2 === 1 ? pos - 1 : pos;
+    else if (event.key === 'Home') nextPos = 0;
+    else if (event.key === 'End') nextPos = tiles.length - 1;
+    else return;
+    event.preventDefault();
+    tiles[nextPos].focus();
+  });
+
+  grid.addEventListener('focusin', (event) => {
+    const tile = event.target.closest('[data-level]');
+    if (!tile) return;
+    tile.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  });
+
+  return () => strip.stop();
 }

@@ -174,6 +174,20 @@ const ICONS = {
 
 export const ICON_NAMES = Object.freeze(Object.keys(ICONS));
 
+const WEATHER_FACE = Object.freeze({
+  sun: Object.freeze({ icon: 'sun', label: 'Clear skies' }),
+  wind: Object.freeze({ icon: 'breeze', label: 'Breezy' }),
+  rain: Object.freeze({ icon: 'rain-light', label: 'Light rain' }),
+  'heavy-rain': Object.freeze({ icon: 'rain-heavy', label: 'Heavy rain' }),
+  storm: Object.freeze({ icon: 'storm', label: 'Thunderstorm' }),
+});
+
+/** The icon name and plain label for a weather state or kind string. */
+export function weatherFace(weather) {
+  const kind = typeof weather === 'string' ? weather : weather?.kind || weather?.type;
+  return WEATHER_FACE[kind] || WEATHER_FACE.sun;
+}
+
 const svgAttributes = (className) =>
   `${className ? `class="icon ${className}"` : 'class="icon"'} viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"`;
 

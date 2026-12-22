@@ -123,7 +123,7 @@ function screenSteps(page) {
       leave: closeModal,
     },
     meadows: {
-      enter: () => openModal('#choose-meadow', exists('#meadows-prev'), 'the meadow selector'),
+      enter: () => openModal('#choose-meadow', exists('[data-meadow-grid]'), 'the meadow selector'),
       leave: closeModal,
     },
     party: {

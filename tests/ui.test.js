@@ -14,6 +14,8 @@ import { mountMeadowParty } from '../src/ui/meadow-party.js';
 import { prepareMeadowLineup } from '../src/progression/meadow-lineup.js';
 import { loadDogModels } from '../src/rendering/border-collie.js';
 import * as simulationAPI from '../src/simulation/simulation.js';
+import * as deliveryAPI from '../src/simulation/delivery.js';
+import * as weatherAPI from '../src/rendering/weather/weather.js';
 import * as progressionAPI from '../src/progression/progression.js';
 import * as gatesAPI from '../src/simulation/gates.js';
 import * as worldAPI from '../src/world/world.js';
@@ -223,6 +225,8 @@ function launch({
     ...meadowSelectAPI,
     ...iconsAPI,
     ...tooltipAPI,
+    ...deliveryAPI,
+    ...weatherAPI,
     ...modalShellAPI,
     ...pauseMenuAPI,
     ...resultsAPI,
@@ -2683,30 +2687,21 @@ test('tapping the backdrop closes the pause menu exactly as its close button doe
   assert.equal(ui.app.state().pointer, null, 'the release started no steering');
 });
 
-test('the meadow selector opens on the page of the current meadow, pages in place and never starts a locked meadow', async () => {
+test('the meadow selector shows all 100 meadows, focuses the current one and never starts a locked meadow', async () => {
   const ui = launch({ points: 0, highestLevel: 27 });
   await ui.click('choose-meadow');
   const card = ui.el('modal-card');
   assert.equal(ui.app.state().mode, 'meadows');
-  assert.equal(card.querySelector('[data-meadow-range] [aria-hidden]').textContent, '21–40', 'opens on meadows 21-40');
+  assert.equal(card.querySelectorAll('[data-level]').length, 100, 'all 100 meadows are in one strip');
+  assert.equal(card.querySelector('[data-meadow-range]'), null, 'no page range badge');
   assert.equal(card.querySelector('[data-level="27"]').getAttribute('aria-current'), 'step');
+  assert.equal(ui.document.activeElement, card.querySelector('[data-level="27"]'), 'current meadow receives focus');
   card.querySelector('[data-level="28"]').click();
   assert.equal(ui.app.state().mode, 'meadows', 'a locked meadow never opens the team picker');
-  const dot = card.querySelector('[data-page="0"]');
-  dot.focus();
-  dot.click();
-  assert.equal(ui.document.activeElement, dot, 'paging leaves focus on the control that was used');
-  assert.equal(ui.app.state().mode, 'meadows');
-  assert.ok(card.querySelector('[data-level="0"]'));
   card.querySelector('[data-level="0"]').click();
   assert.equal(ui.app.state().mode, 'party');
   await ui.click('close');
   assert.equal(ui.app.state().mode, 'meadows');
-  assert.equal(
-    ui.el('modal-card').querySelector('[data-meadow-range] [aria-hidden]').textContent,
-    '1–20',
-    'going back returns to the page the player was browsing',
-  );
   assert.equal(ui.document.activeElement, ui.el('modal-card').querySelector('[data-level="0"]'));
   assert.equal(ui.app.state().profile.highestLevel, 27, 'browsing does not move the campaign');
 });
