@@ -9,6 +9,10 @@ FLOCK-57. The generated HTML site (`docs/html/`, `npm run docs:build`) is retire
 - Confluence shows Mermaid diagrams as source code blocks. `#anchor` links become Confluence heading anchors; an anchor whose heading text repeats on the page lands on the first match. Edits made in Confluence are overwritten by the next publish.
 - A real publish refuses unless the checkout is clean and on the `--ref` branch (default `dev`), so unmerged text never reaches Confluence; `--force` overrides this for a deliberate one-off.
 
+## Soft static shadows device check — 22 December 2026
+
+FLOCK-143. On a phone, play meadows 38 and 100. The shadows of trees, fences and barns have soft, even edges with no squares or steps, stay still while the camera moves, and stay joined to the foot of each object. Frame rate is unchanged. Pending until observed on a device.
+
 ## Agent process, Jira and git — 7 December 2026
 
 This section supersedes the GitHub-connector-only rule (18 October 2026), the Markdown tracker workflow, the connector-only gh-pages fallback and the `QUALITY.md`/`REVIEW.md` review records described further down. Proposed in [ADR 0002](adr/0002-jira-tracking-and-agent-process.md).
