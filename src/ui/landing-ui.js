@@ -12,7 +12,12 @@ const escape = (value) =>
 export function continuation(profile) {
   const index = Math.max(0, Math.min(99, Math.floor(Number(profile.highestLevel) || 0)));
   const returning = index > 0 || (profile.completedLevels || []).length > 0;
-  return { index, label: returning ? `Continue · Level ${index + 1}` : 'Start herding' };
+  // `label` is the Play tooltip; `badge` is the short meadow chip shown on the button while continuing.
+  return {
+    index,
+    label: returning ? `Continue · Meadow ${index + 1}` : 'Start herding',
+    badge: returning ? `Meadow ${index + 1}` : '',
+  };
 }
 const baseBenefits = {
   speed: 'Standard running speed',

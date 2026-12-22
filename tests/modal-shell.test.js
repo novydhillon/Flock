@@ -188,17 +188,19 @@ test('the balance label says the unit, and what a balance button does', () => {
   assert.equal(balanceLabel(12345), '12,345 bones');
 });
 
-test('every place that shows the balance uses the one pill: the landing wallet and each dialog header', () => {
+test('every place that shows the balance uses the one pill: the landing kennel button and each dialog header', () => {
   const shared = new JSDOM(balancePillMarkup(0)).window.document.querySelector('.balance-pill');
   const parts = (pill) => [...pill.children].map((child) => child.className);
   assert.deepEqual(parts(shared), ['currency-bone', 'balance-amount']);
 
   const landing = new JSDOM(read('index.html')).window.document.getElementById('wallet');
-  assert.ok(landing.classList.contains('balance-pill'), 'the wallet is a .balance-pill');
-  assert.equal(landing.tagName, 'BUTTON', 'and still a button that opens the kennel');
-  assert.deepEqual(parts(landing), parts(shared), 'with the same icon and number, nothing else');
-  assert.equal(landing.textContent, '0', 'no spelled-out unit beside the number');
-  assert.ok(landing.hasAttribute('data-tooltip'));
+  assert.equal(landing.tagName, 'BUTTON', 'the landing wallet is the button that opens the kennel');
+  assert.ok(landing.querySelector('[data-icon="kennel"]'), 'with a kennel icon beside the balance');
+  const pill = landing.querySelector('.balance-pill');
+  assert.deepEqual(parts(pill), parts(shared), 'the balance is the same pill: the same icon and number, nothing else');
+  assert.equal(pill.textContent, '0', 'no spelled-out unit beside the number');
+  assert.equal(landing.querySelectorAll('.balance-pill').length, 1);
+  assert.match(landing.getAttribute('data-tooltip'), /^Dog kennel · 0 bones$/);
   assert.match(landing.getAttribute('aria-label'), /bones?\. Visit the kennel$/);
 
   // No screen draws its own balance any more.
