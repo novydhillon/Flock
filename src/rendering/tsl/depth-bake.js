@@ -113,7 +113,6 @@ async function drawDepth(renderer, camera, snapshot, active) {
   // Pipelines compile asynchronously on WebGPU and a draw issued before then
   // is skipped, so wait for them before drawing.
   const previous = renderer.getRenderTarget() === bakeTarget ? null : renderer.getRenderTarget();
-  let drawn = false;
   try {
     renderer.setRenderTarget(target);
     let compiled;
@@ -127,14 +126,13 @@ async function drawDepth(renderer, camera, snapshot, active) {
     renderer.setRenderTarget(target);
     try {
       renderer.render(bakeScene, camera);
-      drawn = true;
     } finally {
       renderer.setRenderTarget(previous);
     }
   } finally {
     disposeSnapshot(snapshot);
   }
-  if (drawn) renderer.copyTextureToTexture(bakeTarget.texture, bakeDepthTexture);
+  renderer.copyTextureToTexture(bakeTarget.texture, bakeDepthTexture);
   return {
     texture: bakeDepthTexture,
     size: mapSize,

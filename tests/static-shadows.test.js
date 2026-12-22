@@ -249,3 +249,19 @@ test('a node bake that finishes after the level was replaced is discarded', asyn
   assert.equal(disposed, 1);
   assert.equal(baked.uniforms.bakedShadowEnabled.value, 0);
 });
+
+test('each bake request says whether its level is still the one on screen', async () => {
+  const f = fixture(),
+    baked = new StaticShadows();
+  baked.bake(f.renderer, f.scene, f.sun, f.terrain);
+  const [first] = f.requests;
+  assert.equal(first.isCurrent(), true, 'the live level is current');
+  baked.dispose();
+  assert.equal(first.isCurrent(), false, 'a disposed level is not');
+  baked.bake(f.renderer, f.scene, f.sun, f.terrain);
+  assert.equal(f.requests.length, 2);
+  assert.equal(f.requests[1].isCurrent(), true, 'its replacement is');
+  assert.equal(first.isCurrent(), false, 'and the old request stays stale');
+  await settle();
+  baked.dispose();
+});
