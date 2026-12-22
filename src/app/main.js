@@ -15,7 +15,7 @@ import '../ui/meadow-party.css';
 import '../ui/tooltip.css';
 import { hydrateIcons, setIcon, iconMarkup } from '../ui/icons.js';
 import { mountTooltips } from '../ui/tooltip.js';
-import { createModalAccessibility } from '../ui/modal-accessibility.js';
+import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
 import { mountKennel } from '../ui/kennel-ui.js';
@@ -43,7 +43,7 @@ const modalAccess = createModalAccessibility({
   window,
   modal: $('modal'),
   card: $('modal-card'),
-  background: '.topbar, #mission, #intro, #controls, #map-box, #tip, #world',
+  background: PAGE_BACKGROUND,
 });
 let renderer,
   level,

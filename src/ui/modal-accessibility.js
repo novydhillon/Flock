@@ -9,9 +9,14 @@
 
 export const FALLBACK_LABEL = 'Game menu';
 export const TITLE_ID = 'modal-title';
+// The page containers behind the dialog. The controller shields exactly these; a container that holds several
+// of the page's controls (the top bar, the HUD status group) is listed once, because inert covers its subtree.
+export const PAGE_BACKGROUND = '.topbar, #mission, #intro, #controls, #map-box, #tip, #world';
 
 // Controls that take part in the Tab order. aria-disabled controls stay focusable on purpose (the tooltip
-// explains them), so only the real `disabled` attribute and tabindex="-1" leave the list.
+// explains them), so only a real disabled control (also inside a disabled fieldset), a hidden input and
+// tabindex="-1" leave the list. The bare [tabindex] entry would otherwise let a disabled button or a hidden
+// input with a tabindex back in.
 const TABBABLE = [
   'a[href]',
   'button:not([disabled])',
@@ -30,7 +35,7 @@ export function createModalAccessibility({
   modal,
   card,
   // Selector for the page containers that sit behind the dialog.
-  background,
+  background = PAGE_BACKGROUND,
   fallbackLabel = FALLBACK_LABEL,
 }) {
   const shielded = new Map(); // element -> { inert, ariaHidden }
@@ -39,6 +44,7 @@ export function createModalAccessibility({
   // Rendered, not merely present: display:none and visibility:hidden elements are never in the Tab order, and
   // an inert ancestor (the meadow party picker while a game starts) removes everything under it.
   const isReachable = (element) => {
+    if (element.matches(':disabled') || element.matches('input[type="hidden"]')) return false;
     for (let node = element; node && node !== card.parentElement; node = node.parentElement) {
       if (node.hidden || node.inert || win.getComputedStyle(node).display === 'none') return false;
     }

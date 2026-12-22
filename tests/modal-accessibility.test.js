@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { FALLBACK_LABEL, TITLE_ID, createModalAccessibility } from '../src/ui/modal-accessibility.js';
+import { FALLBACK_LABEL, PAGE_BACKGROUND, TITLE_ID, createModalAccessibility } from '../src/ui/modal-accessibility.js';
 
 // jsdom has no layout, so visibility comes from real stylesheet rules (.hidden is display:none, as in style.css)
 // and from the `hidden` and `inert` flags. `inert` is a plain property in jsdom, which is all the module reads.
@@ -15,7 +15,6 @@ const PAGE = `<!doctype html><style>.hidden{display:none}.ghost{visibility:hidde
   <canvas id="world" tabindex="-1"></canvas>
   <div id="modal" role="dialog" aria-modal="true" aria-label="Game menu"><section id="modal-card"></section></div>
   <div id="outside"><button id="stray">Stray</button></div></body>`;
-const BACKGROUND = '.topbar, #mission, #intro, #controls, #map-box, #tip, #world';
 const BACKGROUND_IDS = ['mission', 'intro', 'controls', 'map-box', 'tip', 'world'];
 
 function setup(cardHtml = '<h2>Paused</h2><button id="a">A</button><button id="b">B</button>', options = {}) {
@@ -28,7 +27,7 @@ function setup(cardHtml = '<h2>Paused</h2><button id="a">A</button><button id="b
     window: dom.window,
     modal: el('modal'),
     card: el('modal-card'),
-    background: BACKGROUND,
+    background: PAGE_BACKGROUND,
     ...options,
   });
   const tab = (shiftKey = false, init = {}) => {
@@ -269,13 +268,63 @@ test('the trap ignores keys other than a plain Tab and does nothing while no dia
   assert.deepEqual(tab(), { handled: false, prevented: false }, 'closed again');
 });
 
-test('the real page markup holds every container the controller shields, and the dialog shell is not one of them', () => {
+test('the dialog ignores a disabled control or a hidden input even when it carries a tabindex', () => {
+  const { access, el } = setup(`<h2>T</h2><button id="ok">Ok</button>
+    <button id="off" disabled tabindex="0">Off</button><input id="secret" type="hidden" tabindex="0">
+    <fieldset disabled><button id="deep">In disabled fieldset</button><input id="deep-input" tabindex="0"></fieldset>
+    <button id="locked" aria-disabled="true" tabindex="0">Locked</button>`);
+  access.open();
+  assert.deepEqual(
+    access.focusable().map((node) => node.id),
+    ['ok', 'locked'],
+  );
+  el('ok').focus();
+  assert.equal(access.trapTab({ key: 'Tab', shiftKey: true, preventDefault() {} }), true);
+  assert.equal(el('modal-card').ownerDocument.activeElement, el('locked'), 'the wrap target is a real control');
+});
+
+test('on the real page every control outside the dialog is inert or inside an inert container while it is open', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const { document } = new JSDOM(html).window;
-  const matched = [...document.querySelectorAll(BACKGROUND)];
-  assert.equal(matched.length, 7, 'topbar, mission, intro, controls, map-box, tip and world');
+  const modal = document.getElementById('modal');
+  const card = document.getElementById('modal-card');
+  const isInert = (node) => {
+    for (let n = node; n; n = n.parentElement) if (n.inert === true) return true;
+    return false;
+  };
+  const access = createModalAccessibility({ document, window: document.defaultView, modal, card });
+  access.open();
+  // Named containers, so the check still means something if a story regroups the HUD (FLOCK-79 wraps the
+  // mission and the countdown in one status group): each element must itself be inert or sit under an inert one.
+  for (const selector of ['.topbar', '#mission', '#countdown', '#intro', '#controls', '#map-box', '#tip', '#world']) {
+    const element = document.querySelector(selector);
+    assert.ok(element, `${selector} exists`);
+    assert.equal(isInert(element), true, `${selector} is inert`);
+    assert.equal(
+      element.closest('[aria-hidden="true"]') !== null,
+      true,
+      `${selector} is hidden from assistive technology`,
+    );
+  }
+  // Every interactive element in the page, except the dialog and the overlays that manage themselves.
+  const own = '#modal, #loading, #error, #rotate-device, #toast, #flock-tooltip';
+  const stray = [...document.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
+    .filter((element) => !element.closest(own))
+    .filter((element) => !isInert(element));
+  assert.deepEqual(
+    stray.map((element) => element.id || element.className),
+    [],
+    'nothing interactive stays live behind the dialog',
+  );
+  assert.equal(isInert(modal), false);
+  assert.equal(isInert(card), false);
+  assert.equal(card.getAttribute('tabindex'), '-1', 'the dialog can hold focus');
+  access.close();
+  assert.equal(isInert(document.querySelector('#intro')), false, 'closing releases the page');
+});
+
+test('the controller shields the shared constant, not a private copy', () => {
   const main = readFileSync(new URL('../src/app/main.js', import.meta.url), 'utf8');
-  assert.ok(main.includes(`background: '${BACKGROUND}'`), 'main.js shields the same containers');
-  assert.equal(document.getElementById('modal').matches(BACKGROUND), false);
-  assert.equal(document.getElementById('modal-card').getAttribute('tabindex'), '-1', 'the dialog can hold focus');
+  assert.match(main, /import \{[^}]*\bPAGE_BACKGROUND\b[^}]*\} from '\.\.\/ui\/modal-accessibility\.js'/);
+  assert.match(main, /background: PAGE_BACKGROUND,/);
 });

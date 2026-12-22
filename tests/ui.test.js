@@ -196,13 +196,13 @@ function launch({
     ...landingUI,
     ...iconsAPI,
     ...tooltipAPI,
+    PAGE_BACKGROUND: modalAccessAPI.PAGE_BACKGROUND,
     createModalAccessibility: (options) =>
       modalAccessAPI.createModalAccessibility({
         ...options,
         document: modalDocument,
         window: modalDocument.defaultView,
         modal: accessModal,
-        background: '.topbar',
       }),
     // The real tooltips, observed: which elements the controller moved focus to without opening a tooltip.
     mountTooltips: (doc, win) => {
