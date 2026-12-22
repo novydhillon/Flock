@@ -877,6 +877,16 @@ FLOCK-83 (epic FLOCK-67). The end-of-level dialog is visual and fits a short lan
 - **Choice and motion.** Results still needs an explicit choice: Escape and the backdrop never close it. The stars' pop-in is under half a second, off under reduced motion and never delays a button.
 - **Fit.** No vertical scrolling at any size in the viewport matrix (568 × 320 up to 1440 × 900); primary targets are 52–56 px with gaps of at least 8 px and text of at least 13 px.
 
+## Team picker fits a phone — 21 December 2026
+
+FLOCK-78 (epic FLOCK-67). Supersedes the layout of the team picker; selecting dogs, paying for positions and entering the meadow behave as before.
+
+- **Two columns on a short phone.** At 480 px tall or less the crew preview is on the left, and the three position cards, the dog strip and the footer are on the right. There is no sticky bar: the footer is its own row, so it never covers a card or clips anything, and the picker needs no vertical scrolling at any size in the viewport matrix. Taller screens stack the same parts in one column.
+- **Position cards.** A locked partner shows a lock and its meadow number (`20`, `40`), as in the kennel roster and the meadow selector. A position that can be bought shows a `[bone] price` button; one that cannot be bought yet (too few bones, or the position before it is still closed) shows the same price quietly. Locked and unaffordable cards are `aria-disabled` with a tooltip that gives the reason, and can never spend or select, by tap, Enter or Space. Each card has a spoken name that reads cleanly: "Player: Buddy", "Partner 1: empty", "Partner 1, locked until Meadow 20", "Open Partner 1 for 600 bones. Need 1 bone more".
+- **Dog strip.** Dogs sit in one sideways strip beside a visible edge fade that says which way more dogs are. A long name ends in an ellipsis on screen, in full in its spoken name; dogs that share a name are numbered as in the kennel ("Fern, dog 2"). A dog that cannot move (the Player into an empty partner position) is `aria-disabled` and says why.
+- **Footer.** The bone balance is the header's pill (the staged balance), there is no Cancel (the header closes), and a Kennel icon with a tooltip sits beside **Enter meadow**.
+- **Kennel shortcut.** It lets a player adopt or train before entering. It discards the unfinished draft, exactly as closing the picker does: nothing is charged or saved on the way (a position opened in the draft is only paid for on Enter meadow), and its tooltip says so when the draft has changes. The Kennel's back button returns to a new picker for the same meadow, built from the saved profile, so it shows the new balance and dogs and can never spend bones that are no longer there. That picker's own close or back button still leads where it did before (landing, meadows, pause or results).
+
 ## Dog roster requirement references
 
 - F-DOG-001 records the model and animation requirements for Pip and Buddy.

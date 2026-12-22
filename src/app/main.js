@@ -360,6 +360,7 @@ function chooseParty(index, onCancel, close = { label: 'Cancel party selection' 
   disposeModalContent = mountMeadowParty(content, {
     profile: partyProfile,
     onBalance: (points) => setModalBalance($('modal-card'), points),
+    onKennel: () => kennel({ party: { index, onCancel, close } }),
     onConfirm: (draft) =>
       begin(index, {
         draft,
@@ -526,13 +527,21 @@ function confirmRestart() {
     startFromLanding();
   };
 }
-function kennel() {
+// `from.party` is the team picker whose Kennel shortcut opened this: coming back mounts it again from the saved
+// profile, so the unfinished draft is discarded as closing discards it and the balance and dogs are the new ones.
+function kennel(from) {
+  const party = from?.party;
   const origin = mode;
   const meadowMode = previousMode;
-  const kennelWallet = kennelProfile(level.index);
+  const kennelWallet = kennelProfile(party ? party.index : level.index);
   // The header button goes back when another dialog opened the kennel, and closes it when the wallet did.
-  const returnsTo = { complete: 'Back to results', paused: 'Back to pause menu' }[origin];
+  const returnsTo = party ? 'Back to team' : { complete: 'Back to results', paused: 'Back to pause menu' }[origin];
   const back = () => {
+    if (party) {
+      chooseParty(party.index, party.onCancel, party.close);
+      tooltips.focusQuietly($('party-kennel'));
+      return;
+    }
     if (origin === 'complete') {
       complete(false);
       tooltips.focusQuietly($('reward-kennel'));

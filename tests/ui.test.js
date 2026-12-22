@@ -546,6 +546,104 @@ test('party cancellation restores the selected meadow or reward action without s
   }
 });
 
+// The Kennel shortcut in the team picker. Going there discards the unfinished draft exactly as closing does, so
+// nothing is charged on the way, and the picker that comes back is built from what the kennel just saved.
+test('the team picker Kennel shortcut charges nothing, returns to the same picker and shows what the kennel changed', async () => {
+  const ui = launch({
+    points: 600,
+    highestLevel: 19,
+    kennel: { dogs: [{ id: 'pip', catalogId: 'pip' }], lineup: ['pip'] },
+  });
+  const stored = () => ui.storage.get('flock-foundry-v1');
+  const initial = stored();
+  const party = () => ui.el('party-content');
+  const partner = () => party().querySelector('[data-party-position="2"]');
+  const title = () => ui.el('modal-card').querySelector('.modal-title').textContent;
+  const amount = () => header(ui).querySelector('.balance-amount').textContent;
+
+  await ui.click('play');
+  partner().click();
+  assert.equal(amount(), '0', 'the draft has staged the partner');
+  ui.el('party-kennel').click();
+  assert.equal(ui.app.state().mode, 'kennel');
+  assert.equal(stored(), initial, 'the shortcut charged and saved nothing');
+  assert.equal(amount(), '600', 'the kennel starts from the whole wallet');
+  assert.equal(ui.el('close').getAttribute('aria-label'), 'Back to team');
+  const training = ui.el('kennel-content').querySelector('[data-kennel-train]');
+  training.click();
+  const spent = ui.app.state().profile.points;
+  assert.ok(spent < 600, 'training spent bones');
+
+  await ui.click('close');
+  assert.equal(ui.app.state().mode, 'party');
+  assert.equal(title(), 'Meadow 20 team');
+  assert.equal(amount(), String(spent), 'the picker shows the new balance');
+  assert.equal(ui.app.state().profile.points, spent, 'and nothing else was spent');
+  assert.equal(partner().getAttribute('aria-disabled'), 'true', 'the partner is no longer affordable');
+  partner().click();
+  assert.equal(party().querySelector('.party-picker').hidden, true, 'so a tap cannot buy it');
+  assert.equal(ui.app.state().profile.points, spent);
+  assert.equal(ui.document.activeElement, ui.el('party-kennel'));
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.app.state().mode, 'intro', 'the picker still closes to the landing page');
+  assert.equal(ui.app.state().profile.points, spent);
+
+  // Escape inside the kennel is the same trip back; a purchase made after returning still pays once.
+  const fresh = launch({
+    points: 600,
+    highestLevel: 19,
+    kennel: { dogs: [{ id: 'pip', catalogId: 'pip' }], lineup: ['pip'] },
+  });
+  await fresh.click('play');
+  fresh.el('party-kennel').click();
+  fresh.emit('keydown', { key: 'Escape' });
+  assert.equal(fresh.app.state().mode, 'party');
+  fresh.el('party-content').querySelector('[data-party-position="2"]').click();
+  fresh.el('party-content').querySelector('.primary').click();
+  assert.equal(JSON.parse(fresh.storage.get('flock-foundry-v1')).points, 0);
+});
+
+test('the team picker Kennel shortcut returns to the picker, and then to the dialog that opened it, from every entry', async () => {
+  const profile = {
+    points: 600,
+    highestLevel: 19,
+    kennel: { dogs: [{ id: 'pip', catalogId: 'pip' }], lineup: ['pip'] },
+  };
+  const viaKennel = async (ui, expectedMode) => {
+    ui.el('party-kennel').click();
+    assert.equal(ui.app.state().mode, 'kennel');
+    await ui.click('close');
+    assert.equal(ui.app.state().mode, 'party');
+    await ui.click('close');
+    assert.equal(ui.app.state().mode, expectedMode);
+  };
+
+  const meadows = launch(profile);
+  await meadows.click('choose-meadow');
+  meadows.el('modal-card').querySelector('[data-level="0"]').click();
+  await viaKennel(meadows, 'meadows');
+
+  const pause = launch(profile);
+  await pause.enter();
+  await pause.click('pause');
+  await pause.click('restart');
+  await viaKennel(pause, 'paused');
+  assert.equal(pause.document.activeElement, pause.el('restart'));
+  const { level } = pause.app.state();
+  assert.equal(pause.app.state().level, level, 'the meadow in progress is untouched');
+
+  const results = launch(profile);
+  await results.enter();
+  results.completeFlock();
+  const points = results.app.state().profile.points;
+  for (const action of ['replay', 'next']) {
+    await results.click(action);
+    await viaKennel(results, 'complete');
+    assert.equal(results.document.activeElement, results.el(action));
+    assert.equal(results.app.state().profile.points, points);
+  }
+});
+
 test('manually reopening tips restarts at 01 and cycles through 02, 03, then 01', async () => {
   const ui = launch();
   await ui.enter();

@@ -238,8 +238,9 @@ test('QA kennel and party use the tested meadow and test wallet without charging
     click('close');
     restartParty();
     const third = doc.querySelector('[data-party-position="3"]');
-    assert.equal(third.disabled, true);
-    assert.match(third.textContent, /Meadow 40/i);
+    assert.equal(third.getAttribute('aria-disabled'), 'true');
+    assert.equal(third.querySelector('.party-lock-badge').textContent, '40');
+    assert.match(third.getAttribute('aria-label'), /locked until Meadow 40/i);
     assert.equal(ui.saved.get('flock-foundry-v1'), ui.initial);
   } finally {
     ui.close();
