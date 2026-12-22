@@ -36,6 +36,19 @@ export function deliveryScore(level, saved = level.animals.filter((a) => a.saved
   return total ? Math.floor((Math.max(0, level.reward) * clamp(saved, 0, total)) / total) : 0;
 }
 
+/**
+ * Exact inverse of `deliveryScore`: recovers the saved animal count from a best score.
+ * Because `reward > total` on every campaign meadow, each saved count maps to a unique score.
+ */
+export function savedFromDeliveryScore(score, reward, total) {
+  const cap = Math.floor(Number(total) || 0);
+  const maxReward = Math.floor(Number(reward) || 0);
+  const earned = Math.floor(Number(score) || 0);
+  if (cap <= 0 || maxReward <= 0 || earned <= 0) return 0;
+  if (earned >= maxReward) return cap;
+  return clamp(Math.floor((earned * cap + maxReward - 1) / maxReward), 0, cap);
+}
+
 export function deliveryResult(
   level,
   events = [],

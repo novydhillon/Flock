@@ -356,7 +356,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |
 | `tests/modal-accessibility.test.js` | Inert page behind a dialog, dialog labels, Tab trap edge cases (empty, single, hidden, aria-disabled, strays) in jsdom |
 | `tests/modal-shell.test.js` | Dialog header markup (icon, title, balance pill, close or back button, escaping) and the backdrop-tap rule (whole tap, drags, lone click, cancel, touch capture, blocking, re-arming) in jsdom |
-| `tests/meadow-select.test.js` | Meadow selector page data, tile labels and states, locked tiles, paging, focus and the live range badge in jsdom |
+| `tests/meadow-select.test.js` | Meadow selector 100-tile sideways strip, weather icons, best delivered/total, centering, keyboard arrows, mouse-only chevrons and CSS rules in jsdom |
 | `tests/mechanics.test.js` | The first meadow each tip mechanic appears on, derived from the generator, and which mechanics a meadow teaches |
 | `tests/tip-guide.test.js` | The tip cue state machine: action advance, dwell, skipped and already-done cues, summed pushing, pause-safe time and dismissal |
 | `tests/tips.test.js` | Cue icons and words per input, input detection and the controls card markup and announcement |
@@ -895,3 +895,22 @@ FLOCK-80. Headless tests cover the cue logic, the markup and the controller; a C
 6. **Escape order.** With the card open, Escape closes the card; a second Escape opens Pause. Opening Pause with the card open closes it.
 7. **Screen reader.** With TalkBack or VoiceOver, opening the card announces "Controls. Move: ...", and a new cue is announced once.
 8. **Every phone.** On the smallest landscape phone, a tall notch phone and a browser-bar phone, the cue and card never touch the weather pill (with a long flock count), the map, Pause and Help, the joystick or Woof, and the text is easy to read at arm's length.
+
+## QA on landing and streamlined pause menu device checks — 22 December 2026
+
+FLOCK-138. Headless tests and Chrome runs over the DevTools protocol (`node scripts/ui-viewport-check.mjs`) cover the controller, QA panel and pause layout; touch feel, real-phone rendering and audio continuity remain pending until observed on a device.
+
+1. **QA on landing.** On a phone or desktop dev build, tap the bottom-left QA gear on the landing screen (and again with Kennel or Meadows open). The panel opens over the landing screen without starting a meadow; Export is hidden. Close with `x`, Resume or Escape: the landing screen returns with no gameplay controls and working buttons.
+2. **Lazy test session.** Open QA on landing, add bones or unlock dogs, and close QA: the landing wallet shows the test balance and reloading restores the normal saved game. Jump to a meadow, then pause and tap Home: the normal profile returns.
+3. **QA Reset game.** Open QA, tap Reset game once (button arms, nothing erased), close and reopen (disarmed). Tap twice: the normal saved game resets while keeping the sound setting, and the landing wallet, Play badge and meadow list show a fresh game. Repeat while a test session is active and confirm going Home shows the fresh game.
+4. **Pause menu.** Start a meadow and open Pause at 568 × 320 and larger landscape viewports. Confirm Resume sits above one balanced row of four tiles (Kennel, Restart, Home, Sound) with no Meadows tile, no Reset game button and no empty footer or vertical scrolling.
+
+## Meadow strip and kennel touch device checks — 22 December 2026
+
+FLOCK-139 and FLOCK-140. Headless tests, Chrome viewport checks across all 12 viewports and WebKit touch/desktop runs cover the layout, centering, score inverse and roster width. Real-device Safari touch feel, swipe inertia and screen-reader announcements remain pending until observed on a phone.
+
+1. **Kennel roster in Safari on iPhone.** Open the kennel on a touch device in landscape. The dog strip spans the full inner width of the dialog with no empty gap on the right or sides, and its right edge fades where more dogs wait. Swiping reaches the end of the roster smoothly.
+2. **Meadow strip on phones and desktop.** Open the meadow selector at `568 × 320` and larger landscape phones: all 100 meadows sit in two rows (`1` above `2`, `3` above `4`, ...) with no vertical scrolling, no page numbers, and no chevrons on touch. On desktop with a mouse, left/right chevrons appear and page the strip.
+3. **Opening focus and centering.** With progress at a mid-campaign meadow (such as Meadow 28), opening the selector centres that meadow immediately without animation and focuses it. Going into a meadow's team picker and pressing Back returns to the selector with focus on the picked meadow.
+4. **Weather and best results.** Every tile (including locked ones) shows a weather icon that matches the weather when entering that meadow. Completed meadows show `delivered/total` (including `65/65` on Meadow 100) with no overlap or clipping, and VoiceOver/TalkBack reads the meadow state, delivered count and weather.
+5. **Keyboard focus.** Tab and arrow keys move through the two rows and columns; focused tiles scroll into view with their focus ring uncut.

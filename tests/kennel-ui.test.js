@@ -521,5 +521,22 @@ test('card names are at least 12px, the training rows are 8px apart, and the ros
   assert.match(body('.kennel-card-label'), /font-size:\s*(1[2-9]|[2-9]\d)px/);
   assert.match(body('.kennel-training'), /gap:\s*var\(--space-2\)/, 'the space between two price buttons is 8px');
   assert.match(body('.kennel-roster-page'), /display:\s*none/);
-  assert.match(css, /@media \(pointer: fine\)\s*\{\s*\.kennel-roster-page\s*\{\s*display:\s*grid/);
+  assert.match(css, /@media \(pointer: fine\)\s*\{[\s\S]*?\.kennel-roster-page\s*\{\s*display:\s*grid/);
+  // FLOCK-140: on touch, the hidden chevrons must not push .kennel-catalog into an auto column or leave side gaps.
+  assert.match(
+    body('.kennel-catalog'),
+    /grid-column:\s*2/,
+    'catalog sits explicitly in the 1fr column so WebKit cannot auto-place it into a collapsed auto track',
+  );
+  assert.match(
+    body('.kennel-roster'),
+    /grid-template-columns:\s*0\s+minmax\(0,\s*1fr\)\s+0/,
+    'touch roster collapses outer chevron tracks to zero',
+  );
+  assert.match(body('.kennel-roster'), /gap:\s*0/, 'touch roster leaves no stray gaps beside hidden chevrons');
+  assert.match(
+    css,
+    /@media \(pointer: fine\)\s*\{[\s\S]*?\.kennel-roster\s*\{[^}]*grid-template-columns:\s*auto\s+minmax\(0,\s*1fr\)\s+auto/,
+    'fine pointer restores auto tracks for the visible paging chevrons',
+  );
 });

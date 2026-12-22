@@ -26,7 +26,7 @@ export const VIEWPORTS = [
   { name: 'desktop-1440x900', width: 1440, height: 900, dpr: 1, desktop: true, note: 'desktop browser' },
 ];
 
-export const SCREENS = ['landing', 'kennel', 'meadows', 'party', 'hud', 'controls', 'pause', 'reset', 'results'];
+export const SCREENS = ['landing', 'kennel', 'meadows', 'party', 'hud', 'controls', 'pause', 'results'];
 
 // Anything that is not player-facing layout, each with the reason it is skipped.
 // `subtree` entries hide the element and everything inside it; `self` entries hide only the element.
