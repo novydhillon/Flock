@@ -265,6 +265,17 @@ test('tokens load before every screen stylesheet, including the loading screen',
   }
 });
 
+test('HUD pill text and icons stay legible even when the frost sits over the darkest tree', () => {
+  const darkest = { rgb: [0, 0, 0], alpha: 1 };
+  const pill = frostOver(darkest);
+  for (const name of ['--text', '--text-soft', '--text-honey']) {
+    const ratio = contrast(opaque(name), pill);
+    assert.ok(ratio >= 4.5, `${name} on a frosted pill over black is ${ratio.toFixed(2)}:1, needs 4.5`);
+  }
+  const weather = contrast(opaque('--icon-honey'), pill);
+  assert.ok(weather >= 3, `--icon-honey weather icon on a pill over black is ${weather.toFixed(2)}:1, needs 3`);
+});
+
 test('every UI transition and animation is switched off under prefers-reduced-motion', () => {
   const style = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8');
   const block = style.match(

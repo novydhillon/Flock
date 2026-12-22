@@ -851,6 +851,10 @@ FLOCK-136 records two requirements from the user: "The UI must work on a variety
 - **Legibility and touch.** Visible text is at least 12 CSS px and every touch target at least 44 × 44 CSS px. Controls neither overlap nor extend past the screen.
 - **How it is checked.** `scripts/ui-viewport-check.mjs` ([runbook](../scripts/README.md#ui-viewport-check--21-december-2026)) opens each screen at the matrix of viewports in Chrome, saves screenshots and fails on breaches of the rules above. It runs on emulated devices: it neither replaces nor stands in for checks on real phones, which stay pending. The UI overhaul stories (FLOCK-67) own fixing what it reports.
 
+## HUD status pills — 21 December 2026
+
+Supersedes the bare top-left HUD text of the 18 October 2026 entry; the content and order are unchanged (weather, then delivered/total, with the delivery timer below). The weather icon and the livestock count sit in one light frosted cream pill, and the timer sits in its own compact pill with a clock icon. Text and icons stay at 4.5:1 and 3:1 even over the darkest tree. When 10 seconds or fewer remain the timer pill turns coral and pulses gently, and the pulse stops under reduced motion. The minimap has a light cream ring, Pause sits in the top-right corner with Help stacked directly under it, so hiding Help leaves no gap and moves nothing, and the level number has a soft light halo. Device checks are pending ([DEVELOPMENT](DEVELOPMENT.md#hud-status-pill-device-checks--21-december-2026)).
+
 ## One modal shell, close pattern and bone balance — 21 December 2026
 
 FLOCK-71 (epic FLOCK-67).

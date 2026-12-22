@@ -80,3 +80,82 @@ test('title, brand subtitles and web manifest use the Little Dogs, Big Pastures 
   assert.doesNotMatch(JSON.stringify(manifest), /meadow machine/i);
   assert.doesNotMatch(document.documentElement.outerHTML, /meadow machine/i);
 });
+
+const style = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+// The declarations of every rule whose selector list contains `selector` exactly, joined.
+const bodyOf = (selector) =>
+  [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, list]) => list.split(',').some((part) => part.trim() === selector))
+    .map(([, , body]) => body)
+    .join('\n');
+
+test('HUD status pills: a flock icon beside the counter, and a countdown pill with its own clock icon', () => {
+  const mission = document.getElementById('mission');
+  const counter = mission.querySelector('.counter');
+  assert.equal(counter.querySelector('[data-icon="flock"]')?.getAttribute('aria-hidden'), 'true');
+  assert.equal(counter.textContent, '0/5', 'the icon adds no text to the count');
+  assert.ok(mission.contains(document.getElementById('weather-status')));
+  const countdown = document.getElementById('countdown');
+  assert.equal(countdown.querySelector('[data-icon="timer"]')?.getAttribute('aria-hidden'), 'true');
+  assert.ok(countdown.contains(document.getElementById('countdown-text')), 'the text updates without losing the icon');
+  assert.equal(countdown.parentElement, mission.parentElement, 'the two pills stack in one status group');
+  assert.equal(document.querySelectorAll('.hud-status').length, 1);
+});
+
+test('status pills are frosted cream with a sage border; only the mission pill blurs the canvas', () => {
+  const shared = bodyOf('.mission') + bodyOf('#countdown');
+  assert.match(shared, /background:\s*var\(--surface-frost\)/);
+  assert.match(shared, /border:\s*1px solid var\(--border-sage\)/);
+  assert.match(shared, /box-shadow:\s*var\(--shadow-chip\)/);
+  assert.match(shared, /font-variant-numeric:\s*tabular-nums/);
+  assert.match(bodyOf('.mission'), /backdrop-filter/);
+  assert.doesNotMatch(bodyOf('#countdown'), /backdrop-filter/, 'no second blurred layer for a transient pill');
+  assert.doesNotMatch(bodyOf('.level-introduction h1'), /backdrop-filter/);
+});
+
+test('urgent countdown turns coral and pulses, and the shared reduced-motion rule stops the pulse', () => {
+  const urgent = bodyOf('#countdown.urgent');
+  assert.match(urgent, /--text-danger/);
+  assert.match(urgent, /--surface-danger/);
+  assert.match(urgent, /animation:\s*countdown-pulse/);
+  assert.match(style, /@keyframes countdown-pulse/);
+  // The one global reduced-motion rule ends every animation after 0.01 ms, so the pulse needs none of its own.
+  assert.match(style, /prefers-reduced-motion:\s*reduce\)\s*\{\s*\*,[^}]*animation-duration:\s*0\.01ms\s*!important/);
+  assert.doesNotMatch(style, /prefers-reduced-motion:\s*reduce\)\s*\{\s*#countdown/, 'no duplicate per-rule override');
+});
+
+test('Pause sits in the top-right corner with Help stacked under it, so hiding Help moves nothing', () => {
+  const column = bodyOf('.in-game .top-actions');
+  assert.match(column, /flex-direction:\s*column/);
+  assert.match(column, /align-items:\s*flex-end/, 'both buttons hug the safe-area edge');
+  assert.match(column, /gap:\s*var\(--space-2\)/);
+  const topbar = bodyOf('.in-game .topbar');
+  assert.match(topbar, /top:\s*var\(--hud-top\)/);
+  assert.match(topbar, /right:\s*var\(--hud-right\)/);
+  const buttons = [...document.querySelectorAll('.top-actions > button')].map((button) => button.id);
+  assert.deepEqual(buttons.slice(-2), ['pause', 'toggle-tip'], 'Pause comes first, so it is the top of the column');
+  assert.match(style, /--hud-cluster-width:\s*44px/);
+  assert.match(style, /right:\s*calc\(var\(--hud-right\) \+ var\(--hud-cluster-width\) \+ var\(--space-3\)\)/);
+});
+
+test('the Pause and Help column ends above the tip panel that sits under the smallest landscape map', () => {
+  const px = (pattern) => Number(style.match(pattern)[1]);
+  const smallest = px(
+    /orientation: landscape\) and \(max-height: 360px\)\s*\{\s*:root\s*\{\s*--map-diameter:\s*(\d+)px/,
+  );
+  const orbitGap = px(/--map-orbit-gap:(\d+)px/);
+  const column = 44 + 8 + 44;
+  // The tip starts a map diameter plus 10 px below the HUD top, and its own margin adds the orbit gap.
+  const tipTop = smallest + 10 + orbitGap;
+  assert.ok(tipTop - column >= 8, `Help ends ${tipTop - column}px above the tip, needs 8`);
+  assert.match(bodyOf('.tip'), /margin-top:\s*var\(--map-orbit-gap\)/);
+});
+
+test('the minimap has a light cream ring and the level number a soft light halo', () => {
+  const ring = style.match(/\.map-box::before\s*\{([^}]*)\}/)[1];
+  assert.match(ring, /border:[^;]*var\(--cream\)/);
+  assert.match(ring, /border-radius:\s*var\(--radius-round\)/);
+  const halo = bodyOf('.level-introduction h1');
+  assert.match(halo, /box-shadow:[^;]*var\(--overlay-line\)/);
+  assert.match(halo, /text-shadow:[^;]*var\(--overlay-line\)/);
+});

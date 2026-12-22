@@ -8,14 +8,14 @@ import { FALLBACK_LABEL, PAGE_BACKGROUND, TITLE_ID, createModalAccessibility } f
 // and from the `hidden` and `inert` flags. `inert` is a plain property in jsdom, which is all the module reads.
 const PAGE = `<!doctype html><style>.hidden{display:none}.ghost{visibility:hidden}</style><body>
   <header class="topbar"><button id="pause">Pause</button><button id="sound">Sound</button></header>
-  <section id="mission"><button id="in-mission">Mission</button></section>
+  <div class="hud-status"><section id="mission"><button id="in-mission">Mission</button></section><span id="countdown"></span></div>
   <section id="intro"><button id="play">Play</button><button id="choose-meadow">Choose</button></section>
   <div id="controls" class="hidden"><button id="bark">Woof</button></div>
   <aside id="map-box"></aside><div id="tip"><button id="dismiss">x</button></div>
   <canvas id="world" tabindex="-1"></canvas>
   <div id="modal" role="dialog" aria-modal="true" aria-label="Game menu"><section id="modal-card"></section></div>
   <div id="outside"><button id="stray">Stray</button></div></body>`;
-const BACKGROUND_IDS = ['mission', 'intro', 'controls', 'map-box', 'tip', 'world'];
+const BACKGROUND_IDS = ['intro', 'controls', 'map-box', 'tip', 'world'];
 
 function setup(cardHtml = '<h2>Paused</h2><button id="a">A</button><button id="b">B</button>', options = {}) {
   const dom = new JSDOM(PAGE);
@@ -35,7 +35,11 @@ function setup(cardHtml = '<h2>Paused</h2><button id="a">A</button><button id="b
     const handled = access.trapTab(event);
     return { handled, prevented: event.defaultPrevented };
   };
-  const background = () => [document.querySelector('.topbar'), ...BACKGROUND_IDS.map(el)];
+  const background = () => [
+    document.querySelector('.topbar'),
+    document.querySelector('.hud-status'),
+    ...BACKGROUND_IDS.map(el),
+  ];
   return { dom, document, el, access, tab, background };
 }
 

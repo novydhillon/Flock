@@ -6,6 +6,8 @@
   --hud-top: max(12px, env(safe-area-inset-top));
   --hud-left: max(20px, env(safe-area-inset-left));
   --hud-right: max(20px, env(safe-area-inset-right));
+  /* Pause sits in the top-right corner and Help stacks under it, so the map beside the column never moves when Help hides. */
+  --hud-cluster-width: 44px;
   --control-bottom: max(24px, env(safe-area-inset-bottom));
   --tip-bottom: calc(var(--control-bottom) + 124px);
 }
@@ -128,22 +130,46 @@ canvas#world {
   display: none;
 }
 .in-game .top-actions {
-  gap: var(--space-1);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
 }
 .in-game .scene-tag {
   display: none;
 }
-.mission {
+.hud-status {
   position: absolute;
   left: var(--hud-left);
   top: var(--hud-top);
   z-index: var(--z-hud);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.hud-status > * {
+  pointer-events: auto;
+}
+/* The status pills are cream and nearly opaque, so the text stays legible even over dark trees. Only the mission
+   pill blurs the canvas behind it; the countdown, which comes and goes, adds no second blurred layer. */
+.mission,
+#countdown {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
   width: fit-content;
-  padding: var(--space-1) var(--space-3) var(--space-2);
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-lg);
   background: var(--surface-frost);
-  backdrop-filter: var(--surface-frost-blur);
-  border-radius: var(--radius-md);
   box-shadow: var(--shadow-chip);
+  font-variant-numeric: tabular-nums;
+}
+.mission {
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  backdrop-filter: var(--surface-frost-blur);
 }
 .eyebrow {
   font-size: 10px;
@@ -151,31 +177,53 @@ canvas#world {
   font-weight: 800;
   color: var(--text-soft);
 }
-.mission-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 .weather-status {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
   color: var(--icon-honey);
-  font-size: 24px;
+  font-size: 26px;
   line-height: 1;
 }
 .counter {
-  font: 600 28px/1.1 var(--font-display);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: 600 24px/1.1 var(--font-display);
   white-space: nowrap;
   color: var(--text);
 }
+.counter-icon {
+  display: inline-flex;
+  color: var(--text-soft);
+  font-size: 24px;
+}
 #countdown {
-  display: block;
-  font: 700 26px/1.1 var(--font-display);
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-3) 0 var(--space-2);
   color: var(--text-honey);
+  font: 700 20px/1.1 var(--font-display);
   white-space: nowrap;
-  margin-top: 6px;
+  transform-origin: left center;
+}
+.countdown-icon {
+  display: inline-flex;
+  font-size: 20px;
 }
 #countdown.urgent {
+  border-color: var(--danger);
+  background: var(--surface-danger);
   color: var(--text-danger);
+  animation: countdown-pulse 1s ease-in-out infinite;
+}
+@keyframes countdown-pulse {
+  50% {
+    transform: scale(1.06);
+  }
 }
 .level-introduction {
   position: absolute;
@@ -194,7 +242,12 @@ canvas#world {
   padding: var(--space-1) var(--space-5);
   border-radius: var(--radius-lg);
   background: var(--surface-frost);
-  backdrop-filter: var(--surface-frost-blur);
+  /* A soft light halo keeps the number crisp over any terrain. */
+  box-shadow:
+    0 0 0 var(--space-2) var(--overlay-line),
+    0 0 var(--space-6) var(--space-3) var(--overlay-line),
+    var(--shadow-float);
+  text-shadow: 0 0 var(--space-3) var(--overlay-line);
   color: var(--text);
   font: 700 36px/1.18 var(--font-display);
   white-space: nowrap;
@@ -671,6 +724,8 @@ canvas#world {
 :root{--map-orbit-gap:10px}
 .map-box{margin-top:var(--map-orbit-gap);filter:drop-shadow(0 4px 7px var(--shadow-color))}
 .map-box canvas{position:absolute;left:-7.692308%;top:-7.692308%;width:115.384616%;height:115.384616%;border-radius:0;background:transparent}
+/* A light cream ring frames the dark map. It sits under the canvas, so the goal arrow orbits over it. */
+.map-box::before{content:'';position:absolute;inset:calc(-1 * var(--space-1));border:var(--space-1) solid var(--cream);border-radius:var(--radius-round);box-shadow:var(--shadow-chip)}
 
 .tip{margin-top:var(--map-orbit-gap)}
 
@@ -740,7 +795,7 @@ button[data-icon],
     width: var(--landscape-map-diameter);
     height: var(--landscape-map-diameter);
     top: var(--hud-top);
-    right: calc(var(--hud-right) + 104px);
+    right: calc(var(--hud-right) + var(--hud-cluster-width) + var(--space-3));
   }
   .tip {
     top: calc(var(--hud-top) + var(--landscape-map-diameter) + 10px);
