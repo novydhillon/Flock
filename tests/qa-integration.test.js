@@ -18,6 +18,7 @@ import * as tooltipAPI from '../src/ui/tooltip.js';
 import * as errorDialogAPI from '../src/ui/error-dialog.js';
 import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
 import * as modalShellAPI from '../src/ui/modal-shell.js';
+import * as meadowSelectAPI from '../src/ui/meadow-select.js';
 import * as pauseMenuAPI from '../src/ui/pause-menu.js';
 import * as resultsAPI from '../src/ui/results.js';
 import * as mechanicsAPI from '../src/progression/mechanics.js';
@@ -36,7 +37,7 @@ import * as rendererSwitch from '../src/qa/renderer-switch.js';
 import * as terrainContours from '../src/qa/terrain-contours.js';
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-function launch({ music = false } = {}) {
+function launch({ music = false, failSave = false } = {}) {
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), {
       url: 'https://example.test/Flock/dev2/',
     }),
@@ -51,7 +52,13 @@ function launch({ music = false } = {}) {
       music,
     }),
     saved = new Map([['flock-foundry-v1', initial]]);
-  const storage = { getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value) };
+  const storage = {
+    getItem: (key) => saved.get(key),
+    setItem: (key, value) => {
+      if (failSave) throw new Error('SecurityError: storage denied');
+      saved.set(key, value);
+    },
+  };
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
   let now = 1000;
@@ -95,6 +102,7 @@ function launch({ music = false } = {}) {
     ...rendererSwitch,
     ...terrainContours,
     ...landingUI,
+    ...meadowSelectAPI,
     ...iconsAPI,
     ...tooltipAPI,
     ...modalAccessAPI,
@@ -166,9 +174,9 @@ test('QA unlocks each missing kennel dog only in the paused test profile', async
 
     click('qa-toggle');
     await settle();
-    const { profile } = ui.app.state();
     click('qa-unlock-kennel');
     await settle();
+    const { profile } = ui.app.state();
     const catalogIds = () => profile.kennel.dogs.map((dog) => dog.catalogId);
     assert.deepEqual(new Set(catalogIds()), new Set(KENNEL_CATALOG.map((entry) => entry.id)));
     const roster = structuredClone(profile.kennel.dogs);
@@ -404,6 +412,9 @@ test('quitting QA restores campaign continuation and sound without saving test s
       const doc = ui.document;
       doc.getElementById('qa-toggle').click();
       await settle();
+      doc.getElementById('qa-level').value = '1';
+      submit(ui, 'qa-jump');
+      await settle();
       doc.getElementById('qa-close').click();
       doc.getElementById('pause').click();
       if (music) doc.getElementById('menu-sound').click();
@@ -432,21 +443,275 @@ test('development QA attaches its tint wrapper to the initialized renderer', asy
   }
 });
 
-test('Reset game in QA leaves the campaign save untouched', async () => {
+test('opening QA on the landing screen stays on landing without starting a meadow or test session', async () => {
+  const ui = launch({ music: true });
+  try {
+    await settle();
+    const doc = ui.document;
+    const click = (id) => doc.getElementById(id).click();
+    const before = structuredClone(ui.app.state().profile);
+
+    click('qa-toggle');
+    await settle();
+    assert.equal(ui.app.state().mode, 'qa');
+    assert.equal(ui.app.state().qaSession, false, 'opening QA on landing must not start a test session yet');
+    assert.deepEqual(ui.app.state().profile, before, 'normal profile is untouched');
+    assert.equal(doc.getElementById('intro').classList.contains('hidden'), false, 'landing screen stays visible');
+    assert.equal(doc.getElementById('controls').classList.contains('hidden'), true, 'gameplay controls stay hidden');
+    assert.equal(doc.getElementById('qa-export').disabled, true, 'meadow export is disabled on landing');
+    assert.equal(doc.getElementById('qa-export').hidden, true, 'meadow export is hidden on landing');
+
+    for (const closer of ['qa-close', 'qa-resume']) {
+      if (ui.app.state().mode !== 'qa') {
+        click('qa-toggle');
+        await settle();
+      }
+      click(closer);
+      assert.equal(ui.app.state().mode, 'intro', `${closer} returns to landing`);
+      assert.equal(ui.app.state().qaSession, false);
+      assert.equal(doc.getElementById('intro').classList.contains('hidden'), false);
+      assert.equal(doc.getElementById('controls').classList.contains('hidden'), true);
+      assert.equal(doc.getElementById('mission').classList.contains('hidden'), true);
+      assert.equal(ui.saved.get('flock-foundry-v1'), ui.initial);
+    }
+  } finally {
+    ui.close();
+  }
+});
+
+test('opening QA over a landing dialog closes cleanly to a working landing screen', async () => {
+  for (const opener of ['wallet', 'choose-meadow']) {
+    const ui = launch({ music: true });
+    try {
+      await settle();
+      const doc = ui.document;
+      const click = (id) => doc.getElementById(id).click();
+      click(opener);
+      assert.notEqual(ui.app.state().mode, 'intro');
+      click('qa-toggle');
+      await settle();
+      assert.equal(ui.app.state().mode, 'qa');
+      assert.equal(ui.app.state().qaSession, false);
+      click('qa-close');
+      assert.equal(ui.app.state().mode, 'intro', `${opener}: closing QA lands on intro`);
+      assert.equal(doc.getElementById('modal').classList.contains('hidden'), true);
+      assert.equal(doc.getElementById('intro').classList.contains('hidden'), false);
+      assert.equal(doc.getElementById('intro').inert, false, 'landing UI is interactive again');
+      assert.equal(doc.getElementById('controls').classList.contains('hidden'), true);
+      // Confirm landing buttons still work after returning.
+      click('wallet');
+      assert.equal(ui.app.state().mode, 'kennel');
+      click('close');
+      assert.equal(ui.app.state().mode, 'intro');
+    } finally {
+      ui.close();
+    }
+  }
+});
+
+test('QA actions on the landing screen start the isolated test session without entering a meadow', async () => {
   const ui = launch();
   try {
     await settle();
-    const click = (id) => ui.document.getElementById(id).click();
+    const doc = ui.document;
+    const click = (id) => doc.getElementById(id).click();
+
     click('qa-toggle');
     await settle();
+    doc.getElementById('qa-amount').value = '450';
+    submit(ui, 'qa-bolts');
+    await settle();
+    assert.equal(ui.app.state().qaSession, true);
+    assert.equal(ui.app.state().profile.points, 450);
+    assert.equal(doc.getElementById('points').textContent, '450', 'landing wallet shows the test balance');
+    assert.equal(ui.saved.get('flock-foundry-v1'), ui.initial, 'normal save is untouched');
+
     click('qa-close');
-    click('pause');
-    click('restart-game-menu');
-    click('confirm-reset');
-    assert.equal(ui.app.state().mode, 'intro');
-    assert.equal(ui.saved.get('flock-foundry-v1'), ui.initial);
+    assert.equal(ui.app.state().mode, 'intro', 'adding bones stays on the landing screen');
+    assert.equal(doc.getElementById('controls').classList.contains('hidden'), true);
+    assert.equal(doc.getElementById('points').textContent, '450');
+
+    // Resetting test session on landing resets the test profile and stays on landing.
+    click('qa-toggle');
+    await settle();
+    click('qa-reset');
+    await settle();
+    assert.equal(ui.app.state().qaSession, true);
     assert.equal(ui.app.state().profile.points, 0);
+    assert.equal(doc.getElementById('points').textContent, '0');
+    assert.equal(ui.saved.get('flock-foundry-v1'), ui.initial);
+    click('qa-close');
+    assert.equal(ui.app.state().mode, 'intro');
   } finally {
     ui.close();
+  }
+});
+
+test('starting or resetting a QA test session inherits the current muted sound setting on landing and in a meadow', async () => {
+  const ui = launch({ music: false });
+  try {
+    await settle();
+    const doc = ui.document;
+    const click = (id) => doc.getElementById(id).click();
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(ui.muteEvents.at(-1), true);
+
+    // On landing: adding bones starts a test session without changing mute or #sound.
+    click('qa-toggle');
+    await settle();
+    doc.getElementById('qa-amount').value = '200';
+    submit(ui, 'qa-bolts');
+    await settle();
+    assert.equal(ui.app.state().qaSession, true);
+    assert.equal(ui.app.state().profile.music, false);
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(ui.muteEvents.at(-1), true);
+
+    // Resetting test session on landing keeps music: false.
+    click('qa-reset');
+    await settle();
+    assert.equal(ui.app.state().profile.music, false);
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(ui.muteEvents.at(-1), true);
+    click('qa-close');
+    assert.equal(ui.app.state().mode, 'intro');
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(ui.muteEvents.at(-1), true);
+  } finally {
+    ui.close();
+  }
+
+  // In a meadow: opening QA and resetting the test session both keep music: false.
+  const inPlay = launch({ music: false });
+  try {
+    await settle();
+    const doc = inPlay.document;
+    const click = (id) => doc.getElementById(id).click();
+    click('play');
+    doc.querySelector('.party-actions .primary').click();
+    await settle();
+    assert.equal(inPlay.app.state().mode, 'playing');
+    assert.equal(inPlay.muteEvents.at(-1), true);
+
+    click('qa-toggle');
+    await settle();
+    assert.equal(inPlay.app.state().qaSession, true);
+    assert.equal(inPlay.app.state().profile.music, false);
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(inPlay.muteEvents.at(-1), true);
+
+    click('qa-reset');
+    await settle();
+    assert.equal(inPlay.app.state().profile.music, false);
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(inPlay.muteEvents.at(-1), true);
+    click('qa-close');
+    assert.equal(inPlay.app.state().mode, 'playing');
+    assert.equal(inPlay.muteEvents.at(-1), true);
+  } finally {
+    inPlay.close();
+  }
+});
+
+test('QA Reset game erases the normal saved game after a second press, keeping sound and updating landing', async () => {
+  const ui = launch({ music: false });
+  try {
+    await settle();
+    const doc = ui.document;
+    const click = (id) => doc.getElementById(id).click();
+    assert.equal(doc.getElementById('play-badge').textContent, 'Meadow 8');
+    assert.equal(doc.getElementById('points').textContent, '315');
+
+    click('qa-toggle');
+    await settle();
+    // First press arms only; normal save is untouched.
+    click('qa-reset-game');
+    assert.equal(ui.saved.get('flock-foundry-v1'), ui.initial);
+    assert.equal(ui.app.state().profile.points, 315);
+
+    // Second press erases and saves while keeping music: false.
+    click('qa-reset-game');
+    await settle();
+    const savedProfile = profileAPI.loadProfile({ getItem: (key) => ui.saved.get(key) });
+    assert.deepEqual(savedProfile, { ...simulation.defaultProfile(), music: false });
+    assert.deepEqual(JSON.parse(JSON.stringify(ui.app.state().profile)), {
+      ...simulation.defaultProfile(),
+      music: false,
+    });
+    assert.equal(doc.getElementById('points').textContent, '0');
+    assert.equal(doc.getElementById('play-badge').classList.contains('hidden'), true);
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.match(doc.getElementById('qa-status').textContent, /Normal saved game erased/);
+
+    click('qa-close');
+    assert.equal(ui.app.state().mode, 'intro');
+    click('choose-meadow');
+    assert.equal(doc.querySelector('[data-level="0"]').getAttribute('aria-current'), 'step');
+    assert.equal(doc.querySelector('[data-level="1"]').getAttribute('aria-disabled'), 'true');
+  } finally {
+    ui.close();
+  }
+});
+
+test('QA Reset game erases the normal saved game even while a test session is active, and reports storage failure', async () => {
+  const ui = launch({ music: false });
+  try {
+    await settle();
+    const doc = ui.document;
+    const click = (id) => doc.getElementById(id).click();
+
+    // Enter a test meadow with test bones and flip sound on inside the test session.
+    click('qa-toggle');
+    await settle();
+    doc.getElementById('qa-amount').value = '500';
+    submit(ui, 'qa-bolts');
+    await settle();
+    doc.getElementById('qa-level').value = '2';
+    submit(ui, 'qa-jump');
+    await settle();
+    assert.equal(ui.app.state().qaSession, true);
+    click('qa-close');
+    click('pause');
+    click('menu-sound');
+    assert.equal(ui.app.state().profile.music, true, 'test session toggled sound on');
+
+    // Reset normal saved game while in the test session: preserves normal campaign music (false).
+    click('qa-toggle');
+    await settle();
+    click('qa-reset-game');
+    click('qa-reset-game');
+    await settle();
+    const savedProfile = profileAPI.loadProfile({ getItem: (key) => ui.saved.get(key) });
+    assert.deepEqual(savedProfile, { ...simulation.defaultProfile(), music: false });
+    assert.equal(ui.app.state().profile.points, 500, 'active test session stays intact');
+
+    // Going Home restores the freshly reset normal profile with music: false.
+    click('qa-close');
+    click('pause');
+    click('quit');
+    assert.equal(ui.app.state().qaSession, false);
+    assert.equal(ui.app.state().profile.points, 0);
+    assert.equal(ui.app.state().profile.highestLevel, 0);
+    assert.equal(ui.app.state().profile.music, false);
+    assert.equal(ui.muteEvents.at(-1), true);
+  } finally {
+    ui.close();
+  }
+
+  // Storage failure is reported in the QA status line while keeping music: false.
+  const denied = launch({ music: false, failSave: true });
+  try {
+    await settle();
+    const doc = denied.document;
+    doc.getElementById('qa-toggle').click();
+    await settle();
+    doc.getElementById('qa-reset-game').click();
+    doc.getElementById('qa-reset-game').click();
+    await settle();
+    assert.equal(denied.app.state().profile.points, 0);
+    assert.equal(denied.app.state().profile.music, false);
+    assert.match(doc.getElementById('qa-status').textContent, /browser storage could not be written/);
+  } finally {
+    denied.close();
   }
 });

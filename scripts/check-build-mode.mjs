@@ -29,6 +29,7 @@ const signatures = [
   'qa-wander-debug',
   'qa-wander-countdown',
   'qa-unlock-kennel',
+  'qa-reset-game',
   'flockFrameProfile',
   'qa-frame-timing',
   // The QA backend switch. WebGPURenderer itself ships in every build since FLOCK-105.

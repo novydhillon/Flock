@@ -150,7 +150,9 @@ export function installQA(bridge, doc = document) {
     <label class="qa-check">Renderer <select id="qa-renderer"></select> <output id="qa-renderer-backend"></output></label>
     <button id="qa-close" class="qa-close" aria-label="Close QA">×</button>
     <form id="qa-move" hidden><label>Individual flock animal <select id="qa-animal"></select></label><div class="qa-coordinates"><label>World X <input id="qa-x" type="number" step="any" required></label><label>World Z <input id="qa-z" type="number" step="any" required></label></div><p id="qa-bounds"></p><label class="qa-check"><input id="qa-override" type="checkbox"> Allow invalid placement (water, fences, trees); meadow bounds still apply</label><button>Move selected animal</button></form>
-    <div class="qa-actions"><button id="qa-unlock-kennel" type="button">Unlock all kennel dogs</button><button id="qa-reset">Reset test session</button><button id="qa-export">Export scenario JSON</button><button id="qa-resume">Resume test play</button></div><p id="qa-status" role="status" aria-live="polite"></p>`;
+    <div class="qa-actions"><button id="qa-unlock-kennel" type="button">Unlock all kennel dogs</button><button id="qa-reset" type="button">Reset test session</button><button id="qa-export" type="button">Export scenario JSON</button><button id="qa-resume" type="button">Resume test play</button></div>
+    <div class="qa-danger-zone"><p class="qa-danger-label">Normal saved game</p><button id="qa-reset-game" class="qa-danger" type="button">Reset game</button></div>
+    <p id="qa-status" role="status" aria-live="polite"></p>`;
   doc.body.append(button, panel);
   const countdown = doc.createElement('output');
   countdown.id = 'qa-wander-countdown';
@@ -239,7 +241,19 @@ export function installQA(bridge, doc = document) {
   $('qa-contours').onchange = () =>
     contours.setEnabled($('qa-contours').checked && !!bridge.getState().level.terrain?.enabled);
   let open = false,
-    busy = false;
+    busy = false,
+    resetGameArmed = false;
+  const hasMeadow = () => (bridge.inMeadow ? bridge.inMeadow() : true);
+  const inSession = () => (bridge.inSession ? bridge.inSession() : true);
+  const syncTitle = () => {
+    if (inSession()) doc.title = 'FLOCK · QA test session';
+  };
+  const disarmResetGame = () => {
+    resetGameArmed = false;
+    const resetButton = $('qa-reset-game');
+    resetButton.textContent = 'Reset game';
+    resetButton.classList.remove('is-armed');
+  };
   const inertBefore = new Map();
   const freezeBackground = () => {
     for (const child of doc.body.children)
@@ -265,7 +279,8 @@ export function installQA(bridge, doc = document) {
   };
   const refresh = () => {
     const { level, profile } = bridge.getState(),
-      b = level.bounds;
+      b = level.bounds,
+      meadow = hasMeadow();
     $('qa-level').value = String(level.index + 1);
     $('qa-animal').replaceChildren(
       ...level.animals.map((a) => {
@@ -275,10 +290,15 @@ export function installQA(bridge, doc = document) {
         return option;
       }),
     );
-    $('qa-balance').textContent = `Test balance: ${profile.points} bones`;
+    $('qa-balance').textContent = inSession()
+      ? `Test balance: ${profile.points} bones`
+      : 'Test session starts on first change (0 bones)';
     $('qa-bounds').textContent =
       `Bounds: X ${b.minX.toFixed(2)}…${b.maxX.toFixed(2)}, Z ${b.minZ.toFixed(2)}…${b.maxZ.toFixed(2)}. Delivered state is preserved when moved.`;
     $('qa-override').checked = false;
+    $('qa-export').hidden = !meadow;
+    $('qa-export').disabled = !meadow;
+    $('qa-resume').textContent = meadow ? 'Resume test play' : 'Resume';
     coordinates();
   };
   const run = async (action) => {
@@ -299,18 +319,24 @@ export function installQA(bridge, doc = document) {
     return run(async () => {
       await bridge.enterSession();
       bridge.pause();
-      doc.title = 'FLOCK · QA test session';
+      syncTitle();
+      disarmResetGame();
       open = true;
       panel.hidden = false;
       button.setAttribute('aria-expanded', 'true');
       refresh();
       freezeBackground();
-      report('Simulation, delivery countdowns and rewards are frozen while editing.');
+      report(
+        hasMeadow()
+          ? 'Simulation, delivery countdowns and rewards are frozen while editing.'
+          : 'Landing screen open; simulation is frozen while editing. Test session starts on your first change.',
+      );
       panel.focus();
     });
   };
   const closePanel = () => {
     if (!open || busy) return;
+    disarmResetGame();
     open = false;
     panel.hidden = true;
     button.setAttribute('aria-expanded', 'false');
@@ -322,26 +348,39 @@ export function installQA(bridge, doc = document) {
   $('qa-resume').onclick = closePanel;
   $('qa-jump').onsubmit = (event) => {
     event.preventDefault();
+    disarmResetGame();
     run(async () => {
       const index = qaLevelIndex($('qa-level').value);
       await bridge.jump(index);
+      syncTitle();
       refresh();
       report(`Paused at public level ${index + 1}.`);
     });
   };
   $('qa-bolts').onsubmit = (event) => {
     event.preventDefault();
+    disarmResetGame();
     run(() => {
-      adjustQABolts(bridge.getState().profile, $('qa-amount').value, event.submitter?.value === 'remove' ? -1 : 1);
+      const direction = event.submitter?.value === 'remove' ? -1 : 1;
+      const startingPoints = inSession() ? bridge.getState().profile.points : 0;
+      adjustQABolts({ points: startingPoints }, $('qa-amount').value, direction);
+      bridge.ensureSession?.();
+      adjustQABolts(bridge.getState().profile, $('qa-amount').value, direction);
       bridge.updateWallet();
-      $('qa-balance').textContent = `Test balance: ${bridge.getState().profile.points} bones`;
+      syncTitle();
+      refresh();
       report('Test balance updated.');
     });
   };
   $('qa-unlock-kennel').onclick = () => {
     if (!open || !bridge.isPaused()) return;
+    disarmResetGame();
     run(() => {
+      bridge.ensureSession?.();
       const added = grantKennelCatalog(bridge.getState().profile);
+      bridge.updateWallet?.();
+      syncTitle();
+      refresh();
       report(
         added ? `Added ${added} ${added === 1 ? 'dog' : 'dogs'} to the test kennel.` : 'All kennel dogs are unlocked.',
       );
@@ -350,7 +389,9 @@ export function installQA(bridge, doc = document) {
   $('qa-animal').onchange = coordinates;
   $('qa-move').onsubmit = (event) => {
     event.preventDefault();
+    disarmResetGame();
     run(() => {
+      if (!hasMeadow()) throw new Error('Start a meadow before moving animals.');
       const animal = moveQAAnimal(bridge.getState().level, $('qa-animal').value, $('qa-x').value, $('qa-z').value, {
         override: $('qa-override').checked,
         paused: open && bridge.isPaused(),
@@ -360,14 +401,50 @@ export function installQA(bridge, doc = document) {
       report(`Moved ${animal.type} #${animal.id}. Simulation remains paused.`);
     });
   };
-  $('qa-reset').onclick = () =>
-    run(async () => {
+  $('qa-reset').onclick = () => {
+    disarmResetGame();
+    return run(async () => {
       await bridge.resetSession();
+      syncTitle();
       refresh();
-      report('Fresh isolated profile and meadow. Normal saved progress is unchanged.');
+      report(
+        hasMeadow()
+          ? 'Fresh test profile and meadow. Normal saved game is unchanged.'
+          : 'Fresh test profile. Normal saved game is unchanged.',
+      );
     });
-  $('qa-export').onclick = () =>
-    run(() => {
+  };
+  $('qa-reset-game').onclick = () => {
+    if (!open || !bridge.isPaused() || busy) return;
+    if (!resetGameArmed) {
+      resetGameArmed = true;
+      const resetButton = $('qa-reset-game');
+      resetButton.textContent = 'Press again to reset saved game';
+      resetButton.classList.add('is-armed');
+      report('Press Reset game again to erase the normal saved game. This cannot be undone.');
+      return;
+    }
+    disarmResetGame();
+    return run(() => {
+      const result = bridge.resetGame?.() ?? { saved: true, qaSession: false };
+      refresh();
+      $('qa-reset-game').focus();
+      if (result.saved)
+        report(
+          result.qaSession ? 'Normal saved game erased. Test session is still active.' : 'Normal saved game erased.',
+        );
+      else
+        report(
+          result.qaSession
+            ? 'Normal game reset for now, but browser storage could not be written. Test session is still active.'
+            : 'Normal game reset for now, but browser storage could not be written.',
+        );
+    });
+  };
+  $('qa-export').onclick = () => {
+    disarmResetGame();
+    return run(() => {
+      if (!hasMeadow()) return;
       const blob = new Blob([exportQAScenario(bridge.getState())], { type: 'application/json' }),
         url = URL.createObjectURL(blob),
         link = doc.createElement('a');
@@ -377,6 +454,7 @@ export function installQA(bridge, doc = document) {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       report('Scenario exported with level seed, profile, dog and animal state.');
     });
+  };
   const keydown = (event) => {
     if (!open || bridge.isPortrait?.()) return;
     if (event.key === 'Escape') {
