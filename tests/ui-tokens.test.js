@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const read = (name) =>
   readFileSync(new URL(`../src/ui/${name}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -262,4 +262,26 @@ test('tokens load before every screen stylesheet, including the loading screen',
   for (const name of SCREENS.filter((file) => file !== 'loading.css')) {
     assert.ok(tokensAt < main.indexOf(`ui/${name}`), `tokens import precedes ${name}`);
   }
+});
+
+test('every UI transition and animation is switched off under prefers-reduced-motion', () => {
+  const style = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8');
+  const block = style.match(
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\*,\s*\*::before,\s*\*::after\s*\{([^}]*)\}/,
+  );
+  assert.ok(block, 'style.css has a universal reduced-motion rule');
+  for (const property of [
+    'animation-duration',
+    'animation-iteration-count',
+    'transition-duration',
+    'scroll-behavior',
+  ]) {
+    assert.match(block[1], new RegExp(`${property}:[^;]+!important`), `${property} is overridden with !important`);
+  }
+  // The universal rule only reaches stylesheets that load with style.css, so any new file that moves must be one of them.
+  const moving = readdirSync(new URL('../src/ui/', import.meta.url))
+    .filter((name) => name.endsWith('.css') && /(?<![-\w])(?:animation|transition)\b/.test(read(name)))
+    .filter((name) => !SCREENS.includes(name));
+  assert.deepEqual(moving, [], 'stylesheets with motion that the audit does not know about');
+  assert.doesNotMatch(Object.values(screens).join('\n'), /scroll-behavior\s*:\s*smooth/);
 });

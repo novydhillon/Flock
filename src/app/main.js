@@ -15,6 +15,7 @@ import '../ui/meadow-party.css';
 import '../ui/tooltip.css';
 import { hydrateIcons, setIcon, iconMarkup } from '../ui/icons.js';
 import { mountTooltips } from '../ui/tooltip.js';
+import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
 import { mountKennel } from '../ui/kennel-ui.js';
@@ -37,6 +38,13 @@ import { createBarkState, stepBark, triggerBark, BARK_COOLDOWN } from '../simula
 const $ = (id) => document.getElementById(id);
 hydrateIcons(document);
 const tooltips = mountTooltips(document, window);
+const modalAccess = createModalAccessibility({
+  document,
+  window,
+  modal: $('modal'),
+  card: $('modal-card'),
+  background: PAGE_BACKGROUND,
+});
 let renderer,
   level,
   dog,
@@ -261,10 +269,11 @@ function openModal(html, newMode = 'paused') {
   $('modal-card').innerHTML = html;
   visible('modal', true);
   visible('controls', false);
+  modalAccess.open();
   setTimeout(() => {
     const card = $('modal-card');
     if (!$('modal').classList.contains('hidden') && !card.contains(document.activeElement)) {
-      tooltips.focusQuietly(card.querySelector('button'));
+      tooltips.focusQuietly(modalAccess.focusable()[0] ?? card);
     }
   }, CONTROLS.feedback.modalFocusDelayMs);
 }
@@ -277,6 +286,8 @@ function closeModal(resume = true) {
   tooltips.hide();
   clearModalContent();
   visible('modal', false);
+  // The page must be live again before focus returns to the control that opened the dialog.
+  modalAccess.close();
   if (resume) {
     mode = previousMode;
     visible('controls', mode === 'playing');
@@ -676,20 +687,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     menu();
   }
-  if (e.key === 'Tab' && !$('modal').classList.contains('hidden')) {
-    const focusable = [
-      ...$('modal-card').querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled])'),
-    ];
-    const first = focusable[0],
-      last = focusable.at(-1);
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  }
+  if (e.key === 'Tab') modalAccess.trapTab(e);
 });
 document.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 document.addEventListener('click', activateFromGesture, { capture: true });
