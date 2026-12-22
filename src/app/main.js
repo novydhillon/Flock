@@ -14,11 +14,13 @@ import '../ui/dog-preview.css';
 import '../ui/meadow-party.css';
 import '../ui/tooltip.css';
 import '../ui/modal-shell.css';
+import '../ui/pause-menu.css';
 import '../ui/results.css';
 import { hydrateIcons, setIcon, iconMarkup } from '../ui/icons.js';
 import { mountTooltips } from '../ui/tooltip.js';
 import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
 import { balanceLabel, createBackdropDismiss, formatBones, modalMarkup, setModalBalance } from '../ui/modal-shell.js';
+import { pauseMenuMarkup, syncPauseSound } from '../ui/pause-menu.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
 import { mountKennel } from '../ui/kennel-ui.js';
@@ -110,10 +112,7 @@ function updateWallet() {
   setIcon($('sound'), profile.music ? 'sound-on' : 'sound-off');
   $('sound').setAttribute('aria-label', profile.music ? 'Mute sound' : 'Enable sound');
   $('sound').style.opacity = profile.music ? '1' : '.55';
-  if ($('menu-sound')) {
-    $('menu-sound').textContent = `Sound: ${profile.music ? 'On' : 'Off'}`;
-    $('menu-sound').setAttribute('aria-pressed', String(profile.music));
-  }
+  if ($('menu-sound')) syncPauseSound($('menu-sound'), profile.music);
 }
 async function toggleSound() {
   profile.music = !profile.music;
@@ -431,9 +430,12 @@ function menu() {
     modalMarkup({
       icon: 'pause',
       title: mode === 'intro' ? 'Hello, shepherd' : 'Paws for a moment',
-      balance: profile.points,
       close: { label: 'Close menu' },
-      body: `<p>Move behind the flock to push it forward. Circle around stragglers. A woof gives a gentle burst of encouragement.</p><button class="primary" id="resume">${mode === 'intro' ? 'Back to the meadow' : 'Keep herding'} <span aria-hidden="true">${iconMarkup('arrow-right')}</span></button><button class="secondary" id="kennel-menu">Visit the kennel</button><button class="secondary" id="choose-meadow-menu">Choose meadow</button>${mode === 'playing' ? '<button class="secondary" id="restart">Restart this meadow</button><button class="secondary" id="quit">Quit to landing page</button>' : ''}<button class="secondary" id="menu-sound" aria-pressed="${profile.music}">Sound: ${profile.music ? 'On' : 'Off'}</button><button class="secondary danger" id="restart-game-menu">Restart whole game</button>`,
+      body: pauseMenuMarkup({
+        variant: mode === 'intro' ? 'landing' : 'game',
+        points: profile.points,
+        music: profile.music,
+      }),
     }),
     'paused',
     { onClose: () => closeModal(), backdropDismiss: true },

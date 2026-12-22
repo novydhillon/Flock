@@ -771,10 +771,10 @@ FLOCK-81. Headless tests cover the markup, CSS rules, contrast and controller wi
 
 FLOCK-71. Headless tests and a Chrome run over the DevTools protocol cover the layout and the event rules; touch feel and real screens are pending until someone observes them on a phone. Record the device and result on the Jira issue.
 
-1. **Header on a short phone.** In landscape, open Choose meadow, the kennel (bone button on the landing screen), the team picker (Let's herd), the pause menu and the restart confirmation (Pause, Restart whole game). Each shows one row: icon, short title, bone balance where it applies, and one top-right button at least a thumb wide. Nothing clips under the notch or the bottom edge, and the card nearly fills the screen height with a thin margin.
+1. **Header on a short phone.** In landscape, open Choose meadow, the kennel (bone button on the landing screen), the team picker (Let's herd), the pause menu and the restart confirmation (Pause, then the small reset icon in the footer). Each shows one row: icon, short title, bone balance where it applies, and one top-right button at least a thumb wide. Nothing clips under the notch or the bottom edge, and the card nearly fills the screen height with a thin margin.
 2. **Close or back.** The kennel and team picker opened from another dialog show a back arrow and return to it; the ones opened from the landing screen show a cross. The Results dialog has no close button.
 3. **Backdrop tap.** Tap the dim area beside Pause, Choose meadow, the kennel and the team picker: each closes like its button, and the joystick, Woof button and the HUD behind it do not react. Drag from inside the card to outside, and press the backdrop and slide onto the card: nothing closes. Tap beside the restart confirmation and the Results dialog: nothing happens.
-4. **Bones.** The bone count looks the same on the landing screen (tap it: the kennel opens), in the kennel, team picker, pause menu and results, also with a five-digit balance, and drops as you train a dog or open a partner position.
+4. **Bones.** The bone count looks the same on the landing screen (tap it: the kennel opens), in the kennel, team picker and results, and as the badge on the pause menu's Kennel tile, also with a five-digit balance, and drops as you train a dog or open a partner position.
 5. **Landing screen.** With a hardware keyboard, Escape on the landing screen opens nothing; tapping the FLOCK logo does nothing. Escape during play opens Pause, and in a dialog closes it or goes back.
 
 ## Team picker device checks — 21 December 2026
@@ -787,6 +787,17 @@ FLOCK-78. Tests and a Chrome run at 12 viewports cover the markup, the rules and
 4. **Preview.** The dogs on the left are whole, not clipped, with one, two and three on the team, and keep animating after you swap a dog.
 5. **Kennel shortcut.** Open a partner in the picker, then tap the Kennel icon (its tooltip says unsaved changes are discarded). Nothing is charged. Adopt or train, then go back: the picker is for the same meadow, shows the new balance and dogs, and the partner you opened is closed again. Try it from the landing page, Meadows, Pause (Restart this meadow) and Results (Replay and Next); the header back button in the picker still goes where it did.
 6. **Leaving.** Close with the header button, Escape and the backdrop: nothing is charged and the game does not start.
+
+## Pause menu device checks — 21 December 2026
+
+FLOCK-82. The layout was checked in Chrome at all twelve viewports of `scripts/ui-viewport-check.mjs`; touch feel and real screens are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Fits.** In landscape in a meadow, tap Pause. Resume, five icon tiles (Kennel, Meadows, Restart, Home, Sound) and the small "Reset game" button are all visible with no scrolling and nothing clipped, on the shortest phone you have and on a tablet. Rotate while it is open: it still fits.
+2. **Taps.** Each tile is easy to hit with a thumb without touching its neighbour. Resume returns to the meadow; Kennel, Meadows and Restart open their dialogs and come back to Pause; Home goes to the landing screen. A long-press on a tile shows its tooltip without activating it.
+3. **Sound.** Tap Sound: the icon, the label ("Sound on" or "Sound off") and the green ring change together, the dialog does not flicker, and no tooltip opens. Music starts and stops.
+4. **Reset.** The "Reset game" button (bin icon and label) sits under a line, away from Sound; long-press shows "Start over and erase all progress". Tapping it opens the confirmation; "Keep my progress" returns to Pause.
+5. **Landing.** On the landing screen tap Pause: Resume, Kennel, Meadows and Sound show, without Restart or Home.
+6. **Bones.** The Kennel tile's badge shows the balance (try five digits) and sits under the "Kennel" label and covers neither the icon, the label nor the next tile.
 
 ## Results screen device checks — 21 December 2026
 

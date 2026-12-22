@@ -13,6 +13,7 @@ const SCREENS = [
   'dog-preview.css',
   'tooltip.css',
   'modal-shell.css',
+  'pause-menu.css',
   'results.css',
 ];
 const tokensCss = read('tokens.css');
