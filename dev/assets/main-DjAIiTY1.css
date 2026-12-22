@@ -1,0 +1,2515 @@
+:root {
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--meadow);
+  font-synthesis: none;
+  --hud-top: max(12px, env(safe-area-inset-top));
+  --hud-left: max(20px, env(safe-area-inset-left));
+  --hud-right: max(20px, env(safe-area-inset-right));
+  /* Pause sits in the top-right corner and Help stacks under it, so the map beside the column never moves when Help hides. */
+  --hud-cluster-width: 44px;
+  --control-bottom: max(24px, env(safe-area-inset-bottom));
+  --tip-bottom: calc(var(--control-bottom) + 124px);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  background: var(--meadow);
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: auto;
+  -webkit-text-size-adjust: 100%;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  border: 0;
+  touch-action: manipulation;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+canvas#world {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hidden {
+  display: none !important;
+}
+#world,
+#controls,
+#joystick,
+.bark {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.brand {
+  font: 900 32px/1 var(--font-display);
+  letter-spacing: -1.6px;
+  color: var(--text);
+}
+.brand span {
+  display: block;
+  font: 600 8px/1.6 var(--font-body);
+  letter-spacing: 2.1px;
+  margin-top: 5px;
+}
+/* Floating chrome sits on frosted cream so its text never depends on the 3D scene behind it. */
+.topbar .brand {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-frost);
+  backdrop-filter: var(--surface-frost-blur);
+  box-shadow: var(--shadow-chip);
+}
+.topbar {
+  position: absolute;
+  top: var(--hud-top);
+  left: var(--hud-left);
+  right: var(--hud-right);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: var(--z-topbar);
+  pointer-events: none;
+  touch-action: manipulation;
+}
+.topbar > * {
+  pointer-events: auto;
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.top-actions button {
+  background: var(--surface-frost);
+  backdrop-filter: var(--surface-frost-blur);
+  height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-chip);
+}
+.top-actions .icon-button {
+  width: 44px;
+  padding: 0;
+  font: 700 22px var(--font-display);
+}
+/* Landing chrome: the kennel and the sound switch are primary touch targets. There is nothing to pause on the
+   landing screen, so Pause only shows during play, where it stacks with Help. */
+.top-actions .landing-chip {
+  height: 48px;
+}
+.top-actions .kennel-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+.kennel-button-icon {
+  display: grid;
+  font-size: 26px;
+  color: var(--text);
+}
+.top-actions .icon-button.landing-chip {
+  width: 48px;
+  font-size: 26px;
+  color: var(--text);
+}
+/* Pause, Help and the tips belong to play: the landing screen shows none of them, whatever state they were left in. */
+body:not(.in-game) #pause,
+body:not(.in-game) #toggle-tip,
+body:not(.in-game) #tip,
+body:not(.in-game) #controls-card {
+  display: none;
+}
+/* Play shares one safe-area top edge; the landing page keeps its own header. */
+.in-game .topbar {
+  top: var(--hud-top);
+  left: auto;
+  right: var(--hud-right);
+}
+.in-game .topbar .brand,
+.in-game #wallet,
+.in-game #sound {
+  display: none;
+}
+.in-game .top-actions {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.hud-status {
+  position: absolute;
+  left: var(--hud-left);
+  top: var(--hud-top);
+  z-index: var(--z-hud);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.hud-status > * {
+  pointer-events: auto;
+}
+/* The status pills are cream and nearly opaque, so the text stays legible even over dark trees. Only the mission
+   pill blurs the canvas behind it; the countdown, which comes and goes, adds no second blurred layer. */
+.mission,
+#countdown {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-lg);
+  background: var(--surface-frost);
+  box-shadow: var(--shadow-chip);
+  font-variant-numeric: tabular-nums;
+}
+.mission {
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  backdrop-filter: var(--surface-frost-blur);
+}
+
+.weather-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--icon-honey);
+  font-size: 26px;
+  line-height: 1;
+}
+.counter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: 600 24px/1.1 var(--font-display);
+  white-space: nowrap;
+  color: var(--text);
+}
+.counter-icon {
+  display: inline-flex;
+  color: var(--text-soft);
+  font-size: 24px;
+}
+#countdown {
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  color: var(--text-honey);
+  font: 700 20px/1.1 var(--font-display);
+  white-space: nowrap;
+  transform-origin: left center;
+}
+.countdown-icon {
+  display: inline-flex;
+  font-size: 20px;
+}
+#countdown.urgent {
+  border-color: var(--danger);
+  background: var(--surface-danger);
+  color: var(--text-danger);
+  animation: countdown-pulse 1s ease-in-out infinite;
+}
+@keyframes countdown-pulse {
+  50% {
+    transform: scale(1.06);
+  }
+}
+.level-introduction {
+  position: absolute;
+  z-index: var(--z-toast);
+  top: 50%;
+  left: max(20px, env(safe-area-inset-left));
+  right: max(20px, env(safe-area-inset-right));
+  transform: translateY(-50%) scale(var(--level-scale, 0.72));
+  padding: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.level-introduction h1 {
+  display: inline-block;
+  margin: 0;
+  padding: var(--space-1) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface-frost);
+  /* A soft light halo keeps the number crisp over any terrain. */
+  box-shadow:
+    0 0 0 var(--space-2) var(--overlay-line),
+    0 0 var(--space-6) var(--space-3) var(--overlay-line),
+    var(--shadow-float);
+  text-shadow: 0 0 var(--space-3) var(--overlay-line);
+  color: var(--text);
+  font: 700 36px/1.18 var(--font-display);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .level-introduction {
+    transform: translateY(-50%);
+  }
+}
+.map-box {
+  position: absolute;
+  top: var(--hud-top);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  border-radius: var(--radius-round);
+  z-index: var(--z-hud);
+  width: 166px;
+  padding: 3px;
+}
+.map-box canvas {
+  display: block;
+  border-radius: var(--radius-xs);
+  width: 158px;
+  height: auto;
+  aspect-ratio: 3 / 2;
+}
+.primary {
+  background: var(--cta);
+  color: var(--on-cta);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
+  font-weight: 600;
+  min-height: 52px;
+  box-shadow: var(--shadow-raised);
+  display: flex;
+  justify-content: space-between;
+  gap: 45px;
+  align-items: center;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.primary:hover {
+  background: var(--cta-hover);
+  transform: translateY(-1px);
+}
+.primary span {
+  font-size: 23px;
+  font-weight: 400;
+}
+/* The landing screen leaves the meadow open: one frosted capsule in the bottom-right corner (the QA toggle owns
+   the bottom-left), clear of the dogs, which stand near the middle of the scene. */
+.intro {
+  position: absolute;
+  right: var(--hud-right);
+  bottom: var(--control-bottom);
+  pointer-events: none;
+}
+/* Play is the main action, so on a tall screen the capsule grows with the viewport; a phone (480px or less high) keeps
+   the sizes below, and every size is derived from --play-size. */
+.intro-actions {
+  --play-size: 56px;
+  --play-icon: 30px;
+  --play-label: 20px;
+  --play-badge: 13px;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--surface-frost);
+  backdrop-filter: var(--surface-frost-blur);
+  box-shadow: var(--shadow-float);
+}
+.intro-actions .play-button {
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--play-size);
+  padding: 0 var(--space-5) 0 var(--space-4);
+  font: 700 var(--play-label) / 1 var(--font-display);
+}
+.play-button .play-icon {
+  display: grid;
+  font-size: var(--play-icon);
+}
+/* A solid triangle: the shared play icon's tone fill is only a soft wash. */
+.play-icon path:first-child {
+  fill-opacity: 1;
+}
+.play-button .play-label {
+  font-size: var(--play-label);
+  font-weight: 700;
+}
+.play-button .play-badge {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--surface-honey);
+  color: var(--text-honey);
+  font: 700 var(--play-badge) / 1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.intro-actions .meadow-button {
+  display: grid;
+  place-items: center;
+  width: var(--play-size);
+  height: var(--play-size);
+  min-height: var(--play-size);
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--play-icon);
+  color: var(--text);
+}
+@media (min-height: 481px) and (min-width: 560px) {
+  .intro-actions {
+    --play-size: clamp(56px, 8.5vh, 80px);
+    --play-icon: calc(var(--play-size) * 0.54);
+    --play-label: calc(var(--play-size) * 0.36);
+    --play-badge: max(13px, calc(var(--play-size) * 0.2));
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+}
+.controls {
+  position: absolute;
+  bottom: var(--control-bottom);
+  left: max(30px, env(safe-area-inset-left));
+  right: max(30px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  z-index: var(--z-hud);
+  pointer-events: none;
+}
+.controls > * {
+  pointer-events: auto;
+}
+/* The ring is sized from the short side of the screen: about 38% of a 390 px phone, never over 184 px. Only the
+   drawn size changes. Steering reads the drag distance against controls.json joystickRangePixels, so a finger
+   moving a given distance gives the same speed at every ring size; the thumb is drawn as that fraction of the ring. */
+#joystick {
+  --joystick-radius: clamp(64px, 19vmin, 92px);
+  --joystick-knob: 48px;
+  --joystick-travel: calc(var(--joystick-radius) - var(--joystick-knob) / 2 - 6px);
+}
+/* Two tones, cream inside and pine outside, so the ring reads on light and dark grass alike: pine alone is 3.01:1
+   on the mid meadow green and cream alone 2.94:1 (tests/ui-tokens.test.js). */
+.joystick-ring {
+  width: calc(2 * var(--joystick-radius));
+  height: calc(2 * var(--joystick-radius));
+  border: 2px solid var(--cream);
+  border-radius: var(--radius-round);
+  background: var(--overlay-fill);
+  box-shadow: 0 0 0 1.5px var(--pine);
+  position: relative;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    box-shadow 200ms ease;
+}
+.joystick-ring i {
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  color: var(--text-soft);
+  width: var(--joystick-knob);
+  height: var(--joystick-knob);
+  border-radius: var(--radius-round);
+  background: var(--overlay-knob);
+  box-shadow: var(--shadow-chip);
+  position: relative;
+  transform: translate(
+    calc(var(--stick-x, 0) * var(--joystick-travel)),
+    calc(var(--stick-z, 0) * var(--joystick-travel))
+  );
+  transition: opacity 200ms ease;
+}
+/* With only a mouse the joystick is a quiet cue until a drag starts: a faint ring and no knob. Drag still works from
+   it. Any touch screen (a touch laptop, a tablet with a mouse) keeps the full ring, which is the one held at 3:1. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  #joystick:not(.active) .joystick-ring {
+    border-color: var(--overlay-line);
+    background: transparent;
+    box-shadow: none;
+  }
+  #joystick:not(.active) .joystick-ring i {
+    opacity: 0;
+  }
+}
+.control-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding-bottom: 5px;
+}
+.bark {
+  --bark-progress: 1;
+  --bark-size: clamp(64px, 20vmin, 80px);
+  width: var(--bark-size);
+  height: var(--bark-size);
+  border-radius: var(--radius-round);
+  position: relative;
+  isolation: isolate;
+  background: conic-gradient(var(--done) calc(var(--bark-progress) * 1turn), var(--surface-sage-200) 0);
+  box-shadow: var(--shadow-raised);
+  display: grid;
+  place-items: center;
+}
+.bark:before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: var(--radius-round);
+  background: var(--cream);
+  z-index: -1;
+}
+.bark-icon {
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--bark-size) * 0.6);
+  line-height: 1;
+  color: var(--icon-honey);
+}
+/* A second charge shows as two pips under the dog: filled while the charge is ready. The tiers cap at two
+   (simulation/bark.js), and the pips exist in the markup so the controller only sets data-charges. */
+.bark-pips {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bark-size) * 0.13);
+  justify-content: center;
+  gap: 5px;
+}
+.bark[data-capacity='2'] .bark-pips {
+  display: flex;
+}
+.bark[data-capacity='2'] .bark-icon {
+  transform: translateY(-9%);
+}
+.bark-pips i {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--icon-honey);
+  border-radius: var(--radius-round);
+}
+.bark[data-charges='1'] .bark-pips i:first-child,
+.bark[data-charges='2'] .bark-pips i {
+  background: var(--icon-honey);
+}
+.bark:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.bark.cooldown:before {
+  background: var(--surface-sage-100);
+}
+.bark.cooldown .bark-icon {
+  color: var(--text-soft);
+}
+@keyframes bark-bounce {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(0.88);
+  }
+  70% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.bark.bounce {
+  animation: bark-bounce 240ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bark.bounce {
+    animation: none;
+  }
+}
+/* Toasts share the tip's horizontal slot, just below its tallest surface. */
+.toast {
+  box-sizing: border-box;
+  position: absolute;
+  top: calc(var(--hud-top) + var(--tip-slot-height) + var(--space-2));
+  left: var(--tip-slot-left);
+  right: var(--tip-slot-right);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface-frost);
+  backdrop-filter: var(--surface-frost-blur);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  max-width: calc(100% - var(--tip-slot-left) - var(--tip-slot-right));
+  width: max-content;
+  z-index: var(--z-tooltip);
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+}
+#toast-icon { flex: none; display: grid; place-items: center; font-size: 18px; }
+/* Landing has no tip slot. A modal toast sits above its scrim, away from its header. */
+body:not(.in-game) .toast,
+body:has(.modal:not(.hidden)) .toast {
+  top: auto;
+  bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  left: max(var(--space-3), env(safe-area-inset-left));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  max-width: calc(100% - 2 * max(var(--space-3), env(safe-area-inset-left), env(safe-area-inset-right)));
+}
+
+.modal {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  backdrop-filter: blur(10px);
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  touch-action: pan-y;
+}
+.modal-card {
+  background: var(--surface-frost);
+  backdrop-filter: var(--surface-frost-blur);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  width: min(450px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  /* The hairline is a shadow ring, so the border adds no height to panels that are already tight. */
+  box-shadow:
+    0 0 0 1px var(--border-sage),
+    var(--shadow-card);
+  position: relative;
+  touch-action: pan-y;
+}
+.modal-card h2 {
+  font: 600 34px/1.1 var(--font-display);
+  letter-spacing: -0.9px;
+  margin: var(--space-3) 0;
+}
+.modal-card p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-soft);
+}
+.modal-card .primary {
+  width: 100%;
+  margin-top: 15px;
+}
+.secondary {
+  background: var(--surface-sage-100);
+  padding: 14px 19px;
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 600;
+  width: 100%;
+  margin-top: 10px;
+}
+.secondary.danger {
+  color: var(--text-danger);
+  background: var(--surface-danger);
+}
+.close-modal {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-round);
+  background: var(--surface-sage-100);
+  font-size: 24px;
+  color: var(--text-soft);
+}
+.upgrade-grid {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+.upgrade {
+  display: grid;
+  grid-template-columns: 44px 1fr 80px;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 10px;
+  background: var(--surface-sage-50);
+  border-radius: var(--radius-md);
+}
+.upgrade-icon {
+  display: grid;
+  place-items: center;
+  background: var(--surface-sage-100);
+  width: 41px;
+  height: 41px;
+  border-radius: var(--radius-sm);
+  font-size: 22px;
+  color: var(--icon-honey);
+}
+.upgrade h3 {
+  font: 600 15px var(--font-display);
+  margin: 0 0 4px;
+}
+.upgrade p {
+  font-size: 10px;
+  line-height: 1.4;
+  margin: 0;
+}
+.upgrade button {
+  padding: 10px var(--space-2);
+  background: var(--cta);
+  color: var(--on-cta);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+}
+.inactive-upgrade {
+  display: block;
+  font-size: 8px;
+  line-height: 1.4;
+  color: var(--text-soft);
+  margin-top: 4px;
+}
+.upgrade.locked .upgrade-icon {
+  background: var(--surface-sage-100);
+  color: var(--text-soft);
+}
+.upgrade.locked button {
+  background: var(--surface-sage-200);
+  color: var(--text-soft);
+}
+.level-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.level-picker button {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sage-100);
+  font-weight: 700;
+  font-size: 12px;
+}
+.level-picker button.current {
+  background: var(--cta);
+  color: var(--on-cta);
+}
+#loading .brand{font-size:50px}
+@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
+/* Short landscape keeps guidance between, rather than above, the thumb areas. */
+@media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,env(safe-area-inset-top));--control-bottom:max(12px,env(safe-area-inset-bottom));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}}
+@media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}}
+
+/* P2 controls: top guidance, circular map and a floating movement origin. */
+:root{--map-diameter:158px}
+.map-box{width:var(--map-diameter);height:var(--map-diameter);padding:0;border:0;border-radius:50%;background:transparent}
+.map-box canvas{width:100%;height:100%;aspect-ratio:1;border-radius:50%}
+#joystick {
+  position: fixed;
+  left: calc(var(--hud-left) + var(--joystick-radius) + var(--joystick-left-gap, 0px));
+  top: calc(100vh - var(--joystick-radius) - var(--control-bottom));
+  top: calc(100dvh - var(--joystick-radius) - var(--control-bottom));
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.bark.ready-accent{box-shadow:0 0 0 5px var(--honey),var(--shadow-float)}
+@media(max-width:700px){:root{--map-diameter:124px}}
+@media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}}
+@media(max-height:480px) and (min-width:480px){:root{--map-diameter:104px;}}
+@media(prefers-reduced-motion:reduce){.bark.ready-accent{transition:none}}
+
+/* Transparent marker gutter lets the goal arrow orbit outside the round map. */
+:root{--map-orbit-gap:10px}
+.map-box{margin-top:var(--map-orbit-gap);filter:drop-shadow(0 4px 7px var(--shadow-color))}
+.map-box canvas{position:absolute;left:-7.692308%;top:-7.692308%;width:115.384616%;height:115.384616%;border-radius:0;background:transparent}
+/* A light cream ring frames the dark map. It sits under the canvas, so the goal arrow orbits over it. */
+.map-box::before{content:'';position:absolute;inset:calc(-1 * var(--space-1));border:var(--space-1) solid var(--cream);border-radius:var(--radius-round);box-shadow:var(--shadow-chip)}
+
+
+
+
+/* Icons (icons.js) are 1em wide and take the host's colour; an icon-only host centres its icon. */
+.icon {
+  flex: none;
+  vertical-align: -0.15em;
+}
+button[data-icon],
+.close-modal {
+  display: inline-grid;
+  place-items: center;
+}
+[data-icon] > .icon,
+.close-modal > .icon {
+  display: block;
+}
+
+.currency-bone {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+  vertical-align: -.12em;
+  background: currentColor;
+  mask: url('../icons/bone.svg') center / contain no-repeat;
+}
+
+@media (orientation: landscape) and (max-height: 360px) {
+  :root {
+    --map-diameter: 88px;
+  }
+}
+
+/* The landscape map sits beside the Pause and Help column. */
+@media (orientation: landscape) {
+  :root {
+    --landscape-map-diameter: clamp(64px, calc(50vw - var(--hud-right) - 122px), var(--map-diameter));
+  }
+  .map-box {
+    left: auto;
+    transform: none;
+  }
+  .map-box {
+    width: var(--landscape-map-diameter);
+    height: var(--landscape-map-diameter);
+    top: var(--hud-top);
+    right: calc(var(--hud-right) + var(--hud-cluster-width) + var(--space-3));
+  }
+}
+
+/* Short landscape phones: tighter modal rhythm, so panels that already scroll never get taller. */
+@media (max-height: 480px) {
+  .modal-card {
+    padding: var(--space-4);
+  }
+  .modal-card h2 {
+    margin: var(--space-2) 0;
+  }
+  .modal-card p {
+    line-height: 1.45;
+  }
+  .modal-card .primary,
+  .secondary {
+    margin-top: var(--space-2);
+  }
+  .topbar .brand {
+    padding: var(--space-1) var(--space-2);
+    font-size: 26px;
+  }
+}
+
+/* One switch for every UI transition and animation, in any stylesheet, so a new screen cannot forget it.
+   State changes still happen; only the movement between them is removed. The per-rule overrides above and in
+   the other screen files stay for the cases that need a different end state (the level title, the Woof accent). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Whole controls move without changing their layout boxes. */
+/* Woof owns its bounce; pointer-held controls never shrink. Disabled paging stays still. */
+/* :where keeps this below any rule a screen sets for its own buttons. */
+button:where(:not(#bark):not([aria-disabled='true']):not(:disabled)) { transition: transform 180ms ease-out; }
+button:active:where(:not(#bark):not([aria-disabled='true']):not(:disabled)) { transform: scale(.97); }
+.upgrade-detail{background:var(--surface-sage-50);border-radius:var(--radius-md);padding:15px}.upgrade-detail h3{font:600 17px var(--font-display);margin:0 0 10px}.upgrade-detail h3 small{font:600 10px var(--font-body);color:var(--text-soft);white-space:nowrap}.upgrade-detail dl{display:grid;gap:10px;margin:0}.upgrade-detail dt{font-size:10px;font-weight:700;color:var(--text-soft)}.upgrade-detail dd{font-size:12px;line-height:1.45;margin:3px 0 0}.upgrade-detail .inactive-owned{font-size:11px;background:var(--surface-honey);padding:8px;border-radius:var(--radius-xs);color:var(--text-honey)}.upgrade-purchase{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:10px}.upgrade-purchase p{font-size:10px;margin:0}.upgrade-purchase strong{display:block;font-weight:600}.upgrade-purchase button{background:var(--cta);color:var(--on-cta);border-radius:var(--radius-sm);padding:10px;min-height:44px;min-width:88px;font-size:11px}.upgrade-purchase button:disabled{background:var(--surface-sage-200);color:var(--text-soft);cursor:not-allowed}.upgrade-preview{position:relative;height:48px;margin-top:12px;overflow:hidden;background:var(--art-preview-field);border-radius:var(--radius-sm)}.preview-dog{position:absolute;width:29px;height:17px;left:34px;top:19px;border-radius:55% 45% 48% 42%;background:linear-gradient(108deg,var(--art-preview-ink) 62%,var(--art-preview-cream) 64%);box-shadow:-7px 6px 0 -5px var(--art-preview-cream),8px 6px 0 -5px var(--art-preview-cream)}
+.preview-dog:before{content:'';position:absolute;width:20px;height:20px;right:-8px;top:-10px;background:radial-gradient(circle at 60% 50%,var(--art-preview-glint) 0 1px,transparent 1.3px),linear-gradient(25deg,var(--art-preview-grey) 24%,var(--art-preview-ink) 26%);clip-path:polygon(0 41%,11% 4%,34% 23%,49% 23%,65% 9%,72% 28%,65% 35%,78% 53%,100% 58%,96% 75%,79% 83%,37% 83%,16% 100%)}
+.preview-dog:after{content:'';position:absolute;width:15px;height:8px;left:-11px;top:4px;transform:rotate(17deg);border-radius:10% 65% 25% 90%;background:linear-gradient(85deg,var(--art-preview-cream) 30%,var(--art-preview-ink) 34%)}
+.preview-sheep{position:absolute;width:28px;height:21px;border-radius:11px;background:var(--art-wool);left:150px;top:16px;box-shadow:8px -4px 0 -4px var(--art-wool-shadow)}.preview-ring{position:absolute;width:28px;height:28px;border:2px solid var(--art-preview-ring);border-radius:50%;left:48px;top:10px;opacity:0}.preview-playing.bark .preview-ring{animation:preview-bark 1.6s ease-out}.preview-playing.helper .preview-dog{animation:preview-buddy 1.6s ease-in-out}.preview-button{margin:6px 8px 0 0;padding:8px 10px;min-height:44px;border-radius:var(--radius-sm);background:var(--surface-sage-100);font-size:11px}.preview-caption{font-size:10px;color:var(--text-soft)}@keyframes preview-bark{0%{opacity:0;transform:scale(.3)}20%{opacity:1}100%{opacity:0;transform:scale(5)}}@keyframes preview-buddy{0%,100%{transform:translateX(0)}50%{transform:translateX(65px)}}@media(prefers-reduced-motion:reduce){.preview-playing .preview-ring,.preview-playing .preview-dog{animation:none}.preview-playing.bark .preview-ring{opacity:1}}
+
+/* The kennel is two columns, so its dialog is wider than the others (the shell reads --modal-width). */
+.modal-card:has(.kennel-management) {
+  --modal-width: 740px;
+  overscroll-behavior: contain;
+}
+
+/* The kennel fits the screen without scrolling up and down. Its middle (the 3D dog beside the skills or the adoption
+   controls) takes whatever height the dialog has left once the header and the roster strip are counted: the card
+   padding, header and safe-area margins all come from modal-shell.css, so the sum below follows them. The roster
+   strip scrolls sideways instead. */
+.kennel-management {
+  --kennel-portrait: 34px;
+  --kennel-roster: 64px;
+  --kennel-room: calc(
+    100dvh - var(--modal-top) - var(--modal-bottom) - 2 * var(--modal-pad) - 44px - var(--modal-header-gap) -
+      var(--kennel-roster) - var(--space-2)
+  );
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  text-align: left;
+}
+
+/* A taller screen can afford a bigger roster portrait. */
+@media (min-height: 560px) {
+  .kennel-management {
+    --kennel-portrait: 52px;
+    --kennel-roster: 82px;
+  }
+}
+
+.kennel-management [hidden] {
+  display: none !important;
+}
+
+.kennel-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.kennel-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.kennel-action .currency-bone,
+.kennel-action svg {
+  width: 15px;
+  height: 15px;
+}
+
+.kennel-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: var(--space-2);
+  height: clamp(148px, var(--kennel-room), 260px);
+}
+
+.kennel-detail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.kennel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sage-50);
+}
+
+.kennel-detail-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.kennel-heading {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font:
+    700 18px/1.15 Outfit,
+    sans-serif;
+}
+
+/* Over the 3D dog the name sits in a frosted chip and the adopt-another button in the opposite corner, so the dog
+   keeps the whole panel. A 40-character name ends in an ellipsis (the roster card's tooltip has all of it). */
+.kennel-detail:has(.dog-preview-active) .kennel-detail-heading {
+  position: absolute;
+  z-index: var(--z-inset);
+  top: var(--space-2);
+  left: var(--space-2);
+  max-width: calc(100% - 44px - 3 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--surface-frost);
+  pointer-events: none;
+}
+
+.kennel-detail:has(.dog-preview-active) .kennel-heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+}
+
+.kennel-adopt-another {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-round);
+  background: var(--cta);
+  color: var(--on-cta);
+}
+
+.kennel-adopt-another svg {
+  width: 22px;
+  height: 22px;
+}
+
+.kennel-detail:has(.dog-preview-active) .kennel-adopt-another {
+  position: absolute;
+  z-index: var(--z-inset);
+  top: var(--space-2);
+  right: var(--space-2);
+  box-shadow: var(--shadow-chip);
+}
+
+.kennel-management .kennel-adoption-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+/* A locked dog: a lock and the meadow that opens it, as a badge. */
+.kennel-management .kennel-adoption-state.is-locked {
+  align-self: start;
+  width: fit-content;
+  padding: var(--space-1) var(--space-3);
+  border: 1px dashed var(--text-soft);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.kennel-adoption-state.is-locked svg {
+  width: 16px;
+  height: 16px;
+}
+
+.kennel-adoption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+
+.kennel-name-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+  /* A focused field lands clear of the dialog's sticky header when the keyboard has scrolled it into view. */
+  scroll-margin-block: 60px var(--space-2);
+}
+
+.kennel-name-icon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-2);
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--text-soft);
+  pointer-events: none;
+}
+
+.kennel-name-field input {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 9px 5px 30px;
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-xs);
+  background: var(--cream);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.kennel-coats {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--space-2);
+  /* Room for the focus ring inside the scroller, cancelled by the negative margin so the row stays the same height. */
+  padding: var(--focus-reach);
+  margin: calc(-1 * var(--focus-reach));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.kennel-coat {
+  flex: 0 0 44px;
+  min-height: 44px;
+  border-radius: var(--radius-xs);
+  border: 2px solid transparent;
+  padding: 2px;
+}
+
+.kennel-coat[aria-pressed='true'] {
+  border-color: var(--text-leaf);
+}
+
+.kennel-action {
+  justify-content: center;
+  padding: var(--space-1) var(--space-3);
+  min-height: 44px;
+  min-width: 76px;
+  border-radius: var(--radius-xs);
+  background: var(--cta);
+  color: var(--on-cta);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.kennel-action:disabled,
+.kennel-action[aria-disabled='true'] {
+  opacity: 1;
+  background: var(--surface-sage-200);
+  color: var(--text-soft);
+}
+
+.kennel-action[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* The Adopt button carries its price, so the cost is never away from the button that spends it. */
+.kennel-adopt {
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.kennel-price {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The three training states differ in shape as well as colour: a filled green button with a bone, a muted
+   outlined one with a bone in the soft text colour, and a muted dashed one with a lock and the meadow number. */
+.kennel-action[data-train-state] {
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.kennel-action[data-train-state='short'] {
+  border-color: var(--border-sage);
+}
+
+.kennel-action[data-train-state='locked'] {
+  border: 1px dashed var(--text-soft);
+}
+
+.kennel-training-max {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 76px;
+  min-height: 44px;
+  color: var(--text-leaf);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.kennel-training-max .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Four skills in a column, with a gap between the rows (and so between their buttons) that a thumb cannot bridge. */
+.kennel-training {
+  display: grid;
+  grid-auto-rows: minmax(44px, 1fr);
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.kennel-training-row,
+.kennel-training-info {
+  display: flex;
+  align-items: center;
+}
+
+.kennel-training-row {
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.kennel-training-info {
+  min-width: 0;
+  min-height: 44px;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  gap: clamp(3px, 1vw, 8px);
+  color: var(--text);
+}
+
+.kennel-stat-icon {
+  width: 32px;
+  height: 32px;
+  margin-right: 3px;
+}
+
+.kennel-paw-meter {
+  display: flex;
+  gap: 2px;
+}
+
+.kennel-paw.is-base {
+  color: var(--icon-honey);
+  fill: currentColor;
+  stroke: none;
+}
+
+.kennel-paw {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--text-soft);
+  /* Untrained paws are outlined and trained ones filled, so the state never rests on colour alone. */
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
+.kennel-paw.is-trained {
+  color: var(--text-leaf);
+  fill: currentColor;
+  stroke: none;
+}
+
+/* The roster: one row of dog cards that scrolls sideways (scroll-strip.js fades the edge where more dogs wait). A
+   mouse also gets two chevrons that page it; a finger just swipes. The outer tracks and gap collapse on touch so the
+   strip spans the full width without auto-placing into a collapsed auto track in WebKit. */
+.kennel-roster {
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+}
+
+.kennel-roster-page {
+  display: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-round);
+  background: var(--surface-sage-100);
+  color: var(--text);
+  font-size: 22px;
+}
+
+@media (pointer: fine) {
+  .kennel-roster {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-1);
+  }
+
+  .kennel-roster-page {
+    display: grid;
+  }
+}
+
+.kennel-roster-page[aria-disabled='true'] {
+  background: transparent;
+  color: var(--text-soft);
+  cursor: default;
+}
+
+/* A roster that fits has nothing to page; the buttons keep their room so the strip never jumps. */
+.kennel-roster:not(:has(.can-scroll-start, .can-scroll-end)) .kennel-roster-page {
+  visibility: hidden;
+}
+
+.kennel-catalog {
+  grid-column: 2;
+  display: flex;
+  justify-content: safe center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  padding: var(--focus-reach);
+  margin: calc(-1 * var(--focus-reach));
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+
+.kennel-catalog-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 0 0 76px;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-sm);
+  background: var(--cream);
+  text-align: center;
+}
+
+.kennel-catalog-card .kennel-portrait {
+  width: var(--kennel-portrait);
+  justify-self: center;
+}
+
+.kennel-catalog-card[aria-pressed='true'] {
+  border-color: var(--text-leaf);
+  background: var(--surface-sage-100);
+  box-shadow: inset 0 0 0 1px var(--text-leaf);
+}
+
+.kennel-card-label {
+  display: flex;
+  justify-content: safe center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.kennel-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kennel-card-number {
+  flex: 0 0 auto;
+  color: var(--text-soft);
+}
+
+.kennel-roster-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border-radius: var(--radius-round);
+  background: var(--cream);
+  color: var(--text);
+}
+
+/* A short landscape phone has no height for four stacked skills: they become two columns of two. Each cell is an
+   icon, its paws (wrapped to two short rows) and the price, and the cells keep the same 8px gaps. */
+@media (max-height: 439px) {
+  .kennel-training {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kennel-training-row {
+    gap: var(--space-1);
+  }
+
+  .kennel-stat-icon {
+    width: 24px;
+    height: 24px;
+    margin-right: 0;
+  }
+
+  .kennel-training-info {
+    gap: var(--space-1);
+  }
+
+  .kennel-paw-meter {
+    flex-wrap: wrap;
+    max-width: 48px;
+  }
+
+  .kennel-paw {
+    width: 14px;
+    height: 14px;
+  }
+
+  .kennel-training .kennel-action,
+  .kennel-training-max {
+    min-width: 52px;
+    padding-inline: var(--space-2);
+    gap: var(--space-1);
+    font-size: 12px;
+  }
+
+  .kennel-training .kennel-action svg,
+  .kennel-training .kennel-action .currency-bone {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.kennel-portrait {
+  --fur: var(--art-fur-black);
+  --patch: var(--art-fur-black);
+  --muzzle: var(--art-muzzle);
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: var(--art-portrait-ground);
+  border-radius: var(--radius-xs);
+}
+
+.kennel-portrait-featured {
+  flex: 0 0 74px;
+  border-radius: var(--radius-sm);
+}
+
+.kennel-portrait[data-coat='buddy-original'] {
+  --fur: var(--art-fur-black);
+  --patch: var(--art-fur-black);
+  --muzzle: var(--art-muzzle-warm);
+}
+.kennel-portrait[data-coat='brown-white'] {
+  --fur: var(--art-fur-brown);
+  --patch: var(--art-fur-brown);
+}
+
+.kennel-portrait[data-coat='blonde-white'] {
+  --fur: var(--art-fur-blonde);
+  --patch: var(--art-fur-blonde-light);
+}
+
+.kennel-portrait[data-coat='auburn-white'] {
+  --fur: var(--art-fur-auburn);
+  --patch: var(--art-fur-auburn-deep);
+}
+
+.kennel-portrait[data-coat='black-blonde'] {
+  --muzzle: var(--art-fur-blonde-light);
+}
+
+.kennel-portrait[data-coat='black-brown-white'] {
+  --patch: var(--art-fur-brown);
+}
+
+.kennel-portrait[data-coat='blonde-auburn'] {
+  --fur: var(--art-fur-blonde-light);
+  --patch: var(--art-fur-blonde);
+  --muzzle: var(--art-fur-auburn);
+}
+
+.kennel-portrait[data-coat='brown-auburn'] {
+  --fur: var(--art-fur-brown);
+  --patch: var(--art-fur-chestnut);
+  --muzzle: var(--art-fur-russet);
+}
+
+.kennel-portrait[data-coat='black-auburn-white'] {
+  --patch: var(--art-fur-auburn);
+}
+
+.kennel-portrait-head {
+  position: relative;
+  isolation: isolate;
+  width: 57%;
+  height: 48%;
+  margin-top: 11%;
+  border-radius: 45% 45% 52% 52%;
+  background:
+    radial-gradient(circle at 26% 47%, var(--art-eye) 0 8%, var(--art-eye-shine) 9% 12%, transparent 13%),
+    radial-gradient(circle at 74% 47%, var(--art-eye) 0 8%, var(--art-eye-shine) 9% 12%, transparent 13%),
+    linear-gradient(102deg, var(--fur) 41%, var(--muzzle) 43% 56%, var(--patch) 58%);
+}
+
+.kennel-portrait-ear {
+  position: absolute;
+  z-index: -1;
+  top: -28%;
+  left: -2%;
+  width: 32%;
+  height: 60%;
+  border-radius: 60% 90% 26% 38%;
+  transform: rotate(-18deg);
+  background: var(--fur);
+}
+
+.kennel-portrait-ear + .kennel-portrait-ear {
+  left: auto;
+  right: -2%;
+  transform: scaleX(-1) rotate(-18deg);
+  background: var(--patch);
+}
+
+.kennel-portrait[data-model='buddy'] .kennel-portrait-ear {
+  top: -14%;
+  height: 58%;
+  border-radius: 58% 75% 38% 62%;
+}
+
+.kennel-portrait-muzzle {
+  position: absolute;
+  bottom: 2%;
+  left: 25%;
+  width: 50%;
+  height: 47%;
+  border-radius: 48% 48% 55% 55%;
+  background:
+    radial-gradient(ellipse at 50% 25%, var(--art-nose) 0 19%, transparent 21%),
+    radial-gradient(ellipse at 50% 40%, transparent 37%, var(--art-mouth) 40% 51%, transparent 55%) center 86% / 45% 40%
+      no-repeat,
+    var(--muzzle);
+}
+.dog-preview {
+  display: none;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-sm);
+  background: var(--art-dog-stage);
+}
+
+.dog-preview-active {
+  display: block;
+}
+
+.dog-preview canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The kennel's preview fills the height its panel has (kennel-ui.css sizes the panel). */
+.dog-preview-solo {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dog-preview-crew {
+  height: clamp(105px, 22svh, 168px);
+}
+
+.kennel-detail:has(.dog-preview-active) .kennel-portrait-featured {
+  display: none;
+}
+/* The edge fades of a sideways card strip (scroll-strip.js sets the two classes where more cards are scrolled out of
+   view). The mask only changes opacity, so its colour is irrelevant; it uses the page ink. */
+.scroll-strip {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--pine) var(--fade-start),
+    var(--pine) calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+.scroll-strip.can-scroll-start {
+  --fade-start: 28px;
+}
+.scroll-strip.can-scroll-end {
+  --fade-end: 28px;
+}
+/*
+ * The team picker. On a tall screen it is one column: the crew preview, the three position cards, the dog strip when a
+ * position is chosen, and a footer row. On a short landscape phone (max-height 480px) it is two columns, the crew on
+ * the left and the cards, strip and footer on the right, so the whole dialog fits without scrolling.
+ */
+.modal-card:has(.meadow-party) {
+  --modal-width: 660px;
+  overscroll-behavior: contain;
+}
+.meadow-party {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.party-crew,
+.party-side {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  align-content: start;
+}
+.party-side {
+  gap: var(--space-3);
+}
+.party-positions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* Position and dog cards share one look: a sage tile, a pressed state for the current choice. */
+.party-position,
+.party-dog,
+.party-clear {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px var(--space-1);
+  text-align: center;
+  color: var(--text);
+  background: var(--surface-sage-100);
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-sm);
+}
+.party-position[aria-pressed='true'],
+.party-dog[aria-pressed='true'] {
+  border-color: var(--text-leaf);
+  box-shadow: inset 0 0 0 1px var(--text-leaf);
+}
+.party-position[aria-disabled='true'],
+.party-dog[aria-disabled='true'] {
+  cursor: default;
+}
+.party-position.is-locked,
+.party-dog[aria-disabled='true'] {
+  color: var(--text-soft);
+  background: var(--surface-sage-50);
+}
+.party-position {
+  min-height: 64px;
+}
+.party-role,
+.party-dog-status,
+.party-notice,
+.party-entry-cost {
+  font-size: 12px;
+  line-height: 1.25;
+}
+.party-role {
+  font-weight: 700;
+}
+.party-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.party-slot-name,
+.party-dog-name {
+  display: flex;
+  justify-content: safe center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.party-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.party-name-copy {
+  flex: none;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+.party-dog-status {
+  color: var(--text-soft);
+}
+.meadow-party .kennel-portrait {
+  flex: none;
+  width: 28px;
+}
+.meadow-party .party-dog .kennel-portrait {
+  width: 32px;
+}
+.party-empty-icon,
+.party-lock-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--text-soft);
+}
+
+/* Locked: the lock and the meadow number, as in the kennel roster and the meadow selector. */
+.party-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Purchasable: a bone price on a button-coloured chip; it goes quiet when it cannot be bought yet. */
+.party-price {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--cta);
+  color: var(--on-cta);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.party-position[aria-disabled='true'] .party-price {
+  background: var(--surface-sage-200);
+  color: var(--text-soft);
+}
+
+.party-picker {
+  min-width: 0;
+}
+.party-picker h3 {
+  margin: 0 0 var(--space-2);
+  font: 600 16px / 1.25 var(--font-display);
+}
+.party-dogs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 104px;
+  gap: var(--space-2);
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--focus-reach);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-sage) transparent;
+  touch-action: pan-x;
+  /* Room for the focus ring inside the scroller, cancelled by the negative margin so the row keeps its height. */
+  padding: var(--focus-reach);
+  margin: calc(-1 * var(--focus-reach));
+}
+.party-dogs > * {
+  scroll-snap-align: start;
+}
+.party-dog,
+.party-clear {
+  min-height: 76px;
+}
+
+.party-entry-cost,
+.party-notice {
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+.party-notice:empty {
+  display: none;
+}
+
+.party-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+.meadow-party .party-actions .party-enter {
+  flex: 1;
+  width: auto;
+  margin: 0;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  padding: 0 var(--space-4);
+}
+.party-enter .icon {
+  width: 20px;
+  height: 20px;
+}
+.party-kennel {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  font-size: 26px;
+  color: var(--text-leaf);
+  background: var(--surface-sage-100);
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-md);
+}
+.party-kennel .icon {
+  display: block;
+}
+
+@media (max-height: 480px) {
+  .meadow-party {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+  }
+  .meadow-party .dog-preview-crew {
+    height: auto;
+    aspect-ratio: 8 / 5;
+  }
+  /* The strip's own label would repeat the highlighted position; assistive technology still reads it. */
+  .party-picker h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .party-position {
+    min-height: 60px;
+  }
+  .party-dog,
+  .party-clear {
+    min-height: 72px;
+  }
+  .meadow-party .party-actions .party-enter {
+    min-height: 48px;
+  }
+  .party-kennel {
+    width: 48px;
+    min-height: 48px;
+  }
+}
+/*
+ * The meadow selector (meadow-select.js): all 100 meadows in one two-row sideways-scrolling strip (1 above 2,
+ * 3 above 4, ...), sized to fit a 568 x 320 landscape phone with no vertical scrolling. Edge fades come from
+ * scroll-strip.css; a mouse also gets two paging chevrons, while touch swipes directly. Each tile's state is
+ * more than a colour: a lock, a check or a ring. Colours come only from tokens.css.
+ */
+.modal .modal-card:has(.meadow-select) {
+  --modal-width: 720px;
+  --meadow-tile: clamp(72px, 22dvh, 80px);
+  --meadow-tile-width: 84px;
+  --meadow-ring-pad: 6px;
+}
+
+/* Outer tracks and gap collapse on touch so the strip fills the card without auto-placing into a collapsed auto
+   track in WebKit (same pattern as .kennel-roster). */
+.meadow-select {
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+  align-items: center;
+  gap: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--space-1);
+}
+
+.meadow-strip-page {
+  display: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-round);
+  background: var(--surface-sage-100);
+  color: var(--text);
+  font-size: 22px;
+}
+
+@media (pointer: fine) {
+  .meadow-select {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-1);
+  }
+
+  .meadow-strip-page {
+    display: grid;
+  }
+}
+
+.meadow-strip-page[aria-disabled='true'] {
+  background: transparent;
+  color: var(--text-soft);
+  cursor: default;
+}
+
+.meadow-select:not(:has(.can-scroll-start, .can-scroll-end)) .meadow-strip-page {
+  visibility: hidden;
+}
+
+.meadow-grid {
+  position: relative;
+  grid-column: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, var(--meadow-tile));
+  grid-auto-columns: var(--meadow-tile-width);
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+  /* Room for the focus ring (4px) and current meadow ring (4px) inside the scroller. */
+  padding: var(--meadow-ring-pad);
+  margin: calc(-1 * var(--meadow-ring-pad));
+  scroll-padding-inline: 28px;
+}
+
+.meadow-tile {
+  position: relative;
+  display: grid;
+  grid-template-rows: 19px 1fr 12px;
+  align-items: center;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: var(--meadow-tile);
+  padding: 5px 6px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sage-100);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.meadow-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.meadow-tile-glyph {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  font-size: 19px;
+}
+
+.meadow-tile-weather {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+.meadow-tile-number {
+  font: 700 18px / 1 var(--font-display);
+}
+
+.meadow-tile-score {
+  min-height: 12px;
+  font: 600 12px / 1 var(--font-body);
+}
+
+.meadow-tile.is-completed {
+  background: var(--done);
+  color: var(--on-cta);
+}
+
+.meadow-tile.is-current:not(.is-completed) {
+  background: var(--surface-honey);
+}
+
+/* The current meadow's ring sits just outside the tile, so it stays whatever the tile is filled with. */
+.meadow-tile.is-current::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 3px solid var(--icon-honey);
+  border-radius: calc(var(--radius-sm) + 4px);
+  pointer-events: none;
+}
+
+/* A locked tile is pressed in, not greyed out, so its number stays readable. */
+.meadow-tile.is-locked {
+  background: var(--surface-sage-50);
+  color: var(--text-soft);
+  box-shadow: inset 0 2px 4px var(--shadow-color-soft);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .meadow-tile:not(.is-locked):hover {
+    filter: brightness(0.95);
+  }
+}
+/* The shared tooltip (tooltip.js). The layer is the viewport minus the safe-area insets, so the script reads the
+   usable box from the layer's padding. The tooltip is a token surface: --text on --cream is 8.86:1. */
+.flock-tooltip-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-tooltip);
+  box-sizing: border-box;
+  padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-right))
+    max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
+  pointer-events: none;
+}
+.flock-tooltip {
+  --tooltip-shift: 4px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  max-width: min(260px, 100%);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-sm);
+  background: var(--cream);
+  box-shadow: var(--shadow-float);
+  color: var(--text);
+  font: 600 14px/1.35 var(--font-body);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(var(--tooltip-shift));
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    visibility 0s linear 120ms;
+}
+.flock-tooltip[data-placement='bottom'] {
+  --tooltip-shift: -4px;
+}
+.flock-tooltip.is-open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+/* A long-press is how touch opens a tooltip, so those controls must not start a text selection or the
+   system callout instead. */
+[data-tooltip] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flock-tooltip {
+    transition: none;
+  }
+}
+/*
+ * The one dialog shell (modal-shell.js): a compact one-row header over a body that later stories fill, sized to
+ * the short landscape screens this game is played on. The dialog takes nearly the whole height inside the safe area
+ * (an 8px margin on a phone, a roomier one on tall screens), so a body never has to be squeezed under a fixed
+ * header. The shell adds no scroll area of its own: a body that is still too tall falls back to the card's own
+ * scrolling until its screen is redesigned to fit. Colours come only from tokens.css.
+ */
+.modal {
+  --modal-gutter: var(--space-5);
+  --modal-top: max(var(--modal-gutter), env(safe-area-inset-top));
+  --modal-bottom: max(var(--modal-gutter), env(safe-area-inset-bottom));
+  padding: var(--modal-top) max(var(--modal-gutter), env(safe-area-inset-right)) var(--modal-bottom)
+    max(var(--modal-gutter), env(safe-area-inset-left));
+}
+.modal .modal-card {
+  --modal-pad: var(--space-5);
+  --modal-header-gap: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  width: min(var(--modal-width, 450px), 100%);
+  max-height: calc(100dvh - var(--modal-top) - var(--modal-bottom));
+  padding: var(--modal-pad);
+}
+
+/* The header sticks to the top of the card, so a body that still scrolls never carries the close button away. It
+   cancels the card's padding on its three outer sides and puts it back inside, so its frost reaches the card edge. */
+.modal-header {
+  position: sticky;
+  top: calc(-1 * var(--modal-pad));
+  z-index: var(--z-inset);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  min-height: 44px;
+  margin: calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad)) 0;
+  padding: var(--modal-pad) var(--modal-pad) var(--modal-header-gap);
+  box-sizing: content-box;
+  background: var(--surface-frost);
+}
+.modal-header-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  color: var(--text-leaf);
+}
+.modal-header .modal-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: 600 clamp(20px, 6dvh, 24px) / 1.25 var(--font-display);
+  /* One line even beside a five-digit balance; the ellipsis is only a last resort on a very narrow card. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.4px;
+  color: var(--text);
+}
+
+/* The bone balance: the same `[bone] N` in every dialog. The number is the visible text; the label names it. */
+.balance-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-honey);
+  color: var(--text-honey);
+  font: 700 15px / 1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.balance-pill .currency-bone {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+.modal-body > :first-child {
+  margin-top: 0;
+}
+.modal-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* Short landscape phones: a thin margin, a tight header and a dialog wide enough to keep its body short. */
+@media (max-height: 480px) {
+  .modal {
+    --modal-gutter: var(--space-2);
+  }
+  .modal .modal-card {
+    --modal-pad: var(--space-3);
+    --modal-width: 720px;
+    --modal-header-gap: var(--space-2);
+  }
+  .modal-header .modal-title {
+    font-size: 20px;
+  }
+}
+
+/* A square-ish icon tile: an icon over a one-word label, 60px tall at least so a thumb lands on it. A pressed tile
+   (a toggle that is on) takes the leaf ring and ink, so on and off read apart without relying on the icon alone.
+   Content starts at the top, so icons and labels line up across a row of tiles; an optional `.icon-tile-badge`
+   follows the label in the flow, so it can never cover the icon. */
+.icon-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sage-100);
+  color: var(--text);
+  font: 600 13px / 1.2 var(--font-body);
+  text-align: center;
+  transition: background 0.2s;
+}
+.icon-tile:hover {
+  background: var(--surface-sage-200);
+}
+.icon-tile[aria-pressed='true'] {
+  background: var(--surface-sage-200);
+  color: var(--text-leaf);
+  box-shadow: inset 0 0 0 2px var(--text-leaf);
+}
+.icon-tile-icon {
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+}
+.icon-tile-label {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.icon-tile-badge {
+  max-width: 100%;
+  padding: 2px var(--space-2);
+  font-size: 12px;
+}
+
+/* Closing stays immediate: focus, backdrop and preview disposal share the existing lifecycle. */
+.modal:not(.hidden) .modal-card { animation: dialog-open 180ms ease-out; }
+@keyframes dialog-open {
+  from { opacity: 0; transform: translateY(6px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#error-retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* The recovery title must stay complete on a short landscape phone. */
+#error .modal-header .modal-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+/*
+ * The pause menu (pause-menu.js): Resume and one balanced row of four icon tiles. Everything is sized so the
+ * whole dialog fits a 568x320 landscape phone without scrolling. The tile style itself is the shared `.icon-tile`
+ * in modal-shell.css. Colours come only from tokens.css.
+ */
+.modal-card .pause-menu .pause-resume {
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: 0;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-5);
+  font-size: 16px;
+}
+.pause-resume .pause-resume-icon {
+  display: grid;
+  font-size: 24px;
+}
+/* Four tiles share one even row from a 450px card up and wrap into 2x2 on narrower cards. */
+.pause-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+/*
+ * The results dialog (results.js): stars or a gentle paw, three stat pills and one compact action bar, so the
+ * whole screen fits a short landscape phone without scrolling. Scoped to .results, so it never restyles another
+ * dialog. Colours come only from tokens.css; honey is for stars and bones.
+ */
+.modal .modal-card:has(.results) {
+  --modal-width: 440px;
+}
+.results {
+  --results-control: 56px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 1 auto;
+  gap: var(--space-4);
+}
+
+.results-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-2);
+  /* Sized by the height, which is what is scarce, and capped so a tall screen does not get a poster. */
+  font-size: clamp(36px, 15dvh, 72px);
+  line-height: 1;
+}
+.results-star {
+  display: grid;
+  place-items: center;
+  color: var(--text-soft);
+}
+.results-star:nth-child(2) {
+  font-size: 1.3em;
+}
+.results-star.is-filled {
+  color: var(--icon-honey);
+}
+/* A filled star is solid honey; an empty one keeps the icon's faint tone, so the two differ by more than colour. */
+.results-star.is-filled .icon path:first-child {
+  fill: var(--honey);
+  fill-opacity: 1;
+}
+.results-paw {
+  justify-content: center;
+  align-items: center;
+  color: var(--text-leaf);
+}
+
+@keyframes results-star-pop {
+  from {
+    transform: scale(0.4) rotate(-14deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+/* A short flourish that never holds anything back: the stats and buttons are on screen and live from the start. */
+@media (prefers-reduced-motion: no-preference) {
+  .results-star.is-filled {
+    animation: results-star-pop 360ms cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards;
+  }
+  .results-star.is-filled:nth-child(2) {
+    animation-delay: 120ms;
+  }
+  .results-star.is-filled:nth-child(3) {
+    animation-delay: 240ms;
+  }
+}
+
+.results-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.results-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sage-100);
+  color: var(--text);
+  font: 700 15px / 1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.results-stat-icon {
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+}
+.results-bones {
+  background: var(--surface-honey);
+  color: var(--text-honey);
+}
+.results-bones .currency-bone {
+  width: 1em;
+  height: 1em;
+}
+
+.results-actions {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+/* Beats the generic .primary (a full-width, spaced-out row with a 23px icon span) for the compact lead button. */
+.results .results-primary {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: var(--results-control);
+  margin: 0;
+  padding: 0 var(--space-4);
+  justify-content: center;
+  gap: var(--space-2);
+  font: 700 18px / 1 var(--font-display);
+}
+.results .results-primary span {
+  font: inherit;
+}
+.results .results-primary-icon {
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+}
+.results-tile {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--results-control);
+  height: var(--results-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-sage-100);
+  color: var(--text);
+  font-size: 26px;
+}
+.results-tile:hover {
+  background: var(--surface-sage-200);
+}
+/* Something in the kennel has just become affordable. Honey with a pine ring reads on the sage tile; the same news
+   is in the button's spoken name. */
+.results-dot {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--text);
+  border-radius: var(--radius-round);
+  background: var(--honey);
+}
+
+/* Short landscape phones: everything has to fit under the header in the 304px a 568x320 screen leaves. */
+@media (max-height: 480px) {
+  .results {
+    --results-control: 52px;
+    gap: var(--space-3);
+  }
+  .results-hero {
+    font-size: clamp(32px, 13dvh, 56px);
+  }
+}
+/* Tips (tips.js, tip-guide.js). A one-line cue and the controls card share one slot at the top of the screen, in the
+   gap between the status pills on the left and the map and the Pause and Help column on the right. That keeps both
+   clear of the centre lane the flock travels along, of the joystick and Woof thumb areas, and of the map. The slot
+   is worked out from the same custom properties the map and the pills use, so it follows them at every size. Both
+   are light cream surfaces with no blur: the status pill is the only blurred layer, so nothing new filters the
+   live canvas. */
+:root {
+  /* What the status pill needs: the weather icon, the flock count at its widest ("65/65") and its padding. */
+  --hud-status-reserve: 168px;
+  /* Reserve the taller controls card: 32px icon, two text lines, padding and border. */
+  --tip-slot-height: 84px;
+  --tip-slot-left: calc(var(--hud-left) + var(--hud-status-reserve) + var(--space-2));
+  --tip-slot-right: calc(
+    var(--hud-right) + var(--hud-cluster-width) + var(--space-3) + var(--landscape-map-diameter, var(--map-diameter)) +
+      var(--space-4)
+  );
+}
+.tip,
+.tip-card {
+  position: absolute;
+  top: var(--hud-top);
+  left: var(--tip-slot-left);
+  right: var(--tip-slot-right);
+  z-index: var(--z-hud);
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 320px;
+  margin-inline: auto;
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-lg);
+  background: var(--surface-frost);
+  box-shadow: var(--shadow-chip);
+  color: var(--text);
+}
+.tip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 1px var(--space-1) 1px var(--space-3);
+}
+.tip-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-soft);
+  font-size: 32px;
+  line-height: 1;
+}
+.tip p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 600 13px/1.25 var(--font-body);
+}
+.tip button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-round);
+  background: none;
+  color: var(--text-soft);
+  font-size: 22px;
+}
+/* The card is one tap target: a tap anywhere on it closes it, as do Help, Escape and a tap elsewhere. */
+.tip-card {
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+.tip-card-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(52px, 1fr));
+  gap: var(--space-2);
+  text-align: center;
+}
+.tip-card-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.tip-card-icon {
+  display: inline-flex;
+  color: var(--text-soft);
+  font-size: 32px;
+  line-height: 1;
+}
+.tip-card-label {
+  font: 700 13px/1.3 var(--font-body);
+}
+.tip-card-how {
+  color: var(--text-soft);
+  font: 600 12px/1.3 var(--font-body);
+  white-space: nowrap;
+}
+/* outfit-latin-600-normal */
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./outfit-latin-600-normal-B7SfZ07L.woff2) format('woff2'), url(./outfit-latin-600-normal-BEfTtDA7.woff) format('woff');
+}/* outfit-latin-700-normal */
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./outfit-latin-700-normal-Cu9v6i1X.woff2) format('woff2'), url(./outfit-latin-700-normal-D4itBLBr.woff) format('woff');
+}/* outfit-latin-900-normal */
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url(./outfit-latin-900-normal-D7VxKg29.woff2) format('woff2'), url(./outfit-latin-900-normal-DBTzQ72N.woff) format('woff');
+}/* dm-sans-latin-400-normal */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./dm-sans-latin-400-normal-CW0RaeGs.woff2) format('woff2'), url(./dm-sans-latin-400-normal-BwCSEQnW.woff) format('woff');
+}/* dm-sans-latin-600-normal */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./dm-sans-latin-600-normal-Aqo67rzb.woff2) format('woff2'), url(./dm-sans-latin-600-normal-BmdmIIQ2.woff) format('woff');
+}/* dm-sans-latin-700-normal */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./dm-sans-latin-700-normal-DvUfVpUG.woff2) format('woff2'), url(./dm-sans-latin-700-normal-CUSSCpQX.woff) format('woff');
+}
