@@ -90,7 +90,12 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
   const adoptAnother = button('kennel-adopt-another', 'Adopt another dog');
   adoptAnother.setAttribute('data-tooltip', '');
   adoptAnother.append(icon('add'));
-  adoptAnother.addEventListener('click', () => choose(selection.entry, null));
+  adoptAnother.addEventListener('click', () => {
+    choose(selection.entry, null);
+    // The button hides itself, so keyboard and switch focus would fall to the page. The Adopt button is the next
+    // step; the name field is not, because focusing it would open a phone keyboard.
+    adopt.focus({ preventScroll: true });
+  });
   detail.append(heading, stage, adoptAnother);
 
   const actions = node('div', 'kennel-actions');

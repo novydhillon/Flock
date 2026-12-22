@@ -403,11 +403,36 @@ test('adopt another is an icon button named for the dog, and only appears for a 
   assert.equal(more.getAttribute('aria-label'), 'Adopt another Daisy', 'named for the kind of dog, not the pet name');
   assert.ok(more.hasAttribute('data-tooltip'), 'and the tooltip reads that label');
   assert.equal(more.getAttribute('data-tooltip'), '');
+  more.focus();
   more.click();
   assert.equal(root.querySelector('.kennel-adoption').hidden, false);
   assert.equal(previews.at(-1).dogs[0].catalogId, 'dog-3');
+  assert.equal(more.hidden, true, 'the button hides itself');
+  assert.equal(root.ownerDocument.activeElement, root.querySelector('.kennel-adopt'), 'so focus moves on to Adopt');
+  assert.notEqual(
+    root.ownerDocument.activeElement,
+    root.querySelector('.kennel-name-field input'),
+    'never the name field',
+  );
   root.querySelector('[data-kennel-dog="buddy"]').click();
   assert.equal(more.hidden, true);
+});
+
+test('adopt another keeps keyboard focus even when the next dog is too dear to adopt', () => {
+  const profile = { ...defaultProfile(), highestLevel: 59, points: 3000 };
+  buyKennelSlot(profile, 2);
+  adoptKennelDog(profile, 'dog-3', 'Fern');
+  profile.points = 1;
+  const { root } = kennelFixture(profile);
+  root.querySelector('[data-kennel-catalog="dog-3"]').click();
+  root.querySelector('.kennel-adopt-another').click();
+  const adopt = root.querySelector('.kennel-adopt');
+  assert.equal(adopt.getAttribute('aria-disabled'), 'true');
+  assert.equal(
+    root.ownerDocument.activeElement,
+    adopt,
+    'an aria-disabled button still takes focus, so its reason can be read',
+  );
 });
 
 test('the roster scrolls sideways: edge cues, chevrons that page it and spare the arrow-key focus, cards named in full', () => {
