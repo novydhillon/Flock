@@ -20,7 +20,7 @@ import '../ui/modal-shell.css';
 import '../ui/pause-menu.css';
 import '../ui/results.css';
 import '../ui/tips.css';
-import { hydrateIcons, setIcon } from '../ui/icons.js';
+import { hydrateIcons, setIcon, weatherFace } from '../ui/icons.js';
 import { mountTooltips } from '../ui/tooltip.js';
 import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
 import {
@@ -40,7 +40,7 @@ import { controlsCardMarkup, cueContent, initialInputKind, inputKindOf } from '.
 import { mountKennel } from '../ui/kennel-ui.js';
 import { newlyAffordable, resultsMarkup, resultsTitle, stillAffordable } from '../ui/results.js';
 import { continuation, createShowcase, stepShowcase } from '../ui/landing-ui.js';
-import { meadowRangeMarkup, meadowSelectMarkup, mountMeadowSelect, pageOfMeadow } from '../ui/meadow-select.js';
+import { meadowSelectMarkup, mountMeadowSelect } from '../ui/meadow-select.js';
 import '@fontsource/outfit/latin-600.css';
 import '@fontsource/outfit/latin-700.css';
 import '@fontsource/outfit/latin-900.css';
@@ -48,12 +48,14 @@ import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-600.css';
 import '@fontsource/dm-sans/latin-700.css';
 import { MeadowRenderer } from '../rendering/render.js';
+import { weatherForLevel } from '../rendering/weather/weather.js';
 import { createGameRenderer } from '../rendering/game-renderer.js';
 import { loadDogModels } from '../rendering/border-collie.js';
 import { FarmAudio } from '../audio/audio.js';
 import { createLevel, stepSimulation, stepSavedRoaming } from '../simulation/simulation.js';
+import { maximumLevelReward, savedFromDeliveryScore } from '../simulation/delivery.js';
 import { defaultProfile, loadProfile, saveProfile, applyLevelReward } from '../progression/profile.js';
-import { canOccupy } from '../world/world.js';
+import { canOccupy, defaultLevelSeed, levelAnimalCount } from '../world/world.js';
 import { createBarkState, stepBark, triggerBark, BARK_COOLDOWN } from '../simulation/bark.js';
 
 const $ = (id) => document.getElementById(id);
@@ -436,35 +438,31 @@ function startFromLanding() {
     tooltips.focusQuietly($('play'));
   });
 }
-let meadowBrowsePage;
 function chooseMeadow() {
-  if (meadowBrowsePage === undefined) meadowBrowsePage = pageOfMeadow(continuation(profile).index);
-  const draw = () => {
+  const meadowFacts = (index) => {
+    const total = levelAnimalCount(index);
+    const weather = weatherForLevel({ index, seed: defaultLevelSeed(index) }).kind;
+    const best = profile.bestEarnedBolts[index] || 0;
+    const saved = best > 0 ? savedFromDeliveryScore(best, maximumLevelReward(index), total) : null;
+    return { weather, saved, total };
+  };
+  const draw = (focusIndex = continuation(profile).index) => {
     openModal(
       modalMarkup({
         icon: 'meadow',
         title: 'Meadows',
-        badge: meadowRangeMarkup(meadowBrowsePage),
         close: { label: 'Close meadow selector' },
-        body: meadowSelectMarkup(profile, meadowBrowsePage),
+        body: meadowSelectMarkup(profile, meadowFacts),
       }),
       'meadows',
       { onClose: () => closeModal(), backdropDismiss: true },
     );
-    mountMeadowSelect($('modal-card'), {
-      profile,
-      page: meadowBrowsePage,
-      onPage: (page) => (meadowBrowsePage = page),
-      onPick: (index) =>
-        chooseParty(
-          index,
-          () => {
-            draw();
-            tooltips.focusQuietly($('modal-card').querySelector(`[data-level="${index}"]`));
-          },
-          { label: 'Back to meadows', back: true },
-        ),
+    disposeModalContent = mountMeadowSelect($('modal-card'), {
+      focusIndex,
+      onPick: (index) => chooseParty(index, () => draw(index), { label: 'Back to meadows', back: true }),
     });
+    const target = $('modal-card').querySelector(`[data-level="${focusIndex}"]`);
+    if (target) tooltips.focusQuietly(target, { preventScroll: true });
   };
   draw();
 }
@@ -966,13 +964,7 @@ function frame(now) {
     qaFrame?.({ start: frameStart, simEnd, updateEnd: performance.now() });
   const weather = renderer.nature?.weather || level.weather;
   if (weather) {
-    const [icon, label] = {
-      sun: ['sun', 'Clear skies'],
-      wind: ['breeze', 'Breezy'],
-      rain: ['rain-light', 'Light rain'],
-      'heavy-rain': ['rain-heavy', 'Heavy rain'],
-      storm: ['storm', 'Thunderstorm'],
-    }[weather.kind || weather.type || weather] || ['sun', 'Clear skies'];
+    const { icon, label } = weatherFace(weather);
     setIcon($('weather-status'), icon);
     $('weather-status').setAttribute('aria-label', label);
   }
@@ -1126,7 +1118,6 @@ async function initializeDevelopmentQA() {
         resetGame: () => {
           const music = (qaSession && campaignProfile ? campaignProfile : profile).music;
           const fresh = { ...defaultProfile(), music };
-          meadowBrowsePage = undefined;
           const saved = saveProfile(fresh);
           if (qaSession) {
             campaignProfile = fresh;

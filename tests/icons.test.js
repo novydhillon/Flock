@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { ICON_NAMES, createIcon, hydrateIcons, iconMarkup, kennelIcon, setIcon } from '../src/ui/icons.js';
+import { ICON_NAMES, createIcon, hydrateIcons, iconMarkup, kennelIcon, setIcon, weatherFace } from '../src/ui/icons.js';
 
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const parse = (html) => new JSDOM(`<body>${html}</body>`).window.document;
@@ -38,6 +38,13 @@ test('every icon is a rounded 2px-stroke SVG on one grid, hidden from assistive 
 test('the five weather icons are five different drawings', () => {
   const drawings = ['sun', 'breeze', 'rain-light', 'rain-heavy', 'storm'].map((name) => iconMarkup(name));
   assert.equal(new Set(drawings).size, 5);
+  assert.deepEqual(weatherFace('sun'), { icon: 'sun', label: 'Clear skies' });
+  assert.deepEqual(weatherFace({ kind: 'wind' }), { icon: 'breeze', label: 'Breezy' });
+  assert.deepEqual(weatherFace({ type: 'rain' }), { icon: 'rain-light', label: 'Light rain' });
+  assert.deepEqual(weatherFace('heavy-rain'), { icon: 'rain-heavy', label: 'Heavy rain' });
+  assert.deepEqual(weatherFace('storm'), { icon: 'storm', label: 'Thunderstorm' });
+  assert.deepEqual(weatherFace('unknown'), { icon: 'sun', label: 'Clear skies' });
+  assert.deepEqual(weatherFace(null), { icon: 'sun', label: 'Clear skies' });
 });
 
 test('createIcon builds the same icon as an element, with an optional class', () => {

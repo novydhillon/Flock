@@ -12,6 +12,8 @@ import * as progression from '../src/progression/progression.js';
 import * as world from '../src/world/world.js';
 import * as gates from '../src/simulation/gates.js';
 import * as barkAPI from '../src/simulation/bark.js';
+import * as deliveryAPI from '../src/simulation/delivery.js';
+import * as weatherAPI from '../src/rendering/weather/weather.js';
 import * as landingUI from '../src/ui/landing-ui.js';
 import * as iconsAPI from '../src/ui/icons.js';
 import * as tooltipAPI from '../src/ui/tooltip.js';
@@ -98,6 +100,8 @@ function launch({ music = false, failSave = false } = {}) {
     ...world,
     ...gates,
     ...barkAPI,
+    ...deliveryAPI,
+    ...weatherAPI,
     ...frameProfile,
     ...rendererSwitch,
     ...terrainContours,
