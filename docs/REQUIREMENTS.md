@@ -944,6 +944,16 @@ FLOCK-76 (UI-09, epic FLOCK-67). Prices, meadow gates and purchase behaviour are
 - **Plain words.** Each skill's icon and info button say what it does for a child: "Faster running" (Speed), "Quicker turns" (Agility), "Wider herding" (Influence) and "Stronger woof" (Bark intensity), in the shared tooltip (a tap, hover, focus or long-press opens it), never "m/s" or "×1.9". Its accessible name carries the meaning and the level, such as "Speed, faster running, level 2 of 5".
 - **Readable at small sizes.** The four skill icons are drawn to read at 24 to 32 px, and the skill info buttons are at least 44 px tall.
 
+## Kennel fits a phone — 22 December 2026
+
+FLOCK-77 (UI-10, epic FLOCK-67). Prices, meadow gates, coats and purchase behaviour are unchanged; the kennel's layout and cues change. It extends the training states above and the [landscape rule](#landscape-phone-viewports-and-no-vertical-scrolling--21-december-2026): the whole kennel fits every supported viewport without vertical scrolling.
+
+- **Fit.** The header (with the bone balance), the 3D preview, the skills or the adoption controls and the roster strip are all on screen at once at 568 × 320 and above, in every state: an owned dog, a locked dog, an adoptable dog, an unaffordable one, several copies of a dog, a 40-character name and a balance of 12,345. The dog keeps most of the left half. The roster strip scrolls sideways, never up and down.
+- **Skills.** Four skills stack in a column on tall screens and sit two by two on a short landscape phone. The training buttons are at least 8 px apart, so a tap cannot buy the neighbouring skill.
+- **Adoption.** An adoptable dog shows its adoption controls where the skills are: an optional name field with a pencil, the coats and one `Adopt [bone] price` button, with the price on the button (the badge floating in the preview is gone). A short balance says "Need N more bones" under the button, which stays `aria-disabled` and can never spend. A dog you already own shows a `+` button on the preview, "Adopt another Daisy", for another copy.
+- **Locked dogs.** A locked dog shows a `[lock] Meadow N` badge in place of the bare text.
+- **Roster.** The strip fades at an edge where more dogs wait, and a mouse (a fine pointer) also gets left and right chevron buttons that page it. The chevrons are `aria-disabled` at the ends, stay out of the tab order and never take focus from the card in use, so the arrow keys keep walking the cards. Card names are at least 12 px; a long name ends in an ellipsis and is whole in the card's label and tooltip.
+- **Name field and keyboard.** With the on-screen keyboard open, the name field and the Adopt button stay in the top row of the controls and in view.
 
 ## Safe reset and error recovery — 22 December 2026
 

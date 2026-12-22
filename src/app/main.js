@@ -12,6 +12,7 @@ import '../ui/style.css';
 import '../ui/landing-ui.css';
 import '../ui/kennel-ui.css';
 import '../ui/dog-preview.css';
+import '../ui/scroll-strip.css';
 import '../ui/meadow-party.css';
 import '../ui/meadow-select.css';
 import '../ui/tooltip.css';
