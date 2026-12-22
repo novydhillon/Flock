@@ -377,12 +377,12 @@ body:not(.in-game) #pause {
   font-size: var(--play-icon);
   color: var(--text);
 }
-@media (min-height: 481px) {
+@media (min-height: 481px) and (min-width: 560px) {
   .intro-actions {
     --play-size: clamp(56px, 8.5vh, 80px);
     --play-icon: calc(var(--play-size) * 0.54);
     --play-label: calc(var(--play-size) * 0.36);
-    --play-badge: calc(var(--play-size) * 0.2);
+    --play-badge: max(13px, calc(var(--play-size) * 0.2));
     gap: var(--space-3);
     padding: var(--space-3);
   }
