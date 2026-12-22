@@ -751,3 +751,17 @@ FLOCK-70. Headless tests and a Chrome run over the DevTools protocol cover the b
 2. **Keyboard.** With a hardware keyboard, Tab and Shift+Tab cycle through each dialog without leaving it, including the aria-disabled kennel buttons and the meadow strip. Open the restart confirmation from the pause menu: the name changes and the page stays unreachable. Close it and the opener has focus again.
 3. **Reduced motion.** Turn on reduce motion in the system settings: the level title, buttons, loading screen, tooltips and the upgrade preview show no movement.
 4. **Contrast outdoors.** In bright light, read the counter, tips, labels and Woof button on the HUD, and the joystick against light and dark grass.
+
+## Woof and joystick device checks — 21 December 2026
+
+FLOCK-81. Headless tests cover the markup, CSS rules, contrast and controller wiring; the look and the feel are pending until someone plays on a phone. Record the device and result on the Jira issue. Run `node scripts/ui-viewport-check.mjs --screens hud` first and read the HUD screenshots.
+
+1. **Woof icon.** At arm's length the Woof button reads as a barking dog with sound waves, with no text, at 568 x 320, 844 x 390 and 960 x 412. The cooldown ring fills clockwise and the button greys while it recharges.
+2. **Charge pips.** With a bark-tier-3 dog two pips show under the dog. After one bark one is filled; after the second both are empty and the ring recharges; both fill when it is ready. A one-charge dog shows no pips.
+3. **Bounce and flash.** Each bark, by button, Space or double tap, gives one short bounce. With reduced motion on there is none. The honey ring flashes when Woof becomes ready.
+4. **Held press.** Hold Woof for a second: it barks once (as before), nothing opens, and it repeats only as it always did. On a desktop, hover shows "Woof (Space)" and Tab focus shows it too.
+5. **Joystick size and steering.** On a 390 px tall phone the ring is about 150 px across, rests bottom-left clear of the notch, and floats to wherever the thumb lands. Drag it slowly and fully: the speed for a given drag feels the same as before the change, and the thumb never leaves the ring.
+6. **Ring visibility.** In bright light the ring is easy to see on light and dark grass.
+7. **Two thumbs.** Steer with one thumb and bark with the other: neither interrupts the other.
+8. **Status pills.** Touch the weather, count and timer pills: the joystick does not jump there and steering does not start. A long press on the weather icon shows its tooltip.
+9. **Desktop.** With a mouse the joystick is a faint ring until you press and drag on the canvas or the ring, then it lights up and follows.

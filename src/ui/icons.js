@@ -25,7 +25,10 @@ const ICONS = {
   'chevron-down': line('M5.5 9.5 12 16l6.5-6.5'),
   'arrow-right': line('M5 12h14') + line('m13 6 6 6-6 6'),
   close: line('m6.5 6.5 11 11') + line('m17.5 6.5-11 11'),
-  move: line('M12 3.5v17M3.5 12h17') + line('m9 6.5 3-3 3 3M9 17.5l3 3 3-3M6.5 9l-3 3 3 3M17.5 9l3 3-3 3'),
+  // Four chevrons around a centre dot: the joystick's steering cue, lighter than a full arrow cross.
+  move:
+    line('m9.5 6.5 2.5-2.5 2.5 2.5M9.5 17.5l2.5 2.5 2.5-2.5M6.5 9.5 4 12l2.5 2.5M17.5 9.5 20 12l-2.5 2.5') +
+    dot(12, 12, 2),
 
   // Heads-up display and menus.
   'sound-on': shape(SPEAKER) + line('M15.8 9.2a4 4 0 0 1 0 5.6') + line('M18.6 6.4a8 8 0 0 1 0 11.2'),
@@ -41,17 +44,15 @@ const ICONS = {
     line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +
     line('M9.6 9.4a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 2.2-2.5 3.8') +
     dot(12, 17.2, 1.2),
+  // A dog in profile with its mouth open and two sound waves leaving it.
   bark:
-    '<g transform="translate(-1 0)">' +
-    shape('M5.6 8.6C3.2 8.6 2.4 12.4 3.4 15.4c1.4.4 2.4-.8 2.4-2.6z') +
-    shape('M14.4 8.6c2.4 0 3.2 3.8 2.2 6.8-1.4.4-2.4-.8-2.4-2.6z') +
-    shape('M10 6.4a4.6 4.6 0 0 1 4.6 4.6v2.4a4.6 4.6 0 0 1-9.2 0V11A4.6 4.6 0 0 1 10 6.4z') +
-    dot(8.1, 11.3) +
-    dot(11.9, 11.3) +
-    dot(10, 14.2, 1.4) +
-    '</g>' +
-    line('M18.4 9.6a3.4 3.4 0 0 1 0 4.8') +
-    line('M20.5 7.4a6 6 0 0 1 0 9.2'),
+    shape('M3.5 14.5V11a6 6 0 0 1 6-6c1.7 0 3 .6 3.8 1.5l2.6.9c1 .3 1.6 1.1 1.6 2.1v.2c0 .9-.6 1.7-1.5 1.9L11.5 12') +
+    line('m11.5 12 3.3 3.6c.6.7.5 1.6-.2 2.1-.6.4-1.4.3-1.9-.2L10 14.8H7.3a3.8 3.8 0 0 1-3.8-.3') +
+    '<path d="M6.6 5.4C4.5 5.8 3.5 8 4 10.5c.2 1 1.4 1.3 2 .5 1-1.3 1.4-3.4.6-5.6z" fill="currentColor" stroke-width="1.2"/>' +
+    dot(11.2, 8.8) +
+    dot(16.6, 8.8, 1.2) +
+    line('M19.6 11.8a3 3 0 0 1 0 3.6') +
+    line('M21.8 10a5.6 5.6 0 0 1 0 7.2'),
   // A front-facing sheep: a woolly cap, a solid face with eye holes, and ears out to the sides.
   flock:
     '<path d="M12 9.6c2.7 0 4.8 1.9 4.8 4.3s-2.1 4.7-4.8 4.7-4.8-2.3-4.8-4.7 2.1-4.3 4.8-4.3zM9.2 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM12.8 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0z" fill="currentColor" fill-rule="evenodd" stroke="none"/>' +

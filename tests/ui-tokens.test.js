@@ -296,3 +296,66 @@ test('every UI transition and animation is switched off under prefers-reduced-mo
   assert.deepEqual(moving, [], 'stylesheets with motion that the audit does not know about');
   assert.doesNotMatch(Object.values(screens).join('\n'), /scroll-behavior\s*:\s*smooth/);
 });
+
+const ruleBody = (css, selector) => {
+  const found = rules(css).filter(([name]) => name === selector);
+  assert.ok(found.length, `${selector} is styled`);
+  return found.map(([, body]) => body).join('\n');
+};
+
+test('the resting joystick ring is two-toned and reaches 3:1 on the mid meadow green', () => {
+  const style = screens['style.css'];
+  const ring = ruleBody(style, '.joystick-ring');
+  assert.match(ring, /border:\s*2px solid var\(--cream\)/);
+  assert.match(ring, /box-shadow:\s*0 0 0 1\.5px var\(--pine\)/);
+  const meadow = grounds.meadow;
+  assert.ok(contrast(opaque('--pine'), meadow) >= 3, 'the outer line is 3:1 on the meadow');
+  assert.ok(contrast(opaque('--cream'), opaque('--pine')) >= 3, 'the two lines differ enough to read as one ring');
+  // On darker or lighter grass the ring reads through whichever of its two tones is further from the grass.
+  for (const grass of [
+    [0x5f, 0x8a, 0x3f],
+    [0x8f, 0xb3, 0x5f],
+    [0x43, 0x77, 0x42],
+  ]) {
+    const ground = { rgb: grass, alpha: 1 };
+    const best = Math.max(contrast(opaque('--pine'), ground), contrast(opaque('--cream'), ground));
+    assert.ok(best >= 3, `rgb(${grass}) is ${best.toFixed(2)}:1`);
+  }
+});
+
+test('the joystick ring and Woof button are sized from the short side of the screen, in one place each', () => {
+  const style = screens['style.css'];
+  const radii = [...style.matchAll(/--joystick-radius\s*:\s*([^;}]+)/g)].map((m) => m[1].trim());
+  assert.deepEqual(radii, ['clamp(64px, 19vmin, 92px)'], 'no media query resizes the ring');
+  const sizes = [...style.matchAll(/--bark-size\s*:\s*([^;}]+)/g)].map((m) => m[1].trim());
+  assert.deepEqual(sizes, ['clamp(64px, 20vmin, 80px)'], 'the touch target never drops under 64 px');
+  assert.doesNotMatch(style, /\.bark\s*\{[^}]*(?:width|height):\s*\d+px/, 'no fixed Woof size is left');
+});
+
+test('on a mouse the joystick rests as a faint cue and lights while dragged; the thumb always stays inside the ring', () => {
+  const style = screens['style.css'];
+  const media = style.match(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/);
+  assert.ok(media, 'a hover-capable rule exists');
+  assert.match(media[1], /#joystick:not\(\.active\) \.joystick-ring \{[^}]*box-shadow:\s*none/);
+  assert.match(media[1], /#joystick:not\(\.active\) \.joystick-ring i \{[^}]*opacity:\s*0/);
+  const knob = ruleBody(style, '.joystick-ring i');
+  assert.match(knob, /var\(--stick-x, 0\) \* var\(--joystick-travel\)/);
+  const joystick = ruleBody(style, '#joystick');
+  assert.match(joystick, /--joystick-travel:\s*calc\(var\(--joystick-radius\) - var\(--joystick-knob\) \/ 2 - 6px\)/);
+});
+
+test('Woof keeps its cooldown ring, shows honey pips for charges, takes the shared honey accent and bounces', () => {
+  const style = screens['style.css'];
+  assert.match(ruleBody(style, '.bark'), /conic-gradient\(var\(--done\) calc\(var\(--bark-progress\) \* 1turn\)/);
+  assert.match(ruleBody(style, '.bark.ready-accent'), /0 0 0 5px var\(--honey\)/);
+  assert.match(ruleBody(style, ".bark[data-capacity='2'] .bark-pips"), /display:\s*flex/);
+  assert.match(ruleBody(style, '.bark-pips'), /display:\s*none/, 'one charge shows no pips');
+  assert.match(ruleBody(style, '.bark-pips i'), /border:\s*2px solid var\(--icon-honey\)/);
+  assert.match(
+    ruleBody(style, ".bark[data-charges='1'] .bark-pips i:first-child,\n.bark[data-charges='2'] .bark-pips i"),
+    /background:\s*var\(--icon-honey\)/,
+  );
+  assert.match(ruleBody(style, '.bark.bounce'), /animation:\s*bark-bounce/);
+  const calm = style.match(/@media \(prefers-reduced-motion: reduce\) \{\s*\.bark\.bounce \{([^}]*)\}/);
+  assert.match(calm?.[1] ?? '', /animation:\s*none/, 'the bounce is off under reduced motion');
+});
