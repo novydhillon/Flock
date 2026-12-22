@@ -8,6 +8,7 @@ Run commands from the repository root with Node.js 22+ and locked dependencies i
 |---|---|---|---|
 | Frame-time baseline | `node scripts/frame-baseline.mjs --help` | Public levels, duration, Chrome path and optional QA URL; JSON and Markdown table | Starts and closes Chrome and optionally local Vite; see below. No publication |
 | UI viewport check | `node scripts/ui-viewport-check.mjs --help` | Screens and viewports to test, Chrome path, optional QA URL and screenshot folder; screenshots, `report.json` and a findings report | Starts and closes Chrome and optionally local Vite; exits 1 on findings. See [UI viewport check](#ui-viewport-check--21-december-2026). No publication |
+| Icon bounds check | `node scripts/icon-bounds-check.mjs [--chrome PATH]` | Every icon in `src/ui/icons.js`; a one-line report per icon that overflows and a count | Starts and closes Chrome with a temporary profile (downloads denied); exits 1 on overflow, 2 if it could not run. No publication |
 | Checked build | `npm run build:checked:dev` or `npm run build:checked:production` | Target selects final artifact mode | Runs docs checks, all tests, release build/guard and (for dev) QA build/guard; replaces `dist/`. No publication |
 | 3D asset validation | `npm run assets:check` | glTF exports, asset catalogs and procedural data | Validates provenance, resource dependencies, named mesh and animation bindings, and budgets. Both Vite builds emit runtime GLBs and manifests. See the [asset runbook](../docs/ASSETS.md). |
 | Starter dog sculptures | `python scripts/generate-dog-models.py [DOG ...] [--variant gameplay\|preview]` | Python 3.12 with NumPy, SciPy, Pillow, scikit-image 0.26.0, xatlas 0.0.11 and fast-simplification 0.2.0 | Rewrites the selected starter GLBs in `art/models/actors/dogs/`. Omit IDs for all ten. Use the normal Blender export for artist replacements. Run `npm run assets:check` after regeneration. |
@@ -112,6 +113,10 @@ Windows Chrome is the baseline target; Mac/Linux discovery is provided but unver
 ### Renderer probe after the WebGPU flip — 21 December 2026
 
 Since FLOCK-105 the game canvas holds a WebGPU context wherever the browser has WebGPU, so the probe no longer assumes WebGL 2. The `renderer` string is now `<backend>: <GPU>`, where the backend is the QA **Renderer** readout. On the WebGL 2 backend the GPU name comes from `WEBGL_debug_renderer_info` as before; on WebGPU it comes from a high-performance adapter's `info` (vendor, architecture, device, description), which can be less specific than the WebGL string. SwiftShader, llvmpipe and fallback adapters still mark the capture invalid. To measure the WebGL 2 backend, add `?forceWebGL=1` to `--url` (development builds only). Compare captures only with the same backend, machine and settings.
+
+## Icon bounds check — 21 December 2026
+
+`node scripts/icon-bounds-check.mjs` renders every icon from `src/ui/icons.js` at 240 px in Chrome, takes `getBBox()` of its artwork and adds the half stroke (1 unit) on each side. Anything that then leaves the 24-unit viewBox would be clipped, which is what happened to the outer sound wave of `bark` before FLOCK-69. Requires installed Chrome and dependencies; it reuses `scripts/lib/chrome-session.mjs`. The pass/fail rule (`overflows`) is unit-tested in `tests/icon-bounds-check.test.js`; the Chrome measurement is not part of `npm test`, so run it after drawing or changing an icon. Limits: it checks the clip only, not whether the icon reads well; look at the sheet too.
 
 ## UI viewport check — 21 December 2026
 

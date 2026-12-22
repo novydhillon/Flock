@@ -1,0 +1,184 @@
+// The one icon set. Every glyph is drawn on a 24-unit grid with a 2-unit rounded stroke and an optional soft
+// "tone" fill, and takes its colour only from currentColor, so a screen colours an icon by colouring its host.
+// Icons are decorative (aria-hidden): the host control or label carries the accessible name. The kennel stat
+// glyphs at the bottom are a separate filled 32-unit set that predates this one; they keep their own look.
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// A soft duotone fill behind the stroke. Inline attributes keep it working wherever the markup lands.
+const tone = (d) => `<path d="${d}" fill="currentColor" fill-opacity=".2" stroke="none"/>`;
+const line = (d) => `<path d="${d}"/>`;
+const shape = (d) => tone(d) + line(d);
+const dot = (cx, cy, r = 1.1) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor" stroke="none"/>`;
+
+// A cloud that sits in the upper part of the weather icons, leaving room for rain or lightning below.
+const CLOUD = 'M7.5 15a4.2 4.2 0 0 1-.4-8.4A5.5 5.5 0 0 1 17.7 8a3.5 3.5 0 0 1-.4 7z';
+const SPEAKER = 'M4 10v4h3.2l4.8 4V6l-4.8 4z';
+
+const ICONS = {
+  // Navigation.
+  home:
+    shape('M5.5 10.5V20h13v-9.5') + line('M3.5 11.5 12 4l8.5 7.5') + line('M16 6.5V4h2.5v4.5') + line('M10 20v-5h4v5'),
+  'chevron-left': line('M14.5 5.5 8 12l6.5 6.5'),
+  'chevron-right': line('M9.5 5.5 16 12l-6.5 6.5'),
+  'chevron-up': line('M5.5 14.5 12 8l6.5 6.5'),
+  'chevron-down': line('M5.5 9.5 12 16l6.5-6.5'),
+  'arrow-right': line('M5 12h14') + line('m13 6 6 6-6 6'),
+  close: line('m6.5 6.5 11 11') + line('m17.5 6.5-11 11'),
+  move: line('M12 3.5v17M3.5 12h17') + line('m9 6.5 3-3 3 3M9 17.5l3 3 3-3M6.5 9l-3 3 3 3M17.5 9l3 3-3 3'),
+
+  // Heads-up display and menus.
+  'sound-on': shape(SPEAKER) + line('M15.8 9.2a4 4 0 0 1 0 5.6') + line('M18.6 6.4a8 8 0 0 1 0 11.2'),
+  'sound-off': shape(SPEAKER) + line('m16 9.5 5 5') + line('m21 9.5-5 5'),
+  pause:
+    shape('M7 5.5h2.5a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1z') +
+    shape('M14.5 5.5H17a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1z'),
+  play: shape('M8 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 8 5.8z'),
+  restart: line('M19.5 12A7.5 7.5 0 1 1 17.3 6.7') + line('M19.5 4.5V9H15'),
+  reset: line('M9 14 4 9l5-5') + line('M4 9h10a6 6 0 0 1 0 12h-3'),
+  help:
+    tone('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +
+    line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +
+    line('M9.6 9.4a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 2.2-2.5 3.8') +
+    dot(12, 17.2, 1.2),
+  bark:
+    '<g transform="translate(-1 0)">' +
+    shape('M5.6 8.6C3.2 8.6 2.4 12.4 3.4 15.4c1.4.4 2.4-.8 2.4-2.6z') +
+    shape('M14.4 8.6c2.4 0 3.2 3.8 2.2 6.8-1.4.4-2.4-.8-2.4-2.6z') +
+    shape('M10 6.4a4.6 4.6 0 0 1 4.6 4.6v2.4a4.6 4.6 0 0 1-9.2 0V11A4.6 4.6 0 0 1 10 6.4z') +
+    dot(8.1, 11.3) +
+    dot(11.9, 11.3) +
+    dot(10, 14.2, 1.4) +
+    '</g>' +
+    line('M18.4 9.6a3.4 3.4 0 0 1 0 4.8') +
+    line('M20.5 7.4a6 6 0 0 1 0 9.2'),
+  // A front-facing sheep: a woolly cap, a solid face with eye holes, and ears out to the sides.
+  flock:
+    '<path d="M12 9.6c2.7 0 4.8 1.9 4.8 4.3s-2.1 4.7-4.8 4.7-4.8-2.3-4.8-4.7 2.1-4.3 4.8-4.3zM9.2 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM12.8 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0z" fill="currentColor" fill-rule="evenodd" stroke="none"/>' +
+    '<ellipse cx="5.4" cy="12.8" rx="2.9" ry="1.4" transform="rotate(22 5.4 12.8)" fill="currentColor"/>' +
+    '<ellipse cx="18.6" cy="12.8" rx="2.9" ry="1.4" transform="rotate(-22 18.6 12.8)" fill="currentColor"/>' +
+    shape(
+      'M7 10.5a2.8 2.8 0 0 1-.9-5.2A3.3 3.3 0 0 1 12 3.2a3.3 3.3 0 0 1 5.9 2.1 2.8 2.8 0 0 1-.9 5.2c-1.4-.9-3-1.3-5-1.3s-3.6.4-5 1.3z',
+    ),
+  timer:
+    shape('M12 6a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z') +
+    line('M9.5 2.5h5') +
+    line('M12 2.5V6') +
+    line('M12 13.5V9.8') +
+    line('m17.8 7.2 1.4-1.4'),
+  bone:
+    '<g transform="rotate(-45 12 12)">' +
+    shape(
+      'M8.47 10.4H15.53A2.6 2.6 0 1 1 19 12 2.6 2.6 0 1 1 15.53 13.6H8.47A2.6 2.6 0 1 1 5 12 2.6 2.6 0 1 1 8.47 10.4Z',
+    ) +
+    '</g>',
+  paw:
+    tone(
+      'M12 11.2c2.8 0 5.8 3.2 5.8 5.8 0 1.7-1.4 2.5-2.8 2.2-.9-.2-1.9-.5-3-.5s-2.1.3-3 .5C7.6 19.5 6.2 18.7 6.2 17c0-2.6 3-5.8 5.8-5.8z',
+    ) +
+    line(
+      'M12 11.2c2.8 0 5.8 3.2 5.8 5.8 0 1.7-1.4 2.5-2.8 2.2-.9-.2-1.9-.5-3-.5s-2.1.3-3 .5C7.6 19.5 6.2 18.7 6.2 17c0-2.6 3-5.8 5.8-5.8z',
+    ) +
+    '<ellipse cx="5.2" cy="10.6" rx="1.7" ry="2.2" transform="rotate(-20 5.2 10.6)"/><ellipse cx="9.3" cy="6.2" rx="1.7" ry="2.3" transform="rotate(-8 9.3 6.2)"/><ellipse cx="14.7" cy="6.2" rx="1.7" ry="2.3" transform="rotate(8 14.7 6.2)"/><ellipse cx="18.8" cy="10.6" rx="1.7" ry="2.2" transform="rotate(20 18.8 10.6)"/>',
+  // A dog house, not a home: one wide gable, a big solid arched doorway and a bone in the gable.
+  kennel:
+    shape('M4 20.5v-9L12 5l8 6.5v9z') +
+    '<path d="M8.5 20.5v-3.5a3.5 3.5 0 0 1 7 0v3.5z" fill="currentColor"/>' +
+    line('M10.2 10h3.6') +
+    dot(10, 10, 1.1) +
+    dot(14, 10, 1.1),
+  lock:
+    shape('M7.5 11h9A2.5 2.5 0 0 1 19 13.5v5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5v-5A2.5 2.5 0 0 1 7.5 11z') +
+    line('M8 11V8a4 4 0 0 1 8 0v3') +
+    dot(12, 15.5, 1.2) +
+    line('M12 16v1.5'),
+  check: line('m5.5 12.8 4.2 4.2L18.5 7.5'),
+  star: shape('M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z'),
+
+  // Weather: five distinct silhouettes (no cloud for sun and breeze, drops count and length for the rains).
+  sun:
+    tone('M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z') +
+    line('M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z') +
+    line('M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4'),
+  breeze: line('M3 9h10.5a2.8 2.8 0 1 0-2.8-2.8') + line('M3 13.5h15a2.8 2.8 0 1 1-2.8 2.8') + line('M3 18h6.5'),
+  'rain-light': shape(CLOUD) + line('m9.5 18-.8 2.2M14.5 18l-.8 2.2'),
+  'rain-heavy': shape(CLOUD) + line('m7.5 17.5-1.2 3.5M11 17.5 9.8 21M14.5 17.5 13.3 21M18 17.5 16.8 21'),
+  storm: shape(CLOUD) + '<path d="m12.8 14.8-3 3.7h3.4l-1.5 3.2 4.2-4.8h-3.3z" fill="currentColor"/>',
+};
+
+export const ICON_NAMES = Object.freeze(Object.keys(ICONS));
+
+const svgAttributes = (className) =>
+  `${className ? `class="icon ${className}"` : 'class="icon"'} viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"`;
+
+function glyph(name) {
+  const body = ICONS[name];
+  if (!body) throw new Error(`Unknown icon: ${name}`);
+  return body;
+}
+
+/** The icon as an HTML string, for templates and `innerHTML`. Sized 1em, so the host's font-size sets it. */
+export function iconMarkup(name, className = '') {
+  return `<svg xmlns="${SVG_NS}" ${svgAttributes(className)}>${glyph(name)}</svg>`;
+}
+
+/** The icon as a detached SVG element. */
+export function createIcon(doc, name, className = '') {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  for (const [, key, value] of svgAttributes(className).matchAll(/([\w-]+)="([^"]*)"/g)) svg.setAttribute(key, value);
+  svg.innerHTML = glyph(name);
+  return svg;
+}
+
+/** Makes `host` show only the named icon. A no-op when it already does, so a frame loop may call it freely. */
+export function setIcon(host, name) {
+  if (host.dataset.icon === name && host.dataset.iconReady === 'true') return;
+  host.innerHTML = iconMarkup(name);
+  host.dataset.icon = name;
+  host.dataset.iconReady = 'true';
+}
+
+/** Fills every `[data-icon]` host under `root` (the static markup in index.html names its icons this way). */
+export function hydrateIcons(root) {
+  for (const host of root.querySelectorAll('[data-icon]')) setIcon(host, host.dataset.icon);
+}
+
+// Kennel stat glyphs: filled, 32-unit, drawn in the kennel's own colours. `bone` is the masked currency glyph
+// that CSS already sizes with the text around it.
+const runningDog = '<path d="m10 16 4-5 6 1 3-3 2 1-1 3 4 1v2l-4 1-3 3-5-1-3 4h-3l3-5-3-1-3 3H4l4-5z"/>';
+const dogFace =
+  '<path d="M10 12 7 8l1-3 5 3a8 8 0 0 1 6 0l5-3 1 3-3 4 1 4a7 7 0 0 1-14 0z"/><path fill="var(--kennel-icon-detail,#eef0e1)" d="M12 13a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 1 0 0-2.4m8 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 1 0 0-2.4m-6 4h4l-2 2z"/>';
+const KENNEL_GLYPHS = {
+  speed:
+    runningDog +
+    '<path d="M3 10h7M1 14h6M2 24h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  agility:
+    '<g transform="translate(2,-3) scale(.86)">' +
+    runningDog +
+    '</g><path d="M27 19c1 5-4 9-11 9s-12-3-12-6c0-1 1-2 3-3m9 5-4 4 4 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  influence:
+    '<g transform="translate(4,4) scale(.75)">' +
+    dogFace +
+    '</g><path d="M5 9a10 10 0 0 0 0 14m22-14a10 10 0 0 1 0 14M2 6a15 15 0 0 0 0 20M30 6a15 15 0 0 1 0 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+  bark: '<path d="M4 24v-7l3-5-1-5 5 3 5-1 3 4 5 1v3l-6 1 4 3-3 2-5-2-3 6H5z"/><circle cx="15.5" cy="13.5" r="1" fill="var(--kennel-icon-detail,#eef0e1)"/><path d="m24 11 4-4m-1 8 4-1m-4 5 4 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  paw: '<ellipse cx="7" cy="13" rx="3.2" ry="4.2" transform="rotate(-24 7 13)"/><ellipse cx="13" cy="8" rx="3.2" ry="4.4" transform="rotate(-8 13 8)"/><ellipse cx="20" cy="8" rx="3.2" ry="4.4" transform="rotate(8 20 8)"/><ellipse cx="26" cy="13" rx="3.2" ry="4.2" transform="rotate(24 26 13)"/><path d="M8 24c0-3 5-9 8-9s9 6 9 9c0 3-3 5-5 4l-4-1-4 1c-2 1-4-1-4-4z"/>',
+  lock: '<path d="M9 14v-4a7 7 0 0 1 14 0v4h2v15H7V14zm3 0h8v-4a4 4 0 0 0-8 0zm3 5v6h2v-6z" fill-rule="evenodd"/>',
+  add: '<path d="M14 5h4v9h9v4h-9v9h-4v-9H5v-4h9z"/>',
+};
+
+/** A kennel glyph: a filled 32-unit SVG, or for `bone` the masked currency span. */
+export function kennelIcon(doc, name, className = '') {
+  if (name === 'bone') {
+    const bone = doc.createElement('span');
+    bone.className = `currency-bone ${className}`.trim();
+    bone.setAttribute('aria-hidden', 'true');
+    return bone;
+  }
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 32 32');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('fill', 'currentColor');
+  svg.innerHTML = KENNEL_GLYPHS[name];
+  return svg;
+}

@@ -1,0 +1,56 @@
+/* The shared tooltip (tooltip.js). The layer is the viewport minus the safe-area insets, so the script reads the
+   usable box from the layer's padding. The tooltip is a token surface: --text on --cream is 8.86:1. */
+.flock-tooltip-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-tooltip);
+  box-sizing: border-box;
+  padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-right))
+    max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
+  pointer-events: none;
+}
+.flock-tooltip {
+  --tooltip-shift: 4px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  max-width: min(260px, 100%);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-sm);
+  background: var(--cream);
+  box-shadow: var(--shadow-float);
+  color: var(--text);
+  font: 600 14px/1.35 var(--font-body);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(var(--tooltip-shift));
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    visibility 0s linear 120ms;
+}
+.flock-tooltip[data-placement='bottom'] {
+  --tooltip-shift: -4px;
+}
+.flock-tooltip.is-open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+/* A long-press is how touch opens a tooltip, so those controls must not start a text selection or the
+   system callout instead. */
+[data-tooltip] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flock-tooltip {
+    transition: none;
+  }
+}

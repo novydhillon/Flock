@@ -1,4 +1,4 @@
-import { kennelIcon } from './kennel-icons.js';
+import { kennelIcon } from './icons.js';
 import { mountDogPreview } from '../rendering/dog-preview.js';
 import { KENNEL_CATALOG, adoptKennelDog, adoptionAvailability, validateKennel } from '../progression/kennel.js';
 
@@ -48,6 +48,13 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
   const doc = root.ownerDocument;
   const node = (tag, className, text) => createNode(doc, tag, className, text);
   const icon = (id, classes) => kennelIcon(doc, id, classes);
+  // An unavailable action stays focusable and tappable (aria-disabled, not disabled) so its tooltip can say why;
+  // every handler checks unavailable() first, so it can never spend bones or change the profile.
+  const unavailable = (element) => element.getAttribute('aria-disabled') === 'true';
+  function setAvailable(element, available) {
+    if (available) element.removeAttribute('aria-disabled');
+    else element.setAttribute('aria-disabled', 'true');
+  }
   function button(className, label) {
     const element = node('button', className);
     element.type = 'button';
@@ -197,9 +204,13 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
 
     adoption.hidden = false;
     name.placeholder = entry.name;
-    adopt.disabled = !state.available;
-    adopt.setAttribute('aria-label', `Adopt ${entry.name} for ${bonePrice(state.cost)}`);
-    adopt.title = adopt.getAttribute('aria-label');
+    setAvailable(adopt, state.available);
+    const adoptLabel = `Adopt ${entry.name} for ${bonePrice(state.cost)}`;
+    adopt.setAttribute('aria-label', adoptLabel);
+    adopt.setAttribute(
+      'data-tooltip',
+      state.reason === 'points' ? `${adoptLabel}. ${boneShortfall(state.cost - profile.points)}` : adoptLabel,
+    );
     if (state.reason === 'points') {
       adoptionState.textContent = boneShortfall(state.cost - profile.points);
       adoptionState.hidden = false;
@@ -243,7 +254,7 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
       const info = button('kennel-training-info', progress);
       info.setAttribute('aria-controls', tip.id);
       info.setAttribute('aria-expanded', 'false');
-      info.title = skill.name;
+      info.setAttribute('data-tooltip', skill.name);
       info.addEventListener('click', () => {
         const willShow = activeHelp !== info;
         activeHelp?.setAttribute('aria-expanded', 'false');
@@ -264,15 +275,15 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
           .filter(Boolean)
           .join('. ');
         const action = button('kennel-action', label);
-        action.title = label;
+        action.setAttribute('data-tooltip', '');
         action.dataset.kennelTrain = skill.id;
-        action.disabled = !state.available;
+        setAvailable(action, state.available);
         action.append(icon('bone'), node('span', '', state.cost.toLocaleString()));
         action.addEventListener('click', () => {
-          if (!buyDogTraining(profile, dog.id, skill.id, state.level).ok) return;
+          if (unavailable(action) || !buyDogTraining(profile, dog.id, skill.id, state.level).ok) return;
           save(`${skill.name}, ${state.level + 1} upgrades`);
           renderTraining();
-          const next = training.querySelector(`[data-kennel-train="${skill.id}"]:not(:disabled)`);
+          const next = training.querySelector(`[data-kennel-train="${skill.id}"]:not([aria-disabled="true"])`);
           (next ?? currentCard())?.focus({ preventScroll: true });
         });
         row.append(action);
@@ -291,7 +302,7 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
 
   adoption.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (selection.dog) return;
+    if (selection.dog || unavailable(adopt)) return;
     const { entry } = selection;
     const result = adoptKennelDog(profile, entry.id, name.value, chosenCoat);
     if (!result.ok) return;

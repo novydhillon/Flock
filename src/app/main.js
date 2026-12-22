@@ -12,6 +12,9 @@ import '../ui/landing-ui.css';
 import '../ui/kennel-ui.css';
 import '../ui/dog-preview.css';
 import '../ui/meadow-party.css';
+import '../ui/tooltip.css';
+import { hydrateIcons, setIcon, iconMarkup } from '../ui/icons.js';
+import { mountTooltips } from '../ui/tooltip.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
 import { mountKennel } from '../ui/kennel-ui.js';
@@ -32,6 +35,8 @@ import { canOccupy } from '../world/world.js';
 import { createBarkState, stepBark, triggerBark, BARK_COOLDOWN } from '../simulation/bark.js';
 
 const $ = (id) => document.getElementById(id);
+hydrateIcons(document);
+const tooltips = mountTooltips(document, window);
 let renderer,
   level,
   dog,
@@ -86,7 +91,7 @@ function updateWallet() {
   $('points').textContent = profile.points;
   $('currency-label').textContent = ` ${boneUnit(profile.points)}`;
   $('wallet').setAttribute('aria-label', `Open dog kennel · ${profile.points} ${boneUnit(profile.points)}`);
-  $('sound').textContent = profile.music ? '♫' : '♪';
+  setIcon($('sound'), profile.music ? 'sound-on' : 'sound-off');
   $('sound').setAttribute('aria-label', profile.music ? 'Mute sound' : 'Enable sound');
   $('sound').style.opacity = profile.music ? '1' : '.55';
   if ($('menu-sound')) {
@@ -245,6 +250,7 @@ function bark() {
   if (navigator.vibrate) navigator.vibrate(CONTROLS.feedback.barkVibrationMs);
 }
 function openModal(html, newMode = 'paused') {
+  tooltips.hide();
   clearModalContent();
   previousMode = mode === 'playing' ? 'playing' : mode === 'complete' ? 'complete' : 'intro';
   mode = newMode;
@@ -258,7 +264,7 @@ function openModal(html, newMode = 'paused') {
   setTimeout(() => {
     const card = $('modal-card');
     if (!$('modal').classList.contains('hidden') && !card.contains(document.activeElement)) {
-      card.querySelector('button')?.focus();
+      tooltips.focusQuietly(card.querySelector('button'));
     }
   }, CONTROLS.feedback.modalFocusDelayMs);
 }
@@ -268,6 +274,7 @@ function clearModalContent() {
 }
 
 function closeModal(resume = true) {
+  tooltips.hide();
   clearModalContent();
   visible('modal', false);
   if (resume) {
@@ -275,7 +282,7 @@ function closeModal(resume = true) {
     visible('controls', mode === 'playing');
     audio.setGameplayPaused(mode !== 'playing');
     void activateMusic();
-    modalFocus?.focus();
+    tooltips.focusQuietly(modalFocus);
   }
   updateLevelIntroduction();
   resetInput();
@@ -296,7 +303,7 @@ function saveKennel(changed) {
 
 function chooseParty(index, onCancel) {
   openModal(
-    `<button class="close-modal" id="close" aria-label="Cancel party selection">×</button><div class="eyebrow">MEADOW ${index + 1}</div><h2>Choose your team</h2><div id="party-content"></div>`,
+    `<button class="close-modal" id="close" aria-label="Cancel party selection" data-tooltip>${iconMarkup('close')}</button><div class="eyebrow">MEADOW ${index + 1}</div><h2>Choose your team</h2><div id="party-content"></div>`,
     'party',
   );
   $('close').onclick = onCancel;
@@ -316,7 +323,7 @@ function startFromLanding() {
   chooseParty(continuation(profile).index, () => {
     previousMode = 'intro';
     closeModal();
-    $('play').focus();
+    tooltips.focusQuietly($('play'));
   });
 }
 let meadowBrowsePage;
@@ -325,7 +332,7 @@ function chooseMeadow() {
   if (meadowBrowsePage === undefined) meadowBrowsePage = Math.floor(continuation(profile).index / 20);
   const draw = (focusId) => {
     openModal(
-      `<button class="close-modal" id="close" aria-label="Close meadow selector">×</button><div class="eyebrow">YOUR MEADOWS</div><h2>Choose a meadow.</h2><p>Replay a completed meadow, or explore your current one.</p>${meadowSelectorHTML(profile, meadowBrowsePage)}<button class="secondary" id="meadows-back">Back</button>`,
+      `<button class="close-modal" id="close" aria-label="Close meadow selector" data-tooltip>${iconMarkup('close')}</button><div class="eyebrow">YOUR MEADOWS</div><h2>Choose a meadow.</h2><p>Replay a completed meadow, or explore your current one.</p>${meadowSelectorHTML(profile, meadowBrowsePage)}<button class="secondary" id="meadows-back">Back</button>`,
       'meadows',
     );
     previousMode = returnMode;
@@ -346,14 +353,14 @@ function chooseMeadow() {
         button.onclick = () =>
           chooseParty(Number(button.dataset.level), () => {
             draw();
-            $('modal-card').querySelector(`[data-level="${button.dataset.level}"]`)?.focus();
+            tooltips.focusQuietly($('modal-card').querySelector(`[data-level="${button.dataset.level}"]`));
           });
       });
     if (focusId)
       setTimeout(() => {
         const candidate = $(focusId);
         if (!candidate) return;
-        (candidate.disabled ? $('meadows-back') : candidate).focus();
+        tooltips.focusQuietly(candidate.disabled ? $('meadows-back') : candidate);
       }, CONTROLS.feedback.modalFocusDelayMs);
   };
   draw();
@@ -377,7 +384,7 @@ function menu() {
   }
   if (mode === 'complete') return;
   openModal(
-    `<button class="close-modal" id="close" aria-label="Close menu">×</button><div class="eyebrow">A BREATHER IN THE MEADOW</div><h2>${mode === 'intro' ? 'Hello, shepherd.' : 'Paws for a moment.'}</h2><p>Move behind the flock to push it forward. Circle around stragglers. A woof gives a gentle burst of encouragement.</p><button class="primary" id="resume">${mode === 'intro' ? 'Back to the meadow' : 'Keep herding'} <span>→</span></button><button class="secondary" id="kennel-menu">Visit the kennel · ${profile.points} ${boneUnit(profile.points)}</button><button class="secondary" id="choose-meadow-menu">Choose meadow</button>${mode === 'playing' ? '<button class="secondary" id="restart">Restart this meadow</button><button class="secondary" id="quit">Quit to landing page</button>' : ''}<button class="secondary" id="menu-sound" aria-pressed="${profile.music}">Sound: ${profile.music ? 'On' : 'Off'}</button><button class="secondary danger" id="restart-game-menu">Restart whole game</button>`,
+    `<button class="close-modal" id="close" aria-label="Close menu" data-tooltip>${iconMarkup('close')}</button><div class="eyebrow">A BREATHER IN THE MEADOW</div><h2>${mode === 'intro' ? 'Hello, shepherd.' : 'Paws for a moment.'}</h2><p>Move behind the flock to push it forward. Circle around stragglers. A woof gives a gentle burst of encouragement.</p><button class="primary" id="resume">${mode === 'intro' ? 'Back to the meadow' : 'Keep herding'} <span aria-hidden="true">${iconMarkup('arrow-right')}</span></button><button class="secondary" id="kennel-menu">Visit the kennel · ${profile.points} ${boneUnit(profile.points)}</button><button class="secondary" id="choose-meadow-menu">Choose meadow</button>${mode === 'playing' ? '<button class="secondary" id="restart">Restart this meadow</button><button class="secondary" id="quit">Quit to landing page</button>' : ''}<button class="secondary" id="menu-sound" aria-pressed="${profile.music}">Sound: ${profile.music ? 'On' : 'Off'}</button><button class="secondary danger" id="restart-game-menu">Restart whole game</button>`,
   );
   $('close').onclick = () => closeModal();
   $('resume').onclick = () => closeModal();
@@ -390,7 +397,7 @@ function menu() {
       chooseParty(level.index, () => {
         mode = 'playing';
         menu();
-        $('restart').focus();
+        tooltips.focusQuietly($('restart'));
       });
   if ($('quit')) $('quit').onclick = quitToLanding;
 }
@@ -427,7 +434,7 @@ function showLanding() {
   updateWallet();
   audio.setMuted(!profile.music);
   void activateMusic();
-  $('play').focus();
+  tooltips.focusQuietly($('play'));
 }
 function confirmRestart() {
   const returnMode = mode,
@@ -438,14 +445,14 @@ function confirmRestart() {
     if (returnMode === 'paused') {
       mode = returnPrevious;
       menu();
-      $('restart-game-menu').focus();
+      tooltips.focusQuietly($('restart-game-menu'));
     } else {
       closeModal(false);
-      modalFocus?.focus();
+      tooltips.focusQuietly(modalFocus);
     }
   };
   openModal(
-    `<button class="close-modal" id="close" aria-label="Cancel restart">×</button><div class="eyebrow">A FRESH START</div><h2>Restart the whole game?</h2><p>This clears your meadow progress, bones, adopted dogs, partner positions and training. You’ll start again at level 1. This cannot be undone.</p><button class="secondary" id="cancel-reset">Keep my progress</button><button class="primary" id="confirm-reset">Restart Game <span>↻</span></button>`,
+    `<button class="close-modal" id="close" aria-label="Cancel restart" data-tooltip>${iconMarkup('close')}</button><div class="eyebrow">A FRESH START</div><h2>Restart the whole game?</h2><p>This clears your meadow progress, bones, adopted dogs, partner positions and training. You’ll start again at level 1. This cannot be undone.</p><button class="secondary" id="cancel-reset">Keep my progress</button><button class="primary" id="confirm-reset">Restart Game <span aria-hidden="true">${iconMarkup('restart')}</span></button>`,
     'reset-confirm',
   );
   $('close').onclick = cancel;
@@ -462,23 +469,23 @@ function kennel() {
   const origin = mode;
   const meadowMode = previousMode;
   openModal(
-    '<button class="close-modal" id="close" aria-label="Close kennel">×</button><h2>Dog kennel</h2><div id="kennel-content"></div><button class="secondary" id="kennel-back">Back</button>',
+    `<button class="close-modal" id="close" aria-label="Close kennel" data-tooltip>${iconMarkup('close')}</button><h2>Dog kennel</h2><div id="kennel-content"></div><button class="secondary" id="kennel-back">Back</button>`,
     'kennel',
   );
   const back = () => {
     if (origin === 'complete') {
       complete(false);
-      $('reward-kennel').focus();
+      tooltips.focusQuietly($('reward-kennel'));
       return;
     }
     if (origin === 'paused') {
       mode = meadowMode;
       menu();
-      $('kennel-menu').focus();
+      tooltips.focusQuietly($('kennel-menu'));
     } else {
       previousMode = origin;
       closeModal();
-      $('wallet').focus();
+      tooltips.focusQuietly($('wallet'));
     }
   };
   $('close').onclick = back;
@@ -502,13 +509,13 @@ function complete(award = true) {
     total = level.animals.length,
     score = level.result?.score ?? 0;
   openModal(
-    `<div class="complete-seal">✦</div><div class="eyebrow">${saved === total ? 'A GOOD DAY’S HERDING' : 'DELIVERY TIME IS UP'}</div><h2>${saved === total ? 'Everyone’s home.' : saved > 0 ? 'A flock brought home.' : 'Try this meadow again.'}</h2><p>${saved} / ${total} animals delivered.<br>Score ${score} / ${level.reward} · Best ${profile.bestScores[level.index] || 0} / ${level.reward}<br>${Math.floor(elapsed / 60)}m ${Math.floor(elapsed % 60)}s in the countryside.</p><div class="reward">+${lastReward} <span class="currency-bone" aria-hidden="true"></span></div><p>${lastReward ? 'Bones earned from your improved delivery score.' : 'No extra bones this time. Bring more animals home to improve your best score.'}${saved > 0 && saved < total ? ' The next meadow is open.' : ''}</p><button class="primary" id="next">${saved === 0 ? 'Try again' : level.index >= 99 ? 'Return to the first meadow' : 'Next meadow'} <span>➜</span></button><button class="secondary" id="reward-kennel">Visit the kennel</button><button class="secondary" id="replay">Roam this meadow again</button>`,
+    `<div class="complete-seal" aria-hidden="true">${iconMarkup('star')}</div><div class="eyebrow">${saved === total ? 'A GOOD DAY’S HERDING' : 'DELIVERY TIME IS UP'}</div><h2>${saved === total ? 'Everyone’s home.' : saved > 0 ? 'A flock brought home.' : 'Try this meadow again.'}</h2><p>${saved} / ${total} animals delivered.<br>Score ${score} / ${level.reward} · Best ${profile.bestScores[level.index] || 0} / ${level.reward}<br>${Math.floor(elapsed / 60)}m ${Math.floor(elapsed % 60)}s in the countryside.</p><div class="reward">+${lastReward} <span class="currency-bone" aria-hidden="true"></span></div><p>${lastReward ? 'Bones earned from your improved delivery score.' : 'No extra bones this time. Bring more animals home to improve your best score.'}${saved > 0 && saved < total ? ' The next meadow is open.' : ''}</p><button class="primary" id="next">${saved === 0 ? 'Try again' : level.index >= 99 ? 'Return to the first meadow' : 'Next meadow'} <span aria-hidden="true">${iconMarkup('arrow-right')}</span></button><button class="secondary" id="reward-kennel">Visit the kennel</button><button class="secondary" id="replay">Roam this meadow again</button>`,
     'complete',
   );
   const selectParty = (index, trigger) =>
     chooseParty(index, () => {
       complete(false);
-      $(trigger).focus();
+      tooltips.focusQuietly($(trigger));
     });
   $('next').onclick = () => selectParty(saved === 0 ? level.index : level.index >= 99 ? 0 : level.index + 1, 'next');
   $('reward-kennel').onclick = kennel;
@@ -830,14 +837,13 @@ function frame(now) {
   const weather = renderer.nature?.weather || level.weather;
   if (weather) {
     const [icon, label] = {
-      sun: ['☀', 'Clear skies'],
-      wind: ['↝', 'Breezy'],
-      rain: ['☂', 'Light rain'],
-      'heavy-rain': ['☂', 'Heavy rain'],
-      storm: ['ϟ', 'Thunderstorm'],
-    }[weather.kind || weather.type || weather] || ['☀', 'Clear skies'];
-    $('weather-status').textContent = icon;
-    $('weather-status').setAttribute('title', label);
+      sun: ['sun', 'Clear skies'],
+      wind: ['breeze', 'Breezy'],
+      rain: ['rain-light', 'Light rain'],
+      'heavy-rain': ['rain-heavy', 'Heavy rain'],
+      storm: ['storm', 'Thunderstorm'],
+    }[weather.kind || weather.type || weather] || ['sun', 'Clear skies'];
+    setIcon($('weather-status'), icon);
     $('weather-status').setAttribute('aria-label', label);
   }
   if (mode === 'playing') audio.updateLivestock?.(dt, { animals: level.animals, listener: dog, level });

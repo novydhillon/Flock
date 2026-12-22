@@ -6,7 +6,7 @@ import {
   slotAvailability,
   validateKennel,
 } from '../progression/kennel.js';
-import { kennelIcon } from './kennel-icons.js';
+import { kennelIcon } from './icons.js';
 import { coatNames, kennelPortrait } from './kennel-ui.js';
 
 const roleName = (position) => (position === 1 ? 'Player' : `Partner ${position - 1}`);

@@ -157,13 +157,19 @@
   font-weight: 700;
 }
 
-.kennel-action:disabled {
+.kennel-action:disabled,
+.kennel-action[aria-disabled='true'] {
   opacity: 1;
   background: var(--surface-sage-200);
   color: var(--text-soft);
 }
 
-.kennel-action:disabled .currency-bone {
+.kennel-action[aria-disabled='true'] {
+  cursor: default;
+}
+
+.kennel-action:disabled .currency-bone,
+.kennel-action[aria-disabled='true'] .currency-bone {
   background-color: currentColor;
 }
 

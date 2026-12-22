@@ -720,3 +720,13 @@ On at least one small phone (about 568 to 667 px wide), one tall-notch phone and
 2. **Safe areas.** With a notch or cutout on either side, no control or text sits under it; the joystick, Woof button, minimap and pause button stay clear of the rounded corners and the home indicator.
 3. **Touch.** Every button can be hit with a thumb without hitting a neighbour; text is readable at arm's length.
 4. **Rotation and bars.** Rotate away and back, and show and hide the browser bars: layout settles without overlaps.
+
+## Icon and tooltip device checks — 21 December 2026
+
+FLOCK-69. Headless tests cover the modules in jsdom; touch feel and appearance are pending until someone observes them on a phone. Record the device and result on the Jira issue. After drawing or changing an icon, also run `node scripts/icon-bounds-check.mjs`; exit 0 means no icon's stroke leaves its viewBox.
+
+1. **Long-press.** On a phone in landscape, long-press the sound, pause and wallet buttons on the landing page and in play: a tooltip appears above (or below at the top edge) after about half a second, is fully inside the screen and clear of any notch or cutout, and the control does not act when the finger lifts. A later normal tap still works. The system text-selection or context menu does not appear.
+2. **Play is untouched.** During a level, hold and drag the joystick, double-tap to woof, steer on the canvas and hold the Woof button: no tooltip appears and steering, barking and the cooldown behave as before.
+3. **Dismiss.** Tap elsewhere, scroll the kennel and open a menu: the tooltip closes each time. With a hardware keyboard, Tab to a button (tooltip shows), press Escape (tooltip closes and the pause menu does not open), press Escape again (menu opens).
+4. **Icons.** Check every screen at arm's length: sound on and off, pause, tips, weather (sun, breeze, light rain, heavy rain, storm on the levels that use them), the Woof dog, the joystick arrows, close buttons, the meadow lock and check marks and the results star each read as what they stand for at 20 to 32 px.
+5. **Reduced motion.** With reduced motion on, tooltips appear and disappear without sliding or fading.

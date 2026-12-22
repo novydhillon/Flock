@@ -19,6 +19,8 @@ import * as gatesAPI from '../src/simulation/gates.js';
 import * as worldAPI from '../src/world/world.js';
 import * as barkAPI from '../src/simulation/bark.js';
 import * as landingUI from '../src/ui/landing-ui.js';
+import * as iconsAPI from '../src/ui/icons.js';
+import * as tooltipAPI from '../src/ui/tooltip.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { Context, DeferredContext, withAudio } from './audio-fixture.js';
 import { stripModuleSyntax } from './helpers/source.js';
@@ -44,6 +46,8 @@ function launch({
   const main = stripModuleSyntax(readFileSync(path.join(root, 'src/app/main.js'), 'utf8'));
   const html = readFileSync(path.join(root, 'index.html'), 'utf8');
   const elements = new Map();
+  const quietFocuses = [];
+  const timers = [];
   const documentEvents = new Map(),
     windowEvents = new Map();
   const orientation = {
@@ -68,6 +72,7 @@ function launch({
     hidden: false,
     activeElement: null,
     createElement: (tag) => new Element('', { tag }),
+    querySelectorAll: () => [],
     getElementById: (id) => modalDocument.getElementById(id) || elements.get(id) || null,
     addEventListener: (event, handler) => documentEvents.set(event, handler),
   };
@@ -183,6 +188,18 @@ function launch({
     ...gatesAPI,
     ...barkAPI,
     ...landingUI,
+    ...iconsAPI,
+    ...tooltipAPI,
+    // The real tooltips, observed: which elements the controller moved focus to without opening a tooltip.
+    mountTooltips: (doc, win) => {
+      const tooltips = tooltipAPI.mountTooltips(doc, win);
+      const focusQuietly = tooltips.focusQuietly;
+      tooltips.focusQuietly = (element, options) => {
+        quietFocuses.push(element);
+        focusQuietly(element, options);
+      };
+      return tooltips;
+    },
     mountKennel,
     mountMeadowParty,
     prepareMeadowLineup,
@@ -190,7 +207,20 @@ function launch({
     document,
     window: {
       matchMedia: () => orientation,
-      addEventListener: (event, handler) => windowEvents.set(event, handler),
+      // Like the real thing, several listeners may watch one event (the controller and the tooltips both do).
+      addEventListener: (event, handler) => {
+        const earlier = windowEvents.get(event);
+        windowEvents.set(
+          event,
+          earlier
+            ? (...args) => {
+                earlier(...args);
+                handler(...args);
+              }
+            : handler,
+        );
+      },
+      removeEventListener() {},
     },
     navigator: {},
     performance: { now: () => clock },
@@ -202,7 +232,8 @@ function launch({
           }
         }
       : FarmAudio,
-    setTimeout: () => 1,
+    // Timers never fire on their own here; a test that needs one runs it from timers.
+    setTimeout: (callback, delay) => timers.push({ callback, delay }),
     clearTimeout() {},
     requestAnimationFrame() {},
     console: {
@@ -282,6 +313,8 @@ function launch({
     audioActors,
     audioFrames,
     windowEvents,
+    quietFocuses,
+    timers,
     rotate: (portrait) => {
       orientation.matches = portrait;
       windowEvents.get('orientation-change')?.(orientation);
@@ -1105,12 +1138,13 @@ test('mission identifies fixed weather without requiring a wait or affecting the
     renderer = ui.app.state().renderer;
   renderer.nature = { weather: { kind: 'heavy-rain', type: 'rain' } };
   ui.tick();
-  assert.equal(ui.el('weather-status').textContent, '☂');
+  assert.equal(ui.el('weather-status').dataset.icon, 'rain-heavy');
+  assert.match(ui.el('weather-status').innerHTML, /^<svg [^>]*aria-hidden="true"/);
   assert.equal(ui.el('weather-status').attrs['aria-label'], 'Heavy rain');
-  assert.equal(ui.el('weather-status').attrs.title, 'Heavy rain');
+  assert.equal(ui.el('weather-status').attrs.title, undefined, 'the tooltip replaces the native title');
   renderer.nature.weather = { kind: 'storm', type: 'rain' };
   ui.tick();
-  assert.equal(ui.el('weather-status').textContent, 'ϟ');
+  assert.equal(ui.el('weather-status').dataset.icon, 'storm');
   assert.equal(ui.el('weather-status').attrs['aria-label'], 'Thunderstorm');
   assert.ok(ui.el('saved'));
   assert.ok(ui.el('total'));
@@ -1818,4 +1852,18 @@ test('joystick radial speed is progressive, continuous, and saturated over the o
   ui.emit('pointerup', gesture);
   assert.equal(ui.app.state().input.x, 0);
   assert.equal(ui.app.state().input.z, 0);
+});
+
+test('focus the controller moves into and out of dialogs goes through the tooltip layer, so it never opens a tooltip', async () => {
+  const ui = launch();
+  const pause = ui.el('pause');
+  await ui.click('pause');
+  ui.document.activeElement = null; // the page has not put focus inside the dialog yet
+  ui.timers.find(({ delay }) => delay === controlsSettings.feedback.modalFocusDelayMs.value).callback();
+  const dialogFocus = ui.document.activeElement;
+  assert.equal(dialogFocus?.id, 'close', 'the dialog took focus');
+  assert.ok(ui.quietFocuses.includes(dialogFocus), 'opening focuses the dialog quietly');
+  ui.quietFocuses.length = 0;
+  await ui.click('resume');
+  assert.ok(ui.quietFocuses.includes(pause), 'closing returns focus to the opener quietly');
 });
