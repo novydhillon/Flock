@@ -3,7 +3,8 @@
 // rest, so controls that are rebuilt with innerHTML need no wiring.
 //
 // It opens on mouse hover, on keyboard focus (:focus-visible), on a touch long-press, and on a tap on an
-// aria-disabled control. It closes on blur, leaving, scroll, resize, Escape and a tap elsewhere. While open the
+// aria-disabled control or on one marked data-tooltip-tap (a control that only explains, like a kennel skill's
+// info button). It closes on blur, leaving, scroll, resize, Escape and a tap elsewhere. While open the
 // control points at the tooltip with aria-describedby. It never takes part in gameplay input: the listeners only
 // watch, so the joystick, the bark button and canvas steering see every event untouched. The one exception is
 // the click that follows a long-press, which is swallowed so a long-press explains a control without using it.
@@ -221,7 +222,8 @@ export function mountTooltips(doc, win) {
 
   function onClick(event) {
     const target = targetOf(event.target);
-    if (target?.getAttribute('aria-disabled') === 'true') show(target, 'tap');
+    if (target?.getAttribute('aria-disabled') === 'true' || target?.hasAttribute('data-tooltip-tap'))
+      show(target, 'tap');
   }
 
   function onFocusIn(event) {
