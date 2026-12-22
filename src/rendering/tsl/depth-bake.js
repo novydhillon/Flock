@@ -38,15 +38,31 @@ bakeTarget.texture.generateMipmaps = bakeDepthTexture.generateMipmaps = false;
 
 // Bakes share one target, and a second bake starting while the first awaits its
 // pipelines would capture the first one's target as the "previous" one and
-// restore it for good. Running them one at a time avoids that.
+// restore it for good. Running them one at a time avoids that; any queued bake
+// whose level was already replaced or disposed is skipped before compiling.
 let queue = Promise.resolve();
+let latest = 0;
 
-export function bakeStaticDepth({ renderer, casters, camera }) {
+function disposeSnapshot({ scene, overrides }) {
+  for (const material of overrides) material.dispose();
+  // The clones own copies of the instance buffers.
+  for (const proxy of scene.children) proxy.dispose?.();
+}
+
+export function bakeStaticDepth({ renderer, casters, camera, isCurrent = () => true }) {
+  const ticket = ++latest;
+  const active = () => ticket === latest && isCurrent();
   // Proxies are taken now, not when the queue reaches this bake: the renderer
   // culls instanced scenery to the first camera's frustum right after the
   // level loads, and a later snapshot would miss everything offscreen.
   const snapshot = snapshotCasters(casters, camera);
-  const run = queue.then(() => drawDepth(renderer, camera, snapshot));
+  const run = queue.then(() => {
+    if (!active()) {
+      disposeSnapshot(snapshot);
+      return { texture: bakeDepthTexture, size: BAKE_MAP_SIZE, dispose() {} };
+    }
+    return drawDepth(renderer, camera, snapshot, active);
+  });
   queue = run.catch(() => {});
   return run;
 }
@@ -90,7 +106,8 @@ function snapshotCasters(casters, camera) {
   return { scene, overrides: [override, ...deformed.values()] };
 }
 
-async function drawDepth(renderer, camera, { scene: bakeScene, overrides }) {
+async function drawDepth(renderer, camera, snapshot, active) {
+  const { scene: bakeScene } = snapshot;
   const mapSize = BAKE_MAP_SIZE;
   const target = bakeTarget;
   // Pipelines compile asynchronously on WebGPU and a draw issued before then
@@ -105,6 +122,7 @@ async function drawDepth(renderer, camera, { scene: bakeScene, overrides }) {
       renderer.setRenderTarget(previous);
     }
     await compiled;
+    if (!active()) return { texture: bakeDepthTexture, size: mapSize, dispose() {} };
     renderer.setRenderTarget(target);
     try {
       renderer.render(bakeScene, camera);
@@ -112,9 +130,7 @@ async function drawDepth(renderer, camera, { scene: bakeScene, overrides }) {
       renderer.setRenderTarget(previous);
     }
   } finally {
-    for (const material of overrides) material.dispose();
-    // The clones own copies of the instance buffers.
-    for (const proxy of bakeScene.children) proxy.dispose?.();
+    disposeSnapshot(snapshot);
   }
   renderer.copyTextureToTexture(bakeTarget.texture, bakeDepthTexture);
   return {

@@ -19,6 +19,14 @@ This section supersedes the GitHub-connector-only rule (18 October 2026), the Ma
 - Deploy only through the Deploy Flock workflow (`gh workflow run deploy-pages.yml`); workflow details are in `docs/ci.md`.
 - `CLAUDE.md` and `GEMINI.md` are now one-line `@AGENTS.md` import stubs instead of symlinks, so Windows checkouts without `core.symlinks` load the rules.
 
+## Hilly meadow transition smoke check — 22 December 2026
+
+FLOCK-141. Pending until observed on an iPhone (WebGPU) and an Android phone.
+
+1. Launch the app, wait for the landing screen, enter Meadow 6 (rolling terrain), then go Home repeatedly (at least 4 returns, hitting both hilly and flat landing meadows) and enter Meadow 38.
+2. Confirm returning Home to a hilly landing meadow and entering Meadow 6 / Meadow 38 feel markedly snappier than before, with no visible stall or missing static shadows after rapid level switches.
+3. Inspect roads, riverbanks, bridges, pools and ground shading on Meadow 6 and Meadow 38 for seams, z-fighting, or shadow popping; output geometry is unchanged.
+
 ## Light-and-airy UI tokens smoke check — 21 December 2026
 
 FLOCK-68. Pending until observed on a landscape phone (and one desktop browser). Headless checks cannot show the look, the blur or the hairline weight.

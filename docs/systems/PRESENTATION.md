@@ -1,5 +1,11 @@
 # Presentation: renderer, nature and audio
 
+## Terrain surface building and queued shadow bakes — 22 December 2026
+
+FLOCK-141 keeps terrain mesh output bit-for-bit identical while removing per-vertex/per-edge allocations in `conformSurface`, `meadowGeometry` (`src/rendering/terrain-view.js`) and `groundHeight` (`src/world/terrain.js`): flat typed vertex/triangle pools, open-addressed quantized `(x, z)` and vertex-deduplication tables, early-exit cell error checks, single `groundSample` reads per meadow vertex, and a height-only `groundHeight` path. Golden buffer digests in `tests/terrain-view.test.js` guard the exact output.
+
+`bakeStaticDepth` (`src/rendering/tsl/depth-bake.js`) now skips queued depth bakes whose level has already been replaced or disposed (via `isCurrent` from `StaticShadows` and a latest-request ticket), disposing their snapshots without compiling or rendering while keeping the newest bake and error recovery intact.
+
 ## Dog preview and meadow sculptures — 5 December 2026
 
 Every dog has a single connected skinned mesh in each of two replaceable models. The meadow uses the lighter shape and coat atlas, and the kennel and crew preview use an independent sculpt with shaped tail feathers, a higher-resolution painted coat and a fur normal map. The albedo encodes the coat markings, iris and pupil, nose, mouth line and paw pads. The default color is baked into the export. Saved adoption colors use optional paint-region weights to recolor the coat while preserving those smaller details.

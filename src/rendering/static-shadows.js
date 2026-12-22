@@ -127,7 +127,13 @@ export class StaticShadows {
   async bakeNode(nodeBake, { renderer, scene, light, direction }) {
     let baked;
     try {
-      baked = await nodeBake({ renderer, scene, casters: this.staticCasters, camera: light.shadow.camera });
+      baked = await nodeBake({
+        renderer,
+        scene,
+        casters: this.staticCasters,
+        camera: light.shadow.camera,
+        isCurrent: () => this.light === light,
+      });
     } catch (error) {
       // Leave the live shadow pass in charge of the static casters rather than
       // losing their shadows, and let a later bake retry.
