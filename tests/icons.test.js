@@ -11,7 +11,7 @@ test('the set covers navigation, HUD, weather and kennel icons the screens need'
   const required = [
     ...['home', 'chevron-left', 'chevron-right', 'chevron-up', 'chevron-down', 'arrow-right', 'close', 'move'],
     ...['sound-on', 'sound-off', 'pause', 'play', 'restart', 'trash', 'help', 'bark', 'flock', 'timer'],
-    ...['bone', 'paw', 'kennel', 'lock', 'check', 'star', 'meadow'],
+    ...['bone', 'paw', 'kennel', 'lock', 'check', 'star', 'meadow', 'speed', 'agility', 'influence', 'woof'],
     ...['sun', 'breeze', 'rain-light', 'rain-heavy', 'storm'],
     ...['drag', 'keys', 'herd', 'fork', 'gate'],
   ];
@@ -91,10 +91,12 @@ test('no raw symbol or emoji stands in for an icon in the interface sources', ()
   for (const close of modals) assert.equal(close.includes('×'), false, close);
 });
 
-test('kennel glyphs moved into the icon module unchanged: filled 32 grid, masked bone, same names', () => {
+test('the kennel stat icons are the shared stroke set, and the filled 32 glyphs that remain keep their grid and the masked bone', () => {
   assert.equal(existsSync(new URL('../src/ui/kennel-icons.js', import.meta.url)), false);
+  const drawings = ['speed', 'agility', 'influence', 'woof', 'bark'].map((name) => iconMarkup(name));
+  assert.equal(new Set(drawings).size, 5, 'five different drawings');
   const doc = parse('').defaultView.document;
-  for (const name of ['speed', 'agility', 'influence', 'bark', 'paw', 'lock', 'add']) {
+  for (const name of ['paw', 'lock', 'add']) {
     const svg = kennelIcon(doc, name, 'kennel-stat-icon');
     assert.equal(svg.getAttribute('viewBox'), '0 0 32 32', name);
     assert.equal(svg.getAttribute('fill'), 'currentColor', name);
