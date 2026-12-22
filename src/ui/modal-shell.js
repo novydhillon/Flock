@@ -12,15 +12,22 @@ const escapeHtml = (text) =>
     (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],
   );
 
+/** "1,200": the visible form of a balance, the same everywhere it shows. */
+export const formatBones = (amount) => amount.toLocaleString();
+
 /** "1 bone" or "1,200 bones": the spoken form of a balance. */
-export const boneCount = (amount) => `${amount.toLocaleString()} ${boneUnit(amount)}`;
+export const boneCount = (amount) => `${formatBones(amount)} ${boneUnit(amount)}`;
+
+/** The spoken form of a balance that is also a button, e.g. "12 bones. Visit the kennel". */
+export const balanceLabel = (amount, action) => (action ? `${boneCount(amount)}. ${action}` : boneCount(amount));
 
 /**
  * The bone balance, `[bone] N` everywhere it shows. The number is the whole visible text; the label carries the
- * unit for assistive technology, so the pill stays small on a phone.
+ * unit for assistive technology, so the pill stays small on a phone. The landing wallet in index.html is the same
+ * `.balance-pill` as a button (it opens the kennel), so its markup mirrors this and tests/modal-shell.test.js checks it.
  */
 export function balancePillMarkup(amount) {
-  return `<span class="balance-pill" data-modal-balance role="img" aria-label="${boneCount(amount)}"><span class="currency-bone" aria-hidden="true"></span><span class="balance-amount">${amount.toLocaleString()}</span></span>`;
+  return `<span class="balance-pill" data-modal-balance role="img" aria-label="${boneCount(amount)}"><span class="currency-bone" aria-hidden="true"></span><span class="balance-amount">${formatBones(amount)}</span></span>`;
 }
 
 /** Updates the balance pill in `root` (a shown dialog). Does nothing when the dialog has no balance. */
@@ -28,7 +35,7 @@ export function setModalBalance(root, amount) {
   const pill = root.querySelector('[data-modal-balance]');
   if (!pill) return;
   pill.setAttribute('aria-label', boneCount(amount));
-  pill.querySelector('.balance-amount').textContent = amount.toLocaleString();
+  pill.querySelector('.balance-amount').textContent = formatBones(amount);
 }
 
 /**

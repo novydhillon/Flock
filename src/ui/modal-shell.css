@@ -49,7 +49,11 @@
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  font: 600 clamp(20px, 6dvh, 28px) / 1.1 var(--font-display);
+  font: 600 clamp(20px, 6dvh, 24px) / 1.25 var(--font-display);
+  /* One line even beside a five-digit balance; the ellipsis is only a last resort on a very narrow card. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   letter-spacing: -0.4px;
   color: var(--text);
 }
@@ -70,6 +74,14 @@
 .balance-pill .currency-bone {
   width: 1.2em;
   height: 1.2em;
+}
+/* The landing wallet is this same pill as a button that opens the kennel: it keeps the pill's colours and numerals,
+   and the top bar's 44px height, spacing and focus ring. */
+.top-actions .balance-pill {
+  background: var(--surface-honey);
+  backdrop-filter: none;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
 }
 
 .modal-body {

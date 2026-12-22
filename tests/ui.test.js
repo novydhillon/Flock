@@ -908,7 +908,7 @@ for (const origin of ['main', 'pause']) {
     assert.equal(state.level.index, 0);
     assert.equal(state.level.animals.length, 5);
     assert.equal(state.profile.points, 0);
-    assert.equal(ui.el('points').textContent, 0);
+    assert.equal(ui.el('points').textContent, '0');
     assert.equal(state.profile.highestLevel, 0);
     assert.equal(state.profile.completedLevels.length, 0);
     assert.equal(Object.keys(state.profile.upgrades).length, 0);
@@ -2039,7 +2039,7 @@ test('Escape still pauses a game in play and closes or goes back from every dial
   assert.equal(ui.app.state().mode, 'playing', 'Escape in the pause menu resumes');
 });
 
-test('Escape does not skip the results choice, and in the restart confirmation it keeps progress', async () => {
+test('Escape does not skip the results choice', async () => {
   const ui = launch({ points: 600, highestLevel: 9 });
   await ui.enter();
   ui.completeFlock();
@@ -2138,4 +2138,16 @@ test('a dialog opened by tapping the backdrop of another does not inherit that p
   ui.accessModal.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
   ui.accessModal.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   assert.equal(ui.app.state().mode, 'paused');
+});
+
+test('the landing wallet shows the balance as the shared pill, a kennel button with a spoken balance and action', () => {
+  for (const [points, text, label] of [
+    [0, '0', '0 bones. Visit the kennel'],
+    [1, '1', '1 bone. Visit the kennel'],
+    [12345, '12,345', '12,345 bones. Visit the kennel'],
+  ]) {
+    const ui = launch({ points });
+    assert.equal(ui.el('points').textContent, text);
+    assert.equal(ui.el('wallet').attrs['aria-label'], label);
+  }
 });

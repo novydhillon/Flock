@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import {
+  balanceLabel,
   balancePillMarkup,
   boneCount,
   createBackdropDismiss,
@@ -167,4 +169,37 @@ test('a blocking dialog is never dismissed, and arming again forgets an earlier 
   ui.shell.arm(() => ui.dismissed.push('second'));
   ui.fire(ui.modal, 'click');
   assert.deepEqual(ui.dismissed, [], 'a press made before the dialog was armed does not count');
+});
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('the balance label says the unit, and what a balance button does', () => {
+  assert.equal(balanceLabel(12, 'Visit the kennel'), '12 bones. Visit the kennel');
+  assert.equal(balanceLabel(1, 'Visit the kennel'), '1 bone. Visit the kennel');
+  assert.equal(balanceLabel(12345), '12,345 bones');
+});
+
+test('every place that shows the balance uses the one pill: the landing wallet and each dialog header', () => {
+  const shared = new JSDOM(balancePillMarkup(0)).window.document.querySelector('.balance-pill');
+  const parts = (pill) => [...pill.children].map((child) => child.className);
+  assert.deepEqual(parts(shared), ['currency-bone', 'balance-amount']);
+
+  const landing = new JSDOM(read('index.html')).window.document.getElementById('wallet');
+  assert.ok(landing.classList.contains('balance-pill'), 'the wallet is a .balance-pill');
+  assert.equal(landing.tagName, 'BUTTON', 'and still a button that opens the kennel');
+  assert.deepEqual(parts(landing), parts(shared), 'with the same icon and number, nothing else');
+  assert.equal(landing.textContent, '0', 'no spelled-out unit beside the number');
+  assert.ok(landing.hasAttribute('data-tooltip'));
+  assert.match(landing.getAttribute('aria-label'), /bones?\. Visit the kennel$/);
+
+  // No screen draws its own balance any more.
+  for (const [path, gone] of [
+    ['index.html', /currency-label|desktop-label" id|class="coin/],
+    ['src/ui/kennel-ui.js', /kennel-wallet/],
+    ['src/ui/meadow-party.js', /party-balance|Balance ·/],
+    ['src/app/main.js', /currency-label|boneUnit/],
+  ])
+    assert.doesNotMatch(read(path), gone, path);
+  const passed = read('src/app/main.js').match(/balance: [\w.]*points/g) ?? [];
+  assert.equal(passed.length, 4, 'kennel, team picker, pause and results pass their balance to the shell');
 });

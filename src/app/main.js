@@ -17,7 +17,7 @@ import '../ui/modal-shell.css';
 import { hydrateIcons, setIcon, iconMarkup } from '../ui/icons.js';
 import { mountTooltips } from '../ui/tooltip.js';
 import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
-import { createBackdropDismiss, modalMarkup, setModalBalance } from '../ui/modal-shell.js';
+import { balanceLabel, createBackdropDismiss, formatBones, modalMarkup, setModalBalance } from '../ui/modal-shell.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
 import { mountKennel } from '../ui/kennel-ui.js';
@@ -96,12 +96,10 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => visible('toast', false), CONTROLS.feedback.toastMs);
 }
-const boneUnit = (amount) => (amount === 1 ? 'bone' : 'bones');
 function updateWallet() {
   $('play').textContent = continuation(profile).label;
-  $('points').textContent = profile.points;
-  $('currency-label').textContent = ` ${boneUnit(profile.points)}`;
-  $('wallet').setAttribute('aria-label', `Open dog kennel · ${profile.points} ${boneUnit(profile.points)}`);
+  $('points').textContent = formatBones(profile.points);
+  $('wallet').setAttribute('aria-label', balanceLabel(profile.points, 'Visit the kennel'));
   setIcon($('sound'), profile.music ? 'sound-on' : 'sound-off');
   $('sound').setAttribute('aria-label', profile.music ? 'Mute sound' : 'Enable sound');
   $('sound').style.opacity = profile.music ? '1' : '.55';
