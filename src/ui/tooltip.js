@@ -3,8 +3,9 @@
 // rest, so controls that are rebuilt with innerHTML need no wiring.
 //
 // It opens on mouse hover, on keyboard focus (:focus-visible), on a touch long-press, and on a tap on an
-// aria-disabled control. It closes on blur, leaving, scroll, resize, Escape and a tap elsewhere. While open the
-// control points at the tooltip with aria-describedby. It never takes part in gameplay input: the listeners only
+// aria-disabled control or on one marked data-tooltip-tap (a control that only explains, like a kennel skill's
+// info button). It closes on blur, leaving, scroll, resize, Escape and a tap elsewhere. While open the
+// control points at the tooltip with aria-describedby, unless its own explicit text is already in the aria-label. It never takes part in gameplay input: the listeners only
 // watch, so the joystick, the bark button and canvas steering see every event untouched. The one exception is
 // the click that follows a long-press, which is swallowed so a long-press explains a control without using it.
 // Controls held during play simply carry no data-tooltip, or mark it data-tooltip-on="hover": that control then
@@ -107,7 +108,11 @@ export function mountTooltips(doc, win) {
     tip.dataset.placement = placement;
     tip.classList.add('is-open');
     const prior = target.getAttribute('aria-describedby');
-    target.setAttribute('aria-describedby', prior ? `${prior} ${TOOLTIP_ID}` : TOOLTIP_ID);
+    // Explicit text that the control's name already contains would be read twice (name, then description).
+    const repeatsName =
+      Boolean(target.getAttribute('data-tooltip')) &&
+      (target.getAttribute('aria-label') ?? '').toLowerCase().includes(text.toLowerCase());
+    if (!repeatsName) target.setAttribute('aria-describedby', prior ? `${prior} ${TOOLTIP_ID}` : TOOLTIP_ID);
     active = { target, via, openedAt: Date.now(), prior };
     // A re-render (a train click rebuilds its rows) removes the control without a blur, so watch for that.
     observer ??= new win.MutationObserver(() => {
@@ -221,7 +226,8 @@ export function mountTooltips(doc, win) {
 
   function onClick(event) {
     const target = targetOf(event.target);
-    if (target?.getAttribute('aria-disabled') === 'true') show(target, 'tap');
+    if (target?.getAttribute('aria-disabled') === 'true' || target?.hasAttribute('data-tooltip-tap'))
+      show(target, 'tap');
   }
 
   function onFocusIn(event) {

@@ -1,7 +1,7 @@
 // The one icon set. Every glyph is drawn on a 24-unit grid with a 2-unit rounded stroke and an optional soft
 // "tone" fill, and takes its colour only from currentColor, so a screen colours an icon by colouring its host.
-// Icons are decorative (aria-hidden): the host control or label carries the accessible name. The kennel stat
-// glyphs at the bottom are a separate filled 32-unit set that predates this one; they keep their own look.
+// Icons are decorative (aria-hidden): the host control or label carries the accessible name. The kennel's
+// paw, lock and add glyphs at the bottom are a separate filled 32-unit set that predates this one.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -61,6 +61,31 @@ const ICONS = {
     dot(15.01, 9.23, 1.5) +
     line('M19.3 10.7a3 3 0 0 1 0 4') +
     line('M21.3 9a6.5 6.5 0 0 1 0 7.5'),
+  // The kennel training skills. Each is one bold idea that reads at 24 px: a paw with motion lines, a U-turn arrow, a
+  // dog face with a wave on each side and, for bark, a solid barking silhouette with three burst lines (the Woof
+  // button's outlined dog with sound waves is drawn for 64 px and blurs at 24).
+  woof:
+    '<path d="M3 18v-5.25l2.25-3.75-.75-3.75 3.75 2.25 3.75-.75 2.25 3 3.75.75v2.25l-4.5.75 3 2.25-2.25 1.5-3.75-1.5-2.25 4.5H3.75zM11.2 10.9a.9.9 0 1 0 1.8 0 .9.9 0 1 0-1.8 0z" fill="currentColor" fill-rule="evenodd" stroke-width="1.4"/>' +
+    line('M18.5 7.5l2.6-2.6M20 11.5h2.5M18.5 15.2l2.6 2'),
+  speed:
+    shape(
+      'M15.5 12.5c2.6 0 4.9 2.7 4.9 4.9 0 1.5-1.2 2.1-2.4 1.9-.8-.2-1.6-.4-2.5-.4s-1.7.2-2.5.4c-1.2.2-2.4-.4-2.4-1.9 0-2.2 2.3-4.9 4.9-4.9z',
+    ) +
+    dot(11, 10, 1.5) +
+    dot(14, 6.8, 1.5) +
+    dot(18, 6.8, 1.5) +
+    dot(21, 10, 1.5) +
+    line('M2.5 10h3.5M2.5 14.5h5M2.5 19h3.5'),
+  agility: line('M7 20V10a5 5 0 0 1 10 0v4') + line('m13 11 4 4 4-4'),
+  influence:
+    '<ellipse cx="7" cy="9.2" rx="1.5" ry="2.6" transform="rotate(28 7 9.2)" fill="currentColor"/>' +
+    '<ellipse cx="17" cy="9.2" rx="1.5" ry="2.6" transform="rotate(-28 17 9.2)" fill="currentColor"/>' +
+    shape('M12 7.8c3.2 0 5.2 2.2 5.2 5.4S15.2 19 12 19s-5.2-2.6-5.2-5.8S8.8 7.8 12 7.8z') +
+    dot(10.1, 12.6, 1) +
+    dot(13.9, 12.6, 1) +
+    dot(12, 15.8, 1.2) +
+    line('M2.7 8.5a7 7 0 0 0 0 9') +
+    line('M21.3 8.5a7 7 0 0 1 0 9'),
   // Rolling grass under a small sun: the meadow picker's mark, distinct from the sheep that stands for a team.
   meadow:
     shape('M17 4.8a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z') +
@@ -157,24 +182,9 @@ export function hydrateIcons(root) {
   for (const host of root.querySelectorAll('[data-icon]')) setIcon(host, host.dataset.icon);
 }
 
-// Kennel stat glyphs: filled, 32-unit, drawn in the kennel's own colours. `bone` is the masked currency glyph
+// Kennel glyphs: filled, 32-unit, drawn in the kennel's own colours. `bone` is the masked currency glyph
 // that CSS already sizes with the text around it.
-const runningDog = '<path d="m10 16 4-5 6 1 3-3 2 1-1 3 4 1v2l-4 1-3 3-5-1-3 4h-3l3-5-3-1-3 3H4l4-5z"/>';
-const dogFace =
-  '<path d="M10 12 7 8l1-3 5 3a8 8 0 0 1 6 0l5-3 1 3-3 4 1 4a7 7 0 0 1-14 0z"/><path fill="var(--kennel-icon-detail,#eef0e1)" d="M12 13a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 1 0 0-2.4m8 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 1 0 0-2.4m-6 4h4l-2 2z"/>';
 const KENNEL_GLYPHS = {
-  speed:
-    runningDog +
-    '<path d="M3 10h7M1 14h6M2 24h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-  agility:
-    '<g transform="translate(2,-3) scale(.86)">' +
-    runningDog +
-    '</g><path d="M27 19c1 5-4 9-11 9s-12-3-12-6c0-1 1-2 3-3m9 5-4 4 4 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-  influence:
-    '<g transform="translate(4,4) scale(.75)">' +
-    dogFace +
-    '</g><path d="M5 9a10 10 0 0 0 0 14m22-14a10 10 0 0 1 0 14M2 6a15 15 0 0 0 0 20M30 6a15 15 0 0 1 0 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
-  bark: '<path d="M4 24v-7l3-5-1-5 5 3 5-1 3 4 5 1v3l-6 1 4 3-3 2-5-2-3 6H5z"/><circle cx="15.5" cy="13.5" r="1" fill="var(--kennel-icon-detail,#eef0e1)"/><path d="m24 11 4-4m-1 8 4-1m-4 5 4 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   paw: '<ellipse cx="7" cy="13" rx="3.2" ry="4.2" transform="rotate(-24 7 13)"/><ellipse cx="13" cy="8" rx="3.2" ry="4.4" transform="rotate(-8 13 8)"/><ellipse cx="20" cy="8" rx="3.2" ry="4.4" transform="rotate(8 20 8)"/><ellipse cx="26" cy="13" rx="3.2" ry="4.2" transform="rotate(24 26 13)"/><path d="M8 24c0-3 5-9 8-9s9 6 9 9c0 3-3 5-5 4l-4-1-4 1c-2 1-4-1-4-4z"/>',
   lock: '<path d="M9 14v-4a7 7 0 0 1 14 0v4h2v15H7V14zm3 0h8v-4a4 4 0 0 0-8 0zm3 5v6h2v-6z" fill-rule="evenodd"/>',
   add: '<path d="M14 5h4v9h9v4h-9v9h-4v-9H5v-4h9z"/>',

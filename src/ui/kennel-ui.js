@@ -1,4 +1,4 @@
-import { kennelIcon } from './icons.js';
+import { createIcon, kennelIcon } from './icons.js';
 import { mountDogPreview } from '../rendering/dog-preview.js';
 import { KENNEL_CATALOG, adoptKennelDog, adoptionAvailability, validateKennel } from '../progression/kennel.js';
 
@@ -25,6 +25,14 @@ export const coatNames = new Map([
 const boneLabel = (amount) => (amount === 1 ? 'bone' : 'bones');
 const bonePrice = (amount) => `${amount.toLocaleString()} ${boneLabel(amount)}`;
 const boneShortfall = (amount) => `Need ${amount.toLocaleString()} more ${boneLabel(amount)}`;
+
+// What each skill does, in words a child knows (the catalog's own descriptions are physics numbers), and its icon.
+const SKILL_FACE = {
+  speed: { icon: 'speed', hint: 'Faster running' },
+  agility: { icon: 'agility', hint: 'Quicker turns' },
+  influence: { icon: 'influence', hint: 'Wider herding' },
+  bark: { icon: 'woof', hint: 'Stronger woof' },
+};
 
 function createNode(doc, tag, className = '', text = '') {
   const element = doc.createElement(tag);
@@ -225,68 +233,74 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
     }
   }
 
+  // A training button is in one of three states, told apart by its icon and fill as well as its colour: meadow-locked
+  // (lock and the meadow number), unaffordable (bone, price, muted) and ready (bone, price, bright green).
+  function trainButton(dog, skill, state) {
+    const price = bonePrice(state.cost);
+    const reason =
+      state.reason === 'locked'
+        ? `Unlocks at Meadow ${state.meadow}`
+        : state.reason === 'points'
+          ? boneShortfall(state.cost - profile.points)
+          : '';
+    const action = button(
+      'kennel-action',
+      [`Train ${dog.name} in ${skill.name} for ${price}`, reason].filter(Boolean).join('. '),
+    );
+    action.dataset.kennelTrain = skill.id;
+    action.dataset.trainState = state.reason === 'locked' ? 'locked' : state.reason === 'points' ? 'short' : 'ready';
+    action.setAttribute('data-tooltip', reason);
+    setAvailable(action, state.available);
+    if (state.reason === 'locked') action.append(icon('lock'), node('span', '', String(state.meadow)));
+    else action.append(icon('bone'), node('span', '', state.cost.toLocaleString()));
+    return action;
+  }
+
+  function maxedBadge() {
+    const badge = node('span', 'kennel-training-max');
+    badge.append(createIcon(doc, 'check'), node('span', '', 'Max'));
+    return badge;
+  }
+
   function renderTraining() {
     const { dog, entry } = selection;
     training.replaceChildren();
-    const tip = node('p', 'kennel-stat-tip');
-    tip.setAttribute('role', 'status');
-    tip.id = 'kennel-stat-tip';
-    tip.hidden = true;
-    let activeHelp;
     for (const skill of DOG_TRAINING_CATALOG) {
       const state = dog
         ? trainingAvailability(profile, dog.id, skill.id)
         : { ...dogStatRange(entry.id, skill.id), level: 0, cost: null };
       const row = node('div', 'kennel-training-row');
-      const progress = `${skill.name}, ${state.base} base paws, ${state.level} of ${state.upgrades} upgrades`;
-      const currentTier = skill.describe(state.base - 1 + state.level);
-      const nextTier = state.cost === null ? null : skill.describe(state.base + state.level);
-      const reason =
-        state.reason === 'locked'
-          ? `Reach meadow ${state.meadow}`
-          : state.reason === 'points'
-            ? boneShortfall(state.cost - profile.points)
-            : '';
-      const info = button('kennel-training-info', progress);
-      info.setAttribute('aria-controls', tip.id);
-      info.setAttribute('aria-expanded', 'false');
-      info.setAttribute('data-tooltip', skill.name);
-      info.addEventListener('click', () => {
-        const willShow = activeHelp !== info;
-        activeHelp?.setAttribute('aria-expanded', 'false');
-        activeHelp = willShow ? info : null;
-        info.setAttribute('aria-expanded', String(willShow));
-        tip.hidden = !willShow;
-        tip.textContent = `${skill.name} · ${dog ? reason || nextTier || 'Fully trained' : currentTier}`;
-      });
-      info.append(icon(skill.id, 'kennel-stat-icon'));
+      row.dataset.kennelSkill = skill.id;
+      const info = button(
+        'kennel-training-info',
+        `${skill.name}, ${SKILL_FACE[skill.id].hint.toLowerCase()}, level ${state.base + state.level} of ${state.base + state.upgrades}`,
+      );
+      info.setAttribute('data-tooltip', SKILL_FACE[skill.id].hint);
+      // A tap on the skill explains it, as a tap on an unavailable button explains that.
+      info.setAttribute('data-tooltip-tap', '');
+      info.append(createIcon(doc, SKILL_FACE[skill.id].icon, 'kennel-stat-icon'));
       const meter = node('span', 'kennel-paw-meter');
       for (let tier = 0; tier < state.base; tier++) meter.append(icon('paw', 'kennel-paw is-base'));
       for (let tier = 0; tier < state.upgrades; tier++)
         meter.append(icon('paw', tier < state.level ? 'kennel-paw is-trained' : 'kennel-paw'));
       info.append(meter);
       row.append(info);
-      if (dog && state.cost !== null) {
-        const label = [`Train ${dog.name} in ${skill.name} for ${bonePrice(state.cost)}`, nextTier, reason]
-          .filter(Boolean)
-          .join('. ');
-        const action = button('kennel-action', label);
-        action.setAttribute('data-tooltip', '');
-        action.dataset.kennelTrain = skill.id;
-        setAvailable(action, state.available);
-        action.append(icon('bone'), node('span', '', state.cost.toLocaleString()));
+      if (dog && state.reason === 'max') row.append(maxedBadge());
+      else if (dog && state.cost !== null) {
+        const action = trainButton(dog, skill, state);
         action.addEventListener('click', () => {
           if (unavailable(action) || !buyDogTraining(profile, dog.id, skill.id, state.level).ok) return;
-          save(`${skill.name}, ${state.level + 1} upgrades`);
+          save(`${skill.name} trained to level ${state.base + state.level + 1} of ${state.base + state.upgrades}`);
           renderTraining();
-          const next = training.querySelector(`[data-kennel-train="${skill.id}"]:not([aria-disabled="true"])`);
-          (next ?? currentCard())?.focus({ preventScroll: true });
+          // Stay on the skill just trained, whatever its next price now says; a fully trained skill keeps its row.
+          const skillRow = training.querySelector(`[data-kennel-skill="${skill.id}"]`);
+          const same = skillRow.querySelector('.kennel-action') ?? skillRow.querySelector('.kennel-training-info');
+          (same ?? currentCard())?.focus({ preventScroll: true });
         });
         row.append(action);
       }
       training.append(row);
     }
-    training.append(tip);
   }
 
   function save(message) {

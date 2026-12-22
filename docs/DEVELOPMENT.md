@@ -821,3 +821,13 @@ FLOCK-83. Headless tests and a Chrome run over the DevTools protocol cover the m
 4. **Buttons.** Next (or Retry) and the three icon tiles are easy to hit with a thumb. Long-press each tile for its tooltip: Replay, the kennel with your bone balance, Home. Replay and Retry open the team picker; Home goes to the landing screen; the last meadow has Replay, not Next.
 5. **Kennel dot.** After a first meadow the kennel tile shows a honey dot. Open the kennel and go back: it is still there. After a replay that earns nothing it is gone, and adopting a dog or training in the kennel never makes it appear; buying the offered item removes it.
 6. **Choice.** Escape and a tap beside the card do not close the results.
+
+## Kennel training device checks — 21 December 2026
+
+FLOCK-76. Headless tests and a Chrome run over the DevTools protocol (`node scripts/ui-viewport-check.mjs --screens kennel`, no touch-target findings) cover the markup, the rules and the layout; the look, touch feel and tooltips are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Three states.** On a profile at about meadow 7 with a few hundred bones, open the kennel. A skill you can train is a bright green button with a bone and a price; one you cannot yet afford is grey with a bone and a price; one that needs a later meadow is grey with a dashed outline, a lock and a number. Tell them apart at arm's length, and with the colour turned down.
+2. **Tap for the reason.** Tap a locked button: "Unlocks at Meadow N" appears fully on screen and nothing is spent. Tap an unaffordable one: "Need N more bones". Tapping or long-pressing a skill icon says "Faster running", "Quicker turns", "Wider herding" or "Stronger woof". Tap elsewhere and it closes.
+3. **Icons.** The four skill icons read as speed, turning, herding reach and barking at their drawn size.
+4. **Buying.** Train a skill: the bones drop, a paw fills, and the next price or lock appears in the same place. With a keyboard or switch the focus stays on that skill. A fully trained skill shows a check and "Max".
+5. **Fit.** At the smallest phone and with browser bars showing, check every skill button is easy to hit and the tooltip does not stay behind the header or off the edge. The kennel may still need a short scroll until FLOCK-77 lands.
