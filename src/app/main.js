@@ -71,6 +71,11 @@ const audio = new FarmAudio(),
   input = { x: 0, z: 0 },
   keys = new Set();
 const portraitViewport = window.matchMedia('(orientation: portrait)');
+// A mouse can hover and Space is a key, so only then does the Woof tooltip name the shortcut.
+const hoverInput = window.matchMedia('(hover: hover) and (pointer: fine)');
+const syncBarkTooltip = () => $('bark').setAttribute('data-tooltip', hoverInput.matches ? 'Woof (Space)' : 'Woof');
+syncBarkTooltip();
+hoverInput.addEventListener('change', syncBarkTooltip);
 let pageFocused = true,
   pageWasHidden = document.hidden;
 audio.setMuted(!profile.music);
@@ -142,7 +147,15 @@ function updateBark() {
     cooldown ? 'Woof recharging' : `Woof · ${barkState.charges} ${barkState.charges === 1 ? 'bark' : 'barks'} ready`,
   );
   $('bark').dataset.charges = String(barkState.charges);
+  $('bark').dataset.capacity = String(barkState.capacity);
 }
+// A short bounce confirms each bark, whatever started it. Reading offsetWidth restarts the animation on a quick repeat.
+function bounceBark() {
+  $('bark').classList.toggle('bounce', false);
+  void $('bark').offsetWidth;
+  $('bark').classList.toggle('bounce', true);
+}
+$('bark').addEventListener('animationend', () => $('bark').classList.toggle('bounce', false));
 function updateCountdown(started = false, remaining = 0) {
   visible('countdown', started);
   $('countdown-text').textContent = started ? `${Math.ceil(remaining)}s` : '';
@@ -153,6 +166,12 @@ function updateCountdown(started = false, remaining = 0) {
   $('countdown').classList.toggle('running', started);
   $('countdown').classList.toggle('urgent', started && remaining <= CONTROLS.feedback.urgentCountdownSeconds);
 }
+// The thumb is placed as a fraction of the control's drag range (0 to 1 each way). The stylesheet turns that into
+// pixels inside whatever size the ring has, so a smaller ring changes how far the thumb is drawn and never the speed.
+function moveStick(x, z) {
+  $('stick').style.setProperty('--stick-x', String(x));
+  $('stick').style.setProperty('--stick-z', String(z));
+}
 function resetInput() {
   input.x = input.z = 0;
   const capture = pointer;
@@ -162,11 +181,13 @@ function resetInput() {
   keys.clear();
   lastTap = -Infinity;
   lastTapPosition = null;
-  $('stick').style.transform = 'translate(0,0)';
+  moveStick(0, 0);
+  $('joystick').classList.toggle('active', false);
   $('joystick').style.left = '';
   $('joystick').style.top = '';
   barkReadyUntil = 0;
   $('bark').classList.toggle('ready-accent', false);
+  $('bark').classList.toggle('bounce', false);
   if ($('bark-ready')) $('bark-ready').textContent = '';
 }
 function updateLevelIntroduction() {
@@ -256,6 +277,7 @@ function bark() {
   if (portraitViewport.matches || mode !== 'playing' || !triggerBark(barkState, dog.trainingEffects.barkCharges))
     return;
   updateBark();
+  bounceBark();
   audio.play('bark', dog.model);
   renderer.bark();
   if (navigator.vibrate) navigator.vibrate(CONTROLS.feedback.barkVibrationMs);
@@ -617,7 +639,7 @@ function pointerStart(e) {
     pointer !== null ||
     e.isPrimary === false ||
     (e.button !== undefined && e.button !== 0) ||
-    e.target.closest('button,header,.map-box,.tip')
+    e.target.closest('button,header,.map-box,.tip,.hud-status')
   )
     return;
   if (e.target !== $('world') && !e.target.closest('#joystick')) return;
@@ -626,6 +648,7 @@ function pointerStart(e) {
   origin = { x: e.clientX, y: e.clientY };
   moved = false;
   pointerSurface = e.target;
+  $('joystick').classList.toggle('active', true);
   $('joystick').style.left = `${e.clientX}px`;
   $('joystick').style.top = `${e.clientY}px`;
   e.target.setPointerCapture?.(pointer);
@@ -646,8 +669,8 @@ function pointerMove(e) {
   const directionZ = distance > 0 ? dy / distance : 0;
   input.x = directionX * speed;
   input.z = directionZ * speed;
-  const thumbDistance = Math.min(radius, distance);
-  $('stick').style.transform = `translate(${directionX * thumbDistance}px,${directionZ * thumbDistance}px)`;
+  const thumbTravel = Math.min(1, distance / radius);
+  moveStick(directionX * thumbTravel, directionZ * thumbTravel);
 }
 function pointerEnd(e) {
   if (e.type === 'pointerup') activateFromGesture(e);
@@ -676,7 +699,8 @@ function pointerEnd(e) {
   releaseMovementCapture(capture);
   pointerSurface = null;
   input.x = input.z = 0;
-  $('stick').style.transform = 'translate(0,0)';
+  moveStick(0, 0);
+  $('joystick').classList.toggle('active', false);
   $('joystick').style.left = '';
   $('joystick').style.top = '';
 }

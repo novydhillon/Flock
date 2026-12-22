@@ -883,3 +883,12 @@ FLOCK-83 (epic FLOCK-67). The end-of-level dialog is visual and fits a short lan
 - F-DOG-002 records ten additional breeds, including pug, Chihuahua and Newfoundland, with distinct speeds and capabilities, upgrades and boosts.
 
 See the [active issue tracker](ISSUES.md) for acceptance criteria.
+
+## Woof button and joystick — 21 December 2026
+
+FLOCK-81 (UI-14, epic FLOCK-67). Supersedes the "Woof!" label and the 220 px ring in the controls described above; the controls themselves, their timing and their feel do not change.
+
+- **Woof button.** An icon-only round button: a barking dog with sound waves, the radial cooldown ring and no word on it. When the equipped training gives more than one charge (`maxCharges > 1`, currently two) it shows one pip per charge under the dog, filled while that charge is ready and kept in step with the simulation. Every bark, by button, Space or double tap, plays a short bounce, which is off under reduced motion. The just-ready flash uses the shared honey token. On a mouse it has a tooltip, "Woof (Space)", on hover and keyboard focus; on touch the text is "Woof". A long press on touch never opens a tooltip: it barks or repeats exactly as before. The live accessible label still reports the state ("Woof · 2 barks ready", "Woof recharging").
+- **Joystick.** The ring is sized from the short side of the screen, `clamp(64px, 19vmin, 92px)` radius (about 148 px across on a 390 px tall phone, 184 px at most), and shows four chevrons around a dot on its thumb. It rests bottom-left in the safe area and floats to the active touch as before. The two-tone ring (cream inside, dark pine outside) is at least 3:1 on the mid meadow green. With only a mouse (no touch screen) it rests as a faint cue and lights up while dragging, and still works by drag.
+- **Steering is unchanged.** Speed still depends only on how far the finger travels, measured against `controls.json` `joystickRangePixels` (84 px), never on the ring's drawn size. A smaller ring only draws the thumb as the same fraction of its travel.
+- **Status pills.** A touch that starts on the weather, count or countdown pills never steers or moves the joystick, and a long press on the weather icon still opens its tooltip.
