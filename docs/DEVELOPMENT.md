@@ -730,3 +730,14 @@ FLOCK-69. Headless tests cover the modules in jsdom; touch feel and appearance a
 3. **Dismiss.** Tap elsewhere, scroll the kennel and open a menu: the tooltip closes each time. With a hardware keyboard, Tab to a button (tooltip shows), press Escape (tooltip closes and the pause menu does not open), press Escape again (menu opens).
 4. **Icons.** Check every screen at arm's length: sound on and off, pause, tips, weather (sun, breeze, light rain, heavy rain, storm on the levels that use them), the Woof dog, the joystick arrows, close buttons, the meadow lock and check marks and the results star each read as what they stand for at 20 to 32 px.
 5. **Reduced motion.** With reduced motion on, tooltips appear and disappear without sliding or fading.
+
+## HUD status pill device checks — 21 December 2026
+
+FLOCK-79. Headless tests cover the markup, the CSS rules and the contrast pairs; appearance is pending until someone observes it on a phone. Record the device and result on the Jira issue. Run `node scripts/ui-viewport-check.mjs --screens hud` first and read the screenshots.
+
+1. **Status pills.** In play on a small phone (about 568 px wide) and a tall-notch phone, the top-left weather and flock count pill is readable at arm's length over dark trees and bright grass, clear of the notch, and the count never wraps on a long flock such as 100/100.
+2. **Countdown.** Deliver one animal: a small clock pill appears under the count and counts down. At 10 s it turns coral and pulses gently; with reduced motion on it stays coral and does not pulse.
+3. **Weather.** On levels with each weather, the icon changes (sun, breeze, light rain, heavy rain, storm). Long-press the icon: its tooltip names the weather. Steering with a finger that starts elsewhere never opens a tooltip.
+4. **Minimap and cluster.** The map has a cream ring and the goal arrow shows over it. Pause sits beside the map whether the tip `?` is shown or hidden, with 8 px between the buttons, and nothing moves when `?` appears.
+5. **Level number.** Over dark trees, bright sand and water the level number stays crisp.
+6. **Frame time.** The HUD adds no visible hitch on a mid-range phone at 60 FPS.

@@ -80,3 +80,62 @@ test('title, brand subtitles and web manifest use the Little Dogs, Big Pastures 
   assert.doesNotMatch(JSON.stringify(manifest), /meadow machine/i);
   assert.doesNotMatch(document.documentElement.outerHTML, /meadow machine/i);
 });
+
+const style = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+// The declarations of every rule whose selector list contains `selector` exactly, joined.
+const bodyOf = (selector) =>
+  [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, list]) => list.split(',').some((part) => part.trim() === selector))
+    .map(([, , body]) => body)
+    .join('\n');
+
+test('HUD status pills: a flock icon beside the counter, and a countdown pill with its own clock icon', () => {
+  const mission = document.getElementById('mission');
+  const counter = mission.querySelector('.counter');
+  assert.equal(counter.querySelector('[data-icon="flock"]')?.getAttribute('aria-hidden'), 'true');
+  assert.equal(counter.textContent, '0/5', 'the icon adds no text to the count');
+  assert.ok(mission.contains(document.getElementById('weather-status')));
+  const countdown = document.getElementById('countdown');
+  assert.equal(countdown.querySelector('[data-icon="timer"]')?.getAttribute('aria-hidden'), 'true');
+  assert.ok(countdown.contains(document.getElementById('countdown-text')), 'the text updates without losing the icon');
+  assert.equal(countdown.parentElement, mission.parentElement, 'the two pills stack in one status group');
+  assert.equal(document.querySelectorAll('.hud-status').length, 1);
+});
+
+test('status pills are frosted cream with a sage border; only the mission pill blurs the canvas', () => {
+  const shared = bodyOf('.mission') + bodyOf('#countdown');
+  assert.match(shared, /background:\s*var\(--surface-frost\)/);
+  assert.match(shared, /border:\s*1px solid var\(--border-sage\)/);
+  assert.match(shared, /box-shadow:\s*var\(--shadow-chip\)/);
+  assert.match(shared, /font-variant-numeric:\s*tabular-nums/);
+  assert.match(bodyOf('.mission'), /backdrop-filter/);
+  assert.doesNotMatch(bodyOf('#countdown'), /backdrop-filter/, 'no second blurred layer for a transient pill');
+  assert.doesNotMatch(bodyOf('.level-introduction h1'), /backdrop-filter/);
+});
+
+test('urgent countdown turns coral and pulses, and the pulse stops for reduced motion', () => {
+  const urgent = bodyOf('#countdown.urgent');
+  assert.match(urgent, /--text-danger/);
+  assert.match(urgent, /--surface-danger/);
+  assert.match(urgent, /animation:\s*countdown-pulse/);
+  assert.match(style, /@keyframes countdown-pulse/);
+  assert.match(style, /prefers-reduced-motion:\s*reduce\)\s*\{\s*#countdown\.urgent\s*\{\s*animation:\s*none/);
+});
+
+test('Pause and Help share a fixed two-slot cluster, and the map clears it by the cluster width', () => {
+  assert.match(style, /--hud-cluster-width:\s*calc\(2 \* 44px \+ var\(--space-2\)\)/);
+  const cluster = bodyOf('.in-game .top-actions');
+  assert.match(cluster, /min-width:\s*var\(--hud-cluster-width\)/);
+  assert.match(cluster, /justify-content:\s*flex-start/, 'Pause keeps its slot when Help is hidden');
+  assert.match(cluster, /gap:\s*var\(--space-2\)/);
+  assert.match(style, /right:\s*calc\(var\(--hud-right\) \+ var\(--hud-cluster-width\) \+ var\(--space-3\)\)/);
+});
+
+test('the minimap has a light cream ring and the level number a soft light halo', () => {
+  const ring = style.match(/\.map-box::before\s*\{([^}]*)\}/)[1];
+  assert.match(ring, /border:[^;]*var\(--cream\)/);
+  assert.match(ring, /border-radius:\s*var\(--radius-round\)/);
+  const halo = bodyOf('.level-introduction h1');
+  assert.match(halo, /box-shadow:[^;]*var\(--overlay-line\)/);
+  assert.match(halo, /text-shadow:[^;]*var\(--overlay-line\)/);
+});

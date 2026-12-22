@@ -981,14 +981,14 @@ test('first delivery starts the visible timer and pause, kennel and hidden tabs 
   const ui = launch();
   await ui.enter();
   const { level, dog } = ui.app.state();
-  assert.equal(ui.el('countdown').textContent, '');
+  assert.equal(ui.el('countdown-text').textContent, '');
   assert.ok(ui.el('countdown').classList.contains('hidden'));
   Object.assign(dog, { x: level.target.x, z: level.target.z });
   Object.assign(level.animals[0], { x: level.target.x, z: level.target.z, vx: 0, vz: 0 });
   ui.tick();
   assert.equal(ui.app.state().mode, 'playing');
   assert.equal(level.delivery.remaining, 30);
-  assert.equal(ui.el('countdown').textContent, '30s');
+  assert.equal(ui.el('countdown-text').textContent, '30s');
   assert.equal(ui.el('countdown').classList.contains('hidden'), false);
   assert.equal(ui.el('saved').textContent, 1);
   assert.equal(ui.el('total').textContent, 5);
@@ -1082,7 +1082,7 @@ test('Restart Game erases both score and earned-bolt ledgers from an in-progress
   assert.equal(Object.keys(ui.app.state().profile.bestScores).length, 0);
   assert.equal(Object.keys(ui.app.state().profile.bestEarnedBolts).length, 0);
   assert.equal(ui.app.state().level.delivery, undefined);
-  assert.equal(ui.el('countdown').textContent, '');
+  assert.equal(ui.el('countdown-text').textContent, '');
   assert.ok(ui.el('countdown').classList.contains('hidden'));
 });
 
@@ -1317,14 +1317,14 @@ test('delivery countdown becomes urgent at ten seconds and restart clears all ti
   assert.equal(ui.el('countdown').classList.contains('urgent'), false);
   level.delivery.remaining = 10;
   ui.tick();
-  assert.equal(ui.el('countdown').textContent, '10s');
+  assert.equal(ui.el('countdown-text').textContent, '10s');
   assert.ok(ui.el('countdown').classList.contains('urgent'));
   await ui.click('pause');
   await ui.enter('restart');
   assert.ok(ui.el('countdown').classList.contains('hidden'));
   assert.equal(ui.el('countdown').classList.contains('urgent'), false);
   assert.equal(ui.el('countdown').classList.contains('running'), false);
-  assert.equal(ui.el('countdown').textContent, '');
+  assert.equal(ui.el('countdown-text').textContent, '');
 });
 
 test('pause sound reflects and persists changes while delayed activation cannot override a later mute', async () => {
