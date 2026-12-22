@@ -934,3 +934,12 @@ FLOCK-81 (UI-14, epic FLOCK-67). Supersedes the "Woof!" label and the 220 px rin
 - **Joystick.** The ring is sized from the short side of the screen, `clamp(64px, 19vmin, 92px)` radius (about 148 px across on a 390 px tall phone, 184 px at most), and shows four chevrons around a dot on its thumb. It rests bottom-left in the safe area and floats to the active touch as before. The two-tone ring (cream inside, dark pine outside) is at least 3:1 on the mid meadow green. With only a mouse (no touch screen) it rests as a faint cue and lights up while dragging, and still works by drag.
 - **Steering is unchanged.** Speed still depends only on how far the finger travels, measured against `controls.json` `joystickRangePixels` (84 px), never on the ring's drawn size. A smaller ring only draws the thumb as the same fraction of its travel.
 - **Status pills.** A touch that starts on the weather, count or countdown pills never steers or moves the joystick, and a long press on the weather icon still opens its tooltip.
+
+## Kennel training states — 21 December 2026
+
+FLOCK-76 (UI-09, epic FLOCK-67). Prices, meadow gates and purchase behaviour are unchanged; only how the training buttons look and explain themselves changes.
+
+- **Three states, never colour alone.** A training button is **meadow-locked** (a lock icon and the meadow number, `[lock] 2`, muted with a dashed outline), **unaffordable** (a bone icon and the price, muted with a solid outline) or **ready** (a bright green button with a bone icon and the price). A skill that is both locked and unaffordable shows the lock, because the meadow is the first thing that has to change. A fully trained skill shows a calm check and "Max" in place of a button.
+- **Reasons on touch, mouse and keyboard.** Locked and unaffordable buttons stay focusable (`aria-disabled="true"`). Tapping, hovering or focusing one opens the shared tooltip with the reason: "Unlocks at Meadow 2" or "Need 80 more bones". After a purchase, focus stays on the skill just trained.
+- **Plain words.** Each skill's icon and info button say what it does for a child: "Faster running" (Speed), "Quicker turns" (Agility), "Wider herding" (Influence) and "Stronger woof" (Bark intensity), in the shared tooltip (a tap, hover, focus or long-press opens it), never "m/s" or "×1.9". Its accessible name carries the meaning and the level, such as "Speed, faster running, level 2 of 5".
+- **Readable at small sizes.** The four skill icons are drawn to read at 24 to 32 px, and the skill info buttons are at least 44 px tall.

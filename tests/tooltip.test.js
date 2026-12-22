@@ -33,6 +33,7 @@ function setup({ rects = {}, padding = '8px', extraHtml = '', tipSize = () => TI
       <span id="note">A note</span>
       <button id="locked" aria-label="Need 5 more bones" aria-disabled="true" data-tooltip>Adopt</button>
       <button id="bark" aria-label="Woof">Woof</button>
+      <button id="skill" aria-label="Speed, faster running, level 2 of 5" data-tooltip="Faster running" data-tooltip-tap>S</button>
       <div id="elsewhere"></div>${extraHtml}</body>`,
     { pretendToBeVisual: true },
   );
@@ -43,6 +44,7 @@ function setup({ rects = {}, padding = '8px', extraHtml = '', tipSize = () => TI
     custom: rect(300, 200),
     locked: rect(500, 200),
     bark: rect(700, 200),
+    skill: rect(100, 400),
     ...rects,
   };
   window.HTMLElement.prototype.getBoundingClientRect = function () {
@@ -240,6 +242,24 @@ test('a tap on an aria-disabled control explains why it is unavailable', () => {
   assert.equal(el('locked').getAttribute('aria-describedby'), tip().id);
   fire(el('elsewhere'), 'pointerdown', { pointerType: 'touch' });
   assert.equal(isOpen(), false);
+});
+
+test('a tap on a control marked data-tooltip-tap explains it, and a tap on one that is not marked does not', () => {
+  const { el, tip, isOpen, fire } = launch();
+  fire(el('skill'), 'pointerdown', { pointerType: 'touch' });
+  fire(el('skill'), 'pointerup', { pointerType: 'touch' });
+  fire(el('skill'), 'click');
+  assert.equal(isOpen(), true);
+  assert.equal(tip().textContent, 'Faster running');
+  assert.equal(
+    el('skill').hasAttribute('aria-describedby'),
+    false,
+    'the name already says it, so it is not read twice',
+  );
+  fire(el('elsewhere'), 'pointerdown', { pointerType: 'touch' });
+  assert.equal(isOpen(), false);
+  fire(el('pause'), 'click');
+  assert.equal(isOpen(), false, 'a plain tooltipped control still needs a long-press');
 });
 
 test('scrolling and resizing close the tooltip, except the scroll a focus itself causes', () => {

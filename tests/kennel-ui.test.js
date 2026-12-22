@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { defaultProfile } from '../src/progression/profile.js';
 import { adoptKennelDog, buyKennelSlot, grantKennelCatalog, KENNEL_CATALOG } from '../src/progression/kennel.js';
+import { DOG_TRAINING_CATALOG, trainingAvailability } from '../src/progression/dog-training.js';
 import { mountKennel } from '../src/ui/kennel-ui.js';
 
 function kennelFixture(profile = defaultProfile()) {
@@ -124,22 +125,16 @@ test('the roster selects individual copies with their own coats and upgrades', (
   assert.equal(profile.kennel.dogs.find((dog) => dog.id === first.id).training.influence, 1);
   assert.equal(profile.kennel.dogs.find((dog) => dog.id === second.id).training.influence, 0);
   assert.equal(card(first).getAttribute('aria-pressed'), 'true');
-  assert.match(root.querySelector('[role="status"]').textContent, /Influence, 1 upgrade/);
+  assert.match(root.querySelector('[role="status"]').textContent, /Influence trained to level 2 of 4/);
   assert.deepEqual(changes.at(-1), profile);
   assert.equal(changes.length, 3);
 });
 
-test('training fills each paw and hides its price at max, with greyed out prices for gated upgrades', () => {
+test('training fills each paw and shows a calm Max state in place of the price when fully trained', () => {
   const influence = (root) => root.querySelector('[data-kennel-train="influence"]');
   const gated = influence(kennelFixture().root);
   assert.equal(gated.getAttribute('aria-disabled'), 'true');
-  assert.match(gated.getAttribute('aria-label'), /Reach meadow 7/);
-  gated.parentElement.querySelector('.kennel-training-info').click();
-  const tip = gated.parentElement.parentElement.querySelector('.kennel-stat-tip');
-  assert.equal(tip.hidden, false);
-  assert.match(tip.textContent, /Reach meadow 7/);
-  gated.parentElement.querySelector('.kennel-training-info').click();
-  assert.equal(tip.hidden, true);
+  assert.match(gated.getAttribute('aria-label'), /Unlocks at Meadow 7/);
   const profile = { ...defaultProfile(), highestLevel: 19, points: 119 };
   const unaffordable = influence(kennelFixture(profile).root);
   assert.equal(unaffordable.getAttribute('aria-disabled'), 'true');
@@ -149,11 +144,16 @@ test('training fills each paw and hides its price at max, with greyed out prices
   const row = () => root.querySelector('[aria-label^="Influence,"]').parentElement;
   assert.equal(row().querySelectorAll('.kennel-paw').length, 4);
   assert.equal(row().querySelectorAll('.is-trained').length, 0);
+  assert.equal(row().querySelector('.kennel-training-max'), null);
   for (let level = 1; level <= 3; level++) {
     influence(root).click();
     assert.equal(row().querySelectorAll('.is-trained').length, level);
   }
   assert.equal(influence(root), null);
+  const max = row().querySelector('.kennel-training-max');
+  assert.equal(max.textContent, 'Max', 'a fully trained skill says so in words, not only in paws');
+  assert.ok(max.querySelector('svg'), 'with a check icon');
+  assert.equal(max.matches('button, [aria-disabled]'), false, 'and is not a button that does nothing');
   assert.equal(profile.points, 0);
   assert.doesNotMatch(root.textContent, /Tier|Owned dog|Individual training|Black and white/);
 });
@@ -195,7 +195,7 @@ test('unavailable adopt and train buttons stay reachable for their tooltip but c
   assert.equal(train.disabled, false, 'aria-disabled, not natively disabled, so touch and keyboard can reach it');
   assert.equal(train.getAttribute('aria-disabled'), 'true');
   assert.ok(train.hasAttribute('data-tooltip'));
-  assert.match(train.getAttribute('aria-label'), /Reach meadow 7/);
+  assert.match(train.getAttribute('aria-label'), /Unlocks at Meadow 7/);
   const before = structuredClone(gated.changes);
   press(train, gated.window);
   assert.deepEqual(gated.changes, before);
@@ -234,4 +234,116 @@ test('unavailable adopt and train buttons stay reachable for their tooltip but c
   adopt.click();
   assert.equal(short.kennel.dogs.length, dogsBefore + 1);
   assert.equal(short.points, 0);
+});
+
+test('a skill row names its level and explains itself in plain words, never in physics numbers', () => {
+  const { root } = kennelFixture({ ...defaultProfile(), highestLevel: 6, points: 500 });
+  const info = (id) => root.querySelector(`[data-kennel-skill="${id}"] .kennel-training-info`);
+  assert.equal(info('speed').getAttribute('aria-label'), 'Speed, faster running, level 2 of 5');
+  assert.equal(info('agility').getAttribute('aria-label'), 'Agility, quicker turns, level 1 of 4');
+  assert.equal(info('influence').getAttribute('aria-label'), 'Influence, wider herding, level 1 of 4');
+  assert.equal(info('bark').getAttribute('aria-label'), 'Bark intensity, stronger woof, level 1 of 4');
+  const hints = {
+    speed: 'Faster running',
+    agility: 'Quicker turns',
+    influence: 'Wider herding',
+    bark: 'Stronger woof',
+  };
+  for (const [id, hint] of Object.entries(hints)) {
+    assert.equal(info(id).getAttribute('data-tooltip'), hint);
+    assert.ok(info(id).hasAttribute('data-tooltip-tap'), 'a tap explains the skill');
+    assert.ok(info(id).querySelector('svg.kennel-stat-icon'), id);
+  }
+  assert.doesNotMatch(root.textContent, /m\/s|×|%|herding range/);
+  assert.equal(root.querySelector('.kennel-stat-tip'), null, 'the shared tooltip replaces the custom popover');
+  assert.equal(root.querySelector('[aria-controls]'), null);
+});
+
+test('a training button is locked, unaffordable or ready, and says which in its icon, number and tooltip', () => {
+  // Buddy at meadow 7 with 110 bones: speed is ready (80), influence is 10 short (120), bark's next step is meadow 8.
+  const profile = { ...defaultProfile(), highestLevel: 6, points: 110 };
+  profile.kennel.dogs[0].training = { speed: 0, agility: 0, influence: 0, bark: 1 };
+  const { root } = kennelFixture(profile);
+  const train = (id) => root.querySelector(`[data-kennel-train="${id}"]`);
+
+  const ready = train('speed');
+  assert.equal(ready.dataset.trainState, 'ready');
+  assert.equal(ready.hasAttribute('aria-disabled'), false);
+  assert.ok(ready.querySelector('.currency-bone'));
+  assert.equal(ready.textContent, '80');
+  assert.equal(ready.getAttribute('data-tooltip'), '', 'bare: the tooltip reads the label');
+
+  const short = train('influence');
+  assert.equal(short.dataset.trainState, 'short');
+  assert.equal(short.getAttribute('aria-disabled'), 'true');
+  assert.equal(short.disabled, false, 'still focusable');
+  assert.ok(short.querySelector('.currency-bone'));
+  assert.equal(short.textContent, '120');
+  assert.equal(short.getAttribute('data-tooltip'), 'Need 10 more bones');
+
+  const locked = train('bark');
+  assert.equal(locked.dataset.trainState, 'locked');
+  assert.equal(locked.getAttribute('aria-disabled'), 'true');
+  assert.equal(locked.disabled, false);
+  assert.equal(locked.querySelector('.currency-bone'), null);
+  assert.ok(locked.querySelector('svg'), 'a lock');
+  assert.equal(locked.textContent, '8', 'the meadow number');
+  assert.equal(locked.getAttribute('data-tooltip'), 'Unlocks at Meadow 8');
+  assert.match(locked.getAttribute('aria-label'), /Train Buddy in Bark intensity for 160 bones\. Unlocks at Meadow 8/);
+});
+
+test('a skill that is both meadow-locked and unaffordable shows the lock, as the purchase rules check the meadow first', () => {
+  const { root } = kennelFixture({ ...defaultProfile(), highestLevel: 0, points: 0 });
+  for (const id of ['speed', 'agility', 'influence', 'bark']) {
+    const button = root.querySelector(`[data-kennel-train="${id}"]`);
+    assert.equal(button.dataset.trainState, 'locked', id);
+    assert.match(button.getAttribute('data-tooltip'), /^Unlocks at Meadow \d+$/, id);
+  }
+});
+
+test('the states come from the training rules: each button agrees with trainingAvailability and a click spends only when ready', () => {
+  for (const [highestLevel, points] of [
+    [0, 0],
+    [6, 110],
+    [6, 10000],
+    [40, 10000],
+  ]) {
+    const profile = { ...defaultProfile(), highestLevel, points };
+    const { root } = kennelFixture(profile);
+    for (const skill of DOG_TRAINING_CATALOG) {
+      const status = trainingAvailability(profile, 'buddy', skill.id);
+      const button = root.querySelector(`[data-kennel-train="${skill.id}"]`);
+      const expected = { locked: 'locked', points: 'short', null: 'ready' }[String(status.reason)];
+      assert.equal(
+        button.dataset.trainState,
+        expected,
+        `${skill.id} at meadow ${highestLevel + 1} with ${points} bones`,
+      );
+      assert.equal(button.hasAttribute('aria-disabled'), !status.available);
+    }
+  }
+});
+
+test('after a purchase focus stays on the trained skill, on its next price or its row when fully trained', () => {
+  const profile = { ...defaultProfile(), highestLevel: 6, points: 130 };
+  const { root, window } = kennelFixture(profile);
+  root.querySelector('[data-kennel-train="agility"]').click();
+  assert.equal(profile.points, 50);
+  const next = root.querySelector('[data-kennel-train="agility"]');
+  assert.equal(next.dataset.trainState, 'short', 'the next step costs more than is left');
+  assert.equal(
+    window.document.activeElement,
+    next,
+    'focus stays on the skill, even though its button is now unavailable',
+  );
+
+  const finishing = { ...defaultProfile(), highestLevel: 60, points: 5000 };
+  finishing.kennel.dogs[0].training = { speed: 2, agility: 0, influence: 0, bark: 0 };
+  const done = kennelFixture(finishing);
+  done.root.querySelector('[data-kennel-train="speed"]').click();
+  assert.equal(done.root.querySelector('[data-kennel-train="speed"]'), null);
+  assert.equal(
+    done.window.document.activeElement,
+    done.root.querySelector('[data-kennel-skill="speed"] .kennel-training-info'),
+  );
 });
