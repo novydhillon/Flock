@@ -27,7 +27,7 @@ const boneLabel = (amount) => (amount === 1 ? 'bone' : 'bones');
 const bonePrice = (amount) => `${amount.toLocaleString()} ${boneLabel(amount)}`;
 const boneShortfall = (amount) => `Need ${amount.toLocaleString()} more ${boneLabel(amount)}`;
 
-// What each skill does, in words a child knows (the catalog's own descriptions are physics numbers), and its icon.
+// What each skill does, in words a child knows, and its icon.
 const SKILL_FACE = {
   speed: { icon: 'speed', hint: 'Faster running' },
   agility: { icon: 'agility', hint: 'Quicker turns' },
