@@ -853,3 +853,7 @@ FLOCK-77. Headless tests and Chrome runs over the DevTools protocol (`node scrip
 3. **Adopting.** The price is on the Adopt button and nowhere else. A locked dog shows `[lock] Meadow N`. The name field has a pencil. The `+` on a dog you own says "Adopt another Daisy" on a long-press.
 4. **Keyboard.** Tap the name field on a phone: the field and Adopt stay in view and typing works; Adopt still adopts.
 5. **Spacing.** On a dog with trainable skills, tap the gap between two price buttons: nothing is bought.
+
+## Loading splash device smoke checks - 22 December 2026
+
+FLOCK-73 device checks and the coordinator Chrome layout check remain pending. Throttle startup at 568x320 and wider landscape ratios, portrait, high device pixel ratios and notch insets. Check that branding, vignette, dots, slow/error messages and the 48 px Retry fit without scrolling. Enable reduced motion before navigation and delay main.js: both vignette and dots must stay still. Block main.js to check connection recovery and focused Retry; force GRAPHICS_UNAVAILABLE to check distinct guidance without Retry. Check polite stage announcements with a screen reader. Click both Retry icon and label. Taps during reveal must not start play; after reveal, #loading must be removed. DOM tests do not establish these visual, touch or assistive-technology outcomes.

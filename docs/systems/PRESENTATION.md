@@ -760,3 +760,9 @@ FLOCK-77 (UI-10, epic FLOCK-67). `kennel-ui.js` and `kennel-ui.css` re-arrange t
 - **Not changed.** One 3D preview, disposed on close with the strips (`mountKennel` returns one disposer); no extra WebGL context. The kennel opens from Landing, Pause, Results and the team picker through the same `modal-shell`.
 
 `tests/kennel-ui.test.js` covers the price on the button, the lock badge, the pencil, adopt another, the roster cues, chevrons, focus and disposal; `tests/scroll-strip.test.js` the shared strip; `tests/meadow-party.test.js` the team picker's use of it. `scripts/ui-viewport-check.mjs --screens kennel` is clean at all 12 viewports, and nine kennel states (default, locked, trained and unaffordable skills, two adoption states, ten dogs with copies, a 40-character name, a 12,345 balance) were checked at all 12 with the same rules. Appearance and touch feel are pending ([DEVELOPMENT](../DEVELOPMENT.md#kennel-fit-device-checks--22-december-2026)).
+
+## Text-light loading - 22 December 2026
+
+FLOCK-73 supersedes visible technical startup sentences. Bootstrap loads token and loading styles before importing the game. Stage updates use a polite screen-reader-only region; soft dots are indeterminate. Loading styles stop vignette and dot animation under reduced motion independently of the main stylesheet.
+
+Recovery and Retry use inline SVG in index.html, so a failed main.js import still has usable controls. Slow work and connection errors focus Retry. GRAPHICS_UNAVAILABLE instead explains graphics settings or another browser and hides Retry. Capture accepts clicks on Retry descendants while blocking game input until removal, which restores prior inert values.

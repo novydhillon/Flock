@@ -954,3 +954,7 @@ FLOCK-77 (UI-10, epic FLOCK-67). Prices, meadow gates, coats and purchase behavi
 - **Locked dogs.** A locked dog shows a `[lock] Meadow N` badge in place of the bare text.
 - **Roster.** The strip fades at an edge where more dogs wait, and a mouse (a fine pointer) also gets left and right chevron buttons that page it. The chevrons are `aria-disabled` at the ends, stay out of the tab order and never take focus from the card in use, so the arrow keys keep walking the cards. Card names are at least 12 px; a long name ends in an ellipsis and is whole in the card's label and tooltip.
 - **Name field and keyboard.** With the on-screen keyboard open, the name field and the Adopt button stay in the top row of the controls and in view.
+
+## Text-light startup splash - 22 December 2026
+
+FLOCK-73: Keep FLOCK and the readable Little Dogs, Big Pastures name with the warm dog-and-sheep vignette. Gentle indeterminate dots accompany loading; real stage announcements use a screen-reader-only polite live region. Slow loads offer a focused icon-and-label Retry target at least 48 px high. Connection failures offer Retry; unavailable graphics explain browser/settings recovery without a reload button. Startup must fit safe areas from 568x320 landscape and in portrait without scrolling. Reduced motion stops animation before the game module loads. Input stays blocked through reveal; removal restores prior inert state.
