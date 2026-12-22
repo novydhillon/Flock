@@ -45,6 +45,7 @@ const ICONS = {
     line('M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2') +
     line('M10 11v5') +
     line('M14 11v5'),
+  alert: shape('M12 3 22 21H2Z') + line('M12 9v5') + dot(12, 17.5),
   help:
     tone('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +
     line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +
