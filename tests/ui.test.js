@@ -50,6 +50,8 @@ function launch({
   upgrades = {},
   kennel,
   completedLevels = [],
+  bestEarnedBolts,
+  version,
   music = true,
   deferAudioStart = false,
   audioInstance = null,
@@ -84,7 +86,19 @@ function launch({
     : Promise.resolve();
   let clock = 1000;
   const storage = new Map([
-    ['flock-foundry-v1', JSON.stringify({ points, highestLevel, upgrades, kennel, completedLevels, music })],
+    [
+      'flock-foundry-v1',
+      JSON.stringify({
+        points,
+        highestLevel,
+        upgrades,
+        kennel,
+        completedLevels,
+        ...(bestEarnedBolts !== undefined ? { bestEarnedBolts } : {}),
+        ...(version !== undefined ? { version } : {}),
+        music,
+      }),
+    ],
   ]);
   // The real modal accessibility module runs on a real jsdom page: one dialog shell, one page container behind it.
   const modalDocument = new JSDOM(
@@ -2687,8 +2701,14 @@ test('tapping the backdrop closes the pause menu exactly as its close button doe
   assert.equal(ui.app.state().pointer, null, 'the release started no steering');
 });
 
-test('the meadow selector shows all 100 meadows, focuses the current one and never starts a locked meadow', async () => {
-  const ui = launch({ points: 0, highestLevel: 27 });
+test('the meadow selector shows all 100 meadows, real weather and best scores, focuses the current one and never starts a locked meadow', async () => {
+  // Partial completion on meadow 5 (index 4: 14/17 -> floor(180 * 14 / 17) = 148) and full completions on 1 and 24.
+  const ui = launch({
+    version: 2,
+    points: 0,
+    highestLevel: 27,
+    bestEarnedBolts: { 0: 80, 4: 148, 23: 655 },
+  });
   await ui.click('choose-meadow');
   const card = ui.el('modal-card');
   assert.equal(ui.app.state().mode, 'meadows');
@@ -2696,6 +2716,26 @@ test('the meadow selector shows all 100 meadows, focuses the current one and nev
   assert.equal(card.querySelector('[data-meadow-range]'), null, 'no page range badge');
   assert.equal(card.querySelector('[data-level="27"]').getAttribute('aria-current'), 'step');
   assert.equal(ui.document.activeElement, card.querySelector('[data-level="27"]'), 'current meadow receives focus');
+
+  // Best delivered/total scores come from bestEarnedBolts through savedFromDeliveryScore.
+  assert.equal(card.querySelector('[data-level="0"] .meadow-tile-score').textContent, '5/5');
+  assert.equal(card.querySelector('[data-level="4"] .meadow-tile-score').textContent, '14/17');
+  assert.match(card.querySelector('[data-level="4"]').getAttribute('aria-label'), /14 of 17 delivered/);
+  assert.equal(card.querySelector('[data-level="23"] .meadow-tile-score').textContent, '65/65');
+  assert.equal(card.querySelector('[data-level="27"] .meadow-tile-score').textContent, '');
+  assert.equal(card.querySelector('[data-level="28"] .meadow-tile-score').textContent, '');
+
+  // Tile weather labels match weatherForLevel for completed, unlocked, current and locked meadows.
+  for (const index of [0, 4, 8, 15, 23, 27, 28, 99]) {
+    const expected = iconsAPI.weatherFace(
+      weatherAPI.weatherForLevel({ index, seed: worldAPI.defaultLevelSeed(index) }),
+    );
+    assert.ok(
+      card.querySelector(`[data-level="${index}"]`).getAttribute('aria-label').includes(expected.label),
+      `meadow ${index + 1} label includes real weather (${expected.label})`,
+    );
+  }
+
   card.querySelector('[data-level="28"]').click();
   assert.equal(ui.app.state().mode, 'meadows', 'a locked meadow never opens the team picker');
   card.querySelector('[data-level="0"]').click();

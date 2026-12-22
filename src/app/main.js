@@ -441,7 +441,7 @@ function chooseMeadow() {
   const meadowFacts = (index) => {
     const total = levelAnimalCount(index);
     const weather = weatherForLevel({ index, seed: defaultLevelSeed(index) }).kind;
-    const best = profile.bestEarnedBolts?.[index] ?? profile.bestScores?.[index] ?? 0;
+    const best = profile.bestEarnedBolts[index] || 0;
     const saved = best > 0 ? savedFromDeliveryScore(best, maximumLevelReward(index), total) : null;
     return { weather, saved, total };
   };

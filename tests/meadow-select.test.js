@@ -174,6 +174,18 @@ test('opening centres the current meadow without animation, wires scroll-strip c
   assert.equal(start.card.querySelector('[data-meadow-prev]').getAttribute('aria-disabled'), 'true');
   assert.equal(start.card.querySelector('[data-meadow-next]').hasAttribute('aria-disabled'), false);
 
+  // Explicit focusIndex: 0 (falsy) overrides current > 0, e.g. returning from meadow 1's team picker.
+  const backToFirst = open(profile, { focusIndex: 0 });
+  assert.equal(backToFirst.grid.scrollLeft, 0, 'explicit focusIndex 0 scrolls to start instead of current meadow');
+  assert.equal(backToFirst.card.querySelector('[data-meadow-prev]').getAttribute('aria-disabled'), 'true');
+  assert.equal(backToFirst.card.querySelector('[data-meadow-next]').hasAttribute('aria-disabled'), false);
+
+  // Opening on meadow 100 (index 99) clamps scrollLeft to maxScroll and disables next.
+  const end = open({ ...defaultProfile(), highestLevel: 99, completedLevels: [99] });
+  assert.equal(end.grid.scrollLeft, 4600 - 620, 'meadow 100 clamps scrollLeft to maxScroll');
+  assert.equal(end.card.querySelector('[data-meadow-prev]').hasAttribute('aria-disabled'), false);
+  assert.equal(end.card.querySelector('[data-meadow-next]').getAttribute('aria-disabled'), 'true');
+
   // Cleanup stops observing.
   assert.equal(observers[0].watching.size, 1);
   stop();
@@ -184,6 +196,8 @@ test('opening centres the current meadow without animation, wires scroll-strip c
 
 test('arrow keys move across the two-row column-major grid without picking, and focused tiles scroll into view', () => {
   const { window, document, grid, tile, picked } = open(profile);
+  const errors = [];
+  window.addEventListener('error', (event) => errors.push(event.error || event.message));
   const scrolled = [];
   for (const button of grid.querySelectorAll('[data-level]')) {
     button.scrollIntoView = (options) => scrolled.push({ index: Number(button.dataset.level), options });
@@ -195,18 +209,34 @@ test('arrow keys move across the two-row column-major grid without picking, and 
   assert.equal(document.activeElement, tile(0));
   assert.deepEqual(scrolled.at(-1), { index: 0, options: { block: 'nearest', inline: 'nearest' } });
 
+  // Edge clamping at tile 0 (top-left).
+  send('ArrowLeft');
+  assert.equal(document.activeElement, tile(0), 'ArrowLeft clamps at first column');
+  send('ArrowUp');
+  assert.equal(document.activeElement, tile(0), 'ArrowUp clamps at top row');
+
   send('ArrowDown');
   assert.equal(document.activeElement, tile(1), '1 sits above 2');
+  send('ArrowDown');
+  assert.equal(document.activeElement, tile(1), 'ArrowDown clamps on bottom row');
   send('ArrowRight');
   assert.equal(document.activeElement, tile(3), 'right moves to the next column, same row');
   send('ArrowUp');
   assert.equal(document.activeElement, tile(2), 'up moves back to top row');
+  send('ArrowUp');
+  assert.equal(document.activeElement, tile(2), 'ArrowUp clamps on top row');
   send('ArrowLeft');
   assert.equal(document.activeElement, tile(0), 'left returns to column 1');
   send('End');
   assert.equal(document.activeElement, tile(99));
+  // Edge clamping at tile 99 (bottom-right).
+  send('ArrowRight');
+  assert.equal(document.activeElement, tile(99), 'ArrowRight clamps at last column');
+  send('ArrowDown');
+  assert.equal(document.activeElement, tile(99), 'ArrowDown clamps at bottom row');
   send('Home');
   assert.equal(document.activeElement, tile(0));
+  assert.deepEqual(errors, [], 'edge clamping never throws');
   assert.deepEqual(picked, [], 'arrow navigation never starts a meadow');
 });
 
