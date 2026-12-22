@@ -796,7 +796,7 @@ FLOCK-82. The layout was checked in Chrome at all twelve viewports of `scripts/u
 1. **Fits.** In landscape in a meadow, tap Pause. Resume, five icon tiles (Kennel, Meadows, Restart, Home, Sound) and the small "Reset game" button are all visible with no scrolling and nothing clipped, on the shortest phone you have and on a tablet. Rotate while it is open: it still fits.
 2. **Taps.** Each tile is easy to hit with a thumb without touching its neighbour. Resume returns to the meadow; Kennel, Meadows and Restart open their dialogs and come back to Pause; Home goes to the landing screen. A long-press on a tile shows its tooltip without activating it.
 3. **Sound.** Tap Sound: the icon, the label ("Sound on" or "Sound off") and the green ring change together, the dialog does not flicker, and no tooltip opens. Music starts and stops.
-4. **Reset.** The "Reset game" button (bin icon and label) sits under a line, away from Sound; long-press shows "Start over and erase all progress". Tapping it opens the confirmation; "Keep my progress" returns to Pause.
+4. **Reset.** The "Reset game" button (bin icon and label) sits under a line, away from Sound; long-press shows "Start over and erase all progress". Tapping it opens the confirmation; "Keep progress" returns to Pause.
 5. **Landing.** The landing screen has no Pause button: Kennel, Choose meadow and the sound switch are its own buttons, and Reset game exists only here, in Pause during play.
 6. **Bones.** The Kennel tile's badge shows the balance (try five digits) and sits under the "Kennel" label and covers neither the icon, the label nor the next tile.
 
@@ -843,6 +843,11 @@ FLOCK-76. Headless tests and a Chrome run over the DevTools protocol (`node scri
 3. **Icons.** The four skill icons read as speed, turning, herding reach and barking at their drawn size.
 4. **Buying.** Train a skill: the bones drop, a paw fills, and the next price or lock appears in the same place. With a keyboard or switch the focus stays on that skill. A fully trained skill shows a check and "Max".
 5. **Fit.** At the smallest phone and with browser bars showing, check every skill button is easy to hit and the tooltip does not stay behind the header or off the edge. The kennel may still need a short scroll until FLOCK-77 lands.
+
+
+## Safe reset and error recovery — 22 December 2026
+
+Pending FLOCK-84 device smoke checks: inspect reset and error dialogs at 568 x 320 and larger landscape sizes, varied DPI and notch insets. Verify no vertical scrolling, readable text, 44 px targets and at least 16 px between reset actions. Press Enter immediately after opening reset; progress must stay. Test backdrop, Escape, header back and a double tap on Reset. Confirm landing Play focus, no badge, zero bones, no dialog and no meadow sounds. Repeat with denied storage and in QA. Trigger main WebGPU device loss and fallback WebGL context loss during play, landing and an open dialog: play and all audio must stop, later frames must stay quiet, and the alert must offer Reload with a screen reader name/description and trapped Tab focus. Repeated loss shows it once; preview loss and intentional disposal do not show it. Block main.js or model loading and verify the separate loading splash still offers Retry and graphics-specific messages. The coordinator runs the full gate and Chrome layout checks; actual phone touch, listening and screen reader checks remain pending.
 
 ## Loading splash device smoke checks - 22 December 2026
 

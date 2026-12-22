@@ -353,7 +353,7 @@ The current product is a standalone static development build with local browser 
 - Drag the meadow or movement control to steer; WASD/arrows support desktop. Tap Woof, double-tap the meadow or press Space to bark. Bark applies a short herding burst; the current controller uses a 650 ms burst and 2,100 ms cooldown. Preserve single-thumb access when adding interactions.
 - Pip's proximity pushes flock animals away; grouping behavior respects barriers. Gameplay bodies (Pip, the flock and ground helpers) cannot cross fences, stone walls, closed gates, bridge rails, rivers outside decks, trees or the map perimeter. Ambient wildlife can cross fence lines and briefly roam beyond/re-enter the playfield; water and trees still constrain it. Pip's herding signal may pass low wooden fences/rails, but stone walls, barns, water and trees shield it. Companion attendance, movement and delivery use clear ground paths.
 - Delivery requires Pip near the destination, an unheld animal fully inside the shared rotated rectangular enclosure footprint and clear ground attendance. Delivered animals remain saved and roam gently within the body-contracted goal footprint (F-028). First valid arrival starts a 30–60 second recovery countdown; all delivered ends early, otherwise timeout freezes a partial result. HUD and results show score / possible score. Pause, menus, workshop and QA editing do not advance simulation time or admissions.
-- Pause/menu/workshop suspend gameplay and audio. Workshop and results support replay/continuation. Restart meadow resets the current scenario; confirmed **Restart Game** clears campaign progress, bolts and purchases and starts level 1. Cancelling preserves progress.
+- Pause/menu/workshop suspend gameplay and audio. Workshop and results support replay/continuation. Restart meadow resets the current scenario; confirmed **Reset** clears campaign progress, bones and purchases and returns to the landing screen. Cancelling preserves progress.
 - Music begins after user interaction and shares a mute control with wildlife/weather ambience. Pending audio activation must not undo pause; delayed music scheduling must stay bounded.
 
 Code: [main.js](../src/app/main.js) (`begin`, `bark`, `menu`, `confirmRestart`, `complete`, `frame`), [simulation.js](../src/simulation/simulation.js) (`stepSimulation`), [audio.js](../src/audio/audio.js). Regressions: UI, simulation, audio and herding-journey tests under [tests/](../tests/).
@@ -371,7 +371,7 @@ stateDiagram-v2
     Workshop --> Playing: Back to active meadow
     Workshop --> Intro: Back to intro
     Workshop --> Complete: Return to results
-    Paused --> Playing: Confirm Restart Game
+    Paused --> Intro: Confirm Reset
 ```
 
 This diagram summarizes current player states. Workshop return follows its originating gameplay state: opening it through a paused gameplay menu and closing it resumes play; an intro visit returns to intro, and results return to results. The controller also opens the workshop directly from play. Restart confirmation/cancellation is omitted here. The recovery countdown starts only on the first valid attended arrival; travel beforehand has no deadline.
@@ -452,7 +452,7 @@ Status: the original P0/P1 batch and F-028 remain accepted for their deployed bu
 | F-023 | P1 | Fixed per-level atmosphere, clouds and lighting; lightning flashes paired with thunder where applicable. Historical dynamic-ramp criteria are superseded by F-040. | **Done**, user accepted 15 October 2026 at 16:34 Vancouver. | No weather ramps remain. Fixed storm levels pair deterministic bounded flashes and thunder; cloud/rain motion and lightning animate without changing weather type. |
 | F-024 | P1 | Fixed-type rain accumulates wetness; heavier rain forms puddles/splashes and rivers respond coherently. | **Done**, user accepted 15 October 2026 at 16:34 Vancouver. | All rainy levels seed no puddles or 1-3 small puddles, then grow area/opacity over estimated level duration; moving actors splash the actual growing footprint. Pause/restart restore the correct level baseline. |
 | F-028 | P2 | Delivered animals roam gently inside the rotated enclosure after arrival, including during results; full-body confinement, pause safety and immutable delivery results. | Done: user accepted deployed Pages `639a9b45608fa0ad6aaa8189dd91dd7ba24b082d` on 15 October 2026 at 00:28 America/Vancouver; F-012 escaping behavior still excludes delivered animals. |
-| F-026 | P3 | Pause-menu Quit returns to the landing page while preserving saved progress. | Open; distinct from Restart Game. In-progress-meadow resume policy unresolved. |
+| F-026 | P3 | Pause-menu Quit returns to the landing page while preserving saved progress. | Open; distinct from Reset game. In-progress-meadow resume policy unresolved. |
 | F-027 | P2 | Wildlife may cross fences and leave/reenter the game area. | Done: accepted 15 October 2026 at approximately 10:56 America/Vancouver for Pages `cc13865`, source `b1fdac3`. | `wildlife.js` uses a fence-permeable occupancy view and permits ambient fauna up to .45 units outside the bounds; water, trees, barn walls and stone walls remain solid. Gameplay actors (dogs and livestock) remain behind fences, stone walls, closed gates and map limits. |
 | F-030 | P3 | Lighter, more contrasting water waves. | Open | New request; F-004 acceptance does not include this enhancement. |
 | F-031 | P2 | Gates on some, not all, levels 20+; some gate levels have an ungated alternative. | Review | New request; retain accepted F-006 gate interaction. |
@@ -943,6 +943,11 @@ FLOCK-76 (UI-09, epic FLOCK-67). Prices, meadow gates and purchase behaviour are
 - **Reasons on touch, mouse and keyboard.** Locked and unaffordable buttons stay focusable (`aria-disabled="true"`). Tapping, hovering or focusing one opens the shared tooltip with the reason: "Unlocks at Meadow 2" or "Need 80 more bones". After a purchase, focus stays on the skill just trained.
 - **Plain words.** Each skill's icon and info button say what it does for a child: "Faster running" (Speed), "Quicker turns" (Agility), "Wider herding" (Influence) and "Stronger woof" (Bark intensity), in the shared tooltip (a tap, hover, focus or long-press opens it), never "m/s" or "×1.9". Its accessible name carries the meaning and the level, such as "Speed, faster running, level 2 of 5".
 - **Readable at small sizes.** The four skill icons are drawn to read at 24 to 32 px, and the skill info buttons are at least 44 px tall.
+
+
+## Safe reset and error recovery — 22 December 2026
+
+FLOCK-84: Keep progress is primary and gets immediate focus. Reset game? uses a short warning, trash icon, danger tokens, a loss tooltip and at least 16 px separation. Reset clears meadows, bones and dogs, including training, while preserving sound preference. It returns to landing with Play focused, no meadow badge, zero bones and no active meadow. Escape and header back return to Pause; backdrop taps do nothing. QA resets never write the campaign save. Main graphics device or context loss after startup stops play and audio and shows a named, described alert dialog with an inert background and Reload. Preview loss and intentional disposal do not open it. Startup failures continue to use the loading splash.
 
 ## Text-light startup splash - 22 December 2026
 

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { showErrorDialog } from '../src/ui/error-dialog.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
@@ -331,4 +332,39 @@ test('the controller shields the shared constant, not a private copy', () => {
   const main = readFileSync(new URL('../src/app/main.js', import.meta.url), 'utf8');
   assert.match(main, /import \{[^}]*\bPAGE_BACKGROUND\b[^}]*\} from '\.\.\/ui\/modal-accessibility\.js'/);
   assert.match(main, /background: PAGE_BACKGROUND,/);
+});
+
+test('runtime error dialog names itself, shields the page, traps focus and reloads once', () => {
+  const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'));
+  const doc = dom.window.document;
+  let reloads = 0,
+    pageKeys = 0;
+  doc.addEventListener('keydown', () => pageKeys++);
+  doc.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(pageKeys, 1, 'no key interception before the dialog is shown');
+  const access = showErrorDialog({ document: doc, window: dom.window, reload: () => reloads++ });
+  doc.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(pageKeys, 1, 'error keys cannot reach the controller');
+  const error = doc.getElementById('error');
+  assert.equal(error.getAttribute('role'), 'alertdialog');
+  assert.equal(error.getAttribute('aria-modal'), 'true');
+  assert.ok(doc.getElementById(error.getAttribute('aria-labelledby')).textContent.trim());
+  assert.ok(error.querySelector('#' + error.getAttribute('aria-describedby')).textContent.trim());
+  assert.equal(doc.getElementById('intro').inert, true);
+  assert.equal(doc.getElementById('modal').inert, true);
+  const retry = doc.getElementById('error-retry');
+  assert.equal(doc.activeElement, retry);
+  let prevented = false;
+  access.trapTab({
+    key: 'Tab',
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+  assert.equal(doc.activeElement, retry);
+  retry.click();
+  retry.click();
+  assert.equal(reloads, 1);
+  dom.window.close();
 });
