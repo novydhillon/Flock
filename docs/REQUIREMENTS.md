@@ -872,9 +872,9 @@ FLOCK-82 (epic FLOCK-67). Supersedes the stacked text-bar Pause menu.
 
 - **Layout.** No eyebrow and no herding paragraph. A prominent **Resume** button (play icon, tooltip "Keep herding", or "Back to the meadow" on the landing screen) sits above one row of icon tiles: **Kennel** (with the bone count as a badge), **Meadows**, **Restart** (restarts this meadow), **Home** (quits to the landing page) and **Sound on/off**. Every tile is at least 60 px tall with an icon, a one- or two-word label and a tooltip.
 - **Sound.** The tile is a toggle: its icon, label ("Sound on" or "Sound off"), `aria-pressed` and a leaf ring change together, in place; toggling does not rebuild the dialog, move focus or open a tooltip.
-- **Reset whole game.** It is no longer one of the main actions. It is a small icon button with a tooltip in a footer under a hairline, away from Sound, and keeps its confirmation dialog.
+- **Reset whole game.** It is no longer one of the main actions. It is a subtle button, a bin icon with the visible label "Reset game" (at least 44 px tall, tooltip "Start over and erase all progress"), centred in a footer under a hairline and away from Sound, so touch players can read what it does without a long-press. It keeps its confirmation dialog.
 - **Landing screen variant.** Pause opened from the landing screen has no meadow in play, so it shows Resume, Kennel, Meadows, Sound and the reset footer (no Restart or Home); what each does is unchanged.
-- **Balance.** The pause header no longer shows the bone pill: the Kennel tile's badge is the balance, so it appears once.
+- **Balance.** The pause header no longer shows the bone pill: the Kennel tile's badge, which sits under its label and never over its icon, is the balance, so it appears once.
 - **Fit.** The whole menu fits every landscape viewport in `scripts/ui-viewport-check.mjs`, down to 568 × 320 and 844 × 340, with no vertical scrolling and no clipping.
 
 ## Dog roster requirement references

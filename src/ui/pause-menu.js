@@ -1,5 +1,5 @@
 // The pause menu body: a prominent Resume button, a row of icon tiles (kennel, meadows, restart, home, sound) and
-// the whole-game reset as a small icon in a separated footer, so it is never next to a frequently used tile. It
+// the whole-game reset as a small labelled button in a separated footer, so it is never next to a frequently used tile. It
 // builds markup only; main.js wires the buttons, which keep the ids the controller and the viewport check use.
 // The landing screen's variant has no meadow to restart or leave, so it shows fewer tiles.
 
@@ -46,7 +46,7 @@ export function pauseMenuMarkup({ variant, points, music }) {
       pressed: music,
     }),
   ].join('');
-  return `<div class="pause-menu"><button type="button" class="primary pause-resume" id="resume" data-tooltip="${resumeTooltip}"><span class="pause-resume-icon" aria-hidden="true">${iconMarkup('play')}</span>Resume</button><div class="pause-tiles">${tiles}</div><div class="pause-footer"><button type="button" class="pause-reset" id="restart-game-menu" aria-label="Reset whole game" data-tooltip>${iconMarkup('reset')}</button></div></div>`;
+  return `<div class="pause-menu"><button type="button" class="primary pause-resume" id="resume" data-tooltip="${resumeTooltip}"><span class="pause-resume-icon" aria-hidden="true">${iconMarkup('play')}</span>Resume</button><div class="pause-tiles">${tiles}</div><div class="pause-footer"><button type="button" class="pause-reset" id="restart-game-menu" data-tooltip="Start over and erase all progress"><span class="pause-reset-icon" aria-hidden="true">${iconMarkup('trash')}</span>Reset game</button></div></div>`;
 }
 
 /** Brings the sound tile in step with the setting in place, so toggling never rebuilds the dialog or moves focus. */

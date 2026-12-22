@@ -16,12 +16,12 @@
   font-size: 24px;
 }
 /* Five tiles fit one row from a 450px card up; the landing variant has three. Tracks that hold no tile collapse, so
-   the tiles share the row evenly and never leave a hole. The top margin makes room for the kennel's badge. */
+   the tiles share the row evenly and never leave a hole. */
 .pause-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
   gap: var(--space-2);
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
 }
 .pause-footer {
   display: flex;
@@ -31,14 +31,19 @@
   border-top: 1px solid var(--border-sage);
 }
 .pause-reset {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-round);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-soft);
-  font-size: 22px;
+  font: 600 13px / 1.2 var(--font-body);
+}
+.pause-reset-icon {
+  display: grid;
+  font-size: 20px;
 }
 .pause-reset:hover {
   background: var(--surface-sage-100);

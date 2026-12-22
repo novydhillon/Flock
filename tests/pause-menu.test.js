@@ -22,8 +22,10 @@ test('the meadow variant has Resume, five icon tiles and the reset in a separate
   const reset = doc.querySelector('.pause-footer #restart-game-menu');
   assert.ok(reset, 'the whole-game reset is in the footer');
   assert.equal(doc.querySelector('.pause-tiles #restart-game-menu'), null, 'and not among the tiles');
-  assert.equal(reset.getAttribute('aria-label'), 'Reset whole game');
-  assert.ok(reset.hasAttribute('data-tooltip'));
+  assert.equal(reset.textContent.trim(), 'Reset game', 'a visible label, so touch players need no long-press');
+  assert.equal(reset.hasAttribute('aria-label'), false, 'the accessible name is the visible label');
+  assert.match(reset.dataset.tooltip, /erase all progress/, 'the tooltip says what is lost');
+  assert.ok(reset.querySelector('svg'));
   assert.equal(doc.querySelector('p, .eyebrow'), null, 'no herding paragraph or eyebrow');
 });
 
@@ -42,6 +44,8 @@ test('the kennel tile carries the bone count once, as a badge, and names it for 
   assert.ok(kennel.querySelector('.icon-tile-badge .currency-bone'));
   assert.equal(kennel.querySelector('.icon-tile-badge').getAttribute('aria-hidden'), 'true');
   assert.equal(kennel.getAttribute('aria-label'), 'Kennel, 12,345 bones');
+  const order = [...kennel.children].map((child) => child.className.split(' ')[0]);
+  assert.deepEqual(order, ['icon-tile-icon', 'icon-tile-label', 'balance-pill'], 'the badge follows the label');
   assert.equal(
     render({ variant: 'game', points: 1, music: true }).querySelector('#kennel-menu').ariaLabel,
     'Kennel, 1 bone',

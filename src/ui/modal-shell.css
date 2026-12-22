@@ -114,13 +114,13 @@
 
 /* A square-ish icon tile: an icon over a one-word label, 60px tall at least so a thumb lands on it. A pressed tile
    (a toggle that is on) takes the leaf ring and ink, so on and off read apart without relying on the icon alone.
-   An optional `.icon-tile-badge` straddles the top edge. */
+   Content starts at the top, so icons and labels line up across a row of tiles; an optional `.icon-tile-badge`
+   follows the label in the flow, so it can never cover the icon. */
 .icon-tile {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: var(--space-1);
   min-width: 0;
   min-height: 60px;
@@ -152,11 +152,7 @@
   text-overflow: ellipsis;
 }
 .icon-tile-badge {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  max-width: calc(100% + var(--space-2));
+  max-width: 100%;
+  padding: 2px var(--space-2);
   font-size: 12px;
-  box-shadow: 0 0 0 2px var(--surface-frost);
 }
