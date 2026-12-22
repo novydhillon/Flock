@@ -243,6 +243,19 @@ test('QA kennel and party use the tested meadow and test wallet without charging
     assert.equal(third.getAttribute('aria-disabled'), 'true');
     assert.equal(third.querySelector('.party-lock-badge').textContent, '40');
     assert.match(third.getAttribute('aria-label'), /locked until Meadow 40/i);
+
+    // The Kennel shortcut uses the same test wallet and returns to the same meadow's picker.
+    const title = () => doc.querySelector('.modal-title').textContent;
+    const meadowTitle = title();
+    const testWallet = ui.app.state().profile.points;
+    click('party-kennel');
+    assert.equal(ui.app.state().mode, 'kennel');
+    assert.equal(doc.querySelector('[data-modal-balance] .balance-amount').textContent, testWallet.toLocaleString());
+    click('close');
+    assert.equal(ui.app.state().mode, 'party');
+    assert.equal(title(), meadowTitle);
+    assert.equal(doc.querySelector('[data-modal-balance] .balance-amount').textContent, testWallet.toLocaleString());
+    assert.equal(ui.app.state().profile.points, testWallet);
     assert.equal(ui.saved.get('flock-foundry-v1'), ui.initial);
   } finally {
     ui.close();

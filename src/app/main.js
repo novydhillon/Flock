@@ -442,7 +442,7 @@ function menu() {
   );
   $('resume').onclick = () => closeModal();
   $('menu-sound').onclick = toggleSound;
-  $('kennel-menu').onclick = kennel;
+  $('kennel-menu').onclick = () => kennel();
   $('restart-game-menu').onclick = confirmRestart;
   $('choose-meadow-menu').onclick = chooseMeadow;
   if ($('restart'))
@@ -529,10 +529,9 @@ function confirmRestart() {
     startFromLanding();
   };
 }
-// `from.party` is the team picker whose Kennel shortcut opened this: coming back mounts it again from the saved
+// `party` is the team picker whose Kennel shortcut opened this: coming back mounts it again from the saved
 // profile, so the unfinished draft is discarded as closing discards it and the balance and dogs are the new ones.
-function kennel(from) {
-  const party = from?.party;
+function kennel({ party } = {}) {
   const origin = mode;
   const meadowMode = previousMode;
   const kennelWallet = kennelProfile(party ? party.index : level.index);
@@ -627,7 +626,7 @@ function complete(award = true) {
     );
   // The lead button is Retry or Next, except on the last meadow, where it is Replay.
   if ($('next')) $('next').onclick = () => selectParty(saved === 0 ? level.index : level.index + 1, 'next');
-  $('reward-kennel').onclick = kennel;
+  $('reward-kennel').onclick = () => kennel();
   $('reward-home').onclick = quitToLanding;
   if ($('replay')) $('replay').onclick = () => selectParty(level.index, 'replay');
 }
@@ -848,7 +847,7 @@ $('bark').onclick = () => {
 };
 $('pause').onclick = menu;
 $('home').onclick = (e) => e.preventDefault();
-$('wallet').onclick = kennel;
+$('wallet').onclick = () => kennel();
 $('sound').onclick = toggleSound;
 $('dismiss-tip').onclick = hideTip;
 $('toggle-tip').onclick = () => {

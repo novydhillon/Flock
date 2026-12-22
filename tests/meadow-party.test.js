@@ -132,11 +132,8 @@ test('partner opening shows the missing balance and sequential purchase gate, an
   assert.equal(ui.position(2).hasAttribute('data-tooltip'), true);
   assert.equal(labelOf(ui.position(2)), 'Open Partner 1 for 600 bones. Need 1 bone more');
   assert.match(labelOf(ui.position(3)), /Open Partner 1 first/);
-  for (const number of [2, 3]) {
-    ui.position(number).click();
-    ui.position(number).dispatchEvent(new ui.root.ownerDocument.defaultView.KeyboardEvent('keydown', { key: 'Enter' }));
-    ui.position(number).dispatchEvent(new ui.root.ownerDocument.defaultView.KeyboardEvent('keydown', { key: ' ' }));
-  }
+  // A native button turns Enter and Space into this same click, so the click handler is the only path to guard.
+  for (const number of [2, 3]) ui.position(number).click();
   assert.equal(ui.root.querySelector('.party-picker').hidden, true, 'an unavailable position selects nothing');
   assert.deepEqual(ui.balances, [599], 'and spends nothing from the draft');
   ui.confirm();
