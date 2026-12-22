@@ -826,7 +826,7 @@ FLOCK-83. Headless tests and a Chrome run over the DevTools protocol cover the m
 
 FLOCK-74. The layout was checked in Chrome at all twelve viewports of `scripts/ui-viewport-check.mjs` for a fresh profile, a profile continuing at meadow 28 with 12,345 bones and a finished game; touch feel, tooltips and real screens are pending until someone observes them on a phone. Record the device and result on the Jira issue.
 
-1. **Open meadow.** In landscape on a small phone (568 to 667 px wide) and a tall-notch phone, the landing screen shows only the FLOCK title, the Kennel and sound buttons at the top, and Play with Choose meadow at the bottom right. The dogs and flock are not covered, and nothing overlaps the title.
+1. **Open meadow.** In landscape on a small phone (568 to 667 px wide) and a tall-notch phone, the landing screen shows only the FLOCK title, the Kennel and sound buttons at the top, and Play with Choose meadow at the bottom right. The dogs and flock are not covered, and nothing overlaps the title. On a tablet or desktop browser the Play capsule is visibly larger (about 65 px high on a 1024 × 768 tablet, up to 80 px) and still in the bottom-right corner.
 2. **Play.** Play shows a solid triangle and "Play", plus a "Meadow N" badge once you have played. Tap it: the team picker opens for that meadow. After Home from Pause or Results, Play shows the next meadow and a keyboard (Tab) starts on it.
 3. **Kennel.** The Kennel button shows a kennel icon and the bone pill (try a five-digit balance). Tap it: the kennel opens. Long-press: "Dog kennel · N bones".
 4. **Sound.** The speaker icon flips with the setting and a long-press shows "Turn sound on or off". With sound on, the first tap anywhere starts the music if the browser blocked it.

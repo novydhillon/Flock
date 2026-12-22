@@ -202,8 +202,14 @@ test('the landing screen is a compact title, a kennel button, a sound switch, Pl
 test('Pause only shows during play, and the landing chrome uses only tokens at touch-target size', () => {
   assert.match(bodyOf('body:not(.in-game) #pause'), /display:\s*none/);
   assert.match(bodyOf('.top-actions .landing-chip'), /height:\s*48px/);
-  assert.match(bodyOf('.intro-actions .play-button'), /min-height:\s*56px/);
-  assert.match(bodyOf('.intro-actions .meadow-button'), /width:\s*56px/);
+  assert.match(bodyOf('.intro-actions .play-button'), /min-height:\s*var\(--play-size\)/);
+  assert.match(bodyOf('.intro-actions .meadow-button'), /width:\s*var\(--play-size\)/);
+  // A phone keeps 56px; only a screen taller than 480px scales the capsule up, to at most 80px.
+  assert.match(bodyOf('.intro-actions'), /--play-size:\s*56px/);
+  assert.match(
+    style,
+    /@media \(min-height: 481px\)\s*\{\s*\.intro-actions\s*\{\s*--play-size:\s*clamp\(56px, 8\.5vh, 80px\)/,
+  );
   assert.match(bodyOf('.intro-actions'), /background:\s*var\(--surface-frost\)/, 'a light backing behind the controls');
   assert.match(bodyOf('.topbar .brand'), /background:\s*var\(--surface-frost\)/, 'and behind the title');
   assert.match(bodyOf('.play-button .play-badge'), /font-variant-numeric:\s*tabular-nums/);

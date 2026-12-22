@@ -1074,45 +1074,43 @@ test('touch Woof still works when compatibility click events are suppressed', as
   assert.equal(ui.audioEvents.filter((e) => e === 'bark').length, 1);
 });
 
-{
-  test('Restart Game from Pause clears persisted progress, money and every upgrade', async () => {
-    const ui = launch({
-      points: 1250,
-      highestLevel: 20,
-      completedLevels: [0, 1, 19],
-      music: false,
-      upgrades: { speed: 3, flock: 3, drone: 3, helper: 1, bark: 3, cohesion: 3 },
-    });
-    await ui.enter();
-    await ui.click('pause');
-    await ui.click('restart-game-menu');
-    assert.equal(ui.app.state().mode, 'reset-confirm');
-    assert.equal(ui.app.state().profile.points, 1250, 'Opening confirmation does not erase progress');
-    assert.match(ui.el('modal-card').innerHTML, /cannot be undone/);
-    await ui.enter('confirm-reset');
-    const state = ui.app.state();
-    assert.equal(state.mode, 'playing');
-    assert.equal(state.level.index, 0);
-    assert.equal(state.level.animals.length, 5);
-    assert.equal(state.profile.points, 0);
-    assert.equal(ui.el('points').textContent, '0');
-    assert.equal(state.profile.highestLevel, 0);
-    assert.equal(state.profile.completedLevels.length, 0);
-    assert.equal(Object.keys(state.profile.upgrades).length, 0);
-    assert.equal(state.profile.music, false);
-    assert.ok(!ui.el('controls').classList.contains('hidden'));
-    assert.ok(ui.el('modal').classList.contains('hidden'));
-    assert.equal(ui.document.activeElement, ui.el('world'));
-    const reloaded = simulationAPI.loadProfile({ getItem: (key) => ui.storage.get(key) });
-    assert.deepEqual(reloaded, { ...simulationAPI.defaultProfile(), music: false });
-    await ui.click('pause');
-    await ui.click('choose-meadow-menu');
-    assert.equal(ui.el('modal-card').querySelectorAll('[data-level]:not([aria-disabled="true"])').length, 1);
-    await ui.click('close');
-    ui.completeFlock();
-    assert.equal(ui.app.state().profile.points, 80, 'Fresh tutorial can earn its reward again');
+test('Restart Game from Pause clears persisted progress, money and every upgrade', async () => {
+  const ui = launch({
+    points: 1250,
+    highestLevel: 20,
+    completedLevels: [0, 1, 19],
+    music: false,
+    upgrades: { speed: 3, flock: 3, drone: 3, helper: 1, bark: 3, cohesion: 3 },
   });
-}
+  await ui.enter();
+  await ui.click('pause');
+  await ui.click('restart-game-menu');
+  assert.equal(ui.app.state().mode, 'reset-confirm');
+  assert.equal(ui.app.state().profile.points, 1250, 'Opening confirmation does not erase progress');
+  assert.match(ui.el('modal-card').innerHTML, /cannot be undone/);
+  await ui.enter('confirm-reset');
+  const state = ui.app.state();
+  assert.equal(state.mode, 'playing');
+  assert.equal(state.level.index, 0);
+  assert.equal(state.level.animals.length, 5);
+  assert.equal(state.profile.points, 0);
+  assert.equal(ui.el('points').textContent, '0');
+  assert.equal(state.profile.highestLevel, 0);
+  assert.equal(state.profile.completedLevels.length, 0);
+  assert.equal(Object.keys(state.profile.upgrades).length, 0);
+  assert.equal(state.profile.music, false);
+  assert.ok(!ui.el('controls').classList.contains('hidden'));
+  assert.ok(ui.el('modal').classList.contains('hidden'));
+  assert.equal(ui.document.activeElement, ui.el('world'));
+  const reloaded = simulationAPI.loadProfile({ getItem: (key) => ui.storage.get(key) });
+  assert.deepEqual(reloaded, { ...simulationAPI.defaultProfile(), music: false });
+  await ui.click('pause');
+  await ui.click('choose-meadow-menu');
+  assert.equal(ui.el('modal-card').querySelectorAll('[data-level]:not([aria-disabled="true"])').length, 1);
+  await ui.click('close');
+  ui.completeFlock();
+  assert.equal(ui.app.state().profile.points, 80, 'Fresh tutorial can earn its reward again');
+});
 
 test('canceling Restart Game goes back to the pause menu without erasing anything', async () => {
   for (const exit of ['cancel-reset', 'close', 'Escape']) {

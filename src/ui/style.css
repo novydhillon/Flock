@@ -320,7 +320,13 @@ body:not(.in-game) #pause {
   bottom: var(--control-bottom);
   pointer-events: none;
 }
+/* Play is the main action, so on a tall screen the capsule grows with the viewport; a phone (480px or less high) keeps
+   the sizes below, and every size is derived from --play-size. */
 .intro-actions {
+  --play-size: 56px;
+  --play-icon: 30px;
+  --play-label: 20px;
+  --play-badge: 13px;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -334,20 +340,20 @@ body:not(.in-game) #pause {
 .intro-actions .play-button {
   justify-content: center;
   gap: var(--space-2);
-  min-height: 56px;
+  min-height: var(--play-size);
   padding: 0 var(--space-5) 0 var(--space-4);
-  font: 700 20px / 1 var(--font-display);
+  font: 700 var(--play-label) / 1 var(--font-display);
 }
 .play-button .play-icon {
   display: grid;
-  font-size: 30px;
+  font-size: var(--play-icon);
 }
 /* A solid triangle: the shared play icon's tone fill is only a soft wash. */
 .play-icon path:first-child {
   fill-opacity: 1;
 }
 .play-button .play-label {
-  font-size: 20px;
+  font-size: var(--play-label);
   font-weight: 700;
 }
 .play-button .play-badge {
@@ -355,21 +361,31 @@ body:not(.in-game) #pause {
   border-radius: var(--radius-xs);
   background: var(--surface-honey);
   color: var(--text-honey);
-  font: 700 13px / 1.2 var(--font-display);
+  font: 700 var(--play-badge) / 1.2 var(--font-display);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .intro-actions .meadow-button {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  min-height: 56px;
+  width: var(--play-size);
+  height: var(--play-size);
+  min-height: var(--play-size);
   margin: 0;
   padding: 0;
   border-radius: var(--radius-md);
-  font-size: 30px;
+  font-size: var(--play-icon);
   color: var(--text);
+}
+@media (min-height: 481px) {
+  .intro-actions {
+    --play-size: clamp(56px, 8.5vh, 80px);
+    --play-icon: calc(var(--play-size) * 0.54);
+    --play-label: calc(var(--play-size) * 0.36);
+    --play-badge: calc(var(--play-size) * 0.2);
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
 }
 .tip {
   position: absolute;
