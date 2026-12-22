@@ -239,10 +239,10 @@ test('unavailable adopt and train buttons stay reachable for their tooltip but c
 test('a skill row names its level and explains itself in plain words, never in physics numbers', () => {
   const { root } = kennelFixture({ ...defaultProfile(), highestLevel: 6, points: 500 });
   const info = (id) => root.querySelector(`[data-kennel-skill="${id}"] .kennel-training-info`);
-  assert.equal(info('speed').getAttribute('aria-label'), 'Speed, level 2 of 5');
-  assert.equal(info('agility').getAttribute('aria-label'), 'Agility, level 1 of 4');
-  assert.equal(info('influence').getAttribute('aria-label'), 'Influence, level 1 of 4');
-  assert.equal(info('bark').getAttribute('aria-label'), 'Bark intensity, level 1 of 4');
+  assert.equal(info('speed').getAttribute('aria-label'), 'Speed, faster running, level 2 of 5');
+  assert.equal(info('agility').getAttribute('aria-label'), 'Agility, quicker turns, level 1 of 4');
+  assert.equal(info('influence').getAttribute('aria-label'), 'Influence, wider herding, level 1 of 4');
+  assert.equal(info('bark').getAttribute('aria-label'), 'Bark intensity, stronger woof, level 1 of 4');
   const hints = {
     speed: 'Faster running',
     agility: 'Quicker turns',

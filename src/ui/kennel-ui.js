@@ -273,7 +273,7 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
       row.dataset.kennelSkill = skill.id;
       const info = button(
         'kennel-training-info',
-        `${skill.name}, level ${state.base + state.level} of ${state.base + state.upgrades}`,
+        `${skill.name}, ${SKILL_FACE[skill.id].hint.toLowerCase()}, level ${state.base + state.level} of ${state.base + state.upgrades}`,
       );
       info.setAttribute('data-tooltip', SKILL_FACE[skill.id].hint);
       // A tap on the skill explains it, as a tap on an unavailable button explains that.

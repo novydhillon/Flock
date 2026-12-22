@@ -33,7 +33,7 @@ function setup({ rects = {}, padding = '8px', extraHtml = '', tipSize = () => TI
       <span id="note">A note</span>
       <button id="locked" aria-label="Need 5 more bones" aria-disabled="true" data-tooltip>Adopt</button>
       <button id="bark" aria-label="Woof">Woof</button>
-      <button id="skill" aria-label="Speed, level 2 of 5" data-tooltip="Faster running" data-tooltip-tap>S</button>
+      <button id="skill" aria-label="Speed, faster running, level 2 of 5" data-tooltip="Faster running" data-tooltip-tap>S</button>
       <div id="elsewhere"></div>${extraHtml}</body>`,
     { pretendToBeVisual: true },
   );
@@ -251,6 +251,11 @@ test('a tap on a control marked data-tooltip-tap explains it, and a tap on one t
   fire(el('skill'), 'click');
   assert.equal(isOpen(), true);
   assert.equal(tip().textContent, 'Faster running');
+  assert.equal(
+    el('skill').hasAttribute('aria-describedby'),
+    false,
+    'the name already says it, so it is not read twice',
+  );
   fire(el('elsewhere'), 'pointerdown', { pointerType: 'touch' });
   assert.equal(isOpen(), false);
   fire(el('pause'), 'click');
