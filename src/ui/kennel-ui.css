@@ -361,12 +361,13 @@
 }
 
 /* The roster: one row of dog cards that scrolls sideways (scroll-strip.js fades the edge where more dogs wait). A
-   mouse also gets two chevrons that page it; a finger just swipes. */
+   mouse also gets two chevrons that page it; a finger just swipes. The outer tracks and gap collapse on touch so the
+   strip spans the full width without auto-placing into a collapsed auto track in WebKit. */
 .kennel-roster {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 0 minmax(0, 1fr) 0;
   align-items: center;
-  gap: var(--space-1);
+  gap: 0;
   min-width: 0;
 }
 
@@ -382,6 +383,11 @@
 }
 
 @media (pointer: fine) {
+  .kennel-roster {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-1);
+  }
+
   .kennel-roster-page {
     display: grid;
   }
@@ -399,6 +405,7 @@
 }
 
 .kennel-catalog {
+  grid-column: 2;
   display: flex;
   justify-content: safe center;
   gap: var(--space-2);
