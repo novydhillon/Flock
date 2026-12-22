@@ -142,7 +142,7 @@ function updateBark() {
 }
 function updateCountdown(started = false, remaining = 0) {
   visible('countdown', started);
-  $('countdown').textContent = started ? `${Math.ceil(remaining)}s` : '';
+  $('countdown-text').textContent = started ? `${Math.ceil(remaining)}s` : '';
   $('countdown').setAttribute(
     'aria-label',
     started ? `${Math.ceil(remaining)} seconds remaining to deliver the flock` : 'Delivery countdown has not started',
