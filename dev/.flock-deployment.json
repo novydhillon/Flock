@@ -1,7 +1,7 @@
 {
   "environment": "dev",
   "branch": "FLOCK-67-ui-overhaul",
-  "sourceSha": "9f75fcfd15c72c9d641a82c2b1fc12484b54e4b6",
+  "sourceSha": "6c05b509d19d8072473e39c8a6c1105931bb5598",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
@@ -127,7 +127,7 @@
     },
     {
       "path": "dev/assets/flock-3d-manifest.json",
-      "sha256": "32f59eb9ed1d663dc680b248f136ebb264cb7ab71b608937a99eda1a2acca3cf"
+      "sha256": "f986e6a04becc9d0d267614e0606e1d78d6f0754ed64b8e7ca59816289823926"
     },
     {
       "path": "dev/assets/flock-model-manifest.json",
@@ -138,24 +138,24 @@
       "sha256": "af88bc2913e42eb56e49af9b0112a38f5635bce70e621e6b9a0ca91823b7986b"
     },
     {
-      "path": "dev/assets/index-J-8xwJgR.js",
-      "sha256": "9b7172521f9aea392ca78aaf722f677e86c4b7c04a4bb1021f3e9b8e0aa7df13"
+      "path": "dev/assets/index-Btzo27MX.js",
+      "sha256": "02fee4ef99290fef5958847a2c140c0be32002d28650dfaaad0d3cb5053e5758"
     },
     {
-      "path": "dev/assets/main-BcZkuaT-.js",
-      "sha256": "480ffaa20c171fbe33a1ef461f83337d73edb744384912c74a94a0fdbb445cf5"
+      "path": "dev/assets/main-B2EBeQDD.js",
+      "sha256": "15255fac3a21816498f4fe07d84ed44039ad01a86849ec91e788ac79bf3a22fe"
     },
     {
-      "path": "dev/assets/main-DU7r1FUo.css",
-      "sha256": "9324e1a97c5d3c7559545854128887e1c825093d44691f542ddf8e703fdd9088"
+      "path": "dev/assets/main-OpW5DT4w.css",
+      "sha256": "fc07da0b319002dbeb796373a87f462e8d979029a6598fca3e762c45b597174b"
     },
     {
       "path": "dev/assets/meadow-bush-a2eb29122591.glb",
       "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4"
     },
     {
-      "path": "dev/assets/model-assets-BzS-jgpf.js",
-      "sha256": "859b6c3286779175cd05cd324b1569355f8aebf37e3e0f326e26246ca015aa43"
+      "path": "dev/assets/model-assets-BhQxhywA.js",
+      "sha256": "471d9f5b8865a0153e699f30ea9ec3d148a3b10ee9ad55b56e57f5bbe3de0f9f"
     },
     {
       "path": "dev/assets/outfit-latin-600-normal-B7SfZ07L.woff2",
@@ -186,8 +186,8 @@
       "sha256": "fd59aba393c0eb3bd5069216972cf5c71f711e84139dfaa264e380dfb85a4292"
     },
     {
-      "path": "dev/assets/qa-D2x2bEU5.js",
-      "sha256": "eadb502482f73bde4a0b5331e568505ec63e136b99d45d119793f596fa550447"
+      "path": "dev/assets/qa-CFnvGtXk.js",
+      "sha256": "cd98e36020d34ba7e5149361a01746a6483ec4b9f33a626ba2b17082ca94775e"
     },
     {
       "path": "dev/assets/qa-D8crxaBW.css",
@@ -263,7 +263,7 @@
     },
     {
       "path": "dev/index.html",
-      "sha256": "a552023cbfb3baa5b23c8cfe4bd652d8a3ea670fb308901b118954984340d3a6"
+      "sha256": "e2909102c89bb5a84b0cb10688d0405e87beca77a96276a1bb88dd6ca6c2e708"
     },
     {
       "path": "dev/site.webmanifest",
