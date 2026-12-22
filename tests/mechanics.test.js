@@ -47,3 +47,42 @@ test('a completed meadow teaches nothing, and a missing profile or list counts a
   assert.deepEqual(mechanicsToTeach(createLevel(0), {}), ['basics']);
   assert.deepEqual(mechanicsToTeach(createLevel(0), undefined), ['basics']);
 });
+
+// Each import with its own query string is a fresh module with an empty scan, like a new session.
+const fresh = (name) => import(`../src/progression/mechanics.js?${name}`);
+const remaining = (mechanics) => {
+  let calls = 0;
+  while (mechanics.scanNextMeadow()) calls++;
+  return calls + 1;
+};
+
+test('starting a meadow scans no further than that meadow, so meadow 1 generates one level and meadow 6 six', async () => {
+  const first = await fresh('meadow-1');
+  assert.deepEqual(first.mechanicsToTeach(createLevel(0), { completedLevels: [] }), ['basics']);
+  assert.equal(remaining(first), 19, 'only meadow 1 was generated; meadows 2 to 20 are left');
+
+  const sixth = await fresh('meadow-6');
+  assert.deepEqual(sixth.mechanicsToTeach(createLevel(5), { completedLevels: [] }), ['split-trail']);
+  assert.equal(remaining(sixth), 14, 'meadows 1 to 6 were generated, not the later ones');
+});
+
+test('a meadow that uses no new mechanic, or is completed, generates nothing extra', async () => {
+  const quiet = await fresh('quiet');
+  assert.deepEqual(quiet.mechanicsToTeach(createLevel(0), { completedLevels: [0] }), []);
+  assert.equal(remaining(quiet), 20, 'a completed meadow does not even scan');
+  const later = await fresh('later');
+  later.mechanicsToTeach(createLevel(0), {});
+  later.mechanicsToTeach(createLevel(5), {});
+  assert.deepEqual(later.mechanicsToTeach(createLevel(7), {}), [], 'meadow 8 has trails, but meadow 6 had them first');
+  assert.equal(remaining(later), 14, 'and it needed nothing the earlier meadows had not already found');
+});
+
+test('the idle scan finishes the same answer in small steps and then stops', async () => {
+  const idle = await fresh('idle');
+  assert.equal(remaining(idle), 20, 'the scan ends once every mechanic is placed, at meadow 20');
+  assert.equal(idle.scanNextMeadow(), false);
+  assert.deepEqual(
+    [idle.firstMeadowWith('basics'), idle.firstMeadowWith('split-trail'), idle.firstMeadowWith('gate')],
+    [0, 5, 19],
+  );
+});

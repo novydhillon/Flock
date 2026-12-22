@@ -135,14 +135,14 @@ function launch({
       if (selector === '#sound, #menu-sound' && ['sound', 'menu-sound'].includes(this.id)) return this;
       if (selector === '#joystick' && this.id === 'joystick') return this;
       if (selector === '#bark' && this.id === 'bark') return this;
+      if (selector === '#controls-card, #toggle-tip' && ['controls-card', 'toggle-tip'].includes(this.id)) return this;
       if (selector === '#controls' && ['joystick', 'bark', 'controls'].includes(this.id)) return this;
       if (selector.includes('.hud-status') && this.inHud) return this;
       if (selector.includes('button') && this.attrs.tag === 'button') return this;
       return null;
     }
     setPointerCapture() {}
-    querySelector(selector) {
-      if (selector === '.tip-number') return (this.tipNumber ||= new Element());
+    querySelector() {
       return null;
     }
   }
@@ -1506,6 +1506,61 @@ test('a tap elsewhere closes the card without steering or barking', async () => 
   ui.emit('pointerdown', { pointerId: 3, clientX: 700, clientY: 300, target: ui.el('bark') });
   ui.emit('touchend', { target: ui.el('bark') });
   assert.equal(barks(), 1, 'the next tap on Woof barks as usual');
+});
+
+test('the press that closes the card leaves Pause and Help to do their own job', async () => {
+  const ui = launch();
+  await ui.enter();
+  await ui.click('toggle-tip');
+  // Pause: the press closes the card, the click pauses.
+  ui.emit('pointerdown', { pointerId: 1, clientX: 700, clientY: 20, target: ui.el('pause') });
+  assert.equal(ui.el('controls-card').classList.contains('hidden'), true);
+  assert.equal(ui.app.state().pointer, null);
+  ui.emit('pointerup', { pointerId: 1, clientX: 700, clientY: 20 });
+  await ui.click('pause');
+  assert.equal(ui.app.state().mode, 'paused', 'Pause paused');
+  await ui.click('resume');
+
+  // Help: a press on it is not an outside press, so the click alone closes the card and it stays closed.
+  await ui.click('toggle-tip');
+  ui.emit('pointerdown', { pointerId: 2, clientX: 700, clientY: 70, target: ui.el('toggle-tip') });
+  assert.equal(ui.el('controls-card').classList.contains('hidden'), false, 'the press itself does not close it');
+  ui.emit('pointerup', { pointerId: 2, clientX: 700, clientY: 70 });
+  await ui.click('toggle-tip');
+  assert.equal(ui.el('controls-card').classList.contains('hidden'), true, 'the click closed it');
+  assert.equal(ui.app.state().mode, 'playing');
+});
+
+test('a mouse click on Help, the tip close button or Pause hands focus to the meadow so Space barks; the keyboard keeps its place', async () => {
+  const ui = launch({ hover: true });
+  await ui.enter();
+  const focused = () => ui.document.activeElement;
+  const mouse = (id) => ui.el(id).onclick({ detail: 1, preventDefault() {} });
+
+  ui.el('toggle-tip').focus();
+  mouse('toggle-tip');
+  assert.equal(focused(), ui.el('world'), 'Help');
+  ui.el('toggle-tip').focus();
+  await ui.click('toggle-tip');
+  assert.equal(focused(), ui.el('toggle-tip'), 'keyboard activation keeps focus on Help');
+  await ui.click('toggle-tip');
+
+  ui.el('dismiss-tip').focus();
+  mouse('dismiss-tip');
+  assert.equal(focused(), ui.el('world'), 'the tip close button');
+
+  ui.el('pause').focus();
+  mouse('pause');
+  assert.equal(ui.app.state().mode, 'paused');
+  await ui.click('resume');
+  assert.equal(focused(), ui.el('world'), 'after a mouse Pause and Resume, Space barks again');
+  ui.emit('keydown', { key: ' ' });
+  assert.ok(ui.audioEvents.includes('bark'));
+
+  ui.el('pause').focus();
+  await ui.click('pause');
+  await ui.click('resume');
+  assert.equal(focused(), ui.el('pause'), 'a keyboard Pause returns focus to its button, as before');
 });
 
 test('a tap on the card itself closes it', async () => {

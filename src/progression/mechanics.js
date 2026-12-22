@@ -14,26 +14,42 @@ export const MECHANICS = Object.freeze({
   gate: (level) => level.gates.some((gate) => gate.operable),
 });
 
+// One scan serves every mechanic: meadows are generated in order, once each, and a mechanic's first meadow is
+// recorded the moment a meadow uses it. Generating a meadow costs a few milliseconds on a desktop, so the scan is
+// done in steps (`scanNextMeadow`) while the landing screen is idle, and a meadow that is started sooner finishes
+// only what it needs, never past its own index: only earlier meadows can make it "not the first".
 const firstMeadows = new Map();
+let scanned = 0;
+
+/** Generates the next meadow in the scan. Returns true while there is more to scan (a mechanic still unplaced). */
+export function scanNextMeadow() {
+  if (scanned > MAX_LEVEL_INDEX || firstMeadows.size === Object.keys(MECHANICS).length) return false;
+  const level = createLevel(scanned);
+  for (const [mechanic, uses] of Object.entries(MECHANICS))
+    if (!firstMeadows.has(mechanic) && uses(level)) firstMeadows.set(mechanic, scanned);
+  scanned++;
+  return scanned <= MAX_LEVEL_INDEX && firstMeadows.size < Object.keys(MECHANICS).length;
+}
 
 /** The 0-based index of the first meadow that uses `mechanic`, or null when no meadow in the campaign does. */
 export function firstMeadowWith(mechanic) {
-  const uses = MECHANICS[mechanic];
-  if (!uses) throw new Error(`Unknown mechanic: ${mechanic}`);
-  if (!firstMeadows.has(mechanic)) {
-    let found = null;
-    for (let index = 0; index <= MAX_LEVEL_INDEX && found === null; index++)
-      if (uses(createLevel(index))) found = index;
-    firstMeadows.set(mechanic, found);
-  }
-  return firstMeadows.get(mechanic);
+  if (!MECHANICS[mechanic]) throw new Error(`Unknown mechanic: ${mechanic}`);
+  while (!firstMeadows.has(mechanic) && scanNextMeadow());
+  return firstMeadows.get(mechanic) ?? null;
 }
 
 /**
  * The mechanics to teach on this meadow: those introduced here that the player has not yet got past. A meadow
- * counts as got past once it is completed, so replaying a finished meadow stays quiet.
+ * counts as got past once it is completed, so replaying a finished meadow stays quiet. A mechanic the meadow does
+ * not use is skipped without scanning anything.
  */
 export function mechanicsToTeach(level, profile) {
   if (profile?.completedLevels?.includes(level.index)) return [];
-  return Object.keys(MECHANICS).filter((mechanic) => firstMeadowWith(mechanic) === level.index);
+  return Object.entries(MECHANICS)
+    .filter(([mechanic, uses]) => {
+      if (!uses(level)) return false;
+      while (!firstMeadows.has(mechanic) && scanned <= level.index) scanNextMeadow();
+      return firstMeadows.get(mechanic) === level.index;
+    })
+    .map(([mechanic]) => mechanic);
 }

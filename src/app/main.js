@@ -25,7 +25,7 @@ import { balanceLabel, createBackdropDismiss, formatBones, modalMarkup, setModal
 import { pauseMenuMarkup, syncPauseSound } from '../ui/pause-menu.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
-import { mechanicsToTeach } from '../progression/mechanics.js';
+import { mechanicsToTeach, scanNextMeadow } from '../progression/mechanics.js';
 import { createTipGuide, cuesFor } from '../ui/tip-guide.js';
 import { controlsCardMarkup, cueContent, initialInputKind, inputKindOf } from '../ui/tips.js';
 import { mountKennel } from '../ui/kennel-ui.js';
@@ -257,7 +257,7 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
 // Tips. A cue (one icon and a few words) teaches a mechanic where it first appears, and the Help button opens the
 // controls card at any time. The card does not pause play: it is a small panel in the top slot, clear of the thumb
 // areas and the centre lane, so a player can keep herding with it open. A tap elsewhere, Escape, Help or a tap on
-// the card closes it, and that tap does nothing else.
+// the card closes it. That closing press never steers or barks, but Pause and Help still do their own job.
 function showCue() {
   const cue = controlsCardOpen ? null : tipGuide?.current();
   visible('tip', Boolean(cue));
@@ -279,6 +279,12 @@ function startTips() {
   tipGuide = createTipGuide(cuesFor(mechanicsToTeach(level, profile)), CONTROLS.tips.dwellSeconds);
   visible('toggle-tip', true);
   setControlsCard(false);
+}
+// A button pressed with a pointer keeps focus, and then Space would press it again instead of barking (Space on a
+// focused button is left to the button). Hand focus to the meadow after a pointer press; a keyboard activation
+// (`detail` 0) keeps focus where it is, so keyboard users do not lose their place.
+function releasePointerFocus(event) {
+  if (event?.detail > 0) tooltips.focusQuietly($('world'));
 }
 // Only input that plays the game counts, so a click on a menu never switches the cue from keys to touch.
 function noteInput(event) {
@@ -654,7 +660,8 @@ let pointer = null,
 function pointerStart(e) {
   activateFromGesture(e);
   swallowGesture = false;
-  // A press anywhere but the card or Help closes the card and does nothing else: no steering, no bark.
+  // A press anywhere but the card or Help closes the card and neither steers nor barks. Buttons still act on their
+  // own click (Pause pauses), and Help closes it itself.
   if (
     controlsCardOpen &&
     mode === 'playing' &&
@@ -869,15 +876,20 @@ $('choose-meadow').onclick = chooseMeadow;
 $('bark').onclick = () => {
   if (!swallowGesture && performance.now() - lastTouchBark > CONTROLS.pointer.compatibilityClickMs) bark();
 };
-$('pause').onclick = menu;
+$('pause').onclick = (e) => {
+  releasePointerFocus(e);
+  menu();
+};
 $('home').onclick = (e) => e.preventDefault();
 $('wallet').onclick = () => kennel();
 $('sound').onclick = toggleSound;
-$('dismiss-tip').onclick = () => {
+$('dismiss-tip').onclick = (e) => {
+  releasePointerFocus(e);
   tipGuide?.dismiss();
   showCue();
 };
-$('toggle-tip').onclick = () => {
+$('toggle-tip').onclick = (e) => {
+  releasePointerFocus(e);
   if (mode === 'playing') setControlsCard(!controlsCardOpen);
 };
 $('controls-card').onclick = () => setControlsCard(false);
@@ -920,7 +932,7 @@ function frame(now) {
       else if (event.type === 'gateBlocked') toast('Gate is occupied — let everyone clear it first.');
     }
     updateBark(now);
-    if (tipGuide) {
+    if (tipGuide?.current()) {
       const actions = [];
       if (Math.hypot(ix, iz) > 0.2 && Math.hypot(dog.vx, dog.vz) > 0.1) actions.push('move');
       if (level.animals.some((animal) => animal.pushed && !animal.saved)) actions.push('pushing');
@@ -994,6 +1006,13 @@ export async function initializeMeadow(loading) {
   last = performance.now();
   requestAnimationFrame(frame);
   void activateMusic();
+  warmTipMechanics();
+}
+// Which meadow first uses each tip mechanic comes from generating meadows (a few ms each). Do it a meadow per timer
+// tick while the landing screen is idle, so starting meadow 6 or 20 never has to; a meadow started sooner finishes
+// only the part of the scan it needs.
+function warmTipMechanics() {
+  if (scanNextMeadow()) setTimeout(warmTipMechanics, 0);
 }
 
 // Vite removes this entire branch and its module from production builds, so players always get
