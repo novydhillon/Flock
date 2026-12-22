@@ -88,11 +88,37 @@ test('a page has twenty tiles, each with its number, a label, a tooltip and a st
 test('a locked tile says how to unlock it, and a finished current meadow keeps both states', () => {
   const { tile } = open(profile, 1);
   assert.match(tile(28).getAttribute('aria-label'), /locked\. Finish meadow 28 to unlock it/);
-  assert.match(tile(39).getAttribute('aria-label'), /Meadow 40, locked\. Finish meadow 39/);
+  assert.match(tile(39).getAttribute('aria-label'), /Meadow 40, locked\. Finish meadow 28 to keep going/);
+  assert.doesNotMatch(tile(39).getAttribute('aria-label'), /Finish meadow 39/, 'the hint never names a locked meadow');
   const done = open({ ...defaultProfile(), highestLevel: 99, completedLevels: [99] }, 4);
   assert.match(done.tile(99).getAttribute('aria-label'), /Meadow 100, completed, your current meadow/);
   assert.equal(done.tile(99).querySelector('.meadow-tile-number').textContent, '100', 'three digits stay whole');
   assert.ok(done.tile(99).classList.contains('is-completed') && done.tile(99).classList.contains('is-current'));
+});
+
+test('every locked hint names the current meadow, the next one the player can finish', () => {
+  const finishable = (player, page, index) => {
+    const label = open(player, page).tile(index).getAttribute('aria-label');
+    return label.match(/Finish meadow (\d+) (to unlock it|to keep going)/);
+  };
+  // Near: the very next meadow unlocks directly. Far: later ones point back at the current meadow.
+  assert.deepEqual(finishable(profile, 1, 28).slice(1), ['28', 'to unlock it']);
+  assert.deepEqual(finishable(profile, 1, 29).slice(1), ['28', 'to keep going']);
+  assert.deepEqual(finishable(profile, 4, 99).slice(1), ['28', 'to keep going']);
+  // A fresh profile: meadow 2 unlocks by finishing 1.
+  assert.deepEqual(finishable(defaultProfile(), 0, 1).slice(1), ['1', 'to unlock it']);
+  assert.deepEqual(finishable(defaultProfile(), 0, 19).slice(1), ['1', 'to keep going']);
+  // Replaying older meadows does not move the campaign, so the hint still names the current one.
+  const replaying = { ...profile, completedLevels: [0, 1, 2, 3, 4, 5] };
+  assert.deepEqual(finishable(replaying, 1, 28).slice(1), ['28', 'to unlock it']);
+  // Near the end of the campaign the hint still names the current meadow.
+  const nearEnd = { ...defaultProfile(), highestLevel: 97 };
+  assert.deepEqual(finishable(nearEnd, 4, 98).slice(1), ['98', 'to unlock it']);
+  assert.deepEqual(finishable(nearEnd, 4, 99).slice(1), ['98', 'to keep going']);
+  // A player who has finished 100 has nothing locked, so there is no hint to give.
+  const done = open({ ...defaultProfile(), highestLevel: 99, completedLevels: [0, 99] }, 4);
+  assert.equal(done.card.querySelectorAll('[aria-disabled="true"][data-level]').length, 0);
+  assert.doesNotMatch(done.card.textContent + done.card.innerHTML, /to keep going|to unlock it/);
 });
 
 test('a fresh profile opens meadow 1 and locks the other nineteen', () => {
@@ -138,7 +164,8 @@ test('the pager has five page dots with tooltips, the current one marked by aria
     dots.map((dot) => dot.getAttribute('aria-current')),
     [null, 'page', null, null, null],
   );
-  assert.equal(card.querySelector('#meadows-prev svg') && card.querySelector('#meadows-next svg') !== null, true);
+  assert.ok(card.querySelector('#meadows-prev svg'), 'the previous chevron draws an icon');
+  assert.ok(card.querySelector('#meadows-next svg'), 'the next chevron draws an icon');
   assert.equal(card.querySelector('#meadows-prev').textContent, '', 'the chevrons carry no text');
 });
 

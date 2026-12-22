@@ -20,8 +20,13 @@ const rangeText = (page) => {
 /** The page that holds the meadow at `index` (0-99). */
 export const pageOfMeadow = (index) => clampPage(Math.floor(index / MEADOW_PAGE_SIZE));
 
-function tileLabel({ number, locked, completed, current }) {
-  if (locked) return `Meadow ${number}, locked. Finish meadow ${number - 1} to unlock it.`;
+// Only finishing the current meadow moves the campaign on (replaying an older one never does), so a locked meadow
+// further ahead points at the current one: the next meadow the player can actually finish. `currentNumber` is its public number.
+function tileLabel({ number, locked, completed, current }, currentNumber) {
+  if (locked) {
+    const hint = number === currentNumber + 1 ? 'to unlock it' : 'to keep going';
+    return `Meadow ${number}, locked. Finish meadow ${currentNumber} ${hint}.`;
+  }
   const states = [completed && 'completed', current && 'your current meadow'].filter(Boolean);
   return `Meadow ${number}, ${states.join(', ') || 'unlocked'}`;
 }
@@ -41,7 +46,7 @@ export function meadowPage(profile, page = 0) {
         completed: completed.has(index),
         current: index === current,
       };
-      return { index, ...state, label: tileLabel(state) };
+      return { index, ...state, label: tileLabel(state, current + 1) };
     }),
   };
 }
