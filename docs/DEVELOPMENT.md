@@ -349,6 +349,9 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/modal-accessibility.test.js` | Inert page behind a dialog, dialog labels, Tab trap edge cases (empty, single, hidden, aria-disabled, strays) in jsdom |
 | `tests/modal-shell.test.js` | Dialog header markup (icon, title, balance pill, close or back button, escaping) and the backdrop-tap rule (whole tap, drags, lone click, cancel, touch capture, blocking, re-arming) in jsdom |
 | `tests/meadow-select.test.js` | Meadow selector page data, tile labels and states, locked tiles, paging, focus and the live range badge in jsdom |
+| `tests/mechanics.test.js` | The first meadow each tip mechanic appears on, derived from the generator, and which mechanics a meadow teaches |
+| `tests/tip-guide.test.js` | The tip cue state machine: action advance, dwell, skipped and already-done cues, summed pushing, pause-safe time and dismissal |
+| `tests/tips.test.js` | Cue icons and words per input, input detection and the controls card markup and announcement |
 | `tests/ui-tokens.test.js` | Design tokens: no raw colours or focus restyling in the screen stylesheets, every `var()` defined, WCAG AA contrast of text, icon, fill and focus-ring pairs over cream, sage, frost and the meadow |
 | `tests/delivery.test.js` | First-arrival timer, partial score, lifetime earned ledger and legacy migration |
 | `tests/goal-view.test.js` | Shared target highlight/border/floor and projected minimap corners |
@@ -796,7 +799,7 @@ FLOCK-82. The layout was checked in Chrome at all twelve viewports of `scripts/u
 1. **Fits.** In landscape in a meadow, tap Pause. Resume, five icon tiles (Kennel, Meadows, Restart, Home, Sound) and the small "Reset game" button are all visible with no scrolling and nothing clipped, on the shortest phone you have and on a tablet. Rotate while it is open: it still fits.
 2. **Taps.** Each tile is easy to hit with a thumb without touching its neighbour. Resume returns to the meadow; Kennel, Meadows and Restart open their dialogs and come back to Pause; Home goes to the landing screen. A long-press on a tile shows its tooltip without activating it.
 3. **Sound.** Tap Sound: the icon, the label ("Sound on" or "Sound off") and the green ring change together, the dialog does not flicker, and no tooltip opens. Music starts and stops.
-4. **Reset.** The "Reset game" button (bin icon and label) sits under a line, away from Sound; long-press shows "Start over and erase all progress". Tapping it opens the confirmation; "Keep my progress" returns to Pause.
+4. **Reset.** The "Reset game" button (bin icon and label) sits under a line, away from Sound; long-press shows "Start over and erase all progress". Tapping it opens the confirmation; "Keep progress" returns to Pause.
 5. **Landing.** The landing screen has no Pause button: Kennel, Choose meadow and the sound switch are its own buttons, and Reset game exists only here, in Pause during play.
 6. **Bones.** The Kennel tile's badge shows the balance (try five digits) and sits under the "Kennel" label and covers neither the icon, the label nor the next tile.
 
@@ -853,3 +856,34 @@ Pending coordinator Chrome checks and real-device observation:
 - Deliver animals separately and rapidly. Confirm the pop restarts without moving neighbours; entry and reset stay still.
 - Open and close each dialog, including previews. Confirm gentle opening, immediate close and focus return, no retained preview and no swallowed next tap. Repeat backdrop taps and drags.
 - Repeat button presses and dialogs with reduced motion. Confirm instant feedback and no tip-panel changes.
+
+## Kennel fit device checks — 22 December 2026
+
+FLOCK-77. Headless tests and Chrome runs over the DevTools protocol (`node scripts/ui-viewport-check.mjs --screens kennel`, clean at all 12 viewports) cover the markup and the layout rules. The look, touch feel, the on-screen keyboard and the dog's size are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **No scrolling.** On the smallest phone you have (568 to 667 px wide) and a tall notch phone, open the kennel from Landing, Pause, Results and the team picker. Header, dog, skills (or adoption controls) and the dog strip are all on screen; nothing needs a swipe up or down. Check an owned dog, a locked dog, an adoptable dog and a dog you own several of.
+2. **The dog strip.** It fades at the edge where more dogs wait. Swipe it sideways and Rusty and Rosie come into view. On a laptop with a mouse the two chevrons page it, grey out at the ends and do not stop the arrow keys moving between dogs.
+3. **Adopting.** The price is on the Adopt button and nowhere else. A locked dog shows `[lock] Meadow N`. The name field has a pencil. The `+` on a dog you own says "Adopt another Daisy" on a long-press.
+4. **Keyboard.** Tap the name field on a phone: the field and Adopt stay in view and typing works; Adopt still adopts.
+5. **Spacing.** On a dog with trainable skills, tap the gap between two price buttons: nothing is bought.
+
+## Safe reset and error recovery — 22 December 2026
+
+Pending FLOCK-84 device smoke checks: inspect reset and error dialogs at 568 x 320 and larger landscape sizes, varied DPI and notch insets. Verify no vertical scrolling, readable text, 44 px targets and at least 16 px between reset actions. Press Enter immediately after opening reset; progress must stay. Test backdrop, Escape, header back and a double tap on Reset. Confirm landing Play focus, no badge, zero bones, no dialog and no meadow sounds. Repeat with denied storage and in QA. Trigger main WebGPU device loss and fallback WebGL context loss during play, landing and an open dialog: play and all audio must stop, later frames must stay quiet, and the alert must offer Reload with a screen reader name/description and trapped Tab focus. Repeated loss shows it once; preview loss and intentional disposal do not show it. Block main.js or model loading and verify the separate loading splash offers Retry for a connection failure, while unavailable graphics shows its own headline with no Retry. Lose graphics during play with a cue or the controls card open: both disappear and no cue returns behind the alert. The coordinator runs the full gate and Chrome layout checks; actual phone touch, listening and screen reader checks remain pending.
+
+## Loading splash device smoke checks - 22 December 2026
+
+FLOCK-73 device checks and the coordinator Chrome layout check remain pending. Throttle startup at 568x320 and wider landscape ratios, portrait, high device pixel ratios and notch insets. Check that branding, vignette, dots, slow/error messages and the 48 px Retry fit without scrolling. Enable reduced motion before navigation and delay main.js: both vignette and dots must stay still. Block main.js to check connection recovery and focused Retry; force GRAPHICS_UNAVAILABLE to check distinct guidance without Retry. Check polite stage announcements with a screen reader. Click both Retry icon and label. Taps during reveal must not start play; after reveal, #loading must be removed. DOM tests do not establish these visual, touch or assistive-technology outcomes.
+
+## Tips and controls card device checks — 22 December 2026
+
+FLOCK-80. Headless tests cover the cue logic, the markup and the controller; a Chrome run over the DevTools protocol covers layout at 12 viewports. Touch feel, how the cue reads in play and screen readers are pending until someone observes them on a device. Run `node scripts/ui-viewport-check.mjs --screens hud,controls` first and read the screenshots. Record the device and result on the Jira issue.
+
+1. **First cue.** On a fresh profile, start meadow 1 on a phone. A hand-and-arrows cue with "Drag to move" sits at the top, level with the weather pill, between it and the map. It does not cover the map, Pause, Help or the trail ahead of the flock, and it stays until you drag (at least 10 seconds).
+2. **Follows you.** Drag: the cue becomes "Get behind the flock" (arrows icon), then "Double-tap to woof" once you have pushed the flock for a moment, and goes away when you bark. Wait without acting: each cue lasts about 10 seconds. Bark first: the bark cue never appears.
+3. **Keyboard.** With a hardware keyboard (or a desktop browser), the cue says "WASD to move" with key caps, then "Space to woof". Touch the screen and it switches back to "Drag". The cue names the dog you are playing.
+4. **Later meadows.** Meadow 6 shows "Choose a trail" once; meadow 7 shows nothing. Meadow 20 shows "Touch a gate switch" once. After completing a meadow, replaying it shows no cue. Play with the game paused or a dialog open: the cue does not run out in the background.
+5. **Help card.** Tap `?` below Pause: a small card shows Move, Herd and Bark icons with a word each, in the same place as the cue, and the game keeps running. Pause does not move. Tap `?` again, tap the card, press Escape, or tap the playfield: it closes, and the playfield tap does not steer. Tap Woof while it is open: it closes and does not bark; the next tap barks.
+6. **Escape order.** With the card open, Escape closes the card; a second Escape opens Pause. Opening Pause with the card open closes it.
+7. **Screen reader.** With TalkBack or VoiceOver, opening the card announces "Controls. Move: ...", and a new cue is announced once.
+8. **Every phone.** On the smallest landscape phone, a tall notch phone and a browser-bar phone, the cue and card never touch the weather pill (with a long flock count), the map, Pause and Help, the joystick or Woof, and the text is easy to read at arm's length.

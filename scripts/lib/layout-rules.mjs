@@ -26,7 +26,7 @@ export const VIEWPORTS = [
   { name: 'desktop-1440x900', width: 1440, height: 900, dpr: 1, desktop: true, note: 'desktop browser' },
 ];
 
-export const SCREENS = ['landing', 'kennel', 'meadows', 'party', 'hud', 'pause', 'reset', 'results'];
+export const SCREENS = ['landing', 'kennel', 'meadows', 'party', 'hud', 'controls', 'pause', 'reset', 'results'];
 
 // Anything that is not player-facing layout, each with the reason it is skipped.
 // `subtree` entries hide the element and everything inside it; `self` entries hide only the element.
@@ -34,7 +34,11 @@ export const IGNORED = [
   { selector: '#world', subtree: true, reason: 'the full-screen game canvas is not interface' },
   { selector: '#loading', subtree: true, reason: 'the loading overlay removes itself before any capture' },
   { selector: '#rotate-device', subtree: true, reason: 'the rotate prompt only exists in portrait' },
-  { selector: '#error', subtree: true, reason: 'the start-up failure dialog is not part of a working game' },
+  {
+    selector: '#error',
+    subtree: true,
+    reason: 'the graphics-loss dialog appears after startup when the game can no longer render',
+  },
   { selector: '#modal', subtree: false, reason: 'the dimming scrim fills the screen on purpose; its card is checked' },
   {
     selector: '.qa-toggle, #qa-panel, #qa-wander-countdown, #qa-frame-timing-output',

@@ -1,0 +1,92 @@
+/* Tips (tips.js, tip-guide.js). A one-line cue and the controls card share one slot at the top of the screen, in the
+   gap between the status pills on the left and the map and the Pause and Help column on the right. That keeps both
+   clear of the centre lane the flock travels along, of the joystick and Woof thumb areas, and of the map. The slot
+   is worked out from the same custom properties the map and the pills use, so it follows them at every size. Both
+   are light cream surfaces with no blur: the status pill is the only blurred layer, so nothing new filters the
+   live canvas. */
+:root {
+  /* What the status pill needs: the weather icon, the flock count at its widest ("65/65") and its padding. */
+  --hud-status-reserve: 168px;
+  --tip-slot-left: calc(var(--hud-left) + var(--hud-status-reserve) + var(--space-2));
+  --tip-slot-right: calc(
+    var(--hud-right) + var(--hud-cluster-width) + var(--space-3) + var(--landscape-map-diameter, var(--map-diameter)) +
+      var(--space-4)
+  );
+}
+.tip,
+.tip-card {
+  position: absolute;
+  top: var(--hud-top);
+  left: var(--tip-slot-left);
+  right: var(--tip-slot-right);
+  z-index: var(--z-hud);
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 320px;
+  margin-inline: auto;
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-lg);
+  background: var(--surface-frost);
+  box-shadow: var(--shadow-chip);
+  color: var(--text);
+}
+.tip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 1px var(--space-1) 1px var(--space-3);
+}
+.tip-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-soft);
+  font-size: 32px;
+  line-height: 1;
+}
+.tip p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 600 13px/1.25 var(--font-body);
+}
+.tip button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-round);
+  background: none;
+  color: var(--text-soft);
+  font-size: 22px;
+}
+/* The card is one tap target: a tap anywhere on it closes it, as do Help, Escape and a tap elsewhere. */
+.tip-card {
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+.tip-card-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(52px, 1fr));
+  gap: var(--space-2);
+  text-align: center;
+}
+.tip-card-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.tip-card-icon {
+  display: inline-flex;
+  color: var(--text-soft);
+  font-size: 32px;
+  line-height: 1;
+}
+.tip-card-label {
+  font: 700 13px/1.3 var(--font-body);
+}
+.tip-card-how {
+  color: var(--text-soft);
+  font: 600 12px/1.3 var(--font-body);
+  white-space: nowrap;
+}

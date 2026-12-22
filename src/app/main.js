@@ -1,3 +1,4 @@
+import { showErrorDialog } from '../ui/error-dialog.js';
 import { graphicsUnavailable, requireGraphics } from '../ui/loading.js';
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import settings from '../config/controls.json' with { type: 'json' };
@@ -11,12 +12,14 @@ import '../ui/style.css';
 import '../ui/landing-ui.css';
 import '../ui/kennel-ui.css';
 import '../ui/dog-preview.css';
+import '../ui/scroll-strip.css';
 import '../ui/meadow-party.css';
 import '../ui/meadow-select.css';
 import '../ui/tooltip.css';
 import '../ui/modal-shell.css';
 import '../ui/pause-menu.css';
 import '../ui/results.css';
+import '../ui/tips.css';
 import { hydrateIcons, setIcon, iconMarkup } from '../ui/icons.js';
 import { mountTooltips } from '../ui/tooltip.js';
 import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
@@ -31,6 +34,9 @@ import {
 import { pauseMenuMarkup, syncPauseSound } from '../ui/pause-menu.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
+import { mechanicsToTeach, scanNextMeadow } from '../progression/mechanics.js';
+import { createTipGuide, cuesFor } from '../ui/tip-guide.js';
+import { controlsCardMarkup, cueContent, initialInputKind, inputKindOf } from '../ui/tips.js';
 import { mountKennel } from '../ui/kennel-ui.js';
 import { newlyAffordable, resultsMarkup, resultsTitle, stillAffordable } from '../ui/results.js';
 import { continuation, createShowcase, stepShowcase } from '../ui/landing-ui.js';
@@ -71,10 +77,9 @@ let renderer,
   elapsed = 0,
   barkState = createBarkState(),
   lastTouchBark = -Infinity,
-  tipStep = 0,
-  tipDismissed = false,
-  tipChangedAt = 0,
-  tipManual = false,
+  tipGuide = null,
+  controlsCardOpen = false,
+  swallowGesture = false,
   toastTimer,
   deliveryPop,
   modalFocus = null;
@@ -85,6 +90,8 @@ const audio = new FarmAudio(),
 const portraitViewport = window.matchMedia('(orientation: portrait)');
 // A mouse can hover and Space is a key, so only then does the Woof tooltip name the shortcut.
 const hoverInput = window.matchMedia('(hover: hover) and (pointer: fine)');
+// Tips name the input in use: it starts from what the device has and follows the last real play input.
+let inputKind = initialInputKind(hoverInput.matches);
 const syncBarkTooltip = () => $('bark').setAttribute('data-tooltip', hoverInput.matches ? 'Woof (Space)' : 'Woof');
 syncBarkTooltip();
 hoverInput.addEventListener('change', syncBarkTooltip);
@@ -92,8 +99,23 @@ let pageFocused = true,
   pageWasHidden = document.hidden;
 audio.setMuted(!profile.music);
 audio.setGameplayPaused(true);
+let graphicsFailed = false;
+function handleGraphicsLoss() {
+  if (graphicsFailed) return;
+  graphicsFailed = true;
+  closeModal(false);
+  mode = 'error';
+  resetInput();
+  audio.setGameplayPaused(true);
+  audio.pause({ stopEffects: true });
+  for (const id of ['controls', 'tip', 'toggle-tip']) visible(id, false);
+  // No cue or card may outlive the meadow, and nothing may be scanned for a game that cannot continue.
+  tipGuide = null;
+  setControlsCard(false);
+  showErrorDialog();
+}
 function activateMusic(gesture = false) {
-  return profile.music && !portraitViewport.matches && !document.hidden && pageFocused
+  return !graphicsFailed && profile.music && !portraitViewport.matches && !document.hidden && pageFocused
     ? audio.start({ gesture })
     : Promise.resolve(false);
 }
@@ -234,14 +256,12 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
   prepareMeadowLineup(nextLevel, nextDog, draft ?? profile);
   const pending = loadDogModels([nextDog, ...nextLevel.helpers]);
   if (pending) await pending;
-  if (!isCurrent()) return;
+  if (graphicsFailed || !isCurrent()) return;
   if (draft) saveKennel(draft);
   closeModal(false);
   level = nextLevel;
   dog = nextDog;
   elapsed = 0;
-  tipStep = 0;
-  tipDismissed = false;
   barkState = createBarkState(dog.trainingEffects.barkCharges);
   barkWasCooling = false;
   lastTouchBark = -Infinity;
@@ -261,35 +281,52 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
   deliveryPop = null;
   $('saved').textContent = 0;
   updateCountdown();
-  tipManual = false;
-  visible('toggle-tip', false);
-  $('toggle-tip').setAttribute('aria-expanded', 'false');
-  visible('tip', true);
-  setTip(tipsFor(index)[0]);
+  startTips();
   audio.setGameplayPaused(false);
   audio.setMuted(!profile.music);
   afterStart?.();
   await activateMusic();
   updateWallet();
 }
-const TIP_CYCLE = CONTROLS.tips.cycleSeconds;
-function tipsFor(index) {
-  return index === 0
-    ? [`Drag to move ${dog.name || 'your dog'}.`, 'Move behind the flock to guide it.', 'Double-tap to woof.']
-    : [level.routes.length > 1 ? 'Choose a trail on the map.' : 'Gather stragglers before crossing.'];
-}
-function hideTip() {
-  tipDismissed = true;
-  tipManual = false;
-  visible('tip', false);
-  visible('toggle-tip', true);
-  $('toggle-tip').setAttribute('aria-expanded', 'false');
-  $('toggle-tip').setAttribute('aria-label', 'Show tips');
-}
-function setTip(text) {
-  tipChangedAt = elapsed;
+// Tips. A cue (one icon and a few words) teaches a mechanic where it first appears, and the Help button opens the
+// controls card at any time. The card does not pause play: it is a small panel in the top slot, clear of the thumb
+// areas and the centre lane, so a player can keep herding with it open. A tap elsewhere, Escape, Help or a tap on
+// the card closes it. That closing press never steers or barks, but Pause and Help still do their own job.
+function showCue() {
+  const cue = controlsCardOpen ? null : tipGuide?.current();
+  visible('tip', Boolean(cue));
+  if (!cue) return;
+  const { icon, text } = cueContent(cue, inputKind, dog.name);
+  setIcon($('tip-icon'), icon);
   $('tip-text').textContent = text;
-  $('tip').querySelector('.tip-number').textContent = `0${tipStep + 1}`;
+}
+function setControlsCard(open) {
+  controlsCardOpen = open;
+  $('toggle-tip').setAttribute('aria-expanded', String(open));
+  $('toggle-tip').setAttribute('aria-label', open ? 'Hide controls' : 'Show controls');
+  // Reveal the card before filling it, so a screen reader announces the new content.
+  visible('controls-card', open);
+  $('controls-card').innerHTML = open ? controlsCardMarkup(inputKind) : '';
+  showCue();
+}
+function startTips() {
+  tipGuide = createTipGuide(cuesFor(mechanicsToTeach(level, profile)), CONTROLS.tips.dwellSeconds);
+  visible('toggle-tip', true);
+  setControlsCard(false);
+}
+// A button pressed with a pointer keeps focus, and then Space would press it again instead of barking (Space on a
+// focused button is left to the button). Hand focus to the meadow after a pointer press; a keyboard activation
+// (`detail` 0) keeps focus where it is, so keyboard users do not lose their place.
+function releasePointerFocus(event) {
+  if (event?.detail > 0) tooltips.focusQuietly($('world'));
+}
+// Only input that plays the game counts, so a click on a menu never switches the cue from keys to touch.
+function noteInput(event) {
+  const kind = inputKindOf(event);
+  if (!kind || kind === inputKind) return;
+  inputKind = kind;
+  if (controlsCardOpen) setControlsCard(true);
+  else showCue();
 }
 function bark() {
   if (portraitViewport.matches || mode !== 'playing' || !triggerBark(barkState, dog.trainingEffects.barkCharges))
@@ -305,6 +342,7 @@ function bark() {
 function openModal(html, newMode = 'paused', { onClose, backdropDismiss = false } = {}) {
   tooltips.hide();
   clearModalContent();
+  if (controlsCardOpen) setControlsCard(false);
   previousMode = mode === 'playing' ? 'playing' : mode === 'complete' ? 'complete' : 'intro';
   mode = newMode;
   updateLevelIntroduction();
@@ -483,9 +521,9 @@ function showLanding() {
   lastTouchBark = -Infinity;
   audio.resetLivestock?.(null);
   elapsed = 0;
-  tipStep = 0;
-  tipDismissed = false;
-  tipManual = false;
+  $('countdown-text').textContent = '';
+  tipGuide = null;
+  setControlsCard(false);
   lastReward = 0;
   resultContext = { newlyAffordable: [], hadBest: false };
   audio.setGameplayPaused(true);
@@ -507,24 +545,28 @@ function confirmRestart() {
     menu();
     tooltips.focusQuietly($('restart-game-menu'));
   };
-  // Destructive, so the backdrop does nothing: only the header button, Escape or "Keep my progress" back out.
+  // Destructive, so the backdrop does nothing: only the header button, Escape or "Keep progress" back out.
   openModal(
     modalMarkup({
-      icon: 'restart',
-      title: 'Restart the whole game',
+      icon: 'trash',
+      title: 'Reset game?',
       close: { label: 'Back to pause menu', back: true },
-      body: `<p>This clears your meadow progress, bones, adopted dogs, partner positions and training. You’ll start again at level 1. This cannot be undone.</p><button class="secondary" id="cancel-reset">Keep my progress</button><button class="primary" id="confirm-reset">Restart Game <span aria-hidden="true">${iconMarkup('restart')}</span></button>`,
+      body: `<div class="reset-content"><p>This cannot be undone.</p><ul class="reset-losses"><li>${iconMarkup('meadow')}Meadows</li><li><span class="currency-bone" aria-hidden="true"></span>Bones</li><li>${iconMarkup('paw')}Dogs</li></ul><div class="reset-actions"><button class="primary" id="cancel-reset">Keep progress</button><button class="secondary danger" id="confirm-reset" data-tooltip="Clear meadows, bones, dogs and their training">${iconMarkup('trash')} Reset</button></div></div>`,
     }),
     'reset-confirm',
     { onClose: cancel },
   );
   $('cancel-reset').onclick = cancel;
+  tooltips.focusQuietly($('cancel-reset'));
+  let confirmed = false;
   $('confirm-reset').onclick = () => {
+    if (confirmed || mode !== 'reset-confirm') return;
+    confirmed = true;
     profile = { ...defaultProfile(), music: profile.music };
     meadowBrowsePage = undefined;
-    persist();
+    const saved = qaSession || saveProfile(profile);
     showLanding();
-    startFromLanding();
+    toast(saved ? 'Game reset' : 'Reset for now');
   };
 }
 // `party` is the team picker whose Kennel shortcut opened this: coming back mounts it again from the saved
@@ -645,6 +687,20 @@ let pointer = null,
   moved = false;
 function pointerStart(e) {
   activateFromGesture(e);
+  swallowGesture = false;
+  // A press anywhere but the card or Help closes the card and neither steers nor barks. Buttons still act on their
+  // own click (Pause pauses), and Help closes it itself.
+  if (
+    controlsCardOpen &&
+    mode === 'playing' &&
+    !portraitViewport.matches &&
+    e.isPrimary !== false &&
+    !e.target.closest('#controls-card, #toggle-tip')
+  ) {
+    setControlsCard(false);
+    swallowGesture = true;
+    return;
+  }
   if (
     portraitViewport.matches ||
     mode !== 'playing' ||
@@ -656,6 +712,7 @@ function pointerStart(e) {
     return;
   if (e.target !== $('world') && !e.target.closest('#joystick')) return;
   e.preventDefault();
+  noteInput(e);
   pointer = e.pointerId;
   origin = { x: e.clientX, y: e.clientY };
   moved = false;
@@ -739,7 +796,7 @@ document.addEventListener(
       e.preventDefault();
       if (e.target.closest('#bark')) {
         lastTouchBark = performance.now();
-        bark();
+        if (!swallowGesture) bark();
       }
     }
   },
@@ -769,6 +826,7 @@ document.addEventListener(
 document.addEventListener('keydown', (e) => {
   if (portraitViewport.matches) return;
   activateFromGesture(e);
+  swallowGesture = false;
   if (
     mode === 'playing' &&
     ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'].includes(e.key) &&
@@ -776,6 +834,7 @@ document.addEventListener('keydown', (e) => {
     !(e.key === ' ' && e.target.closest('button'))
   ) {
     e.preventDefault();
+    noteInput(e);
     if (!e.repeat) {
       keys.add(e.key.toLowerCase());
       if (e.key === ' ') bark();
@@ -783,8 +842,10 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     e.preventDefault();
-    // On the landing screen there is nothing to pause; a dialog or the meadow still answers Escape.
-    if (mode !== 'intro') menu();
+    // The controls card closes first; on the landing screen there is nothing to pause, and a dialog or the meadow
+    // still answers Escape.
+    if (controlsCardOpen) setControlsCard(false);
+    else if (mode !== 'intro') menu();
   }
   if (e.key === 'Tab') modalAccess.trapTab(e);
 });
@@ -841,31 +902,29 @@ window.addEventListener('resize', () => {
 $('play').onclick = startFromLanding;
 $('choose-meadow').onclick = chooseMeadow;
 $('bark').onclick = () => {
-  if (performance.now() - lastTouchBark > CONTROLS.pointer.compatibilityClickMs) bark();
+  if (!swallowGesture && performance.now() - lastTouchBark > CONTROLS.pointer.compatibilityClickMs) bark();
 };
-$('pause').onclick = menu;
+$('pause').onclick = (e) => {
+  releasePointerFocus(e);
+  menu();
+};
 $('wallet').onclick = () => kennel();
 $('sound').onclick = toggleSound;
-$('dismiss-tip').onclick = hideTip;
-$('toggle-tip').onclick = () => {
-  if (mode !== 'playing') return;
-  if (!$('tip').classList.contains('hidden')) {
-    hideTip();
-    return;
-  }
-  tipDismissed = false;
-  tipManual = true;
-  tipStep = 0;
-  tipChangedAt = elapsed;
-  setTip(tipsFor(level.index)[0]);
-  visible('tip', true);
-  $('toggle-tip').setAttribute('aria-expanded', 'true');
-  $('toggle-tip').setAttribute('aria-label', 'Hide tips');
+$('dismiss-tip').onclick = (e) => {
+  releasePointerFocus(e);
+  tipGuide?.dismiss();
+  showCue();
 };
+$('toggle-tip').onclick = (e) => {
+  releasePointerFocus(e);
+  if (mode === 'playing') setControlsCard(!controlsCardOpen);
+};
+$('controls-card').onclick = () => setControlsCard(false);
 
 let mapTick = 0,
   qaFrame;
 function frame(now) {
+  if (graphicsFailed) return;
   let frameStart, simEnd;
   if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) frameStart = performance.now();
   requestAnimationFrame(frame);
@@ -909,18 +968,13 @@ function frame(now) {
       else if (event.type === 'gateBlocked') toast('Gate is occupied — let everyone clear it first.');
     }
     updateBark(now);
-    if (!tipDismissed) {
-      const dwell = tipManual || level.index !== 0 || tipStep > 0 ? TIP_CYCLE : CONTROLS.tips.initialSeconds;
-      if (elapsed - tipChangedAt >= dwell) {
-        const tips = tipsFor(level.index);
-        if (tipManual) {
-          tipStep = (tipStep + 1) % tips.length;
-          setTip(tips[tipStep]);
-        } else if (tipStep + 1 < tips.length) {
-          tipStep++;
-          setTip(tips[tipStep]);
-        } else hideTip();
-      }
+    if (tipGuide?.current()) {
+      const actions = [];
+      if (Math.hypot(ix, iz) > 0.2 && Math.hypot(dog.vx, dog.vz) > 0.1) actions.push('move');
+      if (level.animals.some((animal) => animal.pushed && !animal.saved)) actions.push('pushing');
+      if (barkState.burstRemaining > 0) actions.push('bark');
+      if (result.events.some((event) => event.type === 'gateToggled')) actions.push('gate');
+      if (tipGuide.step(dt, actions)) showCue();
     }
     if (result.justCompleted) complete();
   } else if (mode === 'complete' && !document.hidden) stepSavedRoaming(level, dt);
@@ -933,6 +987,7 @@ function frame(now) {
     !document.hidden && (mode === 'playing' || (mode === 'intro' && pageFocused) || mode === 'complete') ? dt : 0,
     mode === 'intro',
   );
+  if (graphicsFailed) return;
   if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__)
     qaFrame?.({ start: frameStart, simEnd, updateEnd: performance.now() });
   const weather = renderer.nature?.weather || level.weather;
@@ -962,6 +1017,13 @@ function frame(now) {
     renderer.drawMap($('map'), level, dog);
   }
 }
+// Which meadow first uses each tip mechanic comes from generating meadows (a few ms each). Do it a meadow per timer
+// tick. It starts when the landing screen first shows and runs to completion in these short steps (a meadow that
+// starts first does not stop it), so starting meadow 6 or 20 never has to scan; a meadow started sooner finishes only
+// the part of the scan it needs. A graphics loss stops the chain.
+function warmTipMechanics() {
+  if (!graphicsFailed && scanNextMeadow()) setTimeout(warmTipMechanics, 0);
+}
 export async function initializeMeadow(loading) {
   const paint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   loading.stage('Opening the 3D meadow...');
@@ -969,7 +1031,15 @@ export async function initializeMeadow(loading) {
   const forceWebGL = await developmentForceWebGL();
   requireGraphics($('world'), { forceWebGL });
   // navigator.gpu can exist without a usable adapter; if neither backend starts, say so.
-  const created = await createGameRenderer($('world'), { forceWebGL }).catch((cause) => {
+  let started = false,
+    startupLoss;
+  const created = await createGameRenderer($('world'), {
+    forceWebGL,
+    onDeviceLost: (info) => {
+      if (started) handleGraphicsLoss();
+      else startupLoss = info;
+    },
+  }).catch((cause) => {
     throw graphicsUnavailable(cause);
   });
   renderer = new MeadowRenderer(created);
@@ -979,15 +1049,23 @@ export async function initializeMeadow(loading) {
   updateWallet();
   loading.stage('Drawing the first meadow view...');
   await paint();
+  if (startupLoss) throw graphicsUnavailable();
   renderer.update(level, dog, 0, true);
   renderer.drawMap($('map'), level, dog);
   // Keep input blocked until the first usable frame has painted and reveal finishes.
   await paint();
   await initializeDevelopmentQA();
+  if (startupLoss) throw graphicsUnavailable();
   await loading.ready();
+  started = true;
+  if (startupLoss) {
+    handleGraphicsLoss();
+    return;
+  }
   last = performance.now();
   requestAnimationFrame(frame);
   void activateMusic();
+  warmTipMechanics();
 }
 
 // Vite removes this entire branch and its module from production builds, so players always get

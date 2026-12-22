@@ -11,7 +11,7 @@ export const FALLBACK_LABEL = 'Game menu';
 export const TITLE_ID = 'modal-title';
 // The page containers behind the dialog. The controller shields exactly these; a container that holds several
 // of the page's controls (the top bar, the HUD status group) is listed once, because inert covers its subtree.
-export const PAGE_BACKGROUND = '.topbar, .hud-status, #intro, #controls, #map-box, #tip, #world';
+export const PAGE_BACKGROUND = '.topbar, .hud-status, #intro, #controls, #map-box, #tip, #controls-card, #world';
 
 // Controls that take part in the Tab order. aria-disabled controls stay focusable on purpose (the tooltip
 // explains them), so only a real disabled control (also inside a disabled fieldset), a hidden input and

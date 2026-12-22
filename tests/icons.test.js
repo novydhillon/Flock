@@ -11,8 +11,9 @@ test('the set covers navigation, HUD, weather and kennel icons the screens need'
   const required = [
     ...['home', 'chevron-left', 'chevron-right', 'chevron-up', 'chevron-down', 'arrow-right', 'close', 'move'],
     ...['sound-on', 'sound-off', 'pause', 'play', 'restart', 'trash', 'help', 'bark', 'flock', 'timer'],
-    ...['bone', 'paw', 'kennel', 'lock', 'check', 'star', 'meadow', 'speed', 'agility', 'influence', 'woof'],
+    ...['bone', 'paw', 'kennel', 'lock', 'check', 'star', 'edit', 'meadow', 'speed', 'agility', 'influence', 'woof'],
     ...['sun', 'breeze', 'rain-light', 'rain-heavy', 'storm'],
+    ...['drag', 'keys', 'herd', 'fork', 'gate'],
   ];
   for (const name of required) assert.ok(ICON_NAMES.includes(name), `${name} is in the set`);
 });

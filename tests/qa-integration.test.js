@@ -15,10 +15,14 @@ import * as barkAPI from '../src/simulation/bark.js';
 import * as landingUI from '../src/ui/landing-ui.js';
 import * as iconsAPI from '../src/ui/icons.js';
 import * as tooltipAPI from '../src/ui/tooltip.js';
+import * as errorDialogAPI from '../src/ui/error-dialog.js';
 import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
 import * as modalShellAPI from '../src/ui/modal-shell.js';
 import * as pauseMenuAPI from '../src/ui/pause-menu.js';
 import * as resultsAPI from '../src/ui/results.js';
+import * as mechanicsAPI from '../src/progression/mechanics.js';
+import * as tipGuideAPI from '../src/ui/tip-guide.js';
+import * as tipsAPI from '../src/ui/tips.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { grantKennelCatalog, KENNEL_CATALOG } from '../src/progression/kennel.js';
 import { mountKennel } from '../src/ui/kennel-ui.js';
@@ -94,9 +98,13 @@ function launch({ music = false } = {}) {
     ...iconsAPI,
     ...tooltipAPI,
     ...modalAccessAPI,
+    ...errorDialogAPI,
     ...modalShellAPI,
     ...pauseMenuAPI,
     ...resultsAPI,
+    ...mechanicsAPI,
+    ...tipGuideAPI,
+    ...tipsAPI,
     document,
     window: dom.window,
     navigator: dom.window.navigator,
@@ -419,6 +427,25 @@ test('development QA attaches its tint wrapper to the initialized renderer', asy
     await settle();
     const renderer = ui.app.state().renderer;
     assert.notEqual(renderer.updateAnimalBatches, Object.getPrototypeOf(renderer).updateAnimalBatches);
+  } finally {
+    ui.close();
+  }
+});
+
+test('Reset game in QA leaves the campaign save untouched', async () => {
+  const ui = launch();
+  try {
+    await settle();
+    const click = (id) => ui.document.getElementById(id).click();
+    click('qa-toggle');
+    await settle();
+    click('qa-close');
+    click('pause');
+    click('restart-game-menu');
+    click('confirm-reset');
+    assert.equal(ui.app.state().mode, 'intro');
+    assert.equal(ui.saved.get('flock-foundry-v1'), ui.initial);
+    assert.equal(ui.app.state().profile.points, 0);
   } finally {
     ui.close();
   }

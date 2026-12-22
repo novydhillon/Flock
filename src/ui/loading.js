@@ -7,6 +7,8 @@ export function createLoading({
   const overlay = doc.getElementById('loading'),
     status = doc.getElementById('loading-status'),
     detail = doc.getElementById('loading-detail'),
+    headline = doc.getElementById('loading-headline'),
+    recovery = doc.getElementById('loading-recovery'),
     retry = doc.getElementById('loading-retry');
   let state = 'loading',
     slowTimer,
@@ -27,9 +29,9 @@ export function createLoading({
     if (state === 'disposed') return;
     // Capture before controller handlers, including its global audio activation.
     event.stopImmediatePropagation();
-    // The loading card may scroll on short screens; never forward input to the game.
+    // Never forward input to the game, including clicks on the Retry icon.
     if (overlay.contains(event.target) && !['keydown', 'keyup'].includes(event.type)) {
-      if (event.target === retry && event.type === 'click') {
+      if (retry.contains(event.target) && event.type === 'click') {
         event.preventDefault();
         retryNow();
       }
@@ -38,7 +40,7 @@ export function createLoading({
     event.preventDefault();
     if (event.type === 'keydown' && event.key === 'Tab' && !retry.hidden) retry.focus();
     if (
-      event.target === retry &&
+      retry.contains(event.target) &&
       (event.type === 'click' || (event.type === 'keydown' && ['Enter', ' '].includes(event.key)))
     )
       retryNow();
@@ -53,12 +55,20 @@ export function createLoading({
     if (state !== 'loading') return;
     if (status.textContent !== message) status.textContent = message;
     detail.textContent = '';
+    headline.textContent = '';
+    recovery.hidden = true;
+    overlay.classList.remove('loading-slow');
     retry.hidden = true;
     clearSlow();
     slowTimer = win.setTimeout(() => {
       if (state === 'loading') {
-        detail.textContent = 'Still getting things ready. You can wait, or retry.';
+        overlay.classList.add('loading-slow');
+        recovery.hidden = false;
+        headline.textContent = 'Taking a little longer…';
+        detail.textContent = 'You can wait, or try again.';
+        status.textContent = `${headline.textContent} ${detail.textContent}`;
         retry.hidden = false;
+        retry.focus({ preventScroll: true });
       }
     }, 12000);
   }
@@ -96,16 +106,15 @@ export function createLoading({
     clearSlow();
     overlay.setAttribute('aria-busy', 'false');
     overlay.classList.add('loading-failed');
-    status.textContent =
-      error?.code === 'GRAPHICS_UNAVAILABLE'
-        ? 'This browser could not open the 3D meadow.'
-        : 'The meadow could not finish loading.';
-    detail.textContent =
-      error?.code === 'GRAPHICS_UNAVAILABLE'
-        ? 'Graphics acceleration is unavailable. Turn it on in your browser settings or try another browser.'
-        : 'Check your connection and try again. Your saved progress and upgrades are safe.';
-    retry.hidden = false;
-    retry.focus();
+    const graphics = error?.code === 'GRAPHICS_UNAVAILABLE';
+    recovery.hidden = false;
+    headline.textContent = graphics ? 'The meadow can’t open here' : 'Let’s try that again';
+    detail.textContent = graphics
+      ? 'Graphics acceleration is off. Turn it on in your browser settings, or try another browser.'
+      : 'Check your connection, then retry. Your progress is safe.';
+    status.textContent = `${headline.textContent}. ${detail.textContent}`;
+    retry.hidden = graphics;
+    if (!graphics) retry.focus({ preventScroll: true });
   }
   retry.addEventListener('click', retryNow);
   stage('Waking up the meadow…');

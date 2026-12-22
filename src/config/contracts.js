@@ -438,8 +438,7 @@ export const CONFIG_CONTRACTS = freeze({
       urgentCountdownSeconds: 'number',
     },
     tips: {
-      cycleSeconds: 'number',
-      initialSeconds: 'number',
+      dwellSeconds: 'number',
     },
   },
   delivery: {

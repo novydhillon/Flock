@@ -154,3 +154,57 @@
   from { opacity: 0; transform: translateY(6px) scale(.99); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+/* Compact reset choices stay separated even on short landscape phones. */
+.reset-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.reset-content p {
+  margin: 0;
+}
+.reset-losses {
+  display: flex;
+  justify-content: space-around;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.reset-losses li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 14px;
+}
+.reset-actions {
+  display: flex;
+  gap: var(--space-4);
+}
+.modal-card .reset-actions button {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  font-size: 15px;
+}
+.modal-card .reset-actions button,
+#error-retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.reset-actions .danger {
+  background: var(--surface-danger);
+  color: var(--text-danger);
+  border: 2px solid var(--danger);
+}
+
+/* The recovery title must stay complete on a short landscape phone. */
+#error .modal-header .modal-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
