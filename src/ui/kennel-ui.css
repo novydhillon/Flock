@@ -1,28 +1,7 @@
-.modal:has(.kennel-management) {
-  --kennel-top: max(10px, env(safe-area-inset-top));
-  --kennel-bottom: max(10px, env(safe-area-inset-bottom));
-  padding: var(--kennel-top) max(10px, env(safe-area-inset-right)) var(--kennel-bottom)
-    max(10px, env(safe-area-inset-left));
-  min-height: 0;
-}
-
+/* The kennel is two columns, so its dialog is wider than the others (the shell reads --modal-width). */
 .modal-card:has(.kennel-management) {
-  box-sizing: border-box;
-  width: min(740px, 100%);
-  max-height: calc(100dvh - var(--kennel-top) - var(--kennel-bottom));
-  padding: 12px 16px;
-  overflow-y: auto;
+  --modal-width: 740px;
   overscroll-behavior: contain;
-}
-
-.modal-card:has(.kennel-management) h2 {
-  font-size: 27px;
-  margin: 4px 52px 4px 0;
-}
-
-.modal-card:has(.kennel-management) #kennel-back {
-  margin-top: 6px;
-  padding-block: 8px;
 }
 
 .kennel-management {
@@ -45,21 +24,12 @@
   white-space: nowrap;
 }
 
-.kennel-wallet,
 .kennel-action {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.kennel-wallet {
-  font:
-    700 16px Outfit,
-    sans-serif;
-  color: var(--text-honey);
-}
-
-.kennel-wallet .currency-bone,
 .kennel-action .currency-bone,
 .kennel-action svg {
   width: 15px;

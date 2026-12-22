@@ -22,6 +22,7 @@ import * as landingUI from '../src/ui/landing-ui.js';
 import * as iconsAPI from '../src/ui/icons.js';
 import * as tooltipAPI from '../src/ui/tooltip.js';
 import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
+import * as modalShellAPI from '../src/ui/modal-shell.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { Context, DeferredContext, withAudio } from './audio-fixture.js';
 import { stripModuleSyntax } from './helpers/source.js';
@@ -70,7 +71,7 @@ function launch({
   ]);
   // The real modal accessibility module runs on a real jsdom page: one dialog shell, one page container behind it.
   const modalDocument = new JSDOM(
-    '<header class="topbar"><button id="stub-opener">Pause</button></header><div id="stub-modal"></div><div id="modal-card"></div>',
+    '<header class="topbar"><button id="stub-opener">Pause</button></header><div id="stub-modal"><div id="modal-card"></div></div>',
   ).window.document;
   const accessModal = modalDocument.getElementById('stub-modal');
   const accessPage = modalDocument.querySelector('.topbar');
@@ -196,6 +197,9 @@ function launch({
     ...landingUI,
     ...iconsAPI,
     ...tooltipAPI,
+    ...modalShellAPI,
+    // The backdrop is the real dialog element of the jsdom page, so a test can press and release on it.
+    createBackdropDismiss: () => modalShellAPI.createBackdropDismiss(accessModal),
     PAGE_BACKGROUND: modalAccessAPI.PAGE_BACKGROUND,
     createModalAccessibility: (options) =>
       modalAccessAPI.createModalAccessibility({
@@ -378,7 +382,7 @@ test('a pending or failed dog model load leaves the staged lineup uncommitted un
 
   const canceled = await stageDaisy();
   confirm(canceled);
-  canceled.querySelector('.party-actions .secondary').click();
+  await ui.click('close');
   requests.at(-1).resolve();
   await settle();
   assert.equal(ui.app.state().mode, 'intro');
@@ -524,7 +528,7 @@ test('party cancellation restores the selected meadow or reward action without s
   const points = profile.points;
   for (const action of ['next', 'replay']) {
     await ui.click(action);
-    ui.el('party-content').querySelector('.secondary').click();
+    await ui.click('close');
     assert.equal(ui.document.activeElement, ui.el(action));
     assert.equal(ui.app.state().mode, 'complete');
     assert.equal(ui.app.state().level, level);
@@ -576,7 +580,7 @@ test('leaving the kennel returns focus to its pause-menu button', async () => {
   await ui.enter();
   await ui.click('pause');
   await ui.click('kennel-menu');
-  await ui.click('kennel-back');
+  await ui.click('close');
   assert.equal(ui.document.activeElement, ui.el('kennel-menu'));
   assert.equal(ui.app.state().mode, 'paused');
   await ui.click('resume');
@@ -635,7 +639,7 @@ test('kennel training purchases debit each price and survive returning to play',
   assert.equal(ui.app.state().profile.points, 200);
   assert.equal(ui.app.state().profile.kennel.dogs[0].training.speed, 1);
   assert.equal(ui.app.state().profile.kennel.dogs[0].training.influence, 1);
-  await ui.click('kennel-back');
+  await ui.click('close');
   assert.equal(ui.app.state().mode, 'paused');
   await ui.click('resume');
   assert.equal(ui.app.state().mode, 'playing');
@@ -649,7 +653,7 @@ test('returning from the kennel keeps gameplay paused until Resume', async () =>
   assert.equal(ui.app.state().mode, 'paused');
   await ui.click('kennel-menu');
   ui.train('speed');
-  await ui.click('kennel-back');
+  await ui.click('close');
   assert.equal(ui.app.state().mode, 'paused');
   await ui.click('resume');
   assert.equal(ui.app.state().mode, 'playing');
@@ -671,7 +675,7 @@ test('completed level rewards once and kennel back preserves the reward screen',
   assert.equal(ui.audioEvents.filter((event) => event === 'completed').length, 1);
   await ui.click('reward-kennel');
   ui.train('speed');
-  await ui.click('kennel-back');
+  await ui.click('close');
   assert.equal(ui.app.state().mode, 'complete');
   assert.equal(ui.app.state().profile.points, 0);
   assert.ok(ui.el('next'), 'Completion actions survive the shop round trip');
@@ -696,7 +700,7 @@ test('kennel round trips through pause and results without resuming or granting 
   const points = ui.app.state().profile.points;
   await ui.click('reward-kennel');
   assert.equal(ui.app.state().mode, 'kennel');
-  await ui.click('kennel-back');
+  await ui.click('close');
   assert.equal(ui.app.state().mode, 'complete');
   assert.equal(ui.app.state().profile.points, points);
   assert.ok(ui.el('next'));
@@ -904,7 +908,7 @@ for (const origin of ['main', 'pause']) {
     assert.equal(state.level.index, 0);
     assert.equal(state.level.animals.length, 5);
     assert.equal(state.profile.points, 0);
-    assert.equal(ui.el('points').textContent, 0);
+    assert.equal(ui.el('points').textContent, '0');
     assert.equal(state.profile.highestLevel, 0);
     assert.equal(state.profile.completedLevels.length, 0);
     assert.equal(Object.keys(state.profile.upgrades).length, 0);
@@ -917,7 +921,7 @@ for (const origin of ['main', 'pause']) {
     await ui.click('pause');
     await ui.click('choose-meadow-menu');
     assert.equal(ui.el('modal-card').querySelectorAll('[data-level]:not([disabled])').length, 1);
-    await ui.click('meadows-back');
+    await ui.click('close');
     ui.completeFlock();
     assert.equal(ui.app.state().profile.points, 80, 'Fresh tutorial can earn its reward again');
   });
@@ -1019,7 +1023,7 @@ test('first delivery starts the visible timer and pause, kennel and hidden tabs 
   await ui.click('kennel-menu');
   ui.tick();
   assert.equal(level.delivery.remaining, paused);
-  await ui.click('kennel-back');
+  await ui.click('close');
   ui.tick();
   assert.equal(level.delivery.remaining, paused);
   await ui.click('resume');
@@ -1066,7 +1070,7 @@ test('partial timeout displays score, awards once, unlocks next and pays only re
   assert.equal(level.delivery.remaining, remaining, 'the recovery timer remains frozen after completion');
   assert.equal(ui.app.state().profile.points, 32);
   await ui.click('reward-kennel');
-  await ui.click('kennel-back');
+  await ui.click('close');
   assert.equal(ui.app.state().mode, 'complete');
   await ui.enter('replay');
   deliver(1);
@@ -1544,7 +1548,7 @@ test('real soundtrack keeps one transport from landing through play, overlays, r
     };
     await ui.click('wallet');
     continuous();
-    await ui.click('kennel-back');
+    await ui.click('close');
     continuous();
     await ui.click('pause');
     await ui.click('restart-game-menu');
@@ -1561,7 +1565,7 @@ test('real soundtrack keeps one transport from landing through play, overlays, r
     assert.equal(audio.gameplayPaused, true);
     await ui.click('kennel-menu');
     continuous();
-    await ui.click('kennel-back');
+    await ui.click('close');
     continuous();
     await ui.click('resume');
     ui.completeFlock();
@@ -1569,7 +1573,7 @@ test('real soundtrack keeps one transport from landing through play, overlays, r
     continuous();
     await ui.click('reward-kennel');
     continuous();
-    await ui.click('kennel-back');
+    await ui.click('close');
     continuous();
     await ui.enter('next');
     continuous();
@@ -1915,4 +1919,235 @@ test('dialogs that replace each other keep the page shielded and follow the curr
   assert.equal(ui.accessPage.inert, true, 'back in the pause dialog');
   await ui.click('resume');
   assert.equal(ui.accessPage.inert, false, 'closing releases it once, back to its own prior state');
+});
+
+// --- The one modal shell: header, close pattern, backdrop dismissal and Escape on the landing screen ---
+
+// A tap on the real dialog element of the jsdom page. `down` and `up` are what the finger pressed and released
+// on; a plain tap on the backdrop is the default. A click follows like a browser sends it.
+function tapBackdrop(ui, { down = ui.accessModal, up = ui.accessModal, click = true } = {}) {
+  const { MouseEvent } = ui.accessModal.ownerDocument.defaultView;
+  const fire = (target, type) =>
+    target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+  fire(down, 'pointerdown');
+  fire(up, 'pointerup');
+  if (click) fire(ui.accessModal, 'click');
+}
+const header = (ui) => ui.el('modal-card').querySelector('.modal-header');
+
+test('every dialog has the same header: a title without a final period, one close or back button, no bottom Back or Cancel', async () => {
+  const ui = launch({ points: 1200, highestLevel: 2 });
+  const shown = [];
+  const seen = (name) => {
+    const bar = header(ui);
+    const card = ui.el('modal-card');
+    assert.ok(bar, `${name} has the shared header`);
+    assert.equal(card.querySelectorAll('#close').length, 1, `${name} has one close or back button`);
+    const close = card.querySelector('#close');
+    assert.ok(close.hasAttribute('data-tooltip'), `${name} close button has a tooltip`);
+    assert.ok(close.getAttribute('aria-label'), `${name} close button is named`);
+    const title = bar.querySelector('[data-dialog-title]').textContent;
+    assert.doesNotMatch(title, /[.!?]$/, `${name} title has no final punctuation: ${title}`);
+    for (const label of ['Back', 'Cancel']) {
+      const bottom = [...card.querySelectorAll('.modal-body button')].filter((b) => b.textContent.trim() === label);
+      assert.equal(bottom.length, 0, `${name} has no bottom ${label} button`);
+    }
+    shown.push(name);
+  };
+  await ui.click('choose-meadow');
+  seen('meadows');
+  ui.el('modal-card').querySelector('[data-level="0"]').click();
+  seen('party');
+  await ui.click('close');
+  await ui.click('close');
+  await ui.click('wallet');
+  seen('kennel');
+  await ui.click('close');
+  await ui.click('pause');
+  seen('pause');
+  await ui.click('restart-game-menu');
+  seen('reset confirmation');
+  assert.deepEqual(shown, ['meadows', 'party', 'kennel', 'pause', 'reset confirmation']);
+});
+
+test('the results dialog has the shared header and balance but no close button: the player must choose', async () => {
+  const ui = launch();
+  await ui.enter();
+  ui.completeFlock();
+  const bar = header(ui);
+  assert.ok(bar);
+  assert.equal(ui.el('modal-card').querySelector('#close'), null);
+  assert.doesNotMatch(bar.querySelector('[data-dialog-title]').textContent, /[.!?]$/);
+  assert.equal(
+    bar.querySelector('[data-modal-balance] .balance-amount').textContent,
+    String(ui.app.state().profile.points),
+  );
+});
+
+test('the bone balance is the same pill in the kennel, party, pause and results, and follows what is spent', async () => {
+  const ui = launch({
+    points: 600,
+    highestLevel: 19,
+    kennel: { dogs: [{ id: 'pip', catalogId: 'pip' }], lineup: ['pip'] },
+  });
+  const pill = () => header(ui).querySelector('[data-modal-balance]');
+  const amount = () => pill().querySelector('.balance-amount').textContent;
+  await ui.click('pause');
+  assert.ok(pill().querySelector('.currency-bone'), 'pause shows [bone] N');
+  assert.equal(amount(), '600');
+  assert.equal(pill().getAttribute('aria-label'), '600 bones');
+  await ui.click('close');
+
+  await ui.click('play');
+  assert.equal(amount(), '600');
+  ui.el('party-content').querySelector('[data-party-position="2"]').click();
+  assert.equal(amount(), '0', 'opening a partner spends from the staged balance');
+  assert.equal(ui.app.state().profile.points, 600, 'nothing is paid until the meadow is entered');
+  await ui.click('close');
+
+  await ui.click('wallet');
+  assert.equal(amount(), '600');
+  const before = ui.app.state().profile.points;
+  const training = ui.el('kennel-content').querySelector('[data-kennel-train]');
+  training.click();
+  assert.equal(Number(amount()), ui.app.state().profile.points);
+  assert.ok(ui.app.state().profile.points < before, 'training spent bones');
+});
+
+test('Escape and the FLOCK logo no longer open the pause menu on the landing screen', async () => {
+  const ui = launch();
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.app.state().mode, 'intro');
+  assert.ok(ui.el('modal').classList.contains('hidden'));
+  let prevented = false;
+  ui.el('home').onclick({ preventDefault: () => (prevented = true) });
+  assert.equal(prevented, true, 'the logo link does not navigate');
+  assert.equal(ui.app.state().mode, 'intro');
+  assert.ok(ui.el('modal').classList.contains('hidden'));
+});
+
+test('Escape still pauses a game in play and closes or goes back from every dialog', async () => {
+  const ui = launch({ points: 600, highestLevel: 9 });
+  await ui.enter();
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.app.state().mode, 'paused', 'Escape in play opens the pause menu');
+  await ui.click('kennel-menu');
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.app.state().mode, 'paused', 'Escape in the kennel goes back to the pause menu');
+  assert.ok(ui.el('kennel-menu'));
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.app.state().mode, 'playing', 'Escape in the pause menu resumes');
+});
+
+test('Escape does not skip the results choice', async () => {
+  const ui = launch({ points: 600, highestLevel: 9 });
+  await ui.enter();
+  ui.completeFlock();
+  const points = ui.app.state().profile.points;
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.app.state().mode, 'complete');
+  assert.ok(ui.el('next'));
+  assert.equal(ui.app.state().profile.points, points);
+});
+
+test('tapping the backdrop closes the pause menu exactly as its close button does', async () => {
+  const ui = launch({ points: 600, highestLevel: 9 });
+  await ui.enter();
+  const level = ui.app.state().level;
+  await ui.click('pause');
+  assert.equal(ui.app.state().mode, 'paused');
+  tapBackdrop(ui);
+  assert.equal(ui.app.state().mode, 'playing');
+  assert.equal(ui.app.state().level, level, 'the meadow carries on');
+  assert.ok(ui.el('modal').classList.contains('hidden'));
+  assert.equal(ui.app.state().pointer, null, 'the release started no steering');
+});
+
+test('tapping the backdrop of the meadows, kennel and party dialogs does what their close or back button does', async () => {
+  const ui = launch({ points: 600, highestLevel: 9 });
+  await ui.click('choose-meadow');
+  assert.equal(ui.app.state().mode, 'meadows');
+  ui.el('modal-card').querySelector('[data-level="0"]').click();
+  assert.equal(ui.app.state().mode, 'party');
+  tapBackdrop(ui);
+  assert.equal(ui.app.state().mode, 'meadows', 'the party picker goes back to the meadows');
+  tapBackdrop(ui);
+  assert.equal(ui.app.state().mode, 'intro', 'the meadows close');
+
+  await ui.click('wallet');
+  assert.equal(ui.app.state().mode, 'kennel');
+  tapBackdrop(ui);
+  assert.equal(ui.app.state().mode, 'intro');
+
+  await ui.enter();
+  await ui.click('pause');
+  await ui.click('kennel-menu');
+  tapBackdrop(ui);
+  assert.equal(ui.app.state().mode, 'paused', 'a kennel opened from pause goes back to pause');
+  assert.ok(ui.el('kennel-menu'));
+});
+
+test('the backdrop never dismisses the results or the restart confirmation', async () => {
+  const ui = launch({ points: 600, highestLevel: 9 });
+  await ui.click('pause');
+  await ui.click('restart-game-menu');
+  assert.equal(ui.app.state().mode, 'reset-confirm');
+  tapBackdrop(ui);
+  assert.equal(ui.app.state().mode, 'reset-confirm');
+  assert.equal(ui.app.state().profile.points, 600);
+  await ui.click('close');
+  await ui.click('resume');
+
+  await ui.enter();
+  ui.completeFlock();
+  tapBackdrop(ui);
+  assert.equal(ui.app.state().mode, 'complete');
+  assert.ok(ui.el('next'));
+});
+
+test('a drag, a selection or the tap that opened the dialog does not dismiss it', async () => {
+  const ui = launch({ points: 600, highestLevel: 9 });
+  await ui.enter();
+  await ui.click('pause');
+  const card = ui.el('modal-card');
+  tapBackdrop(ui, { down: card, up: ui.accessModal });
+  assert.equal(ui.app.state().mode, 'paused', 'pressed in the card, released outside');
+  tapBackdrop(ui, { down: ui.accessModal, up: card });
+  assert.equal(ui.app.state().mode, 'paused', 'pressed outside, released in the card');
+  tapBackdrop(ui, { down: card, up: card });
+  assert.equal(ui.app.state().mode, 'paused', 'a tap inside the card');
+  // The press that opened the dialog finished before it existed: only a click arrives on the new backdrop.
+  const { MouseEvent } = ui.accessModal.ownerDocument.defaultView;
+  ui.accessModal.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert.equal(ui.app.state().mode, 'paused', 'a lone click on the backdrop is not a tap');
+  tapBackdrop(ui, { down: ui.accessModal, up: ui.accessModal, click: false });
+  assert.equal(ui.app.state().mode, 'paused', 'no click, no dismissal');
+  ui.accessModal.dispatchEvent(new MouseEvent('pointercancel', { bubbles: true }));
+  tapBackdrop(ui);
+  assert.equal(ui.app.state().mode, 'playing', 'a whole tap still dismisses');
+});
+
+test('a dialog opened by tapping the backdrop of another does not inherit that press', async () => {
+  const ui = launch({ points: 600, highestLevel: 9 });
+  await ui.enter();
+  await ui.click('pause');
+  await ui.click('kennel-menu');
+  const { MouseEvent } = ui.accessModal.ownerDocument.defaultView;
+  ui.accessModal.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+  await ui.click('close'); // the dialog behind is replaced between the press and the release
+  ui.accessModal.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+  ui.accessModal.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert.equal(ui.app.state().mode, 'paused');
+});
+
+test('the landing wallet shows the balance as the shared pill, a kennel button with a spoken balance and action', () => {
+  for (const [points, text, label] of [
+    [0, '0', '0 bones. Visit the kennel'],
+    [1, '1', '1 bone. Visit the kennel'],
+    [12345, '12,345', '12,345 bones. Visit the kennel'],
+  ]) {
+    const ui = launch({ points });
+    assert.equal(ui.el('points').textContent, text);
+    assert.equal(ui.el('wallet').attrs['aria-label'], label);
+  }
 });

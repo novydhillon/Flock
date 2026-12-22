@@ -13,9 +13,11 @@ import '../ui/kennel-ui.css';
 import '../ui/dog-preview.css';
 import '../ui/meadow-party.css';
 import '../ui/tooltip.css';
+import '../ui/modal-shell.css';
 import { hydrateIcons, setIcon, iconMarkup } from '../ui/icons.js';
 import { mountTooltips } from '../ui/tooltip.js';
 import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
+import { balanceLabel, createBackdropDismiss, formatBones, modalMarkup, setModalBalance } from '../ui/modal-shell.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
 import { mountKennel } from '../ui/kennel-ui.js';
@@ -45,6 +47,7 @@ const modalAccess = createModalAccessibility({
   card: $('modal-card'),
   background: PAGE_BACKGROUND,
 });
+const backdrop = createBackdropDismiss($('modal'));
 let renderer,
   level,
   dog,
@@ -93,12 +96,10 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => visible('toast', false), CONTROLS.feedback.toastMs);
 }
-const boneUnit = (amount) => (amount === 1 ? 'bone' : 'bones');
 function updateWallet() {
   $('play').textContent = continuation(profile).label;
-  $('points').textContent = profile.points;
-  $('currency-label').textContent = ` ${boneUnit(profile.points)}`;
-  $('wallet').setAttribute('aria-label', `Open dog kennel · ${profile.points} ${boneUnit(profile.points)}`);
+  $('points').textContent = formatBones(profile.points);
+  $('wallet').setAttribute('aria-label', balanceLabel(profile.points, 'Visit the kennel'));
   setIcon($('sound'), profile.music ? 'sound-on' : 'sound-off');
   $('sound').setAttribute('aria-label', profile.music ? 'Mute sound' : 'Enable sound');
   $('sound').style.opacity = profile.music ? '1' : '.55';
@@ -257,7 +258,9 @@ function bark() {
   renderer.bark();
   if (navigator.vibrate) navigator.vibrate(CONTROLS.feedback.barkVibrationMs);
 }
-function openModal(html, newMode = 'paused') {
+// `onClose` is what the header button, Escape and (with `backdropDismiss`) a tap on the backdrop all do, so the
+// three can never disagree. A dialog that needs an explicit choice passes neither a close handler nor the backdrop.
+function openModal(html, newMode = 'paused', { onClose, backdropDismiss = false } = {}) {
   tooltips.hide();
   clearModalContent();
   previousMode = mode === 'playing' ? 'playing' : mode === 'complete' ? 'complete' : 'intro';
@@ -267,6 +270,8 @@ function openModal(html, newMode = 'paused') {
   audio.setGameplayPaused(true);
   if ($('modal').classList.contains('hidden')) modalFocus = document.activeElement;
   $('modal-card').innerHTML = html;
+  if (onClose) $('close').onclick = onClose;
+  backdrop.arm(backdropDismiss ? onClose : null);
   visible('modal', true);
   visible('controls', false);
   modalAccess.open();
@@ -286,6 +291,7 @@ function closeModal(resume = true) {
   tooltips.hide();
   clearModalContent();
   visible('modal', false);
+  backdrop.disarm();
   // The page must be live again before focus returns to the control that opened the dialog.
   modalAccess.close();
   if (resume) {
@@ -312,16 +318,24 @@ function saveKennel(changed) {
   updateWallet();
 }
 
-function chooseParty(index, onCancel) {
+// `close` says where the header button leads: `back` (with a label) returns to the dialog that opened the picker.
+function chooseParty(index, onCancel, close = { label: 'Cancel party selection' }) {
+  const partyProfile = kennelProfile(index);
   openModal(
-    `<button class="close-modal" id="close" aria-label="Cancel party selection" data-tooltip>${iconMarkup('close')}</button><div class="eyebrow">MEADOW ${index + 1}</div><h2>Choose your team</h2><div id="party-content"></div>`,
+    modalMarkup({
+      icon: 'flock',
+      title: `Meadow ${index + 1} team`,
+      balance: partyProfile.points,
+      close,
+      body: '<div id="party-content"></div>',
+    }),
     'party',
+    { onClose: onCancel, backdropDismiss: true },
   );
-  $('close').onclick = onCancel;
   const content = $('party-content');
   disposeModalContent = mountMeadowParty(content, {
-    profile: kennelProfile(index),
-    onCancel,
+    profile: partyProfile,
+    onBalance: (points) => setModalBalance($('modal-card'), points),
     onConfirm: (draft) =>
       begin(index, {
         draft,
@@ -343,15 +357,16 @@ function chooseMeadow() {
   if (meadowBrowsePage === undefined) meadowBrowsePage = Math.floor(continuation(profile).index / 20);
   const draw = (focusId) => {
     openModal(
-      `<button class="close-modal" id="close" aria-label="Close meadow selector" data-tooltip>${iconMarkup('close')}</button><div class="eyebrow">YOUR MEADOWS</div><h2>Choose a meadow.</h2><p>Replay a completed meadow, or explore your current one.</p>${meadowSelectorHTML(profile, meadowBrowsePage)}<button class="secondary" id="meadows-back">Back</button>`,
+      modalMarkup({
+        icon: 'flock',
+        title: 'Choose a meadow',
+        close: { label: 'Close meadow selector' },
+        body: `<p>Replay a completed meadow, or explore your current one.</p>${meadowSelectorHTML(profile, meadowBrowsePage)}`,
+      }),
       'meadows',
+      { onClose: () => closeModal(), backdropDismiss: true },
     );
     previousMode = returnMode;
-    const back = () => {
-      closeModal();
-    };
-    $('close').onclick = back;
-    $('meadows-back').onclick = back;
     const change = (delta, id) => {
       meadowBrowsePage += delta;
       draw(id);
@@ -362,42 +377,42 @@ function chooseMeadow() {
       .querySelectorAll('[data-level]:not([disabled])')
       .forEach((button) => {
         button.onclick = () =>
-          chooseParty(Number(button.dataset.level), () => {
-            draw();
-            tooltips.focusQuietly($('modal-card').querySelector(`[data-level="${button.dataset.level}"]`));
-          });
+          chooseParty(
+            Number(button.dataset.level),
+            () => {
+              draw();
+              tooltips.focusQuietly($('modal-card').querySelector(`[data-level="${button.dataset.level}"]`));
+            },
+            { label: 'Back to meadows', back: true },
+          );
       });
     if (focusId)
       setTimeout(() => {
         const candidate = $(focusId);
         if (!candidate) return;
-        tooltips.focusQuietly(candidate.disabled ? $('meadows-back') : candidate);
+        tooltips.focusQuietly(candidate.disabled ? $('close') : candidate);
       }, CONTROLS.feedback.modalFocusDelayMs);
   };
   draw();
 }
 function menu() {
-  if (mode === 'reset-confirm') {
-    $('cancel-reset').onclick();
-    return;
-  }
-  if (mode === 'party' || mode === 'kennel') {
+  // Every dialog but the results screen has a header button that closes it or goes back; Escape does the same.
+  if (['reset-confirm', 'party', 'kennel', 'meadows', 'paused'].includes(mode)) {
     $('close').onclick();
-    return;
-  }
-  if (mode === 'meadows') {
-    $('meadows-back').onclick();
-    return;
-  }
-  if (mode === 'paused') {
-    closeModal();
     return;
   }
   if (mode === 'complete') return;
   openModal(
-    `<button class="close-modal" id="close" aria-label="Close menu" data-tooltip>${iconMarkup('close')}</button><div class="eyebrow">A BREATHER IN THE MEADOW</div><h2>${mode === 'intro' ? 'Hello, shepherd.' : 'Paws for a moment.'}</h2><p>Move behind the flock to push it forward. Circle around stragglers. A woof gives a gentle burst of encouragement.</p><button class="primary" id="resume">${mode === 'intro' ? 'Back to the meadow' : 'Keep herding'} <span aria-hidden="true">${iconMarkup('arrow-right')}</span></button><button class="secondary" id="kennel-menu">Visit the kennel · ${profile.points} ${boneUnit(profile.points)}</button><button class="secondary" id="choose-meadow-menu">Choose meadow</button>${mode === 'playing' ? '<button class="secondary" id="restart">Restart this meadow</button><button class="secondary" id="quit">Quit to landing page</button>' : ''}<button class="secondary" id="menu-sound" aria-pressed="${profile.music}">Sound: ${profile.music ? 'On' : 'Off'}</button><button class="secondary danger" id="restart-game-menu">Restart whole game</button>`,
+    modalMarkup({
+      icon: 'pause',
+      title: mode === 'intro' ? 'Hello, shepherd' : 'Paws for a moment',
+      balance: profile.points,
+      close: { label: 'Close menu' },
+      body: `<p>Move behind the flock to push it forward. Circle around stragglers. A woof gives a gentle burst of encouragement.</p><button class="primary" id="resume">${mode === 'intro' ? 'Back to the meadow' : 'Keep herding'} <span aria-hidden="true">${iconMarkup('arrow-right')}</span></button><button class="secondary" id="kennel-menu">Visit the kennel</button><button class="secondary" id="choose-meadow-menu">Choose meadow</button>${mode === 'playing' ? '<button class="secondary" id="restart">Restart this meadow</button><button class="secondary" id="quit">Quit to landing page</button>' : ''}<button class="secondary" id="menu-sound" aria-pressed="${profile.music}">Sound: ${profile.music ? 'On' : 'Off'}</button><button class="secondary danger" id="restart-game-menu">Restart whole game</button>`,
+    }),
+    'paused',
+    { onClose: () => closeModal(), backdropDismiss: true },
   );
-  $('close').onclick = () => closeModal();
   $('resume').onclick = () => closeModal();
   $('menu-sound').onclick = toggleSound;
   $('kennel-menu').onclick = kennel;
@@ -405,11 +420,15 @@ function menu() {
   $('choose-meadow-menu').onclick = chooseMeadow;
   if ($('restart'))
     $('restart').onclick = () =>
-      chooseParty(level.index, () => {
-        mode = 'playing';
-        menu();
-        tooltips.focusQuietly($('restart'));
-      });
+      chooseParty(
+        level.index,
+        () => {
+          mode = 'playing';
+          menu();
+          tooltips.focusQuietly($('restart'));
+        },
+        { label: 'Back to pause menu', back: true },
+      );
   if ($('quit')) $('quit').onclick = quitToLanding;
 }
 function setupShowcase() {
@@ -462,11 +481,17 @@ function confirmRestart() {
       tooltips.focusQuietly(modalFocus);
     }
   };
+  // Destructive, so the backdrop does nothing: only the header button, Escape or "Keep my progress" back out.
   openModal(
-    `<button class="close-modal" id="close" aria-label="Cancel restart" data-tooltip>${iconMarkup('close')}</button><div class="eyebrow">A FRESH START</div><h2>Restart the whole game?</h2><p>This clears your meadow progress, bones, adopted dogs, partner positions and training. You’ll start again at level 1. This cannot be undone.</p><button class="secondary" id="cancel-reset">Keep my progress</button><button class="primary" id="confirm-reset">Restart Game <span aria-hidden="true">${iconMarkup('restart')}</span></button>`,
+    modalMarkup({
+      icon: 'restart',
+      title: 'Restart the whole game',
+      close: returnMode === 'paused' ? { label: 'Back to pause menu', back: true } : { label: 'Cancel restart' },
+      body: `<p>This clears your meadow progress, bones, adopted dogs, partner positions and training. You’ll start again at level 1. This cannot be undone.</p><button class="secondary" id="cancel-reset">Keep my progress</button><button class="primary" id="confirm-reset">Restart Game <span aria-hidden="true">${iconMarkup('restart')}</span></button>`,
+    }),
     'reset-confirm',
+    { onClose: cancel },
   );
-  $('close').onclick = cancel;
   $('cancel-reset').onclick = cancel;
   $('confirm-reset').onclick = () => {
     profile = { ...defaultProfile(), music: profile.music };
@@ -479,10 +504,9 @@ function confirmRestart() {
 function kennel() {
   const origin = mode;
   const meadowMode = previousMode;
-  openModal(
-    `<button class="close-modal" id="close" aria-label="Close kennel" data-tooltip>${iconMarkup('close')}</button><h2>Dog kennel</h2><div id="kennel-content"></div><button class="secondary" id="kennel-back">Back</button>`,
-    'kennel',
-  );
+  const kennelWallet = kennelProfile(level.index);
+  // The header button goes back when another dialog opened the kennel, and closes it when the wallet did.
+  const returnsTo = { complete: 'Back to results', paused: 'Back to pause menu' }[origin];
   const back = () => {
     if (origin === 'complete') {
       complete(false);
@@ -499,11 +523,23 @@ function kennel() {
       tooltips.focusQuietly($('wallet'));
     }
   };
-  $('close').onclick = back;
-  $('kennel-back').onclick = back;
+  openModal(
+    modalMarkup({
+      icon: 'kennel',
+      title: 'Dog kennel',
+      balance: kennelWallet.points,
+      close: returnsTo ? { label: returnsTo, back: true } : { label: 'Close kennel' },
+      body: '<div id="kennel-content"></div>',
+    }),
+    'kennel',
+    { onClose: back, backdropDismiss: true },
+  );
   disposeModalContent = mountKennel($('kennel-content'), {
-    profile: kennelProfile(level.index),
-    onChange: saveKennel,
+    profile: kennelWallet,
+    onChange: (changed) => {
+      saveKennel(changed);
+      setModalBalance($('modal-card'), changed.points);
+    },
   });
 }
 let lastReward = 0;
@@ -519,15 +555,25 @@ function complete(award = true) {
   const saved = level.result?.saved ?? level.animals.filter((a) => a.saved).length,
     total = level.animals.length,
     score = level.result?.score ?? 0;
+  // No close button and no backdrop dismissal: the player picks what happens next.
   openModal(
-    `<div class="complete-seal" aria-hidden="true">${iconMarkup('star')}</div><div class="eyebrow">${saved === total ? 'A GOOD DAY’S HERDING' : 'DELIVERY TIME IS UP'}</div><h2>${saved === total ? 'Everyone’s home.' : saved > 0 ? 'A flock brought home.' : 'Try this meadow again.'}</h2><p>${saved} / ${total} animals delivered.<br>Score ${score} / ${level.reward} · Best ${profile.bestScores[level.index] || 0} / ${level.reward}<br>${Math.floor(elapsed / 60)}m ${Math.floor(elapsed % 60)}s in the countryside.</p><div class="reward">+${lastReward} <span class="currency-bone" aria-hidden="true"></span></div><p>${lastReward ? 'Bones earned from your improved delivery score.' : 'No extra bones this time. Bring more animals home to improve your best score.'}${saved > 0 && saved < total ? ' The next meadow is open.' : ''}</p><button class="primary" id="next">${saved === 0 ? 'Try again' : level.index >= 99 ? 'Return to the first meadow' : 'Next meadow'} <span aria-hidden="true">${iconMarkup('arrow-right')}</span></button><button class="secondary" id="reward-kennel">Visit the kennel</button><button class="secondary" id="replay">Roam this meadow again</button>`,
+    modalMarkup({
+      icon: 'star',
+      title: saved === total ? 'Everyone’s home' : saved > 0 ? 'A flock brought home' : 'Try this meadow again',
+      balance: profile.points,
+      body: `<p>${saved} / ${total} animals delivered.<br>Score ${score} / ${level.reward} · Best ${profile.bestScores[level.index] || 0} / ${level.reward}<br>${Math.floor(elapsed / 60)}m ${Math.floor(elapsed % 60)}s in the countryside.</p><div class="reward">+${lastReward} <span class="currency-bone" aria-hidden="true"></span></div><p>${lastReward ? 'Bones earned from your improved delivery score.' : 'No extra bones this time. Bring more animals home to improve your best score.'}${saved > 0 && saved < total ? ' The next meadow is open.' : ''}</p><button class="primary" id="next">${saved === 0 ? 'Try again' : level.index >= 99 ? 'Return to the first meadow' : 'Next meadow'} <span aria-hidden="true">${iconMarkup('arrow-right')}</span></button><button class="secondary" id="reward-kennel">Visit the kennel</button><button class="secondary" id="replay">Roam this meadow again</button>`,
+    }),
     'complete',
   );
   const selectParty = (index, trigger) =>
-    chooseParty(index, () => {
-      complete(false);
-      tooltips.focusQuietly($(trigger));
-    });
+    chooseParty(
+      index,
+      () => {
+        complete(false);
+        tooltips.focusQuietly($(trigger));
+      },
+      { label: 'Back to results', back: true },
+    );
   $('next').onclick = () => selectParty(saved === 0 ? level.index : level.index >= 99 ? 0 : level.index + 1, 'next');
   $('reward-kennel').onclick = kennel;
   $('replay').onclick = () => selectParty(level.index, 'replay');
@@ -685,7 +731,8 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     e.preventDefault();
-    menu();
+    // On the landing screen there is nothing to pause; a dialog or the meadow still answers Escape.
+    if (mode !== 'intro') menu();
   }
   if (e.key === 'Tab') modalAccess.trapTab(e);
 });
@@ -745,10 +792,7 @@ $('bark').onclick = () => {
   if (performance.now() - lastTouchBark > CONTROLS.pointer.compatibilityClickMs) bark();
 };
 $('pause').onclick = menu;
-$('home').onclick = (e) => {
-  e.preventDefault();
-  menu();
-};
+$('home').onclick = (e) => e.preventDefault();
 $('wallet').onclick = kennel;
 $('sound').onclick = toggleSound;
 $('dismiss-tip').onclick = hideTip;

@@ -16,6 +16,7 @@ import * as landingUI from '../src/ui/landing-ui.js';
 import * as iconsAPI from '../src/ui/icons.js';
 import * as tooltipAPI from '../src/ui/tooltip.js';
 import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
+import * as modalShellAPI from '../src/ui/modal-shell.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { grantKennelCatalog, KENNEL_CATALOG } from '../src/progression/kennel.js';
 import { mountKennel } from '../src/ui/kennel-ui.js';
@@ -91,6 +92,7 @@ function launch({ music = false } = {}) {
     ...iconsAPI,
     ...tooltipAPI,
     ...modalAccessAPI,
+    ...modalShellAPI,
     document,
     window: dom.window,
     navigator: dom.window.navigator,
@@ -173,7 +175,7 @@ test('QA unlocks each missing kennel dog only in the paused test profile', async
     click('qa-close');
     click('wallet');
     assert.equal(ui.document.querySelectorAll('[data-kennel-dog]').length, KENNEL_CATALOG.length);
-    click('kennel-back');
+    click('close');
 
     click('qa-toggle');
     await settle();
@@ -226,12 +228,12 @@ test('QA kennel and party use the tested meadow and test wallet without charging
     doc.querySelector('[data-kennel-train="speed"]').click();
     assert.equal(ui.app.state().profile.kennel.dogs[0].training.speed, 1);
     assert.equal(ui.app.state().profile.points, 0);
-    click('kennel-back');
+    click('close');
     Object.assign(ui.app.state().profile, { highestLevel: 99, completedLevels: [98], points: 10000 });
     await jump(1);
     click('wallet');
     assert.equal(doc.querySelector('[data-kennel-train="speed"]').getAttribute('aria-disabled'), 'true');
-    click('kennel-back');
+    click('close');
     restartParty();
     const third = doc.querySelector('[data-party-position="3"]');
     assert.equal(third.disabled, true);

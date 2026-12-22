@@ -341,12 +341,13 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/herding-journey.test.js` | Entire flocks delivered with ordinary simulated dog inputs in selected levels |
 | `tests/progression.test.js` | Tier cost/unlock/activation and legacy data validation |
 | `tests/ui.test.js` | Production controller navigation, rewards, restart, input and continuous soundtrack using real FarmAudio with WebAudio substitutes |
-| `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases and cancel |
+| `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases, report the staged balance and confirm |
 | `tests/asset-pipeline.test.js` | Catalog, source contracts, dependency failures and packaged asset manifest |
 | `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |
 | `tests/modal-accessibility.test.js` | Inert page behind a dialog, dialog labels, Tab trap edge cases (empty, single, hidden, aria-disabled, strays) in jsdom |
+| `tests/modal-shell.test.js` | Dialog header markup (icon, title, balance pill, close or back button, escaping) and the backdrop-tap rule (whole tap, drags, lone click, cancel, touch capture, blocking, re-arming) in jsdom |
 | `tests/ui-tokens.test.js` | Design tokens: no raw colours or focus restyling in the screen stylesheets, every `var()` defined, WCAG AA contrast of text, icon, fill and focus-ring pairs over cream, sage, frost and the meadow |
 | `tests/delivery.test.js` | First-arrival timer, partial score, lifetime earned ledger and legacy migration |
 | `tests/goal-view.test.js` | Shared target highlight/border/floor and projected minimap corners |
@@ -747,7 +748,17 @@ FLOCK-79. Headless tests cover the markup, the CSS rules and the contrast pairs;
 
 FLOCK-70. Headless tests and a Chrome run over the DevTools protocol cover the behaviour on desktop; screen readers, a hardware keyboard on a tablet and phone feel are pending until someone observes them. Record the device and result on the Jira issue.
 
-1. **Background is unreachable.** Open the pause menu, kennel, meadow list and team picker. With TalkBack or VoiceOver, swipe through the screen: only the dialog is announced, with its own heading as the name ("Paws for a moment.", "Dog kennel", "Choose a meadow.", "Choose your team"), and none of the wallet, sound, pause, play or choose-meadow buttons behind it.
+1. **Background is unreachable.** Open the pause menu, kennel, meadow list and team picker. With TalkBack or VoiceOver, swipe through the screen: only the dialog is announced, with its own heading as the name ("Paws for a moment", "Dog kennel", "Choose a meadow", "Meadow 1 team"), and none of the wallet, sound, pause, play or choose-meadow buttons behind it.
 2. **Keyboard.** With a hardware keyboard, Tab and Shift+Tab cycle through each dialog without leaving it, including the aria-disabled kennel buttons and the meadow strip. Open the restart confirmation from the pause menu: the name changes and the page stays unreachable. Close it and the opener has focus again.
 3. **Reduced motion.** Turn on reduce motion in the system settings: the level title, buttons, loading screen, tooltips and the upgrade preview show no movement.
 4. **Contrast outdoors.** In bright light, read the counter, tips, labels and Woof button on the HUD, and the joystick against light and dark grass.
+
+## Modal shell device checks — 21 December 2026
+
+FLOCK-71. Headless tests and a Chrome run over the DevTools protocol cover the layout and the event rules; touch feel and real screens are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Header on a short phone.** In landscape, open Choose meadow, the kennel (bone button on the landing screen), the team picker (Let's herd), the pause menu and the restart confirmation (Pause, Restart whole game). Each shows one row: icon, short title, bone balance where it applies, and one top-right button at least a thumb wide. Nothing clips under the notch or the bottom edge, and the card nearly fills the screen height with a thin margin.
+2. **Close or back.** The kennel and team picker opened from another dialog show a back arrow and return to it; the ones opened from the landing screen show a cross. The Results dialog has no close button.
+3. **Backdrop tap.** Tap the dim area beside Pause, Choose meadow, the kennel and the team picker: each closes like its button, and the joystick, Woof button and the HUD behind it do not react. Drag from inside the card to outside, and press the backdrop and slide onto the card: nothing closes. Tap beside the restart confirmation and the Results dialog: nothing happens.
+4. **Bones.** The bone count looks the same on the landing screen (tap it: the kennel opens), in the kennel, team picker, pause menu and results, also with a five-digit balance, and drops as you train a dog or open a partner position.
+5. **Landing screen.** With a hardware keyboard, Escape on the landing screen opens nothing; tapping the FLOCK logo does nothing. Escape during play opens Pause, and in a dialog closes it or goes back.

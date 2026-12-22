@@ -9,22 +9,23 @@ function open(profile) {
   const root = new JSDOM('<main></main>').window.document.querySelector('main');
   const events = [];
   const previews = [];
+  const balances = [];
   const dispose = mountMeadowParty(root, {
     profile,
     onConfirm: (draft) => events.push(draft),
-    onCancel: () => events.push('cancel'),
+    onBalance: (points) => balances.push(points),
     mountPreview: () => ({ show: (dogs) => previews.push(dogs), dispose: () => previews.push([]) }),
   });
   return {
     root,
     events,
+    balances,
     previews,
     dispose,
     position: (number) => root.querySelector(`[data-party-position="${number}"]`),
     dog: (id) => root.querySelector(`[data-party-dog="${id}"]`),
     clear: () => root.querySelector('.party-clear').click(),
     confirm: () => root.querySelector('.primary').click(),
-    cancel: () => root.querySelector('.secondary').click(),
   };
 }
 
@@ -36,7 +37,7 @@ test('opening a partner stages the price, Buddy and the lineup together until en
     kennel: { dogs: [{ id: 'pip', catalogId: 'pip' }], lineup: ['pip'] },
   };
   const original = structuredClone(profile);
-  for (const finish of ['cancel', 'confirm']) {
+  for (const finish of ['abandon', 'confirm']) {
     const ui = open(profile);
     assert.equal(ui.root.querySelector('select'), null);
     assert.equal(ui.dog('pip'), null);
@@ -58,13 +59,16 @@ test('opening a partner stages the price, Buddy and the lineup together until en
       ['pip', 'buddy'],
     );
     assert.match(ui.position(2).textContent, /Buddy/);
-    assert.match(ui.root.querySelector('.party-balance').textContent, /0 bones/);
+    assert.equal(ui.root.querySelector('.secondary'), null, 'leaving is the dialog header, not a Cancel button');
+    assert.deepEqual(ui.balances.slice(0, 1), [600], 'the header balance starts at the whole wallet');
+    assert.equal(ui.balances.at(-1), 0, 'and follows the draft as a partner is opened');
+    assert.match(ui.root.querySelector('.party-entry-cost').textContent, /600 bones/);
     assert.deepEqual(ui.events, []);
-    ui[finish]();
+    if (finish === 'confirm') ui.confirm();
     ui.dispose();
     assert.deepEqual(ui.previews.at(-1), []);
     assert.deepEqual(profile, original);
-    if (finish === 'cancel') assert.deepEqual(ui.events, ['cancel']);
+    if (finish === 'abandon') assert.deepEqual(ui.events, [], 'abandoning the picker confirms nothing');
     else {
       const [draft] = ui.events;
       assert.equal(draft.points, 0);

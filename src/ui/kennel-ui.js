@@ -68,10 +68,6 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
   let chosenCoat = selection.dog.coat;
 
   const panel = node('div', 'kennel-management');
-  const wallet = node('div', 'kennel-wallet');
-  wallet.setAttribute('role', 'img');
-  const balance = node('span');
-  wallet.append(icon('bone'), balance);
   const notice = node('div', 'kennel-sr-only');
   notice.setAttribute('role', 'status');
   const content = node('div', 'kennel-content');
@@ -115,7 +111,7 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
   const catalog = node('div', 'kennel-catalog');
   catalog.setAttribute('role', 'group');
   catalog.setAttribute('aria-label', 'Dog roster');
-  panel.append(wallet, notice, content, catalog);
+  panel.append(notice, content, catalog);
   root.replaceChildren(panel);
   const preview = mountPreview(stage, { solo: true });
 
@@ -294,8 +290,6 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
   }
 
   function save(message) {
-    balance.textContent = profile.points.toLocaleString();
-    wallet.setAttribute('aria-label', bonePrice(profile.points));
     notice.textContent = message;
     onChange?.(profile);
   }
@@ -326,8 +320,6 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
     card.focus();
   });
 
-  balance.textContent = profile.points.toLocaleString();
-  wallet.setAttribute('aria-label', bonePrice(profile.points));
   renderCatalog();
   renderSelection();
   return preview.dispose;

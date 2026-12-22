@@ -855,6 +855,17 @@ FLOCK-136 records two requirements from the user: "The UI must work on a variety
 
 Supersedes the bare top-left HUD text of the 18 October 2026 entry; the content and order are unchanged (weather, then delivered/total, with the delivery timer below). The weather icon and the livestock count sit in one light frosted cream pill, and the timer sits in its own compact pill with a clock icon. Text and icons stay at 4.5:1 and 3:1 even over the darkest tree. When 10 seconds or fewer remain the timer pill turns coral and pulses gently, and the pulse stops under reduced motion. The minimap has a light cream ring, Pause sits in the top-right corner with Help stacked directly under it, so hiding Help leaves no gap and moves nothing, and the level number has a soft light halo. Device checks are pending ([DEVELOPMENT](DEVELOPMENT.md#hud-status-pill-device-checks--21-december-2026)).
 
+## One modal shell, close pattern and bone balance — 21 December 2026
+
+FLOCK-71 (epic FLOCK-67).
+
+- **One header.** Meadows, Kennel, Team picker, Pause, the restart confirmation and Results share one compact header: an optional icon, a short title with no final period, an optional `[bone] N` balance and one top-right close or back icon button with a tooltip. A dialog that returns to the one before it (a kennel opened from Pause or Results, the team picker opened from Meadows, Pause or Results, the restart confirmation) shows a back arrow; the others show a cross. Results has no close button because the player must pick what happens next.
+- **No bottom Back or Cancel.** Where the header has the close or back button, the dialog has no Back or Cancel button at the bottom.
+- **Backdrop.** Tapping the backdrop closes Pause, Meadows, Kennel and the team picker, doing what the header button does. It needs a whole tap on the backdrop (a drag or selection from the card, or the tap that opened the dialog, does not count) and nothing behind the dialog receives the release. Results and the restart confirmation never close this way.
+- **Balance.** Bones show as `[bone icon] N` in the same style on the landing screen (the wallet button that opens the kennel, with the spoken name "N bones. Visit the kennel") and on the Kennel, Team picker, Pause and Results dialogs, and the numbers update as bones are spent. A balance such as 12,345 must not wrap a title or collide with the close button.
+- **Landing screen.** Escape and the FLOCK logo no longer open the pause menu there. Escape still pauses a game in play and closes or goes back from every dialog (Results ignores it; the restart confirmation keeps progress).
+- The dialog fits the short landscape screen inside the safe area. A dialog whose content still needs scrolling is fixed by its own screen story, under the no-vertical-scrolling requirement above.
+
 ## Dog roster requirement references
 
 - F-DOG-001 records the model and animation requirements for Pip and Buddy.
