@@ -243,3 +243,14 @@ test('Pause only shows during play, and the landing chrome uses only tokens at t
   ])
     assert.equal(bodyOf(dead), '', `${dead} CSS is gone with its markup`);
 });
+
+test('loading keeps decorative dots and self-contained labelled recovery controls', () => {
+  const splash = document.getElementById('loading');
+  assert.equal(splash.querySelector('.loading-dots').getAttribute('aria-hidden'), 'true');
+  assert.equal(splash.querySelectorAll('.loading-dots i').length, 3);
+  assert.ok(splash.querySelector('#loading-recovery[hidden] svg'));
+  const retry = splash.querySelector('#loading-retry');
+  assert.equal(retry.textContent, 'Retry');
+  assert.ok(retry.querySelector('svg[aria-hidden="true"]'));
+  assert.equal(splash.querySelector('[role="progressbar"]'), null);
+});

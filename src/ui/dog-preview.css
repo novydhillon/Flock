@@ -20,9 +20,10 @@
   pointer-events: none;
 }
 
+/* The kennel's preview fills the height its panel has (kennel-ui.css sizes the panel). */
 .dog-preview-solo {
-  height: clamp(112px, 23svh, 208px);
-  margin-top: 5px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .dog-preview-crew {

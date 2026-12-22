@@ -29,7 +29,7 @@ F-ARCH-002 relocates modules with direct explicit imports; there are no compatib
 | Folder | Responsibility |
 |---|---|
 | `src/app/` | Browser startup, controller and frame-loop orchestration |
-| `src/ui/` | Loading/landing helpers, the icon set (`icons.js`), the shared tooltip (`tooltip.js`), the dialog accessibility helper (`modal-accessibility.js`), the shared dialog shell (`modal-shell.js`: header, close and back button, balance pill and backdrop dismissal), the pause menu body (`pause-menu.js`), the meadow selector (`meadow-select.js`), the tip cues and controls card (`tips.js`, `tip-guide.js`, `tips.css`) and application styles |
+| `src/ui/` | Loading/landing helpers, the icon set (`icons.js`), the shared tooltip (`tooltip.js`), the dialog accessibility helper (`modal-accessibility.js`), the shared dialog shell (`modal-shell.js`: header, close and back button, balance pill and backdrop dismissal), the pause menu body (`pause-menu.js`), the meadow selector (`meadow-select.js`), the shared sideways card strip (`scroll-strip.js`), the tip cues and controls card (`tips.js`, `tip-guide.js`, `tips.css`) and application styles |
 | `src/simulation/` | Herd/gameplay rules, bark, gates, delivery and transient roaming |
 | `src/simulation/companions/` | Buddy decisions and companion herd assistance |
 | `src/simulation/navigation/` | Physical navigation, bridge commitment and chokepoint yielding |
@@ -180,7 +180,7 @@ console.log({ publicLevel: level.index + 1, saved: result.saved, total: result.t
 
 ## State ownership
 
-`level` contains mutable runtime animals, helper state, time and completion. `dog` is updated by the simulation. A version-2 profile contains points, paid upgrade tiers, positive-delivery completion indexes, highest unlocked index, music preference, and per-level `bestEarnedBolts`/`bestScores` ledgers. Creating/replaying a level replaces transient state; a completed run pays only its lifetime best-score improvement. `bestEarnedBolts` is authoritative across spending and reloading; `bestScores` and completion indexes are rebuilt from it when loading. Full Restart Game replaces profile progress with defaults, keeps music preference, persists the reset and begins the tutorial.
+`level` contains mutable runtime animals, helper state, time and completion. `dog` is updated by the simulation. A version-2 profile contains points, paid upgrade tiers, positive-delivery completion indexes, highest unlocked index, music preference, and per-level `bestEarnedBolts`/`bestScores` ledgers. Creating/replaying a level replaces transient state; a completed run pays only its lifetime best-score improvement. `bestEarnedBolts` is authoritative across spending and reloading; `bestScores` and completion indexes are rebuilt from it when loading. Reset game replaces profile progress with defaults, keeps music preference, persists the reset and returns to the landing screen with Play focused and a confirmation toast.
 
 Rendering consumes the same level and dog, adding mesh/cache/resource state of its own. Collision belongs in world/simulation queries. Minimap, target highlight, enclosure and full-body admission use `targetFootprint`, `targetWorldPoint`, `targetLocalPoint` and `containsTarget` from `world.js`. The target radius remains a sizing/attendance input, not a circular admission test.
 

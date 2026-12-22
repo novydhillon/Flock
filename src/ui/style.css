@@ -188,12 +188,7 @@ body:not(.in-game) #controls-card {
   padding: var(--space-1) var(--space-3);
   backdrop-filter: var(--surface-frost-blur);
 }
-.eyebrow {
-  font-size: 10px;
-  letter-spacing: 1.9px;
-  font-weight: 800;
-  color: var(--text-soft);
-}
+
 .weather-status {
   flex: none;
   display: inline-flex;

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { showErrorDialog } from '../src/ui/error-dialog.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
@@ -11,11 +12,11 @@ const PAGE = `<!doctype html><style>.hidden{display:none}.ghost{visibility:hidde
   <div class="hud-status"><section id="mission"><button id="in-mission">Mission</button></section><span id="countdown"></span></div>
   <section id="intro"><button id="play">Play</button><button id="choose-meadow">Choose</button></section>
   <div id="controls" class="hidden"><button id="bark">Woof</button></div>
-  <aside id="map-box"></aside><div id="tip"><button id="dismiss">x</button></div>
+  <aside id="map-box"></aside><div id="tip"><button id="dismiss">x</button></div><div id="controls-card"><button id="card-close">x</button></div>
   <canvas id="world" tabindex="-1"></canvas>
   <div id="modal" role="dialog" aria-modal="true" aria-label="Game menu"><section id="modal-card"></section></div>
   <div id="outside"><button id="stray">Stray</button></div></body>`;
-const BACKGROUND_IDS = ['intro', 'controls', 'map-box', 'tip', 'world'];
+const BACKGROUND_IDS = ['intro', 'controls', 'map-box', 'tip', 'controls-card', 'world'];
 
 function setup(cardHtml = '<h2>Paused</h2><button id="a">A</button><button id="b">B</button>', options = {}) {
   const dom = new JSDOM(PAGE);
@@ -331,4 +332,42 @@ test('the controller shields the shared constant, not a private copy', () => {
   const main = readFileSync(new URL('../src/app/main.js', import.meta.url), 'utf8');
   assert.match(main, /import \{[^}]*\bPAGE_BACKGROUND\b[^}]*\} from '\.\.\/ui\/modal-accessibility\.js'/);
   assert.match(main, /background: PAGE_BACKGROUND,/);
+});
+
+test('runtime error dialog names itself, shields the page, traps focus and reloads once', () => {
+  const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'));
+  const doc = dom.window.document;
+  let reloads = 0,
+    pageKeys = 0;
+  doc.addEventListener('keydown', () => pageKeys++);
+  doc.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(pageKeys, 1, 'no key interception before the dialog is shown');
+  const access = showErrorDialog({ document: doc, window: dom.window, reload: () => reloads++ });
+  doc.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(pageKeys, 1, 'error keys cannot reach the controller');
+  const error = doc.getElementById('error');
+  assert.equal(error.getAttribute('role'), 'alertdialog');
+  assert.equal(error.getAttribute('aria-modal'), 'true');
+  assert.ok(doc.getElementById(error.getAttribute('aria-labelledby')).textContent.trim());
+  assert.ok(error.querySelector('#' + error.getAttribute('aria-describedby')).textContent.trim());
+  assert.equal(doc.getElementById('intro').inert, true);
+  assert.equal(doc.getElementById('modal').inert, true);
+  // Help sits inside a shielded container, so it is covered through that ancestor.
+  const shielded = (node) => node.inert === true || (node.parentElement ? shielded(node.parentElement) : false);
+  for (const id of ['tip', 'controls-card', 'toggle-tip']) assert.ok(shielded(doc.getElementById(id)), id);
+  const retry = doc.getElementById('error-retry');
+  assert.equal(doc.activeElement, retry);
+  let prevented = false;
+  access.trapTab({
+    key: 'Tab',
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+  assert.equal(doc.activeElement, retry);
+  retry.click();
+  retry.click();
+  assert.equal(reloads, 1);
+  dom.window.close();
 });

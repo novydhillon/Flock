@@ -1,3 +1,4 @@
+import { showErrorDialog } from '../ui/error-dialog.js';
 import { graphicsUnavailable, requireGraphics } from '../ui/loading.js';
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import settings from '../config/controls.json' with { type: 'json' };
@@ -11,6 +12,7 @@ import '../ui/style.css';
 import '../ui/landing-ui.css';
 import '../ui/kennel-ui.css';
 import '../ui/dog-preview.css';
+import '../ui/scroll-strip.css';
 import '../ui/meadow-party.css';
 import '../ui/meadow-select.css';
 import '../ui/tooltip.css';
@@ -96,8 +98,23 @@ let pageFocused = true,
   pageWasHidden = document.hidden;
 audio.setMuted(!profile.music);
 audio.setGameplayPaused(true);
+let graphicsFailed = false;
+function handleGraphicsLoss() {
+  if (graphicsFailed) return;
+  graphicsFailed = true;
+  closeModal(false);
+  mode = 'error';
+  resetInput();
+  audio.setGameplayPaused(true);
+  audio.pause({ stopEffects: true });
+  for (const id of ['controls', 'tip', 'toggle-tip']) visible(id, false);
+  // No cue or card may outlive the meadow, and nothing may be scanned for a game that cannot continue.
+  tipGuide = null;
+  setControlsCard(false);
+  showErrorDialog();
+}
 function activateMusic(gesture = false) {
-  return profile.music && !portraitViewport.matches && !document.hidden && pageFocused
+  return !graphicsFailed && profile.music && !portraitViewport.matches && !document.hidden && pageFocused
     ? audio.start({ gesture })
     : Promise.resolve(false);
 }
@@ -235,7 +252,7 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
   prepareMeadowLineup(nextLevel, nextDog, draft ?? profile);
   const pending = loadDogModels([nextDog, ...nextLevel.helpers]);
   if (pending) await pending;
-  if (!isCurrent()) return;
+  if (graphicsFailed || !isCurrent()) return;
   if (draft) saveKennel(draft);
   closeModal(false);
   level = nextLevel;
@@ -498,6 +515,7 @@ function showLanding() {
   lastTouchBark = -Infinity;
   audio.resetLivestock?.(null);
   elapsed = 0;
+  $('countdown-text').textContent = '';
   tipGuide = null;
   setControlsCard(false);
   lastReward = 0;
@@ -521,24 +539,28 @@ function confirmRestart() {
     menu();
     tooltips.focusQuietly($('restart-game-menu'));
   };
-  // Destructive, so the backdrop does nothing: only the header button, Escape or "Keep my progress" back out.
+  // Destructive, so the backdrop does nothing: only the header button, Escape or "Keep progress" back out.
   openModal(
     modalMarkup({
-      icon: 'restart',
-      title: 'Restart the whole game',
+      icon: 'trash',
+      title: 'Reset game?',
       close: { label: 'Back to pause menu', back: true },
-      body: `<p>This clears your meadow progress, bones, adopted dogs, partner positions and training. You’ll start again at level 1. This cannot be undone.</p><button class="secondary" id="cancel-reset">Keep my progress</button><button class="primary" id="confirm-reset">Restart Game <span aria-hidden="true">${iconMarkup('restart')}</span></button>`,
+      body: `<div class="reset-content"><p>This cannot be undone.</p><ul class="reset-losses"><li>${iconMarkup('meadow')}Meadows</li><li><span class="currency-bone" aria-hidden="true"></span>Bones</li><li>${iconMarkup('paw')}Dogs</li></ul><div class="reset-actions"><button class="primary" id="cancel-reset">Keep progress</button><button class="secondary danger" id="confirm-reset" data-tooltip="Clear meadows, bones, dogs and their training">${iconMarkup('trash')} Reset</button></div></div>`,
     }),
     'reset-confirm',
     { onClose: cancel },
   );
   $('cancel-reset').onclick = cancel;
+  tooltips.focusQuietly($('cancel-reset'));
+  let confirmed = false;
   $('confirm-reset').onclick = () => {
+    if (confirmed || mode !== 'reset-confirm') return;
+    confirmed = true;
     profile = { ...defaultProfile(), music: profile.music };
     meadowBrowsePage = undefined;
-    persist();
+    const saved = qaSession || saveProfile(profile);
     showLanding();
-    startFromLanding();
+    toast(saved ? 'Game reset' : 'Reset for now');
   };
 }
 // `party` is the team picker whose Kennel shortcut opened this: coming back mounts it again from the saved
@@ -896,6 +918,7 @@ $('controls-card').onclick = () => setControlsCard(false);
 let mapTick = 0,
   qaFrame;
 function frame(now) {
+  if (graphicsFailed) return;
   let frameStart, simEnd;
   if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) frameStart = performance.now();
   requestAnimationFrame(frame);
@@ -950,6 +973,7 @@ function frame(now) {
     !document.hidden && (mode === 'playing' || (mode === 'intro' && pageFocused) || mode === 'complete') ? dt : 0,
     mode === 'intro',
   );
+  if (graphicsFailed) return;
   if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__)
     qaFrame?.({ start: frameStart, simEnd, updateEnd: performance.now() });
   const weather = renderer.nature?.weather || level.weather;
@@ -983,7 +1007,7 @@ function frame(now) {
 // tick while the landing screen is idle, so starting meadow 6 or 20 never has to; a meadow started sooner finishes
 // only the part of the scan it needs.
 function warmTipMechanics() {
-  if (scanNextMeadow()) setTimeout(warmTipMechanics, 0);
+  if (!graphicsFailed && scanNextMeadow()) setTimeout(warmTipMechanics, 0);
 }
 export async function initializeMeadow(loading) {
   const paint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -992,7 +1016,15 @@ export async function initializeMeadow(loading) {
   const forceWebGL = await developmentForceWebGL();
   requireGraphics($('world'), { forceWebGL });
   // navigator.gpu can exist without a usable adapter; if neither backend starts, say so.
-  const created = await createGameRenderer($('world'), { forceWebGL }).catch((cause) => {
+  let started = false,
+    startupLoss;
+  const created = await createGameRenderer($('world'), {
+    forceWebGL,
+    onDeviceLost: (info) => {
+      if (started) handleGraphicsLoss();
+      else startupLoss = info;
+    },
+  }).catch((cause) => {
     throw graphicsUnavailable(cause);
   });
   renderer = new MeadowRenderer(created);
@@ -1002,12 +1034,19 @@ export async function initializeMeadow(loading) {
   updateWallet();
   loading.stage('Drawing the first meadow view...');
   await paint();
+  if (startupLoss) throw graphicsUnavailable();
   renderer.update(level, dog, 0, true);
   renderer.drawMap($('map'), level, dog);
   // Keep input blocked until the first usable frame has painted and reveal finishes.
   await paint();
   await initializeDevelopmentQA();
+  if (startupLoss) throw graphicsUnavailable();
   await loading.ready();
+  started = true;
+  if (startupLoss) {
+    handleGraphicsLoss();
+    return;
+  }
   last = performance.now();
   requestAnimationFrame(frame);
   void activateMusic();

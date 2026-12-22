@@ -9,6 +9,7 @@ import {
 import { createIcon, kennelIcon } from './icons.js';
 import { coatNames, kennelPortrait } from './kennel-ui.js';
 import { boneCount, formatBones } from './modal-shell.js';
+import { watchScrollStrip } from './scroll-strip.js';
 
 const roleName = (position) => (position === 1 ? 'Player' : `Partner ${position - 1}`);
 
@@ -90,15 +91,7 @@ export function mountMeadowParty(root, { profile, onConfirm, onBalance, onKennel
   }
 
   // The dog strip scrolls sideways when it has more dogs than fit; the faded edge says which way there is more.
-  const win = doc.defaultView;
   let strip = null;
-  const showScrollCue = () => {
-    if (!strip) return;
-    const hidden = strip.scrollWidth - strip.clientWidth;
-    strip.classList.toggle('can-scroll-start', strip.scrollLeft > 1);
-    strip.classList.toggle('can-scroll-end', strip.scrollLeft < hidden - 1);
-  };
-  const resize = win?.ResizeObserver ? new win.ResizeObserver(showScrollCue) : null;
 
   function dogParts(dog) {
     // The same numbering as the kennel roster: "Fern, dog 2" is the second dog called Fern.
@@ -231,7 +224,7 @@ export function mountMeadowParty(root, { profile, onConfirm, onBalance, onKennel
     onBalance?.(draft.points);
     if (kennelButton)
       describe(kennelButton, dirty() ? 'Visit the kennel. Unsaved team changes are discarded' : 'Visit the kennel');
-    resize?.disconnect();
+    strip?.stop();
     strip = null;
     picker.replaceChildren();
     picker.hidden = selected === null;
@@ -247,15 +240,12 @@ export function mountMeadowParty(root, { profile, onConfirm, onBalance, onKennel
       dogs.append(clear);
     }
     picker.append(element('h3', '', `Choose a dog for ${role}`), dogs);
-    strip = dogs;
-    dogs.addEventListener('scroll', showScrollCue, { passive: true });
-    resize?.observe(dogs);
-    showScrollCue();
+    strip = watchScrollStrip(dogs);
   }
 
   render();
   return () => {
-    resize?.disconnect();
+    strip?.stop();
     preview.dispose();
   };
 }

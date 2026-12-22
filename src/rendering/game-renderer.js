@@ -13,8 +13,22 @@ export function createWebGPURenderer(parameters, Renderer = WebGPURenderer) {
 export const backendName = (renderer) => (renderer.backend?.isWebGPUBackend ? 'WebGPU' : 'WebGL 2');
 
 /** The meadow's renderer, initialized: WebGPURenderer starts asynchronously. */
-export async function createGameRenderer(canvas, { forceWebGL = false } = {}, Renderer = WebGPURenderer) {
+export async function createGameRenderer(canvas, { forceWebGL = false, onDeviceLost } = {}, Renderer = WebGPURenderer) {
   const renderer = createWebGPURenderer({ canvas, powerPreference: 'high-performance', forceWebGL }, Renderer);
+  const defaultLost = renderer.onDeviceLost;
+  const dispose = renderer.dispose;
+  let disposed = false,
+    lost = false;
+  renderer.dispose = function (...args) {
+    disposed = true;
+    return dispose.apply(this, args);
+  };
+  renderer.onDeviceLost = function (info) {
+    defaultLost?.call(this, info);
+    if (disposed || lost || info.reason === 'destroyed') return;
+    lost = true;
+    onDeviceLost?.(info);
+  };
   await renderer.init();
   return { renderer, backend: backendName(renderer) };
 }

@@ -69,6 +69,7 @@ const ICONS = {
     line('M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2') +
     line('M10 11v5') +
     line('M14 11v5'),
+  alert: shape('M12 3 22 21H2Z') + line('M12 9v5') + dot(12, 17.5),
   help:
     tone('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +
     line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +
@@ -156,6 +157,8 @@ const ICONS = {
     dot(12, 15.5, 1.2) +
     line('M12 16v1.5'),
   check: line('m5.5 12.8 4.2 4.2L18.5 7.5'),
+  // A pencil: the cue that a text field can be edited.
+  edit: shape('M4.5 19.5l.9-3.9L16 5a2.1 2.1 0 0 1 3 3L8.4 18.6z') + line('m14 7 3 3'),
   star: shape('M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z'),
 
   // Weather: five distinct silhouettes (no cloud for sun and breeze, drops count and length for the rains).
