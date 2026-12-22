@@ -648,6 +648,42 @@ test('the team picker Kennel shortcut returns to the picker, and then to the dia
   }
 });
 
+test('from the meadow selector, the team picker and its Kennel shortcut step back one dialog by header, Escape and backdrop', async () => {
+  const ui = launch({
+    points: 600,
+    highestLevel: 19,
+    kennel: { dogs: [{ id: 'pip', catalogId: 'pip' }], lineup: ['pip'] },
+  });
+  const modeNow = () => ui.app.state().mode;
+  const pick = () => ui.el('modal-card').querySelector('[data-level="0"]');
+  await ui.click('choose-meadow');
+  const steps = {
+    header: () => ui.click('close'),
+    escape: () => ui.emit('keydown', { key: 'Escape' }),
+    backdrop: () => tapBackdrop(ui),
+  };
+  for (const [name, back] of Object.entries(steps)) {
+    pick().click();
+    assert.equal(modeNow(), 'party', name);
+    assert.match(ui.el('modal-card').querySelector('.modal-title').textContent, /Meadow 1 team/);
+    await back();
+    assert.equal(modeNow(), 'meadows', `${name}: the picker goes back to the selector`);
+    assert.equal(ui.document.activeElement, pick(), `${name}: on the meadow that was picked`);
+
+    pick().click();
+    ui.el('party-kennel').click();
+    assert.equal(modeNow(), 'kennel', name);
+    await back();
+    assert.equal(modeNow(), 'party', `${name}: the Kennel goes back to the same picker`);
+    assert.match(ui.el('modal-card').querySelector('.modal-title').textContent, /Meadow 1 team/);
+    await back();
+    assert.equal(modeNow(), 'meadows', name);
+  }
+  assert.equal(ui.app.state().profile.points, 600, 'none of it charged anything');
+  await ui.click('close');
+  assert.equal(modeNow(), 'intro');
+});
+
 test('manually reopening tips restarts at 01 and cycles through 02, 03, then 01', async () => {
   const ui = launch();
   await ui.enter();
