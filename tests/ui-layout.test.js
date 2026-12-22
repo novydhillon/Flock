@@ -23,7 +23,7 @@ test('page text and assistive labels call the dogs and livestock animals, never 
     ])
     .concat([...document.querySelectorAll('meta[content]')].map((meta) => meta.getAttribute('content')));
   for (const text of visible) assert.doesNotMatch(text, /robot/i, text.trim());
-  assert.ok(visible.join(' ').includes('Guide sheep and cows home with Pip'), 'the intro copy is checked');
+  assert.ok(visible.join(' ').includes('Choose meadow'), 'the landing labels are checked');
 });
 
 test('real HUD keeps weather beside the accessible livestock count and active countdown below', () => {
@@ -70,11 +70,11 @@ test('HUD controls retain accessible names and tip dismissal while decorative in
   assert.ok(!document.getElementById('bark').textContent.includes('double tap'));
 });
 
-test('title, brand subtitles and web manifest use the Little Dogs, Big Pastures subtitle', () => {
+test('title, loading subtitle and web manifest use the Little Dogs, Big Pastures subtitle', () => {
   assert.equal(document.title, 'FLOCK · Little Dogs, Big Pastures');
   const subtitles = [...document.querySelectorAll('.brand > span')];
-  assert.equal(subtitles.length, 2, 'loading and menu brands each carry a subtitle');
-  for (const span of subtitles) assert.equal(span.textContent, 'LITTLE DOGS, BIG PASTURES');
+  assert.equal(subtitles.length, 1, 'only the loading brand carries a subtitle; the landing title is just FLOCK');
+  assert.equal(subtitles[0].textContent, 'LITTLE DOGS, BIG PASTURES');
   const manifest = JSON.parse(readFileSync(new URL('../public/site.webmanifest', import.meta.url), 'utf8'));
   assert.equal(manifest.name, 'Flock · Little Dogs, Big Pastures');
   assert.doesNotMatch(JSON.stringify(manifest), /meadow machine/i);
@@ -158,4 +158,63 @@ test('the minimap has a light cream ring and the level number a soft light halo'
   const halo = bodyOf('.level-introduction h1');
   assert.match(halo, /box-shadow:[^;]*var\(--overlay-line\)/);
   assert.match(halo, /text-shadow:[^;]*var\(--overlay-line\)/);
+});
+
+test('the landing screen is a compact title, a kennel button, a sound switch, Play and Choose meadow', () => {
+  for (const gone of [
+    '#scene-tag',
+    '#intro .eyebrow',
+    '#intro p',
+    '#intro small',
+    '.intro-meta',
+    '.intro-note',
+    '#home',
+  ])
+    assert.equal(document.querySelector(gone), null, `${gone} is removed from the landing screen`);
+  const brand = document.querySelector('.topbar .brand');
+  assert.equal(brand.tagName, 'H1', 'the title is the page heading');
+  assert.equal(brand.textContent, 'FLOCK');
+  assert.equal(document.querySelectorAll('.topbar a, .topbar [href]').length, 0, 'the title is plain text, not a link');
+  assert.equal(
+    [...document.querySelectorAll('h1')].filter((h1) => !h1.closest('.hidden')).length,
+    1,
+    'one visible heading; the level banner is hidden until play',
+  );
+  assert.equal(document.querySelector('#intro').getAttribute('aria-label'), 'Start playing');
+
+  const sound = document.getElementById('sound');
+  assert.equal(sound.getAttribute('aria-pressed'), 'true', 'the sound switch is a toggle button');
+  assert.ok(sound.hasAttribute('data-tooltip') && sound.dataset.icon === 'sound-on');
+
+  const play = document.getElementById('play');
+  assert.equal(play.querySelector('.play-icon').dataset.icon, 'play', 'Play leads with its icon');
+  assert.equal(play.querySelector('.play-label').textContent, 'Play');
+  assert.ok(play.querySelector('#play-badge').classList.contains('hidden'), 'no meadow badge until continuing');
+  assert.equal(play.dataset.tooltip, 'Start herding');
+
+  const meadows = document.getElementById('choose-meadow');
+  assert.equal(meadows.dataset.icon, 'meadow');
+  assert.equal(meadows.textContent, '', 'an icon-only button...');
+  assert.equal(meadows.getAttribute('aria-label'), 'Choose meadow', '...so it is named for assistive technology');
+  assert.equal(meadows.dataset.tooltip, 'Choose meadow');
+});
+
+test('Pause only shows during play, and the landing chrome uses only tokens at touch-target size', () => {
+  assert.match(bodyOf('body:not(.in-game) #pause'), /display:\s*none/);
+  assert.match(bodyOf('.top-actions .landing-chip'), /height:\s*48px/);
+  assert.match(bodyOf('.intro-actions .play-button'), /min-height:\s*56px/);
+  assert.match(bodyOf('.intro-actions .meadow-button'), /width:\s*56px/);
+  assert.match(bodyOf('.intro-actions'), /background:\s*var\(--surface-frost\)/, 'a light backing behind the controls');
+  assert.match(bodyOf('.topbar .brand'), /background:\s*var\(--surface-frost\)/, 'and behind the title');
+  assert.match(bodyOf('.play-button .play-badge'), /font-variant-numeric:\s*tabular-nums/);
+  for (const dead of [
+    '.scene-tag',
+    '.live-dot',
+    '.desktop-label',
+    '.intro-copy',
+    '.intro-meta',
+    '.intro-note',
+    '.note-icon',
+  ])
+    assert.equal(bodyOf(dead), '', `${dead} CSS is gone with its markup`);
 });

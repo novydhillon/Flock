@@ -389,7 +389,9 @@ test('quitting QA restores campaign continuation and sound without saving test s
       assert.equal(ui.app.state().qaSession, false);
       assert.equal(ui.app.state().profile.music, music);
       assert.equal(ui.muteEvents.at(-1), !music);
-      assert.match(doc.getElementById('play').textContent, /Continue.*8/);
+      assert.equal(doc.getElementById('play').dataset.tooltip, 'Continue · Meadow 8');
+      assert.equal(doc.getElementById('play-badge').textContent, 'Meadow 8');
+      assert.ok(doc.querySelector('#play .play-icon svg'), 'the Play icon survives every wallet update');
       assert.equal(ui.saved.get('flock-foundry-v1'), ui.initial);
     } finally {
       ui.close();
