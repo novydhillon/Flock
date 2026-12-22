@@ -113,13 +113,15 @@ test('status pills are frosted cream with a sage border; only the mission pill b
   assert.doesNotMatch(bodyOf('.level-introduction h1'), /backdrop-filter/);
 });
 
-test('urgent countdown turns coral and pulses, and the pulse stops for reduced motion', () => {
+test('urgent countdown turns coral and pulses, and the shared reduced-motion rule stops the pulse', () => {
   const urgent = bodyOf('#countdown.urgent');
   assert.match(urgent, /--text-danger/);
   assert.match(urgent, /--surface-danger/);
   assert.match(urgent, /animation:\s*countdown-pulse/);
   assert.match(style, /@keyframes countdown-pulse/);
-  assert.match(style, /prefers-reduced-motion:\s*reduce\)\s*\{\s*#countdown\.urgent\s*\{\s*animation:\s*none/);
+  // The one global reduced-motion rule ends every animation after 0.01 ms, so the pulse needs none of its own.
+  assert.match(style, /prefers-reduced-motion:\s*reduce\)\s*\{\s*\*,[^}]*animation-duration:\s*0\.01ms\s*!important/);
+  assert.doesNotMatch(style, /prefers-reduced-motion:\s*reduce\)\s*\{\s*#countdown/, 'no duplicate per-rule override');
 });
 
 test('Pause sits in the top-right corner with Help stacked under it, so hiding Help moves nothing', () => {
