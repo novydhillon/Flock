@@ -139,7 +139,7 @@
 }
 
 /* The three training states differ in shape as well as colour: a filled green button with a bone, a muted
-   outlined one with a dimmed bone, and a muted dashed one with a lock and the meadow number. */
+   outlined one with a bone in the soft text colour, and a muted dashed one with a lock and the meadow number. */
 .kennel-action[data-train-state] {
   border: 1px solid transparent;
   font-variant-numeric: tabular-nums;
@@ -147,10 +147,6 @@
 
 .kennel-action[data-train-state='short'] {
   border-color: var(--border-sage);
-}
-
-.kennel-action[data-train-state='short'] .currency-bone {
-  opacity: 0.6;
 }
 
 .kennel-action[data-train-state='locked'] {
