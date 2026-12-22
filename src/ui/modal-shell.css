@@ -1,0 +1,113 @@
+/*
+ * The one dialog shell (modal-shell.js): a compact one-row header over a body that later stories fill, sized to
+ * the short landscape screens this game is played on. The dialog takes nearly the whole height inside the safe area
+ * (an 8px margin on a phone, a roomier one on tall screens), so a body never has to be squeezed under a fixed
+ * header. The shell adds no scroll area of its own: a body that is still too tall falls back to the card's own
+ * scrolling until its screen is redesigned to fit. Colours come only from tokens.css.
+ */
+.modal {
+  --modal-gutter: var(--space-5);
+  --modal-top: max(var(--modal-gutter), env(safe-area-inset-top));
+  --modal-bottom: max(var(--modal-gutter), env(safe-area-inset-bottom));
+  padding: var(--modal-top) max(var(--modal-gutter), env(safe-area-inset-right)) var(--modal-bottom)
+    max(var(--modal-gutter), env(safe-area-inset-left));
+}
+.modal .modal-card {
+  --modal-pad: var(--space-5);
+  --modal-header-gap: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  width: min(var(--modal-width, 450px), 100%);
+  max-height: calc(100dvh - var(--modal-top) - var(--modal-bottom));
+  padding: var(--modal-pad);
+}
+
+/* The header sticks to the top of the card, so a body that still scrolls never carries the close button away. It
+   cancels the card's padding on its three outer sides and puts it back inside, so its frost reaches the card edge. */
+.modal-header {
+  position: sticky;
+  top: calc(-1 * var(--modal-pad));
+  z-index: var(--z-inset);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  min-height: 44px;
+  margin: calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad)) 0;
+  padding: var(--modal-pad) var(--modal-pad) var(--modal-header-gap);
+  box-sizing: content-box;
+  background: var(--surface-frost);
+}
+.modal-header-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  color: var(--text-leaf);
+}
+.modal-header .modal-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: 600 clamp(20px, 6dvh, 24px) / 1.25 var(--font-display);
+  /* One line even beside a five-digit balance; the ellipsis is only a last resort on a very narrow card. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.4px;
+  color: var(--text);
+}
+
+/* The bone balance: the same `[bone] N` in every dialog. The number is the visible text; the label names it. */
+.balance-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-honey);
+  color: var(--text-honey);
+  font: 700 15px / 1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.balance-pill .currency-bone {
+  width: 1.2em;
+  height: 1.2em;
+}
+/* The landing wallet is this same pill as a button that opens the kennel: it keeps the pill's colours and numerals,
+   and the top bar's 44px height, spacing and focus ring. */
+.top-actions .balance-pill {
+  background: var(--surface-honey);
+  backdrop-filter: none;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: 15px;
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+.modal-body > :first-child {
+  margin-top: 0;
+}
+.modal-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* Short landscape phones: a thin margin, a tight header and a dialog wide enough to keep its body short. */
+@media (max-height: 480px) {
+  .modal {
+    --modal-gutter: var(--space-2);
+  }
+  .modal .modal-card {
+    --modal-pad: var(--space-3);
+    --modal-width: 720px;
+    --modal-header-gap: var(--space-2);
+  }
+  .modal-header .modal-title {
+    font-size: 20px;
+  }
+}

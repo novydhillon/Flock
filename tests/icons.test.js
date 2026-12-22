@@ -85,8 +85,8 @@ test('no raw symbol or emoji stands in for an icon in the interface sources', ()
   const symbols = /[♫♪Ⅱ↝ϟ⌁🔒✥✦☀☂➜✓↻]/u;
   for (const path of ['index.html', 'src/app/main.js', 'src/ui/landing-ui.js', 'src/ui/style.css'])
     assert.equal(symbols.test(source(path)), false, `${path} still draws a symbol by hand`);
-  const modals = source('src/app/main.js').match(/class="close-modal"[^>]*>[^<]*/g);
-  assert.ok(modals.length >= 5);
+  const modals = source('src/ui/modal-shell.js').match(/class="close-modal"[^>]*>[^<]*/g);
+  assert.equal(modals.length, 1, 'the shell draws the one close button');
   for (const close of modals) assert.equal(close.includes('×'), false, close);
 });
 

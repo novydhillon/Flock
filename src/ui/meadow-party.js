@@ -12,7 +12,9 @@ import { coatNames, kennelPortrait } from './kennel-ui.js';
 const roleName = (position) => (position === 1 ? 'Player' : `Partner ${position - 1}`);
 const bones = (amount) => `${amount.toLocaleString()} ${amount === 1 ? 'bone' : 'bones'}`;
 
-export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPreview = mountDogPreview }) {
+// Leaving the picker is the dialog header's close or back button, so this component has no Cancel of its own.
+// `onBalance` receives the bones the draft would leave the player with, for the header's balance pill.
+export function mountMeadowParty(root, { profile, onConfirm, onBalance, mountPreview = mountDogPreview }) {
   const draft = structuredClone(profile);
   draft.kennel = validateKennel(draft.kennel);
   const doc = root.ownerDocument;
@@ -33,7 +35,7 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
   const positions = element('div', 'party-positions');
   positions.setAttribute('role', 'group');
   positions.setAttribute('aria-label', 'Party positions');
-  const wallet = element('div', 'party-balance');
+  const entryCost = element('div', 'party-entry-cost');
   const picker = element('section', 'party-picker');
   const notice = element('div', 'party-notice');
   notice.setAttribute('role', 'status');
@@ -50,8 +52,8 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
       start.disabled = positions.inert = picker.inert = false;
     }
   });
-  actions.append(action('secondary', 'Cancel', onCancel), start);
-  panel.append(stage, positions, wallet, picker, notice, actions);
+  actions.append(start);
+  panel.append(stage, positions, entryCost, picker, notice, actions);
   root.replaceChildren(panel);
   const preview = mountPreview(stage);
   let selected = null;
@@ -155,8 +157,9 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
     preview.show(assigned);
     positions.replaceChildren(...kennel.lineup.map(positionCard));
     const cost = profile.points - draft.points;
-    wallet.textContent =
-      cost > 0 ? `Spend ${bones(cost)} on entry · ${bones(draft.points)} left` : `Balance · ${bones(draft.points)}`;
+    entryCost.textContent = cost > 0 ? `Opening positions costs ${bones(cost)}` : '';
+    entryCost.hidden = cost <= 0;
+    onBalance?.(draft.points);
     picker.replaceChildren();
     picker.hidden = selected === null;
     if (selected === null) return;

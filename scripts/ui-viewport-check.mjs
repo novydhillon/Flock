@@ -122,7 +122,7 @@ function screenSteps(page) {
       leave: closeModal,
     },
     meadows: {
-      enter: () => openModal('#choose-meadow', exists('#meadows-back'), 'the meadow selector'),
+      enter: () => openModal('#choose-meadow', exists('#meadows-prev'), 'the meadow selector'),
       leave: closeModal,
     },
     party: {
@@ -149,6 +149,22 @@ function screenSteps(page) {
       enter: () => openModal('#pause', exists('#resume'), 'the pause menu'),
       leave: async () => {
         await click('#resume');
+        await until(`!${visibleNow('#modal')}`, 'the pause menu to close');
+      },
+    },
+    // Reached from the pause menu, and left by its own close button, which backs out to the pause menu.
+    reset: {
+      needs: 'hud',
+      enter: async () => {
+        await openModal('#pause', exists('#resume'), 'the pause menu');
+        await click('#restart-game-menu');
+        await until(`${visibleNow('#modal')} && ${exists('#confirm-reset')}`, 'the restart confirmation');
+        await sleep(300);
+      },
+      leave: async () => {
+        await click('#close');
+        await until(exists('#resume'), 'the pause menu to return');
+        await click('#close');
         await until(`!${visibleNow('#modal')}`, 'the pause menu to close');
       },
     },
