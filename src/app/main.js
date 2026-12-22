@@ -361,6 +361,7 @@ function chooseParty(index, onCancel, close = { label: 'Cancel party selection' 
   disposeModalContent = mountMeadowParty(content, {
     profile: partyProfile,
     onBalance: (points) => setModalBalance($('modal-card'), points),
+    onKennel: () => kennel({ party: { index, onCancel, close } }),
     onConfirm: (draft) =>
       begin(index, {
         draft,
@@ -433,7 +434,7 @@ function menu() {
   );
   $('resume').onclick = () => closeModal();
   $('menu-sound').onclick = toggleSound;
-  $('kennel-menu').onclick = kennel;
+  $('kennel-menu').onclick = () => kennel();
   $('restart-game-menu').onclick = confirmRestart;
   $('choose-meadow-menu').onclick = chooseMeadow;
   if ($('restart'))
@@ -520,13 +521,20 @@ function confirmRestart() {
     startFromLanding();
   };
 }
-function kennel() {
+// `party` is the team picker whose Kennel shortcut opened this: coming back mounts it again from the saved
+// profile, so the unfinished draft is discarded as closing discards it and the balance and dogs are the new ones.
+function kennel({ party } = {}) {
   const origin = mode;
   const meadowMode = previousMode;
-  const kennelWallet = kennelProfile(level.index);
+  const kennelWallet = kennelProfile(party ? party.index : level.index);
   // The header button goes back when another dialog opened the kennel, and closes it when the wallet did.
-  const returnsTo = { complete: 'Back to results', paused: 'Back to pause menu' }[origin];
+  const returnsTo = party ? 'Back to team' : { complete: 'Back to results', paused: 'Back to pause menu' }[origin];
   const back = () => {
+    if (party) {
+      chooseParty(party.index, party.onCancel, party.close);
+      tooltips.focusQuietly($('party-kennel'));
+      return;
+    }
     if (origin === 'complete') {
       complete(false);
       tooltips.focusQuietly($('reward-kennel'));
@@ -610,7 +618,7 @@ function complete(award = true) {
     );
   // The lead button is Retry or Next, except on the last meadow, where it is Replay.
   if ($('next')) $('next').onclick = () => selectParty(saved === 0 ? level.index : level.index + 1, 'next');
-  $('reward-kennel').onclick = kennel;
+  $('reward-kennel').onclick = () => kennel();
   $('reward-home').onclick = quitToLanding;
   if ($('replay')) $('replay').onclick = () => selectParty(level.index, 'replay');
 }
@@ -831,7 +839,7 @@ $('bark').onclick = () => {
 };
 $('pause').onclick = menu;
 $('home').onclick = (e) => e.preventDefault();
-$('wallet').onclick = kennel;
+$('wallet').onclick = () => kennel();
 $('sound').onclick = toggleSound;
 $('dismiss-tip').onclick = hideTip;
 $('toggle-tip').onclick = () => {

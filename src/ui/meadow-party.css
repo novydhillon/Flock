@@ -1,40 +1,45 @@
+/*
+ * The team picker. On a tall screen it is one column: the crew preview, the three position cards, the dog strip when a
+ * position is chosen, and a footer row. On a short landscape phone (max-height 480px) it is two columns, the crew on
+ * the left and the cards, strip and footer on the right, so the whole dialog fits without scrolling.
+ */
 .modal-card:has(.meadow-party) {
   --modal-width: 660px;
   overscroll-behavior: contain;
 }
 .meadow-party {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
+}
+.party-crew,
+.party-side {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  align-content: start;
+}
+.party-side {
+  gap: var(--space-3);
 }
 .party-positions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
-.party-dogs {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(108px, 132px);
-  gap: 8px;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  touch-action: pan-x pan-y;
-  padding: var(--focus-reach);
-  margin: calc(-1 * var(--focus-reach));
-}
+
+/* Position and dog cards share one look: a sage tile, a pressed state for the current choice. */
 .party-position,
 .party-dog,
 .party-clear {
   display: grid;
-  align-content: start;
-  gap: 4px;
-  min-height: 44px;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
   min-width: 0;
-  text-align: left;
-  overflow-wrap: anywhere;
-  padding: 10px;
+  min-height: 48px;
+  padding: 6px var(--space-1);
+  text-align: center;
   color: var(--text);
   background: var(--surface-sage-100);
   border: 1px solid var(--border-sage);
@@ -45,62 +50,225 @@
   border-color: var(--text-leaf);
   box-shadow: inset 0 0 0 1px var(--text-leaf);
 }
-.party-position:disabled,
-.party-dog:disabled {
+.party-position[aria-disabled='true'],
+.party-dog[aria-disabled='true'] {
+  cursor: default;
+}
+.party-position.is-locked,
+.party-dog[aria-disabled='true'] {
   color: var(--text-soft);
   background: var(--surface-sage-50);
 }
-.party-position span,
-.party-entry-cost,
+.party-position {
+  min-height: 64px;
+}
+.party-role,
+.party-dog-status,
 .party-notice,
-.party-clear {
-  font-size: 13px;
-}
-.party-position small,
-.party-dog small {
+.party-entry-cost {
   font-size: 12px;
+  line-height: 1.25;
 }
+.party-role {
+  font-weight: 700;
+}
+.party-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.party-slot-name,
+.party-dog-name {
+  display: flex;
+  justify-content: safe center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.party-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.party-name-copy {
+  flex: none;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+.party-dog-status {
+  color: var(--text-soft);
+}
+.meadow-party .kennel-portrait {
+  flex: none;
+  width: 28px;
+}
+.meadow-party .party-dog .kennel-portrait {
+  width: 32px;
+}
+.party-empty-icon,
+.party-lock-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--text-soft);
+}
+
+/* Locked: the lock and the meadow number, as in the kennel roster and the meadow selector. */
+.party-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Purchasable: a bone price on a button-coloured chip; it goes quiet when it cannot be bought yet. */
+.party-price {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--cta);
+  color: var(--on-cta);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.party-position[aria-disabled='true'] .party-price {
+  background: var(--surface-sage-200);
+  color: var(--text-soft);
+}
+
 .party-picker {
   min-width: 0;
 }
 .party-picker h3 {
-  font:
-    600 18px var(--font-display);
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
+  font: 600 16px / 1.25 var(--font-display);
 }
-.meadow-party .kennel-portrait {
-  width: min(100%, 54px);
+.party-dogs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 104px;
+  gap: var(--space-2);
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--focus-reach);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-sage) transparent;
+  touch-action: pan-x;
+  /* Room for the focus ring inside the scroller, cancelled by the negative margin so the row keeps its height. */
+  padding: var(--focus-reach);
+  margin: calc(-1 * var(--focus-reach));
+  /* The edge fades where more dogs are scrolled out of view (meadow-party.js sets the two classes). */
+  --fade-start: 0px;
+  --fade-end: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--pine) var(--fade-start),
+    var(--pine) calc(100% - var(--fade-end)),
+    transparent
+  );
 }
+.party-dogs.can-scroll-start {
+  --fade-start: 28px;
+}
+.party-dogs.can-scroll-end {
+  --fade-end: 28px;
+}
+.party-dogs > * {
+  scroll-snap-align: start;
+}
+.party-dog,
 .party-clear {
-  margin-top: 8px;
-  align-content: center;
+  min-height: 76px;
+}
+
+.party-entry-cost,
+.party-notice {
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
 }
 .party-notice:empty {
-  margin-top: -12px;
+  display: none;
 }
+
 .party-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: stretch;
-  position: sticky;
-  bottom: 0;
-  z-index: var(--z-inset);
-  padding: var(--space-2) 0;
-  background: var(--cream);
 }
-.party-actions :is(.primary, .secondary) {
+.meadow-party .party-actions .party-enter {
   flex: 1;
+  width: auto;
   margin: 0;
   justify-content: center;
-  min-height: 44px;
+  gap: var(--space-2);
+  min-height: 52px;
+  padding: 0 var(--space-4);
 }
-.party-position-price {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.party-enter .icon {
+  width: 20px;
+  height: 20px;
 }
-@media (max-width: 520px) {
+.party-kennel {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  font-size: 26px;
+  color: var(--text-leaf);
+  background: var(--surface-sage-100);
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-md);
+}
+.party-kennel .icon {
+  display: block;
+}
+
+@media (max-height: 480px) {
+  .meadow-party {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+  }
+  .meadow-party .dog-preview-crew {
+    height: auto;
+    aspect-ratio: 8 / 5;
+  }
+  /* The strip's own label would repeat the highlighted position; assistive technology still reads it. */
+  .party-picker h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .party-position {
-    padding: 6px;
+    min-height: 60px;
+  }
+  .party-dog,
+  .party-clear {
+    min-height: 72px;
+  }
+  .meadow-party .party-actions .party-enter {
+    min-height: 48px;
+  }
+  .party-kennel {
+    width: 48px;
+    min-height: 48px;
   }
 }
