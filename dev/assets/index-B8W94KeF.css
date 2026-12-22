@@ -1,0 +1,156 @@
+/*
+ * FLOCK design tokens: the only place a colour, radius, shadow, spacing step, z-index or focus ring is defined.
+ * The screen stylesheets (style, landing-ui, kennel-ui, meadow-party, loading, dog-preview) read these with var()
+ * and hold no raw colours; tests/ui-tokens.test.js enforces that and the contrast pairs below.
+ *
+ * Palette: Sanzo Wada, "A Dictionary of Color Combinations", through the espectro MCP.
+ *   Combination 278: Dusky Green, Cossack Green, Cream Yellow, Olive Ocher, Ochre Red.
+ *   Combination 294: Sulpher Yellow, which shares Cream Yellow and Cossack Green with 278.
+ * Every other shade is a tint, shade or alpha of those swatches (the comment on each says which), so the
+ * interface stays inside the one palette. Olive Ocher is a decorative accent only: on cream it is 1.87:1,
+ * so it is never used for text or icons.
+ *
+ * Direction: light, sunlit, frosted cream surfaces with soft sage borders over the 3D meadow, deep pine ink,
+ * warm forest for primary actions, honey for bones, highlights and focus, leaf green for completed states
+ * and coral (Ochre Red) only for urgent timers and destructive confirmations.
+ *
+ * Contrast (WCAG 2.2 AA), measured on opaque cream and on the frosted surface over the meadow colour:
+ *   --text on cream 8.86, on frost 8.39 | --text-soft 6.05 / 5.73 | --text-honey 5.43 / 5.14
+ *   --text-danger 5.62 / 5.32 | --text-leaf 6.31 / 5.97 | --icon-honey 4.04 / 3.83 (graphics need 3:1)
+ *   --on-cta on --cta 4.94, on --cta-hover 6.01 | --on-danger on --danger 4.76
+ * Text needs 4.5:1, large text and interactive icons 3:1. Use a --text-* token for glyphs on light
+ * surfaces and --on-* only on its matching fill.
+ */
+:root {
+  /* Wada swatches. */
+  --wada-dusky-green: #004f46;
+  --wada-cossack-green: #437742;
+  --wada-cream-yellow: #fdbf68;
+  --wada-olive-ocher: #d6b43e;
+  --wada-ochre-red: #ab544d;
+  --wada-sulpher-yellow: #f5ecc2;
+
+  /* Scene fallback behind the canvas (the meadow green the renderer clears to). */
+  --meadow: #779c4d;
+
+  /* Ink and text on light surfaces. */
+  --pine: var(--wada-dusky-green);
+  --text: var(--pine);
+  --text-soft: #26685e; /* 85% Dusky Green over cream */
+  --text-honey: #7e6034; /* 50% Cream Yellow shaded with black */
+  --text-danger: #9a4c45; /* 90% Ochre Red shaded with black */
+  --text-leaf: #396538; /* 85% Cossack Green shaded with black */
+  --icon-honey: #98733e; /* 60% Cream Yellow shaded with black */
+
+  /* Accents and fills. */
+  --honey: var(--wada-cream-yellow);
+  --ocher: var(--wada-olive-ocher);
+  --cta: var(--wada-cossack-green);
+  --cta-hover: #3b693a; /* 88% Cossack Green shaded with black */
+  --done: var(--wada-cossack-green);
+  --danger: var(--wada-ochre-red);
+  --on-cta: var(--cream);
+  --on-danger: var(--cream);
+
+  /* Surfaces. Cream is a 60% white tint of Sulpher Yellow; frost is cream at 94% so it stays a legible text ground. */
+  --cream: #fbf7e7;
+  --surface-frost: #fbf7e7f0;
+  --surface-frost-blur: blur(14px) saturate(1.1);
+  --surface-sage-50: #eeeedb; /* 7% Cossack Green over cream */
+  --surface-sage-100: #e3e6d2; /* 13% Cossack Green over cream */
+  --surface-sage-200: #d3dbc3; /* 22% Cossack Green over cream */
+  --surface-honey: #fce6c1; /* 30% Cream Yellow over cream */
+  --surface-danger: #f1e3d5; /* 12% Ochre Red over cream */
+  --border-sage: #bccbaf; /* 34% Cossack Green over cream */
+  --scrim: #fbf7e752; /* cream at 32%: a light haze, never a dark backdrop */
+  --overlay-line: #fbf7e7a3; /* cream at 64% */
+  --overlay-fill: #fbf7e728; /* cream at 16% */
+  --overlay-knob: #fbf7e7eb; /* cream at 92% */
+
+  /* Elevation: soft Dusky Green shadows. */
+  --shadow-color: #004f4640;
+  --shadow-color-soft: #004f4624;
+  --shadow-chip: 0 2px 10px var(--shadow-color-soft);
+  --shadow-raised: 0 4px 0 var(--shadow-color-soft);
+  --shadow-float: 0 8px 24px var(--shadow-color-soft);
+  --shadow-card: 0 12px 40px var(--shadow-color);
+
+  /* Focus: one two-tone ring. Honey reads against dark fills, Dusky Green against cream, frost and the meadow. */
+  --focus-ring: 0 0 0 2px var(--honey), 0 0 0 4px var(--pine);
+  --focus-reach: 4px;
+
+  /* Shape, rhythm and stacking. */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-round: 50%;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --z-inset: 1;
+  --z-hud: 2;
+  --z-topbar: 3;
+  --z-toast: 4;
+  --z-modal: 5;
+  --z-tooltip: 6;
+  --z-loading: 100;
+
+  --font-display: 'Outfit', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+
+  /* Dog and sheep artwork: portrait coats and the upgrade preview are illustration, not interface chrome. */
+  --art-fur-black: #332e2d;
+  --art-fur-brown: #875840;
+  --art-fur-blonde: #b6894b;
+  --art-fur-blonde-light: #c7a465;
+  --art-fur-auburn: #a7523b;
+  --art-fur-auburn-deep: #9c4836;
+  --art-fur-chestnut: #84553d;
+  --art-fur-russet: #aa5a44;
+  --art-muzzle: #f5eee0;
+  --art-muzzle-warm: #f8e8ca;
+  --art-eye: #221e1c;
+  --art-eye-shine: #eee0bd;
+  --art-nose: #2b2423;
+  --art-mouth: #3b2b28;
+  --art-portrait-ground: #dce7d0;
+  --art-preview-ink: #343238;
+  --art-preview-cream: #f3ede1;
+  --art-preview-grey: #827b79;
+  --art-preview-glint: #fff7e5;
+  --art-wool: #faf4dd;
+  --art-wool-shadow: #6a7861;
+  --art-preview-ring: #fff9dc;
+  --art-preview-field: #dde6cb;
+  --art-dog-stage: radial-gradient(ellipse at 50% 56%, #ebf1d9, #d8e5be 74%, #cbdab4);
+}
+
+/* The one focus rule. !important lets it win over component box-shadows; the transparent outline keeps a
+   visible indicator in forced-colours mode. */
+:is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid transparent !important;
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring) !important;
+}
+body>#loading{position:fixed;inset:0;z-index:var(--z-loading);display:flex;align-items:center;justify-content:center;justify-content:safe center;flex-direction:column;box-sizing:border-box;gap:12px;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:var(--cream);color:var(--text-leaf);text-align:center;font-family:var(--font-body);transition:opacity .3s ease;touch-action:pan-y;overflow:auto}
+#loading.loading-ready{opacity:0;pointer-events:auto}
+#loading .brand{font-size:42px;font-weight:900;letter-spacing:-2px;line-height:1;font-family:var(--font-display)}
+#loading .brand span{display:block;font-size:8px;letter-spacing:3px;margin-top:9px}
+#loading #loading-status{font-size:15px;font-weight:600;margin:6px 0 0;color:var(--text-leaf)}
+#loading #loading-detail{font-size:12px;line-height:1.6;max-width:320px;margin:0;color:var(--text-soft);min-height:20px}
+#loading-retry{border:0;border-radius:var(--radius-sm);padding:14px 25px;min-height:48px;background:var(--cta);color:var(--on-cta);font:600 14px var(--font-body);cursor:pointer}
+#loading-retry[hidden]{display:none}
+.loading-vignette{width:min(290px,76vw);height:145px;flex-shrink:0;overflow:visible}
+.loading-tail{animation:loading-wag .8s ease-in-out infinite alternate;transform-origin:56px 84px}
+.loading-sheep{animation:loading-graze 3.6s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
+.loading-sheep:last-child{animation-delay:-1.5s}
+.loading-paused .loading-vignette *, .loading-failed .loading-vignette *{animation-play-state:paused}
+@keyframes loading-wag{to{transform:rotate(16deg)}}
+@keyframes loading-graze{50%{transform:rotate(2deg) translateY(1px)}}
+@media(prefers-reduced-motion:reduce){body>#loading{transition:none}.loading-vignette *{animation:none!important}}
+@media(max-height:420px){body>#loading{gap:5px}#loading .brand{font-size:28px}.loading-vignette{height:90px}#loading #loading-status{margin:0}}
+
