@@ -831,3 +831,13 @@ FLOCK-76. Headless tests and a Chrome run over the DevTools protocol (`node scri
 3. **Icons.** The four skill icons read as speed, turning, herding reach and barking at their drawn size.
 4. **Buying.** Train a skill: the bones drop, a paw fills, and the next price or lock appears in the same place. With a keyboard or switch the focus stays on that skill. A fully trained skill shows a check and "Max".
 5. **Fit.** At the smallest phone and with browser bars showing, check every skill button is easy to hit and the tooltip does not stay behind the header or off the edge. The kennel may still need a short scroll until FLOCK-77 lands.
+
+## Kennel fit device checks — 22 December 2026
+
+FLOCK-77. Headless tests and Chrome runs over the DevTools protocol (`node scripts/ui-viewport-check.mjs --screens kennel`, clean at all 12 viewports) cover the markup and the layout rules. The look, touch feel, the on-screen keyboard and the dog's size are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **No scrolling.** On the smallest phone you have (568 to 667 px wide) and a tall notch phone, open the kennel from Landing, Pause, Results and the team picker. Header, dog, skills (or adoption controls) and the dog strip are all on screen; nothing needs a swipe up or down. Check an owned dog, a locked dog, an adoptable dog and a dog you own several of.
+2. **The dog strip.** It fades at the edge where more dogs wait. Swipe it sideways and Rusty and Rosie come into view. On a laptop with a mouse the two chevrons page it, grey out at the ends and do not stop the arrow keys moving between dogs.
+3. **Adopting.** The price is on the Adopt button and nowhere else. A locked dog shows `[lock] Meadow N`. The name field has a pencil. The `+` on a dog you own says "Adopt another Daisy" on a long-press.
+4. **Keyboard.** Tap the name field on a phone: the field and Adopt stay in view and typing works; Adopt still adopts.
+5. **Spacing.** On a dog with trainable skills, tap the gap between two price buttons: nothing is bought.

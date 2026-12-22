@@ -172,22 +172,6 @@
   /* Room for the focus ring inside the scroller, cancelled by the negative margin so the row keeps its height. */
   padding: var(--focus-reach);
   margin: calc(-1 * var(--focus-reach));
-  /* The edge fades where more dogs are scrolled out of view (meadow-party.js sets the two classes). */
-  --fade-start: 0px;
-  --fade-end: 0px;
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    var(--pine) var(--fade-start),
-    var(--pine) calc(100% - var(--fade-end)),
-    transparent
-  );
-}
-.party-dogs.can-scroll-start {
-  --fade-start: 28px;
-}
-.party-dogs.can-scroll-end {
-  --fade-end: 28px;
 }
 .party-dogs > * {
   scroll-snap-align: start;

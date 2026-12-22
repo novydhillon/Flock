@@ -132,6 +132,8 @@ const ICONS = {
     dot(12, 15.5, 1.2) +
     line('M12 16v1.5'),
   check: line('m5.5 12.8 4.2 4.2L18.5 7.5'),
+  // A pencil: the cue that a text field can be edited.
+  edit: shape('M4.5 19.5l.9-3.9L16 5a2.1 2.1 0 0 1 3 3L8.4 18.6z') + line('m14 7 3 3'),
   star: shape('M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z'),
 
   // Weather: five distinct silhouettes (no cloud for sun and breeze, drops count and length for the rains).

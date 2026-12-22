@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { defaultProfile } from '../src/progression/profile.js';
 import { adoptKennelDog, buyKennelSlot, grantKennelCatalog, KENNEL_CATALOG } from '../src/progression/kennel.js';
@@ -55,17 +56,19 @@ test('Pip shows the meadow-three gate and can be adopted once for bones before b
   const profile = { ...defaultProfile(), highestLevel: 2, points: 100 };
   const { root, changes } = kennelFixture(profile);
   root.querySelector('[data-kennel-offer="pip"]').click();
-  const price = root.querySelector('.dog-preview .kennel-adoption-price');
-  assert.equal(price.hidden, false);
-  assert.equal(price.getAttribute('aria-label'), 'Adoption price: 100 bones');
-  assert.ok(price.querySelector('.currency-bone'));
-  assert.equal(root.querySelectorAll('.kennel-training-row').length, 4);
+  assert.equal(root.querySelector('.kennel-adoption-price'), null, 'no second price badge floats in the preview');
+  const adopt = root.querySelector('.kennel-adopt');
+  assert.equal(adopt.querySelector('.kennel-price').textContent, '100', 'the price is on the Adopt button');
+  assert.ok(adopt.querySelector('.kennel-price .currency-bone'));
+  assert.equal(adopt.getAttribute('aria-label'), 'Adopt Pip for 100 bones');
+  assert.equal(root.querySelector('.kennel-training').hidden, true, 'adoption controls replace the skills');
   assert.equal(root.querySelector('[data-kennel-train]'), null);
-  root.querySelector('.kennel-adopt').click();
+  adopt.click();
   assert.equal(profile.points, 0);
   assert.equal(profile.kennel.openedSlots, 1);
   assert.equal(root.querySelector('[data-kennel-offer="pip"]'), null);
-  assert.equal(price.hidden, true);
+  assert.equal(root.querySelector('.kennel-training').hidden, false, 'the new dog shows its skills');
+  assert.equal(root.querySelectorAll('.kennel-training-row').length, 4);
   assert.equal(root.querySelectorAll('.kennel-training-row:first-child .is-base').length, 2);
   assert.equal(root.querySelector('[data-kennel-dog="pip"]').getAttribute('aria-pressed'), 'true');
   assert.equal(changes.length, 1);
@@ -346,4 +349,152 @@ test('after a purchase focus stays on the trained skill, on its next price or it
     done.window.document.activeElement,
     done.root.querySelector('[data-kennel-skill="speed"] .kennel-training-info'),
   );
+});
+
+test('a locked dog shows a lock and its meadow as a badge, and Buddy keeps his sentence', () => {
+  const { root } = kennelFixture();
+  root.querySelector('[data-kennel-offer="dog-10"]').click();
+  const badge = root.querySelector('.kennel-adoption-state');
+  assert.equal(badge.hidden, false);
+  assert.ok(badge.classList.contains('is-locked'));
+  assert.ok(badge.querySelector('svg'), 'with a lock icon');
+  assert.equal(badge.textContent, 'Meadow 45');
+  assert.equal(root.querySelector('.kennel-adoption').hidden, true);
+  assert.equal(root.querySelectorAll('.kennel-training-row').length, 4, 'its skills are still shown');
+  root.querySelector('[data-kennel-dog="buddy"]').click();
+  assert.equal(badge.hidden, true, 'an owned dog has no lock badge');
+  assert.equal(badge.classList.contains('is-locked'), false);
+
+  const legacy = {
+    ...defaultProfile(),
+    highestLevel: 19,
+    kennel: { dogs: [{ id: 'pip', catalogId: 'pip' }], lineup: ['pip'] },
+  };
+  const old = kennelFixture(legacy).root;
+  old.querySelector('[data-kennel-catalog="buddy"]').click();
+  const sentence = old.querySelector('.kennel-adoption-state');
+  assert.equal(sentence.classList.contains('is-locked'), false);
+  assert.match(sentence.textContent, /second crew position/);
+});
+
+test('the optional name field has a pencil, and the label and placeholder still say what it is', () => {
+  const { root } = kennelFixture({ ...defaultProfile(), highestLevel: 2, points: 500 });
+  root.querySelector('[data-kennel-offer="pip"]').click();
+  const field = root.querySelector('.kennel-name-field');
+  const pencil = field.querySelector('.kennel-name-icon');
+  assert.ok(pencil, 'a pencil cue');
+  assert.equal(pencil.getAttribute('aria-hidden'), 'true', 'decoration only');
+  assert.equal(field.querySelector('input').getAttribute('aria-label'), 'Name (optional)');
+  assert.equal(field.querySelector('input').placeholder, 'Pip');
+  assert.equal(field.querySelector('input').maxLength, 40);
+});
+
+test('adopt another is an icon button named for the dog, and only appears for a dog that can be adopted again', () => {
+  const profile = { ...defaultProfile(), highestLevel: 59, points: 3000 };
+  buyKennelSlot(profile, 2);
+  adoptKennelDog(profile, 'dog-3', 'Fern');
+  const { root, previews } = kennelFixture(profile);
+  const more = root.querySelector('.kennel-adopt-another');
+  assert.equal(more.hidden, true, 'Buddy is the only one of him');
+  root.querySelector('[data-kennel-catalog="dog-3"]').click();
+  assert.equal(more.hidden, false);
+  assert.equal(more.textContent, '', 'icon only');
+  assert.ok(more.querySelector('svg'));
+  assert.equal(more.getAttribute('aria-label'), 'Adopt another Daisy', 'named for the kind of dog, not the pet name');
+  assert.ok(more.hasAttribute('data-tooltip'), 'and the tooltip reads that label');
+  assert.equal(more.getAttribute('data-tooltip'), '');
+  more.click();
+  assert.equal(root.querySelector('.kennel-adoption').hidden, false);
+  assert.equal(previews.at(-1).dogs[0].catalogId, 'dog-3');
+  root.querySelector('[data-kennel-dog="buddy"]').click();
+  assert.equal(more.hidden, true);
+});
+
+test('the roster scrolls sideways: edge cues, chevrons that page it and spare the arrow-key focus, cards named in full', () => {
+  const profile = { ...defaultProfile(), highestLevel: 99, points: 99999 };
+  grantKennelCatalog(profile);
+  const { window, root } = kennelFixture(profile);
+  const catalog = root.querySelector('.kennel-catalog');
+  const [prev, next] = [
+    root.querySelector('.kennel-roster-page.is-prev'),
+    root.querySelector('.kennel-roster-page.is-next'),
+  ];
+  assert.ok(catalog.classList.contains('scroll-strip'), 'the shared strip watches the roster');
+  assert.equal(prev.getAttribute('aria-label'), 'Earlier dogs');
+  assert.equal(next.getAttribute('aria-label'), 'More dogs');
+  assert.equal(
+    prev.getAttribute('aria-disabled'),
+    'true',
+    'nothing earlier at the start (jsdom has no layout, so the strip fits)',
+  );
+  assert.equal(next.tabIndex, -1);
+
+  const pages = [];
+  catalog.scrollBy = (options) => pages.push(options);
+  Object.defineProperties(catalog, {
+    scrollWidth: { value: 1000, configurable: true },
+    clientWidth: { value: 400, configurable: true },
+  });
+  catalog.dispatchEvent(new window.Event('scroll'));
+  assert.ok(catalog.classList.contains('can-scroll-end'));
+  assert.equal(next.hasAttribute('aria-disabled'), false);
+  const cards = [...catalog.querySelectorAll('.kennel-catalog-card')];
+  cards[2].focus();
+  next.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  next.click();
+  assert.equal(pages.length, 1);
+  assert.ok(pages[0].left > 0);
+  assert.equal(root.ownerDocument.activeElement, cards[2], 'the chevron leaves focus on the card');
+  cards[2].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  assert.equal(root.ownerDocument.activeElement, cards[3], 'and arrow keys still walk the cards');
+  assert.ok(
+    cards.every((card) => card.hasAttribute('data-tooltip')),
+    'long names are whole in a tooltip',
+  );
+});
+
+test('closing the kennel disposes the one preview and stops watching its strips', () => {
+  const { window } = new JSDOM('<main></main>');
+  const observers = [];
+  window.ResizeObserver = class {
+    constructor() {
+      this.watching = new Set();
+      observers.push(this);
+    }
+    observe(node) {
+      this.watching.add(node);
+    }
+    disconnect() {
+      this.watching.clear();
+    }
+  };
+  const root = window.document.querySelector('main');
+  let disposed = 0;
+  const close = mountKennel(root, {
+    profile: defaultProfile(),
+    mountPreview: () => ({ show() {}, dispose: () => disposed++ }),
+  });
+  assert.ok(observers.length >= 1);
+  assert.ok(observers.some((observer) => observer.watching.size > 0));
+  close();
+  assert.equal(disposed, 1, 'the one 3D preview is disposed');
+  assert.ok(
+    observers.every((observer) => observer.watching.size === 0),
+    'and no observer is left watching',
+  );
+});
+
+test('card names are at least 12px, the training rows are 8px apart, and the roster chevrons are hidden from touch', () => {
+  const css = readFileSync(new URL('../src/ui/kennel-ui.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const body = (selector) =>
+    [...css.matchAll(new RegExp('(?:^|\\})\\s*' + selector.replace(/[.]/g, '\\.') + '\\s*\\{([^}]*)\\}', 'g'))]
+      .map((m) => m[1])
+      .join('\n');
+  assert.match(body('.kennel-card-label'), /font-size:\s*(1[2-9]|[2-9]\d)px/);
+  assert.match(body('.kennel-training'), /gap:\s*var\(--space-2\)/, 'the space between two price buttons is 8px');
+  assert.match(body('.kennel-roster-page'), /display:\s*none/);
+  assert.match(css, /@media \(pointer: fine\)\s*\{\s*\.kennel-roster-page\s*\{\s*display:\s*grid/);
 });
