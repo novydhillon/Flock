@@ -1,8 +1,7 @@
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, terrainHeight, terrainNormal, GROUND_SURFACE_OFFSET } from '../world/world.js';
-import { TERRAIN } from '../world/terrain.js';
+import { TERRAIN, groundSample } from '../world/terrain.js';
 import settings from '../config/presentation.json' with { type: 'json' };
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import { resolveConfig } from '../config/resolve.js';
@@ -68,66 +67,217 @@ export function surfaceNormal(height, x, z) {
  * with the shared smooth surface gradient so triangle boundaries stay invisible.
  */
 export function conformSurface(source, height, { spacing = SETTINGS.surfaceSpacing, offset = 0 } = {}) {
-  // Pack each temporary vertex into one numeric row. Road unions contain many
-  // thin polygons, so object-per-attribute interpolation adds significant GC.
+  // Pack vertices into a flat Float64Array pool and deduplicate quantized (x, z)
+  // points with an open-addressed table to avoid per-edge string keys and GC.
   const attributes = [];
   let stride = 0,
     positionOffset = 0;
   for (const [name, attribute] of Object.entries(source.attributes)) {
     if (name === 'normal') continue;
     if (name === 'position') positionOffset = stride;
-    attributes.push({ name, attribute, offset: stride, output: [] });
+    attributes.push({ name, attribute, offset: stride, itemSize: attribute.itemSize });
     stride += attribute.itemSize;
   }
-  const normals = [],
-    index = source.index;
-  const read = (i) => {
-    const vertex = new Array(stride);
-    for (const entry of attributes) {
-      const size = entry.attribute.itemSize,
-        input = entry.attribute.array;
-      for (let component = 0; component < size; component++)
-        vertex[entry.offset + component] = input[i * size + component];
+  const index = source.index;
+  const srcCount = source.attributes.position.count;
+  const xOff = positionOffset,
+    yOff = positionOffset + 1,
+    zOff = positionOffset + 2;
+
+  let vertCap = Math.max(256, srcCount * 4);
+  let verts = new Float64Array(vertCap * stride);
+  let vertQid = new Int32Array(vertCap).fill(-1);
+  let vertCount = srcCount;
+  for (const entry of attributes) {
+    const size = entry.itemSize,
+      input = entry.attribute.array,
+      off = entry.offset;
+    for (let i = 0; i < srcCount; i++) {
+      const dst = i * stride + off,
+        src = i * size;
+      for (let c = 0; c < size; c++) verts[dst + c] = input[src + c];
     }
-    return vertex;
+  }
+  const growVerts = () => {
+    vertCap *= 2;
+    const nextV = new Float64Array(vertCap * stride);
+    nextV.set(verts);
+    verts = nextV;
+    const nextQ = new Int32Array(vertCap).fill(-1);
+    nextQ.set(vertQid);
+    vertQid = nextQ;
   };
-  const split = (polygon, axis, line) => {
-    const low = [],
-      high = [];
-    for (let i = 0; i < polygon.length; i++) {
-      const a = polygon[i],
-        b = polygon[(i + 1) % polygon.length];
-      const first = a[positionOffset + axis] - line,
-        last = b[positionOffset + axis] - line;
-      if (first <= 1e-9) low.push(a);
-      if (first >= -1e-9) high.push(a);
-      if (first * last < -1e-18) {
-        const fraction = first / (first - last),
-          middle = new Array(stride);
-        for (let component = 0; component < stride; component++)
-          middle[component] = a[component] + (b[component] - a[component]) * fraction;
-        low.push(middle);
-        high.push(middle);
+  const addMidpoint = (a, b) => {
+    if (vertCount === vertCap) growVerts();
+    const id = vertCount++,
+      ao = a * stride,
+      bo = b * stride,
+      doff = id * stride;
+    for (let c = 0; c < stride; c++) verts[doff + c] = (verts[ao + c] + verts[bo + c]) / 2;
+    return id;
+  };
+
+  // Quantized (x, z) -> dense qId via open-addressed table. Quantization
+  // matches toFixed(7) (1e-7) so shared edges and cached heights align identically.
+  let ptMask = 1023;
+  let ptQx = new Float64Array(1024);
+  let ptQz = new Float64Array(1024);
+  let ptId = new Int32Array(1024).fill(-1);
+  let qCap = 1024;
+  let qCount = 0;
+  let qSupport = new Float64Array(qCap).fill(NaN);
+  let qNormal = new Float64Array(qCap * 3);
+  let qHasNormal = new Uint8Array(qCap);
+
+  const growPoints = () => {
+    const oldSize = ptMask + 1,
+      newSize = oldSize * 2;
+    ptMask = newSize - 1;
+    const nQx = new Float64Array(newSize),
+      nQz = new Float64Array(newSize),
+      nId = new Int32Array(newSize).fill(-1);
+    for (let i = 0; i < oldSize; i++) {
+      const id = ptId[i];
+      if (id === -1) continue;
+      const qx = ptQx[i],
+        qz = ptQz[i];
+      let slot = (Math.imul(qx | 0, 73856093) ^ Math.imul(qz | 0, 19349663)) & ptMask;
+      while (nId[slot] !== -1) slot = (slot + 1) & ptMask;
+      nQx[slot] = qx;
+      nQz[slot] = qz;
+      nId[slot] = id;
+    }
+    ptQx = nQx;
+    ptQz = nQz;
+    ptId = nId;
+  };
+  const growQ = () => {
+    qCap *= 2;
+    const nS = new Float64Array(qCap).fill(NaN);
+    nS.set(qSupport);
+    qSupport = nS;
+    const nN = new Float64Array(qCap * 3);
+    nN.set(qNormal);
+    qNormal = nN;
+    const nH = new Uint8Array(qCap);
+    nH.set(qHasNormal);
+    qHasNormal = nH;
+  };
+  const quantize7 = (v) => {
+    // Match Number.prototype.toFixed(7) half-away-from-zero rounding (and keep -0 distinct from +0).
+    if (v < 0) {
+      const r = -Math.floor(-v * 1e7 + 0.5);
+      return r === 0 ? -0.5 : r;
+    }
+    return Math.floor(v * 1e7 + 0.5);
+  };
+  const getQidXY = (x, z) => {
+    const qx = quantize7(x),
+      qz = quantize7(z);
+    if (qCount * 2 >= ptMask) growPoints();
+    let slot = (Math.imul(qx | 0, 73856093) ^ Math.imul(qz | 0, 19349663)) & ptMask;
+    while (true) {
+      const existing = ptId[slot];
+      if (existing === -1) {
+        if (qCount === qCap) growQ();
+        const id = qCount++;
+        ptQx[slot] = qx;
+        ptQz[slot] = qz;
+        ptId[slot] = id;
+        return id;
       }
+      if (ptQx[slot] === qx && ptQz[slot] === qz) return existing;
+      slot = (slot + 1) & ptMask;
     }
-    return { low, high };
   };
+  const getQid = (vId) => {
+    let q = vertQid[vId];
+    if (q === -1) {
+      const o = vId * stride;
+      q = getQidXY(verts[o + xOff], verts[o + zOff]);
+      vertQid[vId] = q;
+    }
+    return q;
+  };
+  const getSupportXY = (x, z) => {
+    const q = getQidXY(x, z);
+    let s = qSupport[q];
+    if (s !== s) {
+      s = height(x, z);
+      qSupport[q] = s;
+    }
+    return s;
+  };
+  const getSupport = (vId, q) => {
+    let s = qSupport[q];
+    if (s !== s) {
+      const o = vId * stride;
+      s = height(verts[o + xOff], verts[o + zOff]);
+      qSupport[q] = s;
+    }
+    return s;
+  };
+
+  // Match the indexed merge tolerance: a face thinner than one micrometre
+  // has no stable topology after quantization. Use altitude, not absolute
+  // area, so small but well-shaped legitimate faces remain represented.
+  const numericalSliver = (a, b, c) => {
+    const ao = a * stride,
+      bo = b * stride,
+      co = c * stride;
+    const ax = verts[ao + xOff],
+      az = verts[ao + zOff],
+      bx = verts[bo + xOff],
+      bz = verts[bo + zOff],
+      cx = verts[co + xOff],
+      cz = verts[co + zOff];
+    const area = Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+    const longest = Math.max(Math.hypot(bx - ax, bz - az), Math.hypot(cx - bx, cz - bz), Math.hypot(ax - cx, az - cz));
+    return area < longest * 1e-6;
+  };
+
   // Common world-grid cuts preserve the original shared-edge topology. Sweep
   // only the unsliced remainder, rather than visiting completed strips again.
   const cell = spacing / Math.SQRT2;
-  const slice = (polygons, axis) => {
+  const splitPoly = (polygon, axisOff, line) => {
+    const low = [],
+      high = [];
+    const len = polygon.length;
+    for (let i = 0; i < len; i++) {
+      const a = polygon[i],
+        b = polygon[i + 1 === len ? 0 : i + 1];
+      const ao = a * stride,
+        bo = b * stride;
+      const first = verts[ao + axisOff] - line,
+        last = verts[bo + axisOff] - line;
+      if (first <= 1e-9) low.push(a);
+      if (first >= -1e-9) high.push(a);
+      if (first * last < -1e-18) {
+        const fraction = first / (first - last);
+        if (vertCount === vertCap) growVerts();
+        const mid = vertCount++,
+          mo = mid * stride;
+        for (let c = 0; c < stride; c++) verts[mo + c] = verts[ao + c] + (verts[bo + c] - verts[ao + c]) * fraction;
+        low.push(mid);
+        high.push(mid);
+      }
+    }
+    return [low, high];
+  };
+  const slice = (polygons, axisOff) => {
     const result = [];
-    for (const polygon of polygons) {
+    for (let p = 0; p < polygons.length; p++) {
+      const polygon = polygons[p];
       let minimum = Infinity,
         maximum = -Infinity;
-      for (const vertex of polygon) {
-        const value = vertex[positionOffset + axis];
-        minimum = Math.min(minimum, value);
-        maximum = Math.max(maximum, value);
+      for (let i = 0; i < polygon.length; i++) {
+        const value = verts[polygon[i] * stride + axisOff];
+        if (value < minimum) minimum = value;
+        if (value > maximum) maximum = value;
       }
       let active = polygon;
       for (let line = (Math.floor(minimum / cell) + 1) * cell; line < maximum - 1e-9; line += cell) {
-        const { low, high } = split(active, axis, line);
+        const [low, high] = splitPoly(active, axisOff, line);
         if (low.length >= 3) result.push(low);
         active = high;
         if (active.length < 3) break;
@@ -136,170 +286,320 @@ export function conformSurface(source, height, { spacing = SETTINGS.surfaceSpaci
     }
     return result;
   };
-  const sampleCache = new Map();
-  const emit = (vertex) => {
-    const x = vertex[positionOffset],
-      originalY = vertex[positionOffset + 1],
-      z = vertex[positionOffset + 2];
-    const key = x.toFixed(7) + ',' + z.toFixed(7);
-    let sample = sampleCache.get(key);
-    if (!sample) {
-      const normal = surfaceNormal(height, x, z);
-      sample = [height(x, z), normal.x, normal.y, normal.z];
-      sampleCache.set(key, sample);
+
+  let triCap = Math.max(256, (index?.count ?? srcCount) * 2);
+  let tris = new Int32Array(triCap * 3);
+  let triCount = 0;
+  const pushTri = (a, b, c) => {
+    if (triCount === triCap) {
+      triCap *= 2;
+      const next = new Int32Array(triCap * 3);
+      next.set(tris);
+      tris = next;
     }
-    for (const entry of attributes) {
-      if (entry.name === 'position') entry.output.push(x, sample[0] + originalY + offset, z);
-      else
-        for (let component = 0; component < entry.attribute.itemSize; component++)
-          entry.output.push(vertex[entry.offset + component]);
-    }
-    normals.push(sample[1], sample[2], sample[3]);
+    const o = triCount++ * 3;
+    tris[o] = a;
+    tris[o + 1] = b;
+    tris[o + 2] = c;
   };
-  // Match the indexed merge tolerance: a face thinner than one micrometre
-  // has no stable topology after quantization. Use altitude, not absolute
-  // area, so small but well-shaped legitimate faces remain represented.
-  const numericalSliver = (a, b, c) => {
-    const x = positionOffset,
-      z = x + 2;
-    const area = Math.abs((b[x] - a[x]) * (c[z] - a[z]) - (b[z] - a[z]) * (c[x] - a[x]));
-    const longest = Math.max(
-      Math.hypot(b[x] - a[x], b[z] - a[z]),
-      Math.hypot(c[x] - b[x], c[z] - b[z]),
-      Math.hypot(a[x] - c[x], a[z] - c[z]),
-    );
-    return area < longest * 1e-6;
-  };
-  let triangles = [];
-  const count = index?.count ?? source.attributes.position.count;
+
+  const count = index?.count ?? srcCount;
   for (let i = 0; i < count; i += 3) {
-    const triangle = [
-      read(index ? index.getX(i) : i),
-      read(index ? index.getX(i + 1) : i + 1),
-      read(index ? index.getX(i + 2) : i + 2),
-    ];
-    for (const polygon of slice(slice([triangle], 0), 2))
+    const t0 = index ? index.getX(i) : i,
+      t1 = index ? index.getX(i + 1) : i + 1,
+      t2 = index ? index.getX(i + 2) : i + 2;
+    const polys = slice(slice([[t0, t1, t2]], xOff), zOff);
+    for (let p = 0; p < polys.length; p++) {
+      const polygon = polys[p],
+        a = polygon[0];
       for (let j = 1; j < polygon.length - 1; j++) {
-        const a = polygon[0],
-          b = polygon[j],
-          c = polygon[j + 1],
-          x = positionOffset,
-          z = x + 2;
+        const b = polygon[j],
+          c = polygon[j + 1];
         if (numericalSliver(a, b, c)) continue;
-        triangles.push([a, b, c]);
+        pushTri(a, b, c);
       }
+    }
   }
+
   // Red/green refinement shares every new edge sample with its neighbour.
   // This keeps narrow roads conforming to compact banks without raising the
   // uniform tessellation cost across the entire route network.
-  const pointKeys = new WeakMap();
-  const pointKey = (p) => {
-    let key = pointKeys.get(p);
-    if (key === undefined) {
-      key = p[positionOffset].toFixed(7) + ',' + p[positionOffset + 2].toFixed(7);
-      pointKeys.set(p, key);
-    }
-    return key;
-  };
-  const edgeKey = (a, b) => {
-    const first = pointKey(a),
-      last = pointKey(b);
-    return first < last ? first + ':' + last : last + ':' + first;
-  };
-  const midpoint = (a, b) => a.map((value, i) => (value + b[i]) / 2);
-  const supportCache = new Map();
-  const support = (p) => {
-    const key = pointKey(p);
-    if (!supportCache.has(key)) supportCache.set(key, height(p[positionOffset], p[positionOffset + 2]));
-    return supportCache.get(key);
-  };
-  // Unchanged triangles retain the same analytic interpolation error. Only
-  // newly split faces need to be checked again as neighbour cuts propagate.
-  const converged = new WeakSet();
+  const edgeKey = (qa, qb) => (qa < qb ? qa * 67108864 + qb : qb * 67108864 + qa);
+  let triConv = new Uint8Array(triCap);
+  const splits = new Set();
   for (let pass = 0; pass < 10; pass++) {
-    const splits = new Map();
-    for (const triangle of triangles) {
-      if (converged.has(triangle)) continue;
+    splits.clear();
+    for (let t = 0; t < triCount; t++) {
+      if (triConv[t]) continue;
+      const to = t * 3;
+      const a = tris[to],
+        b = tris[to + 1],
+        c = tris[to + 2];
+      const ao = a * stride,
+        bo = b * stride,
+        co = c * stride;
+      const ax = verts[ao + xOff],
+        az = verts[ao + zOff],
+        bx = verts[bo + xOff],
+        bz = verts[bo + zOff],
+        cx = verts[co + xOff],
+        cz = verts[co + zOff];
+      const qa = getQid(a),
+        qb = getQid(b),
+        qc = getQid(c);
+      const sa = getSupport(a, qa),
+        sb = getSupport(b, qb),
+        sc = getSupport(c, qc);
       let split = false;
-      for (let e = 0; e < 3; e++) {
-        const a = triangle[e],
-          b = triangle[(e + 1) % 3],
-          middle = midpoint(a, b);
-        if (Math.abs(support(middle) - (support(a) + support(b)) / 2) > 0.012) {
-          splits.set(edgeKey(a, b), middle);
-          split = true;
-        }
+      if (Math.abs(getSupportXY((ax + bx) / 2, (az + bz) / 2) - (sa + sb) / 2) > 0.012) {
+        splits.add(edgeKey(qa, qb));
+        split = true;
       }
-      if (split)
-        for (let e = 0; e < 3; e++) {
-          const a = triangle[e],
-            b = triangle[(e + 1) % 3];
-          splits.set(edgeKey(a, b), midpoint(a, b));
-        }
-      if (!split) {
-        const interiorError = [
-          [1 / 3, 1 / 3, 1 / 3],
-          [0.6, 0.2, 0.2],
-          [0.2, 0.6, 0.2],
-          [0.2, 0.2, 0.6],
-        ].some((weights) => {
-          // Interior probes are unique to this face. Avoid allocating an
-          // attribute row and string cache entry for each temporary probe.
-          let x = 0,
-            z = 0,
-            interpolated = 0;
-          for (let j = 0; j < 3; j++) {
-            x += triangle[j][positionOffset] * weights[j];
-            z += triangle[j][positionOffset + 2] * weights[j];
-            interpolated += support(triangle[j]) * weights[j];
-          }
-          return Math.abs(height(x, z) - interpolated) > 0.012;
-        });
+      if (Math.abs(getSupportXY((bx + cx) / 2, (bz + cz) / 2) - (sb + sc) / 2) > 0.012) {
+        splits.add(edgeKey(qb, qc));
+        split = true;
+      }
+      if (Math.abs(getSupportXY((cx + ax) / 2, (cz + az) / 2) - (sc + sa) / 2) > 0.012) {
+        splits.add(edgeKey(qc, qa));
+        split = true;
+      }
+      if (split) {
+        splits.add(edgeKey(qa, qb));
+        splits.add(edgeKey(qb, qc));
+        splits.add(edgeKey(qc, qa));
+      } else {
+        // Interior probes use exact same weights and accumulation order as the original.
+        const i0 =
+          Math.abs(
+            height(ax * (1 / 3) + bx * (1 / 3) + cx * (1 / 3), az * (1 / 3) + bz * (1 / 3) + cz * (1 / 3)) -
+              (sa * (1 / 3) + sb * (1 / 3) + sc * (1 / 3)),
+          ) > 0.012;
+        const interiorError =
+          i0 ||
+          Math.abs(
+            height(ax * 0.6 + bx * 0.2 + cx * 0.2, az * 0.6 + bz * 0.2 + cz * 0.2) - (sa * 0.6 + sb * 0.2 + sc * 0.2),
+          ) > 0.012 ||
+          Math.abs(
+            height(ax * 0.2 + bx * 0.6 + cx * 0.2, az * 0.2 + bz * 0.6 + cz * 0.2) - (sa * 0.2 + sb * 0.6 + sc * 0.2),
+          ) > 0.012 ||
+          Math.abs(
+            height(ax * 0.2 + bx * 0.2 + cx * 0.6, az * 0.2 + bz * 0.2 + cz * 0.6) - (sa * 0.2 + sb * 0.2 + sc * 0.6),
+          ) > 0.012;
         if (interiorError) {
-          for (let e = 0; e < 3; e++) {
-            const a = triangle[e],
-              b = triangle[(e + 1) % 3];
-            splits.set(edgeKey(a, b), midpoint(a, b));
-          }
-        } else converged.add(triangle);
+          splits.add(edgeKey(qa, qb));
+          splits.add(edgeKey(qb, qc));
+          splits.add(edgeKey(qc, qa));
+        } else triConv[t] = 1;
       }
     }
     if (!splits.size) break;
-    const next = [];
-    for (const triangle of triangles) {
-      const middles = triangle.map((a, e) =>
-        splits.has(edgeKey(a, triangle[(e + 1) % 3])) ? midpoint(a, triangle[(e + 1) % 3]) : undefined,
-      );
-      const count = middles.filter(Boolean).length;
-      if (!count) next.push(triangle);
-      else if (count === 3) {
-        const [a, b, c] = triangle,
-          [ab, bc, ca] = middles;
-        next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+    let nextCap = Math.max(triCap, triCount * 2);
+    let nextTris = new Int32Array(nextCap * 3);
+    let nextConv = new Uint8Array(nextCap);
+    let nextCount = 0;
+    const pushNext = (a, b, c, conv) => {
+      if (nextCount === nextCap) {
+        nextCap *= 2;
+        const nt = new Int32Array(nextCap * 3);
+        nt.set(nextTris);
+        nextTris = nt;
+        const nc = new Uint8Array(nextCap);
+        nc.set(nextConv);
+        nextConv = nc;
+      }
+      const o = nextCount * 3;
+      nextTris[o] = a;
+      nextTris[o + 1] = b;
+      nextTris[o + 2] = c;
+      nextConv[nextCount++] = conv;
+    };
+    for (let t = 0; t < triCount; t++) {
+      const to = t * 3;
+      const a = tris[to],
+        b = tris[to + 1],
+        c = tris[to + 2];
+      const qa = getQid(a),
+        qb = getQid(b),
+        qc = getQid(c);
+      const s0 = splits.has(edgeKey(qa, qb)) ? 1 : 0;
+      const s1 = splits.has(edgeKey(qb, qc)) ? 1 : 0;
+      const s2 = splits.has(edgeKey(qc, qa)) ? 1 : 0;
+      const splitCount = s0 + s1 + s2;
+      if (!splitCount) pushNext(a, b, c, triConv[t]);
+      else if (splitCount === 3) {
+        const ab = addMidpoint(a, b),
+          bc = addMidpoint(b, c),
+          ca = addMidpoint(c, a);
+        pushNext(a, ab, ca, 0);
+        pushNext(ab, b, bc, 0);
+        pushNext(ca, bc, c, 0);
+        pushNext(ab, bc, ca, 0);
       } else {
-        const start = count === 1 ? middles.findIndex(Boolean) : (middles.findIndex((p) => !p) + 1) % 3;
-        const a = triangle[start],
-          b = triangle[(start + 1) % 3],
-          c = triangle[(start + 2) % 3];
-        const ab = middles[start],
-          bc = middles[(start + 1) % 3];
-        if (count === 1) next.push([a, ab, c], [ab, b, c]);
-        else next.push([ab, b, bc], [a, ab, c], [ab, bc, c]);
+        const m0 = s0 ? addMidpoint(a, b) : -1;
+        const m1 = s1 ? addMidpoint(b, c) : -1;
+        const m2 = s2 ? addMidpoint(c, a) : -1;
+        const start = splitCount === 1 ? (s0 ? 0 : s1 ? 1 : 2) : !s0 ? 1 : !s1 ? 2 : 0;
+        const va = start === 0 ? a : start === 1 ? b : c;
+        const vb = start === 0 ? b : start === 1 ? c : a;
+        const vc = start === 0 ? c : start === 1 ? a : b;
+        const ab = start === 0 ? m0 : start === 1 ? m1 : m2;
+        const bc = start === 0 ? m1 : start === 1 ? m2 : m0;
+        if (splitCount === 1) {
+          pushNext(va, ab, vc, 0);
+          pushNext(ab, vb, vc, 0);
+        } else {
+          pushNext(ab, vb, bc, 0);
+          pushNext(va, ab, vc, 0);
+          pushNext(ab, bc, vc, 0);
+        }
       }
     }
-    triangles = next;
+    tris = nextTris;
+    triConv = nextConv;
+    triCap = nextCap;
+    triCount = nextCount;
   }
-  for (const triangle of triangles) {
-    if (numericalSliver(...triangle)) continue;
-    for (const vertex of triangle) emit(vertex);
+
+  // Emit directly into indexed Float32 buffers with the exact mergeVertices(1e-6)
+  // quantization (Math.trunc(f32 * 1e6 + 0.5)) and first-seen vertex ordering.
+  const outStride = stride + 3;
+  const f32Row = new Float32Array(outStride);
+  const qRow = new Float64Array(outStride);
+  let outCap = Math.max(256, triCount);
+  let outVertCount = 0;
+  const outArrays = attributes.map((e) => new Float32Array(outCap * e.itemSize));
+  let outNormals = new Float32Array(outCap * 3);
+  let outQuant = new Float64Array(outCap * outStride);
+  const growOut = () => {
+    outCap *= 2;
+    for (let i = 0; i < attributes.length; i++) {
+      const next = new Float32Array(outCap * attributes[i].itemSize);
+      next.set(outArrays[i]);
+      outArrays[i] = next;
+    }
+    const nn = new Float32Array(outCap * 3);
+    nn.set(outNormals);
+    outNormals = nn;
+    const nq = new Float64Array(outCap * outStride);
+    nq.set(outQuant);
+    outQuant = nq;
+  };
+  let hashSize = 1024;
+  while (hashSize < triCount * 2) hashSize *= 2;
+  let hashMask = hashSize - 1;
+  let hashTable = new Int32Array(hashSize).fill(-1);
+  const hashRow = (buf, off) => {
+    let h = 2166136261;
+    for (let k = 0; k < outStride; k++) {
+      h = Math.imul(h ^ (buf[off + k] | 0), 16777619);
+    }
+    return h;
+  };
+  const growHash = () => {
+    hashSize *= 2;
+    hashMask = hashSize - 1;
+    const next = new Int32Array(hashSize).fill(-1);
+    for (let id = 0; id < outVertCount; id++) {
+      let slot = hashRow(outQuant, id * outStride) & hashMask;
+      while (next[slot] !== -1) slot = (slot + 1) & hashMask;
+      next[slot] = id;
+    }
+    hashTable = next;
+  };
+
+  const outIndices = new Uint32Array(triCount * 3);
+  let outIdxCount = 0;
+  const step = 0.025;
+  const emitVertex = (vId) => {
+    const o = vId * stride;
+    const x = verts[o + xOff],
+      originalY = verts[o + yOff],
+      z = verts[o + zOff];
+    const q = getQid(vId);
+    const y = getSupport(vId, q);
+    if (!qHasNormal[q]) {
+      const dx = (height(x - step, z) - height(x + step, z)) / (2 * step);
+      const dz = (height(x, z - step) - height(x, z + step)) / (2 * step);
+      const inv = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
+      const no = q * 3;
+      qNormal[no] = dx * inv;
+      qNormal[no + 1] = inv;
+      qNormal[no + 2] = dz * inv;
+      qHasNormal[q] = 1;
+    }
+    const no = q * 3;
+    for (let c = 0; c < stride; c++) f32Row[c] = verts[o + c];
+    f32Row[yOff] = y + originalY + offset;
+    f32Row[stride] = qNormal[no];
+    f32Row[stride + 1] = qNormal[no + 1];
+    f32Row[stride + 2] = qNormal[no + 2];
+    for (let k = 0; k < outStride; k++) qRow[k] = Math.trunc(f32Row[k] * 1e6 + 0.5);
+
+    if (outVertCount * 2 >= hashMask) growHash();
+    let slot = hashRow(qRow, 0) & hashMask;
+    while (true) {
+      const existing = hashTable[slot];
+      if (existing === -1) {
+        if (outVertCount === outCap) growOut();
+        const id = outVertCount++;
+        for (let ai = 0; ai < attributes.length; ai++) {
+          const size = attributes[ai].itemSize,
+            off = attributes[ai].offset,
+            dst = id * size,
+            arr = outArrays[ai];
+          for (let c = 0; c < size; c++) arr[dst + c] = f32Row[off + c];
+        }
+        const nd = id * 3;
+        outNormals[nd] = f32Row[stride];
+        outNormals[nd + 1] = f32Row[stride + 1];
+        outNormals[nd + 2] = f32Row[stride + 2];
+        const qo = id * outStride;
+        for (let k = 0; k < outStride; k++) outQuant[qo + k] = qRow[k];
+        hashTable[slot] = id;
+        outIndices[outIdxCount++] = id;
+        return;
+      }
+      const eo = existing * outStride;
+      let match = true;
+      for (let k = 0; k < outStride; k++) {
+        if (outQuant[eo + k] !== qRow[k]) {
+          match = false;
+          break;
+        }
+      }
+      if (match) {
+        outIndices[outIdxCount++] = existing;
+        return;
+      }
+      slot = (slot + 1) & hashMask;
+    }
+  };
+
+  for (let t = 0; t < triCount; t++) {
+    const to = t * 3;
+    const a = tris[to],
+      b = tris[to + 1],
+      c = tris[to + 2];
+    if (numericalSliver(a, b, c)) continue;
+    emitVertex(a);
+    emitVertex(b);
+    emitVertex(c);
   }
-  const geometry = new THREE.BufferGeometry();
-  for (const entry of attributes)
-    geometry.setAttribute(entry.name, new THREE.Float32BufferAttribute(entry.output, entry.attribute.itemSize));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+
+  const indexed = new THREE.BufferGeometry();
+  for (let i = 0; i < attributes.length; i++) {
+    const size = attributes[i].itemSize;
+    indexed.setAttribute(
+      attributes[i].name,
+      new THREE.Float32BufferAttribute(outArrays[i].slice(0, outVertCount * size), size),
+    );
+  }
+  indexed.setAttribute('normal', new THREE.Float32BufferAttribute(outNormals.slice(0, outVertCount * 3), 3));
+  const usedIndices = outIndices.subarray(0, outIdxCount);
+  indexed.setIndex(
+    new THREE.BufferAttribute(outVertCount <= 65535 ? new Uint16Array(usedIndices) : usedIndices.slice(), 1),
+  );
   source.dispose();
-  const indexed = mergeVertices(geometry, 1e-6);
-  geometry.dispose();
   return indexed;
 }
 
@@ -342,95 +642,139 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
   const cells = Array.from({ length: nx * nz }, () => ({ pieces: 1, triangles: [] }));
   // Measure actual triangular interpolation, including the diagonal: a
   // bilinear estimate misses mixed-axis curvature on the steepest bank faces.
-  const weights = [
-    [1 / 3, 1 / 3, 1 / 3],
-    [0.6, 0.2, 0.2],
-    [0.2, 0.6, 0.2],
-    [0.2, 0.2, 0.6],
-    [0.5, 0.5, 0],
-    [0.5, 0, 0.5],
-    [0, 0.5, 0.5],
-  ];
-  const error = (triangle) => {
-    const heights = triangle.map(([x, z]) => height(x, z));
-    return Math.max(
-      ...weights.map((weight) => {
-        const x = triangle.reduce((sum, p, i) => sum + p[0] * weight[i], 0);
-        const z = triangle.reduce((sum, p, i) => sum + p[1] * weight[i], 0);
-        return Math.abs(heights.reduce((sum, y, i) => sum + y * weight[i], 0) - height(x, z));
-      }),
-    );
+  const errorLimit = terrainAsset.errorMetres;
+  const w0 = [1 / 3, 0.6, 0.2, 0.2, 0.5, 0.5, 0];
+  const w1 = [1 / 3, 0.2, 0.6, 0.2, 0.5, 0, 0.5];
+  const w2 = [1 / 3, 0.2, 0.2, 0.6, 0, 0.5, 0.5];
+  const exceedsError = (ax, az, ha, bx, bz, hb, cx, cz, hc) => {
+    for (let k = 0; k < 7; k++) {
+      const a = w0[k],
+        b = w1[k],
+        c = w2[k];
+      const x = ax * a + bx * b + cx * c;
+      const z = az * a + bz * b + cz * c;
+      const interp = ha * a + hb * b + hc * c;
+      if (Math.abs(interp - height(x, z)) >= errorLimit) return true;
+    }
+    return false;
   };
-  for (let j = 0; j < nz; j++)
+  const maxSub = terrainAsset.maxCellSubdivisions;
+  const gridHeights = new Float64Array((maxSub + 1) * (maxSub + 1));
+  const bounds = level.bounds;
+  for (let j = 0; j < nz; j++) {
+    const z0 = zs[j],
+      z1 = zs[j + 1];
+    if (z1 < bounds.minZ - terrainAsset.verge || z0 > bounds.maxZ + terrainAsset.verge) continue;
     for (let i = 0; i < nx; i++) {
       const x0 = xs[i],
-        x1 = xs[i + 1],
-        z0 = zs[j],
-        z1 = zs[j + 1];
-      const bounds = level.bounds;
-      if (
-        x1 < bounds.minX - terrainAsset.verge ||
-        x0 > bounds.maxX + terrainAsset.verge ||
-        z1 < bounds.minZ - terrainAsset.verge ||
-        z0 > bounds.maxZ + terrainAsset.verge
-      )
-        continue;
+        x1 = xs[i + 1];
+      if (x1 < bounds.minX - terrainAsset.verge || x0 > bounds.maxX + terrainAsset.verge) continue;
       let pieces = 1;
-      while (pieces < terrainAsset.maxCellSubdivisions) {
-        let maximum = 0;
-        for (let v = 0; v < pieces; v++)
+      while (pieces < maxSub) {
+        const stride = pieces + 1;
+        for (let v = 0; v <= pieces; v++) {
+          const z = z0 + ((z1 - z0) * v) / pieces;
+          for (let u = 0; u <= pieces; u++) {
+            gridHeights[v * stride + u] = height(x0 + ((x1 - x0) * u) / pieces, z);
+          }
+        }
+        let needsSplit = false;
+        for (let v = 0; v < pieces && !needsSplit; v++) {
+          const za = z0 + ((z1 - z0) * v) / pieces,
+            zb = z0 + ((z1 - z0) * (v + 1)) / pieces;
+          const rowA = v * stride,
+            rowB = (v + 1) * stride;
           for (let u = 0; u < pieces; u++) {
             const xa = x0 + ((x1 - x0) * u) / pieces,
               xb = x0 + ((x1 - x0) * (u + 1)) / pieces;
-            const za = z0 + ((z1 - z0) * v) / pieces,
-              zb = z0 + ((z1 - z0) * (v + 1)) / pieces;
-            maximum = Math.max(
-              maximum,
-              error([
-                [xa, za],
-                [xa, zb],
-                [xb, za],
-              ]),
-              error([
-                [xa, zb],
-                [xb, zb],
-                [xb, za],
-              ]),
-            );
+            const h00 = gridHeights[rowA + u],
+              h10 = gridHeights[rowA + u + 1],
+              h01 = gridHeights[rowB + u],
+              h11 = gridHeights[rowB + u + 1];
+            if (
+              exceedsError(xa, za, h00, xa, zb, h01, xb, za, h10) ||
+              exceedsError(xa, zb, h01, xb, zb, h11, xb, za, h10)
+            ) {
+              needsSplit = true;
+              break;
+            }
           }
-        if (maximum < terrainAsset.errorMetres) break;
+        }
+        if (!needsSplit) break;
         pieces *= 2;
       }
       cells[j * nx + i].pieces = pieces;
     }
+  }
   const positions = [],
     normals = [],
     uvs = [],
     colors = [],
-    indices = [],
-    vertices = new Map();
+    indices = [];
+  // Open-addressed (fround(x), fround(z)) -> vertex index table avoids string keys.
+  let vMask = 4095,
+    vCount = 0;
+  let vX = new Float32Array(4096),
+    vZ = new Float32Array(4096),
+    vId = new Int32Array(4096).fill(-1);
+  const f32View = new Float32Array(2);
+  const i32View = new Int32Array(f32View.buffer);
+  const hashF32Pair = (x, z) => {
+    f32View[0] = x === 0 ? 0 : x;
+    f32View[1] = z === 0 ? 0 : z;
+    return Math.imul(i32View[0], 73856093) ^ Math.imul(i32View[1], 19349663);
+  };
+  const growVTable = () => {
+    const oldSize = vMask + 1,
+      newSize = oldSize * 2;
+    vMask = newSize - 1;
+    const nX = new Float32Array(newSize),
+      nZ = new Float32Array(newSize),
+      nId = new Int32Array(newSize).fill(-1);
+    for (let i = 0; i < oldSize; i++) {
+      const id = vId[i];
+      if (id === -1) continue;
+      let slot = hashF32Pair(vX[i], vZ[i]) & vMask;
+      while (nId[slot] !== -1) slot = (slot + 1) & vMask;
+      nX[slot] = vX[i];
+      nZ[slot] = vZ[i];
+      nId[slot] = id;
+    }
+    vX = nX;
+    vZ = nZ;
+    vId = nId;
+  };
+  const reliefShift = TERRAIN.channelDepth + TERRAIN.downstreamDrop;
+  const reliefSpan = TERRAIN.valleyLift + TERRAIN.waveAmplitude + 2 * TERRAIN.downstreamDrop;
+  const lowColor = terrainAsset.lowColor,
+    riseColor = terrainAsset.riseColor;
   const vertex = (x, z) => {
     x = Math.fround(x);
     z = Math.fround(z);
-    const key = x + ',' + z;
-    if (vertices.has(key)) return vertices.get(key);
-    const index = positions.length / 3,
-      y = height(x, z),
-      n = terrainNormal(level, x, z);
+    if (vCount * 2 >= vMask) growVTable();
+    let slot = hashF32Pair(x, z) & vMask;
+    while (true) {
+      const existing = vId[slot];
+      if (existing === -1) break;
+      if (vX[slot] === x && vZ[slot] === z) return existing;
+      slot = (slot + 1) & vMask;
+    }
+    const index = vCount++;
+    vX[slot] = x;
+    vZ[slot] = z;
+    vId[slot] = index;
+    const sample = groundSample(level, x, z);
+    const y = sample.height + GROUND_SURFACE_OFFSET;
+    const length = Math.hypot(sample.dx, 1, sample.dz);
     positions.push(x, y, z);
-    normals.push(n.x, n.y, n.z);
+    normals.push(-sample.dx / length, 1 / length, -sample.dz / length);
     uvs.push((x - centerX + width / 2) / width, 1 - (z - centerZ + depth / 2) / depth);
-    const high = Math.max(
-      0,
-      Math.min(
-        1,
-        (y - GROUND_SURFACE_OFFSET + TERRAIN.channelDepth + TERRAIN.downstreamDrop) /
-          (TERRAIN.valleyLift + TERRAIN.waveAmplitude + 2 * TERRAIN.downstreamDrop),
-      ),
+    const high = Math.max(0, Math.min(1, (y - GROUND_SURFACE_OFFSET + reliefShift) / reliefSpan));
+    colors.push(
+      lowColor[0] + high * riseColor[0],
+      lowColor[1] + high * riseColor[1],
+      lowColor[2] + high * riseColor[2],
     );
-    for (let channel = 0; channel < 3; channel++)
-      colors.push(terrainAsset.lowColor[channel] + high * terrainAsset.riseColor[channel]);
-    vertices.set(key, index);
     return index;
   };
   const piecesAt = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? 1 : cells[j * nx + i].pieces);

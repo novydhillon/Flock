@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import * as THREE from 'three';
 import { createLevel, groundHeight, terrainHeight, terrainNormal, GROUND_SURFACE_OFFSET } from '../src/world/world.js';
 import {
@@ -12,7 +13,7 @@ import {
   drapeGroundGuide,
   alignGroundProp,
 } from '../src/rendering/terrain-view.js';
-import { roadNetwork } from '../src/rendering/surfaces.js';
+import { roadNetwork, ribbon } from '../src/rendering/surfaces.js';
 import { createFlowerPatch, createBridge } from '../src/rendering/models.js';
 import { createGateView, createStoneWallView } from '../src/rendering/gate-view.js';
 import { WGSLNodeBuilder, GLSLNodeBuilder } from 'three/webgpu';
@@ -471,4 +472,47 @@ test('adaptive surface cuts retain discontinuous per-face attributes at shared e
     );
   }
   geometry.dispose();
+});
+
+test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digests across rolling levels', () => {
+  const digest = (geometry) => {
+    const hash = createHash('sha256');
+    for (const [name, attr] of Object.entries(geometry.attributes)) {
+      hash.update(`${name}:${attr.itemSize}:${attr.count}:`);
+      hash.update(new Uint8Array(attr.array.buffer, attr.array.byteOffset, attr.array.byteLength));
+    }
+    hash.update(`index:${geometry.index.array.constructor.name}:${geometry.index.count}:`);
+    hash.update(
+      new Uint8Array(geometry.index.array.buffer, geometry.index.array.byteOffset, geometry.index.array.byteLength),
+    );
+    return hash.digest('hex').slice(0, 16);
+  };
+  for (const [index, seed, expected] of [
+    [9, 5005, { meadow: 'b76ba93b1eff4d78', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
+    [5, undefined, { meadow: 'a9758f3c90fa217e', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
+  ]) {
+    const level = createLevel(index, seed);
+    const b = level.bounds;
+    const groundAt = (x, z) => groundHeight(level, x, z);
+    const meadow = meadowGeometry(
+      level,
+      b.maxX - b.minX + 90,
+      b.maxZ - b.minZ + 90,
+      (b.minX + b.maxX) / 2,
+      (b.minZ + b.maxZ) / 2,
+    );
+    const roadCore = conformSurface(roadNetwork(level.roads, { ragged: true, y: 0.007, seed: level.seed }), groundAt);
+    const riverBank = conformSurface(
+      ribbon(level.rivers[0].points, level.rivers[0].width + 2.4, { y: 0.002 }),
+      groundAt,
+    );
+    assert.deepEqual(
+      { meadow: digest(meadow), roadCore: digest(roadCore), riverBank: digest(riverBank) },
+      expected,
+      `public level ${index + 1} (seed ${level.seed}) geometry buffers match golden digests`,
+    );
+    meadow.dispose();
+    roadCore.dispose();
+    riverBank.dispose();
+  }
 });
