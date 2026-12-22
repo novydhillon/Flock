@@ -82,6 +82,7 @@
   backdrop-filter: none;
   padding: 0 var(--space-3);
   border-radius: var(--radius-md);
+  font-size: 15px;
 }
 
 .modal-body {
