@@ -1068,7 +1068,7 @@ async function initializeDevelopmentQA() {
         if (qaSession) return false;
         campaignProfile = profile;
         qaSession = true;
-        profile = defaultProfile();
+        profile = { ...defaultProfile(), music: campaignProfile.music };
         lastReward = 0;
         updateWallet();
         return true;
@@ -1115,7 +1115,7 @@ async function initializeDevelopmentQA() {
         jump,
         resetSession: async () => {
           ensureSession();
-          profile = defaultProfile();
+          profile = { ...defaultProfile(), music: profile.music };
           lastReward = 0;
           if (inMeadow) await jump(0);
           else {

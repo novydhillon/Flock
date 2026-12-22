@@ -547,8 +547,74 @@ test('QA actions on the landing screen start the isolated test session without e
   }
 });
 
+test('starting or resetting a QA test session inherits the current muted sound setting on landing and in a meadow', async () => {
+  const ui = launch({ music: false });
+  try {
+    await settle();
+    const doc = ui.document;
+    const click = (id) => doc.getElementById(id).click();
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(ui.muteEvents.at(-1), true);
+
+    // On landing: adding bones starts a test session without changing mute or #sound.
+    click('qa-toggle');
+    await settle();
+    doc.getElementById('qa-amount').value = '200';
+    submit(ui, 'qa-bolts');
+    await settle();
+    assert.equal(ui.app.state().qaSession, true);
+    assert.equal(ui.app.state().profile.music, false);
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(ui.muteEvents.at(-1), true);
+
+    // Resetting test session on landing keeps music: false.
+    click('qa-reset');
+    await settle();
+    assert.equal(ui.app.state().profile.music, false);
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(ui.muteEvents.at(-1), true);
+    click('qa-close');
+    assert.equal(ui.app.state().mode, 'intro');
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(ui.muteEvents.at(-1), true);
+  } finally {
+    ui.close();
+  }
+
+  // In a meadow: opening QA and resetting the test session both keep music: false.
+  const inPlay = launch({ music: false });
+  try {
+    await settle();
+    const doc = inPlay.document;
+    const click = (id) => doc.getElementById(id).click();
+    click('play');
+    doc.querySelector('.party-actions .primary').click();
+    await settle();
+    assert.equal(inPlay.app.state().mode, 'playing');
+    assert.equal(inPlay.muteEvents.at(-1), true);
+
+    click('qa-toggle');
+    await settle();
+    assert.equal(inPlay.app.state().qaSession, true);
+    assert.equal(inPlay.app.state().profile.music, false);
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(inPlay.muteEvents.at(-1), true);
+
+    click('qa-reset');
+    await settle();
+    assert.equal(inPlay.app.state().profile.music, false);
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(inPlay.muteEvents.at(-1), true);
+    click('qa-close');
+    assert.equal(inPlay.app.state().mode, 'playing');
+    assert.equal(inPlay.muteEvents.at(-1), true);
+  } finally {
+    inPlay.close();
+  }
+});
+
 test('QA Reset game erases the normal saved game after a second press, keeping sound and updating landing', async () => {
-  const ui = launch({ music: true });
+  const ui = launch({ music: false });
   try {
     await settle();
     const doc = ui.document;
@@ -563,17 +629,18 @@ test('QA Reset game erases the normal saved game after a second press, keeping s
     assert.equal(ui.saved.get('flock-foundry-v1'), ui.initial);
     assert.equal(ui.app.state().profile.points, 315);
 
-    // Second press erases and saves.
+    // Second press erases and saves while keeping music: false.
     click('qa-reset-game');
     await settle();
     const savedProfile = profileAPI.loadProfile({ getItem: (key) => ui.saved.get(key) });
-    assert.deepEqual(savedProfile, { ...simulation.defaultProfile(), music: true });
+    assert.deepEqual(savedProfile, { ...simulation.defaultProfile(), music: false });
     assert.deepEqual(JSON.parse(JSON.stringify(ui.app.state().profile)), {
       ...simulation.defaultProfile(),
-      music: true,
+      music: false,
     });
     assert.equal(doc.getElementById('points').textContent, '0');
     assert.equal(doc.getElementById('play-badge').classList.contains('hidden'), true);
+    assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
     assert.match(doc.getElementById('qa-status').textContent, /Normal saved game erased/);
 
     click('qa-close');
@@ -587,13 +654,13 @@ test('QA Reset game erases the normal saved game after a second press, keeping s
 });
 
 test('QA Reset game erases the normal saved game even while a test session is active, and reports storage failure', async () => {
-  const ui = launch({ music: true });
+  const ui = launch({ music: false });
   try {
     await settle();
     const doc = ui.document;
     const click = (id) => doc.getElementById(id).click();
 
-    // Enter a test meadow with test bones.
+    // Enter a test meadow with test bones and flip sound on inside the test session.
     click('qa-toggle');
     await settle();
     doc.getElementById('qa-amount').value = '500';
@@ -603,28 +670,35 @@ test('QA Reset game erases the normal saved game even while a test session is ac
     submit(ui, 'qa-jump');
     await settle();
     assert.equal(ui.app.state().qaSession, true);
+    click('qa-close');
+    click('pause');
+    click('menu-sound');
+    assert.equal(ui.app.state().profile.music, true, 'test session toggled sound on');
 
-    // Reset normal saved game while in the test session.
+    // Reset normal saved game while in the test session: preserves normal campaign music (false).
+    click('qa-toggle');
+    await settle();
     click('qa-reset-game');
     click('qa-reset-game');
     await settle();
     const savedProfile = profileAPI.loadProfile({ getItem: (key) => ui.saved.get(key) });
-    assert.deepEqual(savedProfile, { ...simulation.defaultProfile(), music: true });
+    assert.deepEqual(savedProfile, { ...simulation.defaultProfile(), music: false });
     assert.equal(ui.app.state().profile.points, 500, 'active test session stays intact');
 
-    // Going Home restores the freshly reset normal profile.
+    // Going Home restores the freshly reset normal profile with music: false.
     click('qa-close');
     click('pause');
     click('quit');
     assert.equal(ui.app.state().qaSession, false);
     assert.equal(ui.app.state().profile.points, 0);
     assert.equal(ui.app.state().profile.highestLevel, 0);
-    assert.equal(ui.app.state().profile.music, true);
+    assert.equal(ui.app.state().profile.music, false);
+    assert.equal(ui.muteEvents.at(-1), true);
   } finally {
     ui.close();
   }
 
-  // Storage failure is reported in the QA status line.
+  // Storage failure is reported in the QA status line while keeping music: false.
   const denied = launch({ music: false, failSave: true });
   try {
     await settle();
@@ -633,7 +707,9 @@ test('QA Reset game erases the normal saved game even while a test session is ac
     await settle();
     doc.getElementById('qa-reset-game').click();
     doc.getElementById('qa-reset-game').click();
+    await settle();
     assert.equal(denied.app.state().profile.points, 0);
+    assert.equal(denied.app.state().profile.music, false);
     assert.match(doc.getElementById('qa-status').textContent, /browser storage could not be written/);
   } finally {
     denied.close();
