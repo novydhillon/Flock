@@ -167,26 +167,17 @@ function screenSteps(page) {
         await until(`!${visibleNow('#modal')}`, 'the pause menu to close');
       },
     },
-    // Reached from the pause menu, and left by its own close button, which backs out to the pause menu.
-    reset: {
-      needs: 'hud',
-      enter: async () => {
-        await openModal('#pause', exists('#resume'), 'the pause menu');
-        await click('#restart-game-menu');
-        await until(`${visibleNow('#modal')} && ${exists('#confirm-reset')}`, 'the restart confirmation');
-        await sleep(300);
-      },
-      leave: async () => {
-        await click('#close');
-        await until(exists('#resume'), 'the pause menu to return');
-        await click('#close');
-        await until(`!${visibleNow('#modal')}`, 'the pause menu to close');
-      },
-    },
     results: {
       enter: async () => {
         await click('#qa-toggle');
         await until(`document.querySelector('#qa-status')?.textContent.includes('frozen while editing')`, 'QA');
+        // When --screens results runs directly from landing, QA stays on landing until we jump to the tutorial meadow.
+        if (await page.evaluate(`document.querySelector('#qa-export').disabled`)) {
+          await page.evaluate(
+            `document.querySelector('#qa-level').value = '0'; document.querySelector('#qa-jump').requestSubmit()`,
+          );
+          await until(`!document.querySelector('#qa-export').disabled`, 'the tutorial meadow in QA');
+        }
         // Tutorial meadow: Pip starts west of the pen and the pen lies due east. Read the pen from the export.
         // The export is a file download; deny downloads so nothing lands in the player's Downloads folder.
         await page.send('Browser.setDownloadBehavior', { behavior: 'deny' });

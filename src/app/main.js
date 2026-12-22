@@ -20,7 +20,7 @@ import '../ui/modal-shell.css';
 import '../ui/pause-menu.css';
 import '../ui/results.css';
 import '../ui/tips.css';
-import { hydrateIcons, setIcon, iconMarkup, weatherFace } from '../ui/icons.js';
+import { hydrateIcons, setIcon, weatherFace } from '../ui/icons.js';
 import { mountTooltips } from '../ui/tooltip.js';
 import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
 import {
@@ -75,6 +75,7 @@ let renderer,
   profile = loadProfile(),
   mode = 'intro',
   previousMode = 'playing',
+  inMeadow = false,
   last = performance.now(),
   elapsed = 0,
   barkState = createBarkState(),
@@ -271,6 +272,7 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
   audio.resetLivestock?.(level);
   resetInput();
   renderer.setLevel(level);
+  inMeadow = true;
   mode = 'playing';
   document.body.classList.toggle('in-game', true);
   updateBark(performance.now());
@@ -437,7 +439,6 @@ function startFromLanding() {
   });
 }
 function chooseMeadow() {
-  const returnMode = mode === 'paused' ? previousMode : mode;
   const meadowFacts = (index) => {
     const total = levelAnimalCount(index);
     const weather = weatherForLevel({ index, seed: defaultLevelSeed(index) }).kind;
@@ -456,7 +457,6 @@ function chooseMeadow() {
       'meadows',
       { onClose: () => closeModal(), backdropDismiss: true },
     );
-    previousMode = returnMode;
     disposeModalContent = mountMeadowSelect($('modal-card'), {
       focusIndex,
       onPick: (index) => chooseParty(index, () => draw(index), { label: 'Back to meadows', back: true }),
@@ -468,7 +468,7 @@ function chooseMeadow() {
 }
 function menu() {
   // Every dialog but the results screen has a header button that closes it or goes back; Escape does the same.
-  if (['reset-confirm', 'party', 'kennel', 'meadows', 'paused'].includes(mode)) {
+  if (['party', 'kennel', 'meadows', 'paused'].includes(mode)) {
     $('close').onclick();
     return;
   }
@@ -486,8 +486,6 @@ function menu() {
   $('resume').onclick = () => closeModal();
   $('menu-sound').onclick = toggleSound;
   $('kennel-menu').onclick = () => kennel();
-  $('restart-game-menu').onclick = confirmRestart;
-  $('choose-meadow-menu').onclick = chooseMeadow;
   if ($('restart'))
     $('restart').onclick = () =>
       chooseParty(
@@ -515,6 +513,7 @@ function quitToLanding() {
 }
 function showLanding() {
   closeModal(false);
+  inMeadow = false;
   mode = previousMode = 'intro';
   resetInput();
   barkState = createBarkState();
@@ -536,43 +535,6 @@ function showLanding() {
   audio.setMuted(!profile.music);
   void activateMusic();
   tooltips.focusQuietly($('play'));
-}
-// Reached only from the pause menu, so a cancel always goes back to it.
-function confirmRestart() {
-  const returnPrevious = previousMode;
-  const cancel = () => {
-    mode = returnPrevious;
-    menu();
-    tooltips.focusQuietly($('restart-game-menu'));
-  };
-  // Destructive, so the backdrop does nothing: only the header button, Escape or "Keep progress" back out.
-  openModal(
-    modalMarkup({
-      icon: 'trash',
-      title: 'Reset game?',
-      close: { label: 'Back to pause menu', back: true },
-      body: `<div class="reset-content"><p>This cannot be undone.</p><ul class="reset-losses"><li>${iconMarkup('meadow')}Meadows</li><li><span class="currency-bone" aria-hidden="true"></span>Bones</li><li>${iconMarkup('paw')}Dogs</li></ul><div class="reset-actions"><button class="primary" id="cancel-reset">Keep progress</button><button class="secondary danger" id="confirm-reset" data-tooltip="Clear meadows, bones, dogs and their training">${iconMarkup('trash')} Reset</button></div></div>`,
-    }),
-    'reset-confirm',
-    { onClose: cancel },
-  );
-  $('cancel-reset').onclick = cancel;
-  tooltips.focusQuietly($('cancel-reset'));
-  let confirmed = false;
-  $('confirm-reset').onclick = () => {
-    if (confirmed || mode !== 'reset-confirm') return;
-    confirmed = true;
-    profile = { ...defaultProfile(), music: profile.music };
-    const saved = qaSession || saveProfile(profile);
-    showLanding();
-    toast(
-      saved ? 'Game reset' : 'Reset for now',
-      saved ? 'check' : 'alert',
-      saved
-        ? 'Ready for a fresh start.'
-        : 'Browser storage is unavailable. Your old progress may return when you reload.',
-    );
-  };
 }
 // `party` is the team picker whose Kennel shortcut opened this: coming back mounts it again from the saved
 // profile, so the unfinished draft is discarded as closing discards it and the balance and dogs are the new ones.
@@ -1093,26 +1055,45 @@ async function initializeDevelopmentQA() {
         closeModal(false);
         visible('controls', false);
       };
+      // Start the isolated test profile on demand so opening QA on landing leaves the normal game untouched.
+      const ensureSession = () => {
+        if (qaSession) return false;
+        campaignProfile = profile;
+        qaSession = true;
+        profile = { ...defaultProfile(), music: campaignProfile.music };
+        lastReward = 0;
+        updateWallet();
+        return true;
+      };
       const jump = async (index) => {
+        ensureSession();
         pause();
         await begin(index, { isCurrent: () => mode === 'qa', afterStart: pause });
       };
       const qa = installQA({
         getRenderer: () => renderer,
         getMode: () => mode,
+        inMeadow: () => inMeadow,
+        inSession: () => qaSession,
         isPortrait: () => portraitViewport.matches,
         getState: () => ({ level, dog, profile, elapsed }),
+        ensureSession,
         enterSession: async () => {
-          if (!qaSession) {
-            campaignProfile = profile;
-            qaSession = true;
-            profile = defaultProfile();
-            await jump(0);
-          }
+          if (!inMeadow) return;
+          if (ensureSession()) await jump(0);
         },
         pause,
         isPaused: () => mode === 'qa',
         resume: () => {
+          if (!inMeadow) {
+            mode = previousMode = 'intro';
+            resetInput();
+            visible('controls', false);
+            visible('intro', true);
+            audio.setGameplayPaused(true);
+            void activateMusic();
+            return;
+          }
           if (level.completed) {
             complete(false);
             return;
@@ -1125,9 +1106,28 @@ async function initializeDevelopmentQA() {
         },
         jump,
         resetSession: async () => {
-          profile = defaultProfile();
+          ensureSession();
+          profile = { ...defaultProfile(), music: profile.music };
           lastReward = 0;
-          await jump(0);
+          if (inMeadow) await jump(0);
+          else {
+            setupShowcase();
+            updateWallet();
+          }
+        },
+        resetGame: () => {
+          const music = (qaSession && campaignProfile ? campaignProfile : profile).music;
+          const fresh = { ...defaultProfile(), music };
+          const saved = saveProfile(fresh);
+          if (qaSession) {
+            campaignProfile = fresh;
+          } else {
+            // Opening QA in a meadow always starts a test session, so this is the landing screen.
+            profile = fresh;
+            setupShowcase();
+            updateWallet();
+          }
+          return { saved, qaSession };
         },
         canOccupy,
         updateWallet,

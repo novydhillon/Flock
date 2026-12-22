@@ -888,6 +888,15 @@ FLOCK-80. Headless tests cover the cue logic, the markup and the controller; a C
 7. **Screen reader.** With TalkBack or VoiceOver, opening the card announces "Controls. Move: ...", and a new cue is announced once.
 8. **Every phone.** On the smallest landscape phone, a tall notch phone and a browser-bar phone, the cue and card never touch the weather pill (with a long flock count), the map, Pause and Help, the joystick or Woof, and the text is easy to read at arm's length.
 
+## QA on landing and streamlined pause menu device checks — 22 December 2026
+
+FLOCK-138. Headless tests and Chrome runs over the DevTools protocol (`node scripts/ui-viewport-check.mjs`) cover the controller, QA panel and pause layout; touch feel, real-phone rendering and audio continuity remain pending until observed on a device.
+
+1. **QA on landing.** On a phone or desktop dev build, tap the bottom-left QA gear on the landing screen (and again with Kennel or Meadows open). The panel opens over the landing screen without starting a meadow; Export is hidden. Close with `x`, Resume or Escape: the landing screen returns with no gameplay controls and working buttons.
+2. **Lazy test session.** Open QA on landing, add bones or unlock dogs, and close QA: the landing wallet shows the test balance and reloading restores the normal saved game. Jump to a meadow, then pause and tap Home: the normal profile returns.
+3. **QA Reset game.** Open QA, tap Reset game once (button arms, nothing erased), close and reopen (disarmed). Tap twice: the normal saved game resets while keeping the sound setting, and the landing wallet, Play badge and meadow list show a fresh game. Repeat while a test session is active and confirm going Home shows the fresh game.
+4. **Pause menu.** Start a meadow and open Pause at 568 × 320 and larger landscape viewports. Confirm Resume sits above one balanced row of four tiles (Kennel, Restart, Home, Sound) with no Meadows tile, no Reset game button and no empty footer or vertical scrolling.
+
 ## Meadow strip and kennel touch device checks — 22 December 2026
 
 FLOCK-139 and FLOCK-140. Headless tests, Chrome viewport checks across all 12 viewports and WebKit touch/desktop runs cover the layout, centering, score inverse and roster width. Real-device Safari touch feel, swipe inertia and screen-reader announcements remain pending until observed on a phone.

@@ -334,6 +334,91 @@ test('QA editor hides positioning, closes safely, and isolates background contro
   assert.equal(doc.querySelector('#qa-toggle'), null);
 });
 
+test('QA hides meadow-only tools on landing and requires two presses for Reset game', async (t) => {
+  const dom = new JSDOM('<body></body>');
+  t.after(() => dom.window.close());
+  const doc = dom.window.document;
+  const state = { level: createLevel(0), profile: defaultProfile(), dog: {}, elapsed: 0 };
+  let paused = false,
+    inMeadow = false,
+    inSession = false,
+    ensureCalls = 0,
+    resetGameCalls = 0,
+    saveOk = true;
+  const qa = installQA(
+    {
+      getState: () => state,
+      inMeadow: () => inMeadow,
+      inSession: () => inSession,
+      ensureSession: () => {
+        ensureCalls++;
+        inSession = true;
+      },
+      enterSession: async () => {},
+      pause: () => {
+        paused = true;
+      },
+      isPaused: () => paused,
+      resume: () => {
+        paused = false;
+      },
+      jump: async (index) => {
+        inSession = true;
+        inMeadow = true;
+        state.level = createLevel(index);
+      },
+      resetSession: async () => {
+        inSession = true;
+      },
+      resetGame: () => {
+        resetGameCalls++;
+        return { saved: saveOk, qaSession: inSession };
+      },
+      updateWallet: () => {},
+      canOccupy,
+    },
+    doc,
+  );
+  t.after(() => qa.destroy());
+
+  doc.querySelector('#qa-toggle').click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(doc.querySelector('#qa-export').hidden, true);
+  assert.equal(doc.querySelector('#qa-export').disabled, true);
+  assert.equal(doc.querySelector('#qa-resume').textContent, 'Resume');
+
+  // Invalid bone input must not start a test session.
+  doc.querySelector('#qa-amount').value = '-5';
+  doc.querySelector('#qa-bolts').dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+  assert.equal(ensureCalls, 0);
+
+  // First Reset game press only arms; closing disarms without erasing.
+  const resetBtn = doc.querySelector('#qa-reset-game');
+  resetBtn.click();
+  assert.equal(resetGameCalls, 0);
+  assert.equal(resetBtn.classList.contains('is-armed'), true);
+  assert.match(doc.querySelector('#qa-status').textContent, /Press Reset game again/);
+  doc.querySelector('#qa-close').click();
+  assert.equal(resetBtn.classList.contains('is-armed'), false);
+  assert.equal(resetGameCalls, 0);
+
+  // Reopen, arm, then confirm; test both saved and storage-failure status messages.
+  doc.querySelector('#qa-toggle').click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  resetBtn.click();
+  resetBtn.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(resetGameCalls, 1);
+  assert.match(doc.querySelector('#qa-status').textContent, /Normal saved game erased/);
+
+  saveOk = false;
+  resetBtn.click();
+  resetBtn.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(resetGameCalls, 2);
+  assert.match(doc.querySelector('#qa-status').textContent, /browser storage could not be written/);
+});
+
 test('terrain contour toggle drives one holder and restores the meadow material on dispose', () => {
   const material = new THREE.MeshStandardMaterial();
   const key = (material.customProgramCacheKey = () => 'existing-material');
