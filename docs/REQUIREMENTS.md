@@ -898,6 +898,16 @@ FLOCK-78 (epic FLOCK-67). Supersedes the layout of the team picker; selecting do
 - **Footer.** The bone balance is the header's pill (the staged balance), there is no Cancel (the header closes), and a Kennel icon with a tooltip sits beside **Enter meadow**.
 - **Kennel shortcut.** It lets a player adopt or train before entering. It discards the unfinished draft, exactly as closing the picker does: nothing is charged or saved on the way (a position opened in the draft is only paid for on Enter meadow), and its tooltip says so when the draft has changes. The Kennel's back button returns to a new picker for the same meadow, built from the saved profile, so it shows the new balance and dogs and can never spend bones that are no longer there. That picker's own close or back button still leads where it did before (landing, meadows, pause or results).
 
+## Meadow selector — 21 December 2026
+
+FLOCK-75 (epic FLOCK-67). Choose a meadow is one compact dialog that fits a short landscape phone with no vertical scrolling at any size in the viewport matrix (568 × 320 up to 1440 × 900, notches included).
+
+- **Header.** The shared dialog header: a meadow icon, the title "Meadows", a range badge (`1–20`) and the close button. The old four-line heading, subtitle, range sentence and text legend are gone.
+- **Grid.** All twenty meadows of a page are tiles in a 10 × 2 grid, each at least 44 px with gaps of at least 8 px. The meadow number is always visible (three digits for 100). Public meadow numbers stay 1–100; saved indexes stay 0–99.
+- **States, never colour alone.** Completed: a green tile with a check. Current: a warm ring (and `aria-current="step"`). Locked: a recessed tile with a small lock. A locked tile can never start a meadow (tap, Enter or Space); its tooltip and label say which meadow to finish first. Every tile has a tooltip and an `aria-label` that name its number and state.
+- **Paging.** Two chevron buttons and five page dots ("Meadows 21–40" in the tooltip), each at least 44 px. The current dot is a wider filled pill and carries `aria-current="page"`. The range badge is a polite live region that says "Meadows 21 to 40 of 100" when the page changes. Changing the page keeps focus on the control the player used.
+- **Entry points.** Both Landing and Pause open it, on the page that holds the current meadow, and still lead to team selection, whose back button returns to the same page.
+
 ## Dog roster requirement references
 
 - F-DOG-001 records the model and animation requirements for Pip and Buddy.

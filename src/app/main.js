@@ -12,6 +12,7 @@ import '../ui/landing-ui.css';
 import '../ui/kennel-ui.css';
 import '../ui/dog-preview.css';
 import '../ui/meadow-party.css';
+import '../ui/meadow-select.css';
 import '../ui/tooltip.css';
 import '../ui/modal-shell.css';
 import '../ui/pause-menu.css';
@@ -25,7 +26,8 @@ import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
 import { mountKennel } from '../ui/kennel-ui.js';
 import { newlyAffordable, resultsMarkup, resultsTitle, stillAffordable } from '../ui/results.js';
-import { continuation, meadowSelectorHTML, createShowcase, stepShowcase } from '../ui/landing-ui.js';
+import { continuation, createShowcase, stepShowcase } from '../ui/landing-ui.js';
+import { meadowRangeMarkup, meadowSelectMarkup, mountMeadowSelect, pageOfMeadow } from '../ui/meadow-select.js';
 import '@fontsource/outfit/latin-600.css';
 import '@fontsource/outfit/latin-700.css';
 import '@fontsource/outfit/latin-900.css';
@@ -378,44 +380,34 @@ function startFromLanding() {
 let meadowBrowsePage;
 function chooseMeadow() {
   const returnMode = mode === 'paused' ? previousMode : mode;
-  if (meadowBrowsePage === undefined) meadowBrowsePage = Math.floor(continuation(profile).index / 20);
-  const draw = (focusId) => {
+  if (meadowBrowsePage === undefined) meadowBrowsePage = pageOfMeadow(continuation(profile).index);
+  const draw = () => {
     openModal(
       modalMarkup({
-        icon: 'flock',
-        title: 'Choose a meadow',
+        icon: 'meadow',
+        title: 'Meadows',
+        badge: meadowRangeMarkup(meadowBrowsePage),
         close: { label: 'Close meadow selector' },
-        body: `<p>Replay a completed meadow, or explore your current one.</p>${meadowSelectorHTML(profile, meadowBrowsePage)}`,
+        body: meadowSelectMarkup(profile, meadowBrowsePage),
       }),
       'meadows',
       { onClose: () => closeModal(), backdropDismiss: true },
     );
     previousMode = returnMode;
-    const change = (delta, id) => {
-      meadowBrowsePage += delta;
-      draw(id);
-    };
-    $('meadows-prev').onclick = () => change(-1, 'meadows-prev');
-    $('meadows-next').onclick = () => change(1, 'meadows-next');
-    $('modal-card')
-      .querySelectorAll('[data-level]:not([disabled])')
-      .forEach((button) => {
-        button.onclick = () =>
-          chooseParty(
-            Number(button.dataset.level),
-            () => {
-              draw();
-              tooltips.focusQuietly($('modal-card').querySelector(`[data-level="${button.dataset.level}"]`));
-            },
-            { label: 'Back to meadows', back: true },
-          );
-      });
-    if (focusId)
-      setTimeout(() => {
-        const candidate = $(focusId);
-        if (!candidate) return;
-        tooltips.focusQuietly(candidate.disabled ? $('close') : candidate);
-      }, CONTROLS.feedback.modalFocusDelayMs);
+    mountMeadowSelect($('modal-card'), {
+      profile,
+      page: meadowBrowsePage,
+      onPage: (page) => (meadowBrowsePage = page),
+      onPick: (index) =>
+        chooseParty(
+          index,
+          () => {
+            draw();
+            tooltips.focusQuietly($('modal-card').querySelector(`[data-level="${index}"]`));
+          },
+          { label: 'Back to meadows', back: true },
+        ),
+    });
   };
   draw();
 }

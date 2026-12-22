@@ -43,14 +43,15 @@ export function setModalBalance(root, amount) {
  * `close` is `{ label, back }`: `back` draws the left chevron for a dialog that returns to the one before it and
  * leaves the cross for one that closes. Omit `close` for a dialog that needs an explicit choice (results). The
  * button is `#close` with a tooltip from its label, so Escape and the backdrop can reuse its handler.
+ * `badge` is trusted markup for a small status chip between the title and the balance (the meadow page range).
  */
-export function modalMarkup({ icon, title, balance, close, body = '' }) {
+export function modalMarkup({ icon, title, balance, badge = '', close, body = '' }) {
   const iconHtml = icon ? `<span class="modal-header-icon" aria-hidden="true">${iconMarkup(icon)}</span>` : '';
   const closeHtml = close
     ? `<button type="button" class="close-modal" id="close" aria-label="${escapeHtml(close.label)}" data-tooltip>${iconMarkup(close.back ? 'chevron-left' : 'close')}</button>`
     : '';
   const balanceHtml = balance === undefined ? '' : balancePillMarkup(balance);
-  return `<header class="modal-header">${iconHtml}<h2 class="modal-title" data-dialog-title>${escapeHtml(title)}</h2>${balanceHtml}${closeHtml}</header><div class="modal-body">${body}</div>`;
+  return `<header class="modal-header">${iconHtml}<h2 class="modal-title" data-dialog-title>${escapeHtml(title)}</h2>${badge}${balanceHtml}${closeHtml}</header><div class="modal-body">${body}</div>`;
 }
 
 /**
