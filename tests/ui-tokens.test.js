@@ -9,6 +9,7 @@ const SCREENS = [
   'landing-ui.css',
   'kennel-ui.css',
   'meadow-party.css',
+  'meadow-select.css',
   'loading.css',
   'dog-preview.css',
   'tooltip.css',

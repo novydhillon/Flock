@@ -672,6 +672,17 @@ FLOCK-83 (epic FLOCK-67). `complete()` in `src/app/main.js` still opens the dial
 
 `tests/results.test.js` covers the thresholds, the labels, every end state's markup and the affordability rule; `tests/ui.test.js` drives the real controller (Home, Escape, Retry, Replay, the last meadow, the dot).
 
+## Meadow selector — 21 December 2026
+
+FLOCK-75 (epic FLOCK-67). `chooseMeadow()` in `src/app/main.js` opens the dialog and wires the party step; `src/ui/meadow-select.js` builds the markup and the controls, with `src/ui/meadow-select.css` (tokens only). The module replaced `meadowSelectorHTML` and `meadowPage` in `landing-ui.js`.
+
+- **Header.** `modalMarkup` gained an optional `badge` (trusted markup between the title and the balance); the selector passes `meadowRangeMarkup(page)`: a `role="status"` `aria-live="polite"` chip with the visible `21–40` (`aria-hidden`) and a screen-reader sentence ("Meadows 21 to 40 of 100"). The dialog is still named by the "Meadows" heading. The icon is the new `meadow` icon (sun over grass).
+- **Page data.** `meadowPage(profile, page)` gives twenty entries (`index` 0–99, `number` 1–100, `locked`, `completed`, `current`, `label`); locked is `index > continuation(profile).index`. `pageOfMeadow(index)` picks the opening page. Nothing here reads or writes the saved profile.
+- **Tiles.** A `button.meadow-tile` with `data-level`, a bare `data-tooltip` (the tooltip reads the `aria-label`) and a glyph (`lock` or `check`) above the number; the current meadow's ring is a pseudo-element, so it survives a completed fill. A locked tile is `aria-disabled="true"`, not `disabled`, so it stays focusable and a tap opens its tooltip; its click handler ignores it, which also covers Enter and Space. Tile height is `clamp(44px, 13dvh, 56px)`; ten columns of at least 44 px plus nine 8 px gaps need 512 px, which the 720 px card gives even at 568 px wide.
+- **Pager.** `#meadows-prev`, `#meadows-next` (chevron icons, `aria-disabled` at the ends) and five `button.meadow-dot[data-page]` (44 px wide, the mark inside is 10 px; the current one is a 24 px filled pill with `aria-current="page"`). `mountMeadowSelect` redraws only the tile grid, the badge text and the pager attributes on a page change, so focus stays where it was; it reports the page through `onPage`, and the controller keeps it in `meadowBrowsePage` so Back from team selection returns to it.
+
+`tests/meadow-select.test.js` covers the page data, labels, states, locked tiles, paging, focus and live region; `tests/ui.test.js` drives the real controller (opening page, locked tile, Back from the party picker).
+
 ## Woof button and joystick — 21 December 2026
 
 FLOCK-81 (UI-14, epic FLOCK-67) redoes the two held controls on the token surfaces and the icon set. Simulation and the input mapping are untouched.

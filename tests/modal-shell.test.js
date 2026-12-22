@@ -57,6 +57,15 @@ test('a back button draws the left chevron, and every part but the title is opti
   assert.equal(results.querySelector('.balance-pill').getAttribute('aria-label'), '0 bones');
 });
 
+test('a badge sits in the header between the title and the close button', () => {
+  const { card } = page(
+    modalMarkup({ title: 'Meadows', badge: '<span class="chip">1–20</span>', close: { label: 'Close' } }),
+  );
+  const kinds = [...card.querySelector('.modal-header').children].map((node) => node.className);
+  assert.deepEqual(kinds, ['modal-title', 'chip', 'close-modal']);
+  assert.equal(page(modalMarkup({ title: 'Meadows' })).card.querySelector('.chip'), null, 'the badge is optional');
+});
+
 test('titles and labels are text, never markup', () => {
   const { card } = page(modalMarkup({ title: '<img src=x onerror=alert(1)>', close: { label: 'a "b" <c>' } }));
   assert.equal(card.querySelector('img'), null);
