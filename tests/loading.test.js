@@ -305,3 +305,99 @@ test('unavailable graphics headline uses backend-neutral recovery wording', (t) 
   assert.equal(run.document.getElementById('loading').classList.contains('loading-failed'), true);
   assert.equal(run.document.getElementById('loading-retry').hidden, false);
 });
+
+for (const lossAt of ['before first render', 'after first render', 'during reveal']) {
+  test(`startup device loss ${lossAt} never starts the frame loop or music`, async () => {
+    const source = readFileSync(new URL('../src/app/main.js', import.meta.url), 'utf8');
+    const init = source
+      .slice(source.indexOf('export async function initializeMeadow'), source.indexOf('// Vite removes'))
+      .replace('export ', '');
+    const rafs = [];
+    let lose,
+      releaseReady,
+      failure,
+      settled = false;
+    let renders = 0,
+      readyCalls = 0,
+      musicStarts = 0,
+      lossHandled = 0;
+    const context = {
+      requireGraphics() {},
+      graphicsUnavailable,
+      developmentForceWebGL: async () => false,
+      createGameRenderer: async (_canvas, { onDeviceLost }) => {
+        lose = () => onDeviceLost({ api: 'WebGPU', reason: 'unknown' });
+        if (lossAt === 'before first render') lose();
+        return { renderer: {}, backend: 'WebGPU' };
+      },
+      $: () => ({}),
+      level: {},
+      dog: {},
+      renderer: null,
+      last: 0,
+      MeadowRenderer: class {
+        update() {
+          renders++;
+        }
+        drawMap() {
+          if (lossAt === 'after first render') lose();
+        }
+      },
+      setupShowcase() {},
+      updateWallet() {},
+      initializeDevelopmentQA: async () => {},
+      requestAnimationFrame: (fn) => rafs.push(fn),
+      performance: { now: () => 1 },
+      frame() {},
+      activateMusic() {
+        musicStarts++;
+      },
+      handleGraphicsLoss() {
+        lossHandled++;
+      },
+    };
+    vm.runInNewContext(init + ';globalThis.initialize=initializeMeadow', context);
+    const pending = context
+      .initialize({
+        stage() {},
+        ready() {
+          readyCalls++;
+          return new Promise((resolve) => {
+            releaseReady = resolve;
+          });
+        },
+      })
+      .catch((error) => {
+        failure = error;
+      })
+      .finally(() => {
+        settled = true;
+      });
+    for (let i = 0; i < 40 && !settled && !releaseReady; i++) {
+      if (rafs.length && rafs[0] !== context.frame) rafs.shift()();
+      await Promise.resolve();
+    }
+    if (lossAt === 'during reveal') {
+      assert.equal(readyCalls, 1);
+      assert.equal(settled, false);
+      lose();
+      assert.equal(lossHandled, 0, 'loss waits until the reveal finishes');
+      releaseReady();
+    } else {
+      // Let a missing guard finish instead of leaving the test awaiting ready forever.
+      releaseReady?.();
+    }
+    await pending;
+    assert.equal(musicStarts, 0);
+    assert.equal(rafs.length, 0, 'no gameplay frame is scheduled');
+    if (lossAt === 'during reveal') {
+      assert.equal(failure, undefined);
+      assert.equal(lossHandled, 1);
+    } else {
+      assert.equal(failure?.code, 'GRAPHICS_UNAVAILABLE');
+      assert.equal(readyCalls, 0);
+      assert.equal(lossHandled, 0);
+      assert.equal(renders, lossAt === 'before first render' ? 0 : 1);
+    }
+  });
+}

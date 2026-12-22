@@ -194,3 +194,10 @@
   color: var(--text-danger);
   border: 2px solid var(--danger);
 }
+
+/* The recovery title must stay complete on a short landscape phone. */
+#error .modal-header .modal-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}

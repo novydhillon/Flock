@@ -1123,12 +1123,13 @@ test('Reset returns a full profile to a quiet landing screen', async () => {
   assert.match(ui.el('toast').textContent, /reset/i);
 });
 
-test('Enter immediately after opening keeps progress', async () => {
+test('activating the initial reset choice keeps progress', async () => {
   const ui = launch({ points: 600, highestLevel: 9 });
   await ui.enter();
   await ui.click('pause');
   await ui.click('restart-game-menu');
   const before = ui.storage.get('flock-foundry-v1');
+  // jsdom does not synthesize native Enter activation; click the initially focused choice.
   ui.document.activeElement.click();
   assert.equal(ui.app.state().mode, 'paused');
   assert.equal(ui.storage.get('flock-foundry-v1'), before);
