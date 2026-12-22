@@ -979,6 +979,12 @@ function frame(now) {
     renderer.drawMap($('map'), level, dog);
   }
 }
+// Which meadow first uses each tip mechanic comes from generating meadows (a few ms each). Do it a meadow per timer
+// tick while the landing screen is idle, so starting meadow 6 or 20 never has to; a meadow started sooner finishes
+// only the part of the scan it needs.
+function warmTipMechanics() {
+  if (scanNextMeadow()) setTimeout(warmTipMechanics, 0);
+}
 export async function initializeMeadow(loading) {
   const paint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   loading.stage('Opening the 3D meadow...');
@@ -1006,12 +1012,6 @@ export async function initializeMeadow(loading) {
   requestAnimationFrame(frame);
   void activateMusic();
   warmTipMechanics();
-}
-// Which meadow first uses each tip mechanic comes from generating meadows (a few ms each). Do it a meadow per timer
-// tick while the landing screen is idle, so starting meadow 6 or 20 never has to; a meadow started sooner finishes
-// only the part of the scan it needs.
-function warmTipMechanics() {
-  if (scanNextMeadow()) setTimeout(warmTipMechanics, 0);
 }
 
 // Vite removes this entire branch and its module from production builds, so players always get

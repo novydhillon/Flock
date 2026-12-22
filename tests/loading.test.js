@@ -141,6 +141,7 @@ test('initialization submits and paints the scene before revealing or starting t
       calls.push('scene');
     },
     updateWallet() {},
+    warmTipMechanics() {},
     requestAnimationFrame: (fn) => rafs.push(fn),
     performance: { now: () => 1 },
     frame() {},
