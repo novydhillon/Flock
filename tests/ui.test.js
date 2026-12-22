@@ -23,6 +23,7 @@ import * as iconsAPI from '../src/ui/icons.js';
 import * as tooltipAPI from '../src/ui/tooltip.js';
 import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
 import * as modalShellAPI from '../src/ui/modal-shell.js';
+import * as resultsAPI from '../src/ui/results.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { Context, DeferredContext, withAudio } from './audio-fixture.js';
 import { stripModuleSyntax } from './helpers/source.js';
@@ -198,6 +199,7 @@ function launch({
     ...iconsAPI,
     ...tooltipAPI,
     ...modalShellAPI,
+    ...resultsAPI,
     // The backdrop is the real dialog element of the jsdom page, so a test can press and release on it.
     createBackdropDismiss: () => modalShellAPI.createBackdropDismiss(accessModal),
     PAGE_BACKGROUND: modalAccessAPI.PAGE_BACKGROUND,
@@ -1052,10 +1054,16 @@ test('partial timeout displays score, awards once, unlocks next and pays only re
   assert.equal(ui.app.state().mode, 'complete');
   assert.equal(ui.app.state().profile.points, 32);
   assert.equal(ui.app.state().profile.highestLevel, 1);
-  assert.match(ui.el('modal-card').innerHTML, /2 \/ 5 animals delivered/);
-  assert.doesNotMatch(ui.el('modal-card').textContent, /robot/i);
-  assert.match(ui.el('modal-card').innerHTML, /Score 32 \/ 80 · Best 32 \/ 80/);
-  assert.match(ui.el('modal-card').innerHTML, /next meadow is open/);
+  const results = () => ui.el('modal-card');
+  assert.equal(results().querySelector('.results-delivered').getAttribute('aria-label'), '2 of 5 animals delivered');
+  assert.equal(
+    results().querySelector('.results-stars').getAttribute('aria-label'),
+    '1 of 3 stars',
+    '2 of 5 is under half',
+  );
+  assert.equal(results().querySelector('.results-bones').textContent, '+32');
+  assert.doesNotMatch(results().textContent, /robot|Score|eyebrow/i);
+  assert.ok(results().querySelector('#next'), 'a partial delivery opens the next meadow');
   const level = ui.app.state().level,
     saved = level.animals[0],
     position = { x: saved.x, z: saved.z },
@@ -1075,12 +1083,16 @@ test('partial timeout displays score, awards once, unlocks next and pays only re
   await ui.enter('replay');
   deliver(1);
   assert.equal(ui.app.state().profile.points, 32);
-  assert.match(ui.el('modal-card').innerHTML, /No extra bones this time\. Bring more animals home/);
-  assert.doesNotMatch(ui.el('modal-card').textContent, /robot/i);
+  assert.equal(
+    results().querySelector('.results-bones').textContent,
+    'Best',
+    'a replay that earns nothing shows the badge',
+  );
+  assert.doesNotMatch(results().textContent, /\+0|robot/i);
   await ui.enter('replay');
   deliver(4);
   assert.equal(ui.app.state().profile.points, 64);
-  assert.match(ui.el('modal-card').innerHTML, /\+32/);
+  assert.equal(results().querySelector('.results-bones').textContent, '+32');
   await ui.enter('next');
   assert.equal(ui.app.state().level.index, 1);
 });
@@ -1271,7 +1283,7 @@ test('minimal HUD keeps only livestock count and resets it per meadow without ch
   ui.completeFlock();
   assert.equal(ui.el('saved').textContent, 5);
   assert.equal(ui.app.state().profile.bestScores[0], 80, 'reward scoring remains active internally');
-  assert.match(ui.el('modal-card').innerHTML, /Score 80 \/ 80/, 'results retain reward score');
+  assert.equal(ui.el('modal-card').querySelector('.results-bones').textContent, '+80', 'results show the bones earned');
   await ui.app.begin(1);
   const { level } = ui.app.state();
   assert.equal(ui.el('level-number').textContent, 'Level 2');
@@ -2150,4 +2162,98 @@ test('the landing wallet shows the balance as the shared pill, a kennel button w
     assert.equal(ui.el('points').textContent, text);
     assert.equal(ui.el('wallet').attrs['aria-label'], label);
   }
+});
+
+// --- Results: stars, stat pills and the compact action bar ---
+
+test('results show stars, pills and a compact action bar, and Escape never closes them', async () => {
+  const ui = launch();
+  await ui.enter();
+  ui.completeFlock();
+  const card = ui.el('modal-card');
+  assert.equal(card.querySelector('.results-stars').getAttribute('aria-label'), '3 of 3 stars');
+  assert.equal(card.querySelector('.results-delivered').textContent, '5/5');
+  assert.equal(card.querySelector('.results-bones').textContent, '+80');
+  assert.match(card.querySelector('.results-time').textContent, /^\d+:\d\d$/);
+  assert.equal(card.querySelector('[data-modal-balance] .balance-amount').textContent, '80');
+  assert.doesNotMatch(card.textContent, /robot|Score|Best \d/);
+  assert.equal(card.querySelector('#close'), null, 'results need an explicit choice');
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.app.state().mode, 'complete');
+  assert.ok(!ui.el('modal').classList.contains('hidden'));
+});
+
+test('results Home returns to the landing screen like Pause does, with the reward paid once', async () => {
+  const ui = launch();
+  await ui.enter();
+  ui.completeFlock();
+  await ui.click('reward-home');
+  assert.equal(ui.app.state().mode, 'intro');
+  assert.ok(ui.el('modal').classList.contains('hidden'));
+  assert.ok(!ui.el('intro').classList.contains('hidden'));
+  assert.equal(ui.app.state().profile.points, 80);
+  assert.equal(ui.app.state().profile.completedLevels.length, 1);
+});
+
+test('results Replay and Next still open team selection for the right meadow', async () => {
+  const ui = launch();
+  await ui.enter();
+  ui.completeFlock();
+  await ui.click('replay');
+  assert.equal(ui.app.state().mode, 'party');
+  assert.match(ui.el('modal-card').querySelector('.modal-title').textContent, /Meadow 1 team/);
+  await ui.click('close');
+  await ui.click('next');
+  assert.equal(ui.app.state().mode, 'party');
+  assert.match(ui.el('modal-card').querySelector('.modal-title').textContent, /Meadow 2 team/);
+});
+
+test('results with nothing delivered show the paw and Retry, and no reward or Replay duplicate', async () => {
+  const ui = launch();
+  await ui.enter();
+  ui.app.complete();
+  const card = ui.el('modal-card');
+  assert.equal(ui.app.state().mode, 'complete');
+  assert.ok(card.querySelector('.results-paw'));
+  assert.equal(card.querySelector('.results-stars'), null);
+  assert.equal(card.querySelector('.results-delivered').textContent, '0/5');
+  assert.equal(card.querySelector('#next').textContent, 'Retry');
+  assert.equal(card.querySelector('#replay'), null);
+  assert.equal(ui.app.state().profile.points, 0);
+  await ui.click('next');
+  assert.equal(ui.app.state().mode, 'party');
+  assert.match(
+    ui.el('modal-card').querySelector('.modal-title').textContent,
+    /Meadow 1 team/,
+    'Retry stays on the meadow',
+  );
+});
+
+test('the last meadow has no Next and leads with Replay', async () => {
+  const ui = launch({ highestLevel: 99 });
+  await ui.app.begin(99);
+  ui.completeFlock();
+  const card = ui.el('modal-card');
+  assert.equal(ui.app.state().level.index, 99);
+  assert.equal(card.querySelector('#next'), null);
+  assert.equal(card.querySelector('#replay').textContent, 'Replay');
+  assert.ok(card.querySelector('#reward-kennel') && card.querySelector('#reward-home'));
+});
+
+test('the kennel dot marks a newly affordable purchase, and a replay that earns nothing shows none', async () => {
+  const ui = launch();
+  await ui.enter();
+  ui.completeFlock();
+  const kennelButton = () => ui.el('modal-card').querySelector('#reward-kennel');
+  assert.ok(kennelButton().querySelector('.results-dot'), 'the first reward opens the first training');
+  assert.match(kennelButton().getAttribute('aria-label'), /^80 bones\. Visit the kennel\. .*affordable/);
+  // Looking in the kennel and coming back does not change what the result made affordable.
+  await ui.click('reward-kennel');
+  await ui.click('close');
+  assert.ok(kennelButton().querySelector('.results-dot'));
+  await ui.enter('replay');
+  ui.completeFlock();
+  assert.equal(ui.el('modal-card').querySelector('.results-bones').textContent, 'Best');
+  assert.equal(kennelButton().querySelector('.results-dot'), null, 'a replay changes nothing the kennel sells');
+  assert.equal(kennelButton().getAttribute('aria-label'), '80 bones. Visit the kennel');
 });

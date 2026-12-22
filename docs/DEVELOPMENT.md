@@ -762,3 +762,14 @@ FLOCK-71. Headless tests and a Chrome run over the DevTools protocol cover the l
 3. **Backdrop tap.** Tap the dim area beside Pause, Choose meadow, the kennel and the team picker: each closes like its button, and the joystick, Woof button and the HUD behind it do not react. Drag from inside the card to outside, and press the backdrop and slide onto the card: nothing closes. Tap beside the restart confirmation and the Results dialog: nothing happens.
 4. **Bones.** The bone count looks the same on the landing screen (tap it: the kennel opens), in the kennel, team picker, pause menu and results, also with a five-digit balance, and drops as you train a dog or open a partner position.
 5. **Landing screen.** With a hardware keyboard, Escape on the landing screen opens nothing; tapping the FLOCK logo does nothing. Escape during play opens Pause, and in a dialog closes it or goes back.
+
+## Results screen device checks — 21 December 2026
+
+FLOCK-83. Headless tests and a Chrome run over the DevTools protocol cover the markup, the rules and the layout at 12 viewports; the look, touch feel and motion are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Fit.** Finish a meadow in landscape (and once with a sheep short, so time runs out). The stars, three pills and the button row are all visible with no vertical swipe, with browser bars showing and on a notched phone.
+2. **Stars.** Every animal home shows three filled stars, at least half shows two, fewer shows one, none shows a paw. The stars pop in briefly and the buttons work at once. With reduce motion on, they just appear.
+3. **Replay that earns nothing.** Replay a finished meadow and bring fewer animals home: the bone pill says Best, not +0.
+4. **Buttons.** Next (or Retry) and the three icon tiles are easy to hit with a thumb. Long-press each tile for its tooltip: Replay, the kennel with your bone balance, Home. Replay and Retry open the team picker; Home goes to the landing screen; the last meadow has Replay, not Next.
+5. **Kennel dot.** After a first meadow the kennel tile shows a honey dot. Open the kennel and go back: it is still there. After a replay that earns nothing it is gone.
+6. **Choice.** Escape and a tap beside the card do not close the results.

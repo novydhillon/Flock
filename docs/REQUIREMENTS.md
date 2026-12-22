@@ -866,6 +866,17 @@ FLOCK-71 (epic FLOCK-67).
 - **Landing screen.** Escape and the FLOCK logo no longer open the pause menu there. Escape still pauses a game in play and closes or goes back from every dialog (Results ignores it; the restart confirmation keeps progress).
 - The dialog fits the short landscape screen inside the safe area. A dialog whose content still needs scrolling is fixed by its own screen story, under the no-vertical-scrolling requirement above.
 
+## Results screen — 21 December 2026
+
+FLOCK-83 (epic FLOCK-67). The end-of-level dialog is visual and fits a short landscape phone with no vertical scrolling.
+
+- **Stars.** The centrepiece is one to three filled stars out of three, read by assistive technology as one label ("2 of 3 stars"). Three stars only when every animal was delivered, at least one when any was, two when at least half were, otherwise one. When nothing was delivered it is a gentle paw instead, never a row of empty stars. Stars are presentation only: scores, rewards and the saved ledger are unchanged.
+- **Stat pills.** Animals delivered (`5/5`), time (`0:42`) and bones earned (`+120`). A replay that earns nothing shows a "Best" badge instead of `+0`, so a replay never reads as a failure. No `Score X / Y · Best X / Y` line, no eyebrow and no paragraph. Livestock are always "animals" (cows and sheep), never "robots".
+- **Action bar.** One row: a prominent **Next** (**Retry** when nothing was delivered) icon and label button, and icon tiles with tooltips for **Replay**, **Kennel** (its name speaks the bone balance) and **Home**. Replay and Retry still open team selection for the meadow. On the last meadow there is no Next, so Replay leads. Retry and Replay would be the same action, so Retry has no separate Replay tile. Home goes to the landing screen, as Pause's quit does. Kennel keeps its behaviour (the header back button returns to Results).
+- **Kennel dot.** A small honey dot marks the Kennel tile when something is affordable now that was not before this result: a dog adoption, a partner position or a training step, allowed by meadow gating and the balance. The button's spoken name says so as well.
+- **Choice and motion.** Results still needs an explicit choice: Escape and the backdrop never close it. The stars' pop-in is under half a second, off under reduced motion and never delays a button.
+- **Fit.** No vertical scrolling at any size in the viewport matrix (568 × 320 up to 1440 × 900); primary targets are 52–56 px with gaps of at least 8 px and text of at least 13 px.
+
 ## Dog roster requirement references
 
 - F-DOG-001 records the model and animation requirements for Pip and Buddy.
