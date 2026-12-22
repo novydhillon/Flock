@@ -21,7 +21,14 @@ import '../ui/tips.css';
 import { hydrateIcons, setIcon, iconMarkup } from '../ui/icons.js';
 import { mountTooltips } from '../ui/tooltip.js';
 import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
-import { balanceLabel, createBackdropDismiss, formatBones, modalMarkup, setModalBalance } from '../ui/modal-shell.js';
+import {
+  balanceLabel,
+  boneCount,
+  createBackdropDismiss,
+  formatBones,
+  modalMarkup,
+  setModalBalance,
+} from '../ui/modal-shell.js';
 import { pauseMenuMarkup, syncPauseSound } from '../ui/pause-menu.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
@@ -113,12 +120,16 @@ function toast(message) {
   toastTimer = setTimeout(() => visible('toast', false), CONTROLS.feedback.toastMs);
 }
 function updateWallet() {
-  $('play').textContent = continuation(profile).label;
+  // Only the label and badge change; the Play button's icon is never rewritten.
+  const next = continuation(profile);
+  $('play').setAttribute('data-tooltip', next.label);
+  $('play-badge').textContent = next.badge;
+  visible('play-badge', Boolean(next.badge));
   $('points').textContent = formatBones(profile.points);
   $('wallet').setAttribute('aria-label', balanceLabel(profile.points, 'Visit the kennel'));
+  $('wallet').setAttribute('data-tooltip', `Dog kennel · ${boneCount(profile.points)}`);
   setIcon($('sound'), profile.music ? 'sound-on' : 'sound-off');
-  $('sound').setAttribute('aria-label', profile.music ? 'Mute sound' : 'Enable sound');
-  $('sound').style.opacity = profile.music ? '1' : '.55';
+  $('sound').setAttribute('aria-pressed', String(profile.music));
   if ($('menu-sound')) syncPauseSound($('menu-sound'), profile.music);
 }
 async function toggleSound() {
@@ -239,7 +250,7 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
   mode = 'playing';
   document.body.classList.toggle('in-game', true);
   updateBark(performance.now());
-  for (const id of ['intro', 'scene-tag']) visible(id, false);
+  visible('intro', false);
   for (const id of ['mission', 'controls', 'map-box']) visible(id, true);
   $('level-number').textContent = `Level ${index + 1}`;
   updateLevelIntroduction();
@@ -438,17 +449,13 @@ function menu() {
     $('close').onclick();
     return;
   }
-  if (mode === 'complete') return;
+  if (mode === 'complete' || mode === 'intro') return;
   openModal(
     modalMarkup({
       icon: 'pause',
-      title: mode === 'intro' ? 'Hello, shepherd' : 'Paws for a moment',
+      title: 'Paws for a moment',
       close: { label: 'Close menu' },
-      body: pauseMenuMarkup({
-        variant: mode === 'intro' ? 'landing' : 'game',
-        points: profile.points,
-        music: profile.music,
-      }),
+      body: pauseMenuMarkup({ points: profile.points, music: profile.music }),
     }),
     'paused',
     { onClose: () => closeModal(), backdropDismiss: true },
@@ -500,33 +507,26 @@ function showLanding() {
   document.body.classList.toggle('in-game', false);
   for (const id of ['mission', 'controls', 'map-box', 'tip', 'toggle-tip', 'countdown', 'level-introduction'])
     visible(id, false);
-  for (const id of ['intro', 'scene-tag']) visible(id, true);
+  visible('intro', true);
   updateWallet();
   audio.setMuted(!profile.music);
   void activateMusic();
   tooltips.focusQuietly($('play'));
 }
+// Reached only from the pause menu, so a cancel always goes back to it.
 function confirmRestart() {
-  const returnMode = mode,
-    returnPrevious = previousMode;
+  const returnPrevious = previousMode;
   const cancel = () => {
-    mode = returnMode;
-    previousMode = returnPrevious;
-    if (returnMode === 'paused') {
-      mode = returnPrevious;
-      menu();
-      tooltips.focusQuietly($('restart-game-menu'));
-    } else {
-      closeModal(false);
-      tooltips.focusQuietly(modalFocus);
-    }
+    mode = returnPrevious;
+    menu();
+    tooltips.focusQuietly($('restart-game-menu'));
   };
   // Destructive, so the backdrop does nothing: only the header button, Escape or "Keep my progress" back out.
   openModal(
     modalMarkup({
       icon: 'restart',
       title: 'Restart the whole game',
-      close: returnMode === 'paused' ? { label: 'Back to pause menu', back: true } : { label: 'Cancel restart' },
+      close: { label: 'Back to pause menu', back: true },
       body: `<p>This clears your meadow progress, bones, adopted dogs, partner positions and training. You’ll start again at level 1. This cannot be undone.</p><button class="secondary" id="cancel-reset">Keep my progress</button><button class="primary" id="confirm-reset">Restart Game <span aria-hidden="true">${iconMarkup('restart')}</span></button>`,
     }),
     'reset-confirm',
@@ -880,7 +880,6 @@ $('pause').onclick = (e) => {
   releasePointerFocus(e);
   menu();
 };
-$('home').onclick = (e) => e.preventDefault();
 $('wallet').onclick = () => kennel();
 $('sound').onclick = toggleSound;
 $('dismiss-tip').onclick = (e) => {

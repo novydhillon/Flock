@@ -75,15 +75,6 @@
   width: 1.2em;
   height: 1.2em;
 }
-/* The landing wallet is this same pill as a button that opens the kennel: it keeps the pill's colours and numerals,
-   and the top bar's 44px height, spacing and focus ring. */
-.top-actions .balance-pill {
-  background: var(--surface-honey);
-  backdrop-filter: none;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
-  font-size: 15px;
-}
 
 .modal-body {
   display: flex;
