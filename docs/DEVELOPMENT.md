@@ -346,6 +346,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |
+| `tests/modal-accessibility.test.js` | Inert page behind a dialog, dialog labels, Tab trap edge cases (empty, single, hidden, aria-disabled, strays) in jsdom |
 | `tests/ui-tokens.test.js` | Design tokens: no raw colours or focus restyling in the screen stylesheets, every `var()` defined, WCAG AA contrast of text, icon, fill and focus-ring pairs over cream, sage, frost and the meadow |
 | `tests/delivery.test.js` | First-arrival timer, partial score, lifetime earned ledger and legacy migration |
 | `tests/goal-view.test.js` | Shared target highlight/border/floor and projected minimap corners |
@@ -730,3 +731,12 @@ FLOCK-69. Headless tests cover the modules in jsdom; touch feel and appearance a
 3. **Dismiss.** Tap elsewhere, scroll the kennel and open a menu: the tooltip closes each time. With a hardware keyboard, Tab to a button (tooltip shows), press Escape (tooltip closes and the pause menu does not open), press Escape again (menu opens).
 4. **Icons.** Check every screen at arm's length: sound on and off, pause, tips, weather (sun, breeze, light rain, heavy rain, storm on the levels that use them), the Woof dog, the joystick arrows, close buttons, the meadow lock and check marks and the results star each read as what they stand for at 20 to 32 px.
 5. **Reduced motion.** With reduced motion on, tooltips appear and disappear without sliding or fading.
+
+## Modal accessibility device checks — 21 December 2026
+
+FLOCK-70. Headless tests and a Chrome run over the DevTools protocol cover the behaviour on desktop; screen readers, a hardware keyboard on a tablet and phone feel are pending until someone observes them. Record the device and result on the Jira issue.
+
+1. **Background is unreachable.** Open the pause menu, kennel, meadow list and team picker. With TalkBack or VoiceOver, swipe through the screen: only the dialog is announced, with its own heading as the name ("Paws for a moment.", "Dog kennel", "Choose a meadow.", "Choose your team"), and none of the wallet, sound, pause, play or choose-meadow buttons behind it.
+2. **Keyboard.** With a hardware keyboard, Tab and Shift+Tab cycle through each dialog without leaving it, including the aria-disabled kennel buttons and the meadow strip. Open the restart confirmation from the pause menu: the name changes and the page stays unreachable. Close it and the opener has focus again.
+3. **Reduced motion.** Turn on reduce motion in the system settings: the level title, buttons, loading screen, tooltips and the upgrade preview show no movement.
+4. **Contrast outdoors.** In bright light, read the counter, tips, labels and Woof button on the HUD, and the joystick against light and dark grass.

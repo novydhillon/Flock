@@ -21,6 +21,7 @@ import * as barkAPI from '../src/simulation/bark.js';
 import * as landingUI from '../src/ui/landing-ui.js';
 import * as iconsAPI from '../src/ui/icons.js';
 import * as tooltipAPI from '../src/ui/tooltip.js';
+import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { Context, DeferredContext, withAudio } from './audio-fixture.js';
 import { stripModuleSyntax } from './helpers/source.js';
@@ -67,7 +68,12 @@ function launch({
   const storage = new Map([
     ['flock-foundry-v1', JSON.stringify({ points, highestLevel, upgrades, kennel, completedLevels, music })],
   ]);
-  const modalDocument = new JSDOM('<div id="modal-card"></div>').window.document;
+  // The real modal accessibility module runs on a real jsdom page: one dialog shell, one page container behind it.
+  const modalDocument = new JSDOM(
+    '<header class="topbar"><button id="stub-opener">Pause</button></header><div id="stub-modal"></div><div id="modal-card"></div>',
+  ).window.document;
+  const accessModal = modalDocument.getElementById('stub-modal');
+  const accessPage = modalDocument.querySelector('.topbar');
   const document = {
     hidden: false,
     activeElement: null,
@@ -190,6 +196,14 @@ function launch({
     ...landingUI,
     ...iconsAPI,
     ...tooltipAPI,
+    createModalAccessibility: (options) =>
+      modalAccessAPI.createModalAccessibility({
+        ...options,
+        document: modalDocument,
+        window: modalDocument.defaultView,
+        modal: accessModal,
+        background: '.topbar',
+      }),
     // The real tooltips, observed: which elements the controller moved focus to without opening a tooltip.
     mountTooltips: (doc, win) => {
       const tooltips = tooltipAPI.mountTooltips(doc, win);
@@ -314,6 +328,8 @@ function launch({
     audioFrames,
     windowEvents,
     quietFocuses,
+    accessModal,
+    accessPage,
     timers,
     rotate: (portrait) => {
       orientation.matches = portrait;
@@ -1866,4 +1882,37 @@ test('focus the controller moves into and out of dialogs goes through the toolti
   ui.quietFocuses.length = 0;
   await ui.click('resume');
   assert.ok(ui.quietFocuses.includes(pause), 'closing returns focus to the opener quietly');
+});
+
+test('an open dialog shields the page behind it, is named by its own heading and releases the page on close', async () => {
+  const ui = launch();
+  assert.equal(ui.accessPage.inert, undefined, 'the page is live before any dialog');
+  await ui.click('pause');
+  assert.equal(ui.accessPage.inert, true);
+  assert.equal(ui.accessPage.getAttribute('aria-hidden'), 'true');
+  const title = ui.accessModal.getAttribute('aria-labelledby');
+  assert.match(ui.el('modal-card').querySelector(`#${title}`).textContent, /Paws|Hello/);
+  assert.equal(ui.accessModal.hasAttribute('aria-label'), false);
+  await ui.click('resume');
+  assert.equal(ui.accessPage.inert, false);
+  assert.equal(ui.accessPage.hasAttribute('aria-hidden'), false);
+});
+
+test('dialogs that replace each other keep the page shielded and follow the current heading', async () => {
+  const ui = launch();
+  await ui.click('pause');
+  const pauseTitle = ui
+    .el('modal-card')
+    .querySelector(`#${ui.accessModal.getAttribute('aria-labelledby')}`).textContent;
+  await ui.click('restart-game-menu');
+  assert.equal(ui.accessPage.inert, true, 'still shielded while the restart dialog replaces the pause dialog');
+  const restartTitle = ui
+    .el('modal-card')
+    .querySelector(`#${ui.accessModal.getAttribute('aria-labelledby')}`).textContent;
+  assert.match(restartTitle, /Restart the whole game/);
+  assert.notEqual(restartTitle, pauseTitle);
+  ui.el('cancel-reset').onclick();
+  assert.equal(ui.accessPage.inert, true, 'back in the pause dialog');
+  await ui.click('resume');
+  assert.equal(ui.accessPage.inert, false, 'closing releases it once, back to its own prior state');
 });

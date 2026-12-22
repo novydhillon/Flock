@@ -797,3 +797,19 @@ button[data-icon],
     margin-top: var(--space-1);
   }
 }
+
+/* One switch for every UI transition and animation, in any stylesheet, so a new screen cannot forget it.
+   State changes still happen; only the movement between them is removed. The per-rule overrides above and in
+   the other screen files stay for the cases that need a different end state (the level title, the Woof accent). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
