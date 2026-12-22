@@ -446,31 +446,60 @@ canvas#world {
 .controls > * {
   pointer-events: auto;
 }
+/* The ring is sized from the short side of the screen: about 38% of a 390 px phone, never over 184 px. Only the
+   drawn size changes. Steering reads the drag distance against controls.json joystickRangePixels, so a finger
+   moving a given distance gives the same speed at every ring size; the thumb is drawn as that fraction of the ring. */
 #joystick {
-  --joystick-radius: 110px;
+  --joystick-radius: clamp(64px, 19vmin, 92px);
+  --joystick-knob: 48px;
+  --joystick-travel: calc(var(--joystick-radius) - var(--joystick-knob) / 2 - 6px);
 }
+/* Two tones, cream inside and pine outside, so the ring reads on light and dark grass alike: pine alone is 3.01:1
+   on the mid meadow green and cream alone 2.94:1 (tests/ui-tokens.test.js). */
 .joystick-ring {
   width: calc(2 * var(--joystick-radius));
   height: calc(2 * var(--joystick-radius));
-  border: 1.5px solid var(--overlay-line);
+  border: 2px solid var(--cream);
   border-radius: var(--radius-round);
   background: var(--overlay-fill);
+  box-shadow: 0 0 0 1.5px var(--pine);
   position: relative;
   display: grid;
   place-items: center;
   touch-action: none;
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    box-shadow 200ms ease;
 }
 .joystick-ring i {
   display: grid;
   place-items: center;
-  font-size: 23px;
+  font-size: 26px;
   color: var(--text-soft);
-  width: 51px;
-  height: 51px;
+  width: var(--joystick-knob);
+  height: var(--joystick-knob);
   border-radius: var(--radius-round);
   background: var(--overlay-knob);
   box-shadow: var(--shadow-chip);
   position: relative;
+  transform: translate(
+    calc(var(--stick-x, 0) * var(--joystick-travel)),
+    calc(var(--stick-z, 0) * var(--joystick-travel))
+  );
+  transition: opacity 200ms ease;
+}
+/* With only a mouse the joystick is a quiet cue until a drag starts: a faint ring and no knob. Drag still works from
+   it. Any touch screen (a touch laptop, a tablet with a mouse) keeps the full ring, which is the one held at 3:1. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  #joystick:not(.active) .joystick-ring {
+    border-color: var(--overlay-line);
+    background: transparent;
+    box-shadow: none;
+  }
+  #joystick:not(.active) .joystick-ring i {
+    opacity: 0;
+  }
 }
 .control-right {
   margin-left: auto;
@@ -481,18 +510,16 @@ canvas#world {
 }
 .bark {
   --bark-progress: 1;
-  width: 80px;
-  height: 80px;
+  --bark-size: clamp(64px, 20vmin, 80px);
+  width: var(--bark-size);
+  height: var(--bark-size);
   border-radius: var(--radius-round);
   position: relative;
   isolation: isolate;
   background: conic-gradient(var(--done) calc(var(--bark-progress) * 1turn), var(--surface-sage-200) 0);
   box-shadow: var(--shadow-raised);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
+  display: grid;
+  place-items: center;
 }
 .bark:before {
   content: '';
@@ -502,14 +529,40 @@ canvas#world {
   background: var(--cream);
   z-index: -1;
 }
-.bark span {
-  font-size: 28px;
+.bark-icon {
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--bark-size) * 0.6);
   line-height: 1;
   color: var(--icon-honey);
 }
-.bark strong {
-  font-size: 12px;
-  color: var(--text-honey);
+/* A second charge shows as two pips under the dog: filled while the charge is ready. The tiers cap at two
+   (simulation/bark.js), and the pips exist in the markup so the controller only sets data-charges. */
+.bark-pips {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bark-size) * 0.13);
+  justify-content: center;
+  gap: 5px;
+}
+.bark[data-capacity='2'] .bark-pips {
+  display: flex;
+}
+.bark[data-capacity='2'] .bark-icon {
+  transform: translateY(-9%);
+}
+.bark-pips i {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--icon-honey);
+  border-radius: var(--radius-round);
+}
+.bark[data-charges='1'] .bark-pips i:first-child,
+.bark[data-charges='2'] .bark-pips i {
+  background: var(--icon-honey);
 }
 .bark:disabled {
   opacity: 1;
@@ -518,8 +571,30 @@ canvas#world {
 .bark.cooldown:before {
   background: var(--surface-sage-100);
 }
-.bark.cooldown strong {
+.bark.cooldown .bark-icon {
   color: var(--text-soft);
+}
+@keyframes bark-bounce {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(0.88);
+  }
+  70% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.bark.bounce {
+  animation: bark-bounce 240ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bark.bounce {
+    animation: none;
+  }
 }
 .toast {
   position: absolute;
@@ -682,11 +757,10 @@ canvas#world {
   padding: var(--space-4) 0 5px;
 }
 #loading .brand{font-size:50px}
-@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.topbar{top:max(17px,env(safe-area-inset-top));left:20px;right:20px}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.desktop-label{display:none!important}.scene-tag{top:82px;left:22px;right:auto;font-size:9px}.intro{left:26px;right:26px;bottom:max(32px,env(safe-area-inset-bottom))}.intro h1{font-size:47px;letter-spacing:-1.7px;margin:13px 0}.intro p{font-size:12px;line-height:1.6;margin-bottom:19px}.intro .primary{padding:13px 22px;min-height:49px}.intro .eyebrow{font-size:9px}.intro-meta{font-size:8px;margin-top:14px}.intro-note{display:none}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.tip p{font-size:11px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}#joystick{--joystick-radius:106px}.bark{width:76px;height:76px}.toast{font-size:11px}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
-@media(max-width:360px){.bark{width:72px;height:72px}}
+@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.topbar{top:max(17px,env(safe-area-inset-top));left:20px;right:20px}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.desktop-label{display:none!important}.scene-tag{top:82px;left:22px;right:auto;font-size:9px}.intro{left:26px;right:26px;bottom:max(32px,env(safe-area-inset-bottom))}.intro h1{font-size:47px;letter-spacing:-1.7px;margin:13px 0}.intro p{font-size:12px;line-height:1.6;margin-bottom:19px}.intro .primary{padding:13px 22px;min-height:49px}.intro .eyebrow{font-size:9px}.intro-meta{font-size:8px;margin-top:14px}.intro-note{display:none}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.tip p{font-size:11px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.toast{font-size:11px}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
 @media(max-height:650px){.intro h1{font-size:35px}.intro p{font-size:11px}.intro-meta{display:none}.intro{bottom:24px}.scene-tag{display:none}}
 /* Short landscape keeps guidance between, rather than above, the thumb areas. */
-@media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,env(safe-area-inset-top));--control-bottom:max(12px,env(safe-area-inset-bottom));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}#joystick{--joystick-radius:96px}.bark{width:74px;height:74px}.tip{width:min(340px,calc(100% - 300px));padding-left:11px}.toast{bottom:calc(var(--control-bottom) + 120px);max-width:calc(100% - 320px)}}
+@media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,env(safe-area-inset-top));--control-bottom:max(12px,env(safe-area-inset-bottom));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.tip{width:min(340px,calc(100% - 300px));padding-left:11px}.toast{bottom:calc(var(--control-bottom) + 120px);max-width:calc(100% - 320px)}}
 @media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}}
 
 /* P2 controls: top guidance, circular map and a floating movement origin. */
@@ -703,7 +777,7 @@ canvas#world {
   touch-action: none;
 }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.bark.ready-accent{box-shadow:0 0 0 5px var(--honey),var(--shadow-float)}.bark.ready-accent strong{color:var(--text)}
+.bark.ready-accent{box-shadow:0 0 0 5px var(--honey),var(--shadow-float)}
 @media(max-width:700px){:root{--map-diameter:124px}}
 @media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}:root{--tip-top:calc(var(--hud-top) + 76px + var(--map-diameter) + 10px)}}
 @media(max-height:480px) and (min-width:480px){:root{--map-diameter:104px;--tip-top:var(--hud-top)}.tip{left:var(--hud-left);transform:none;width:calc(50% - var(--hud-left) - 64px);top:calc(var(--hud-top) + 62px);padding-left:6px}.tip-number{width:26px;height:26px;font-size:12px}.tip p{font-size:10px}.toast{bottom:calc(var(--control-bottom) + 105px)}}
@@ -771,9 +845,6 @@ button[data-icon],
 @media (orientation: landscape) and (max-height: 360px) {
   :root {
     --map-diameter: 88px;
-  }
-  #joystick {
-    --joystick-radius: 72px;
   }
 }
 

@@ -399,3 +399,42 @@ test('focus the app moves itself opens no tooltip, so one Escape still belongs t
   assert.equal(isOpen(), false);
   assert.deepEqual(reached, ['Escape']);
 });
+
+const HOLD = {
+  extraHtml: '<button id="hold" aria-label="Woof" data-tooltip="Woof (Space)" data-tooltip-on="hover">Woof</button>',
+  rects: { hold: rect(700, 600, 80, 80) },
+};
+
+test('a hover-only control opens for the mouse and for keyboard focus, like any other', () => {
+  clock();
+  const { el, isOpen, tip, fire } = launch(HOLD);
+  fire(el('hold'), 'pointerover', { pointerType: 'mouse', clientX: 720, clientY: 620 });
+  mock.timers.tick(HOVER_DELAY_MS);
+  assert.equal(isOpen(), true);
+  assert.equal(tip().textContent, 'Woof (Space)');
+  fire(el('hold'), 'pointerout', { pointerType: 'mouse', relatedTarget: el('elsewhere') });
+  mock.timers.tick(CLOSE_GRACE_MS);
+  assert.equal(isOpen(), false);
+  el('hold').focus();
+  fire(el('hold'), 'focusin');
+  assert.equal(isOpen(), true, 'keyboard focus shows it at once');
+});
+
+test('a held touch on a hover-only control never opens a tooltip, swallows a click or hides the context menu', () => {
+  clock();
+  const { el, isOpen, fire } = launch(HOLD);
+  const clicks = [];
+  el('hold').addEventListener('click', () => clicks.push('hold'));
+  fire(el('hold'), 'pointerdown', { pointerType: 'touch', clientX: 720, clientY: 620 });
+  mock.timers.tick(LONG_PRESS_MS * 3);
+  assert.equal(isOpen(), false, 'a long press during play stays a press');
+  assert.equal(fire(el('hold'), 'contextmenu').defaultPrevented, false);
+  fire(el('hold'), 'pointerup', { pointerType: 'touch' });
+  const click = fire(el('hold'), 'click');
+  assert.equal(click.defaultPrevented, false);
+  assert.deepEqual(clicks, ['hold'], 'the click that follows the press reaches the control');
+  // A touch-capable pointer that hovers (a pen) is not touch, so it may still hover.
+  fire(el('hold'), 'pointerover', { pointerType: 'pen', clientX: 720, clientY: 620 });
+  mock.timers.tick(HOVER_DELAY_MS);
+  assert.equal(isOpen(), true);
+});

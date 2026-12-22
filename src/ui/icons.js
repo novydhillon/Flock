@@ -25,7 +25,10 @@ const ICONS = {
   'chevron-down': line('M5.5 9.5 12 16l6.5-6.5'),
   'arrow-right': line('M5 12h14') + line('m13 6 6 6-6 6'),
   close: line('m6.5 6.5 11 11') + line('m17.5 6.5-11 11'),
-  move: line('M12 3.5v17M3.5 12h17') + line('m9 6.5 3-3 3 3M9 17.5l3 3 3-3M6.5 9l-3 3 3 3M17.5 9l3 3-3 3'),
+  // Four chevrons around a centre dot: the joystick's steering cue, lighter than a full arrow cross.
+  move:
+    line('m9.5 6.5 2.5-2.5 2.5 2.5M9.5 17.5l2.5 2.5 2.5-2.5M6.5 9.5 4 12l2.5 2.5M17.5 9.5 20 12l-2.5 2.5') +
+    dot(12, 12, 2),
 
   // Heads-up display and menus.
   'sound-on': shape(SPEAKER) + line('M15.8 9.2a4 4 0 0 1 0 5.6') + line('M18.6 6.4a8 8 0 0 1 0 11.2'),
@@ -41,17 +44,17 @@ const ICONS = {
     line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +
     line('M9.6 9.4a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 2.2-2.5 3.8') +
     dot(12, 17.2, 1.2),
+  // A dog's head in profile, barking: a long muzzle with a nose at its tip, a wide open mouth, one dark floppy ear
+  // behind the eye and two sound waves in front. Few bold shapes, so it still reads at 32 px.
   bark:
-    '<g transform="translate(-1 0)">' +
-    shape('M5.6 8.6C3.2 8.6 2.4 12.4 3.4 15.4c1.4.4 2.4-.8 2.4-2.6z') +
-    shape('M14.4 8.6c2.4 0 3.2 3.8 2.2 6.8-1.4.4-2.4-.8-2.4-2.6z') +
-    shape('M10 6.4a4.6 4.6 0 0 1 4.6 4.6v2.4a4.6 4.6 0 0 1-9.2 0V11A4.6 4.6 0 0 1 10 6.4z') +
-    dot(8.1, 11.3) +
-    dot(11.9, 11.3) +
-    dot(10, 14.2, 1.4) +
-    '</g>' +
-    line('M18.4 9.6a3.4 3.4 0 0 1 0 4.8') +
-    line('M20.5 7.4a6 6 0 0 1 0 9.2'),
+    shape(
+      'M3.04 19.18V11.96A5.72 5.72 0 0 1 8.76 6.24H10.96C11.84 6.24 12.54 6.86 12.98 7.82H15.54A1.41 1.41 0 0 1 15.54 10.64H10.52L15.71 16.01A1.5 1.5 0 0 1 14.66 19.18H3.04z',
+    ) +
+    '<path d="M5.24 8.44C5.24 7.21 6.21 6.86 7.26 7.03C8.85 7.3 9.55 8.62 9.29 10.64C9.11 12.49 8.32 14.6 6.91 14.6C5.68 14.6 5.24 11.08 5.24 8.44Z" fill="currentColor" stroke-width="1.4"/>' +
+    dot(11.31, 9.06, 1.15) +
+    dot(15.01, 9.23, 1.5) +
+    line('M19.3 10.7a3 3 0 0 1 0 4') +
+    line('M21.3 9a6.5 6.5 0 0 1 0 7.5'),
   // A front-facing sheep: a woolly cap, a solid face with eye holes, and ears out to the sides.
   flock:
     '<path d="M12 9.6c2.7 0 4.8 1.9 4.8 4.3s-2.1 4.7-4.8 4.7-4.8-2.3-4.8-4.7 2.1-4.3 4.8-4.3zM9.2 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM12.8 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0z" fill="currentColor" fill-rule="evenodd" stroke="none"/>' +

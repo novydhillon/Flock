@@ -35,6 +35,7 @@ const root = process.env.FLOCK_UI_TEST_ROOT || fileURLToPath(new URL('../', impo
 function launch({
   deniedStorage = false,
   portrait = false,
+  hover = false,
   points = 0,
   highestLevel = 0,
   upgrades = {},
@@ -56,6 +57,11 @@ function launch({
   const orientation = {
     matches: portrait,
     addEventListener: (event, handler) => windowEvents.set(`orientation-${event}`, handler),
+  };
+  // A mouse-driven desktop matches (hover: hover) and (pointer: fine); a phone does not.
+  const hoverInput = {
+    matches: hover,
+    addEventListener: (event, handler) => windowEvents.set(`hover-${event}`, handler),
   };
   const audioEvents = [],
     audioActors = [],
@@ -125,6 +131,7 @@ function launch({
       if (selector === '#joystick' && this.id === 'joystick') return this;
       if (selector === '#bark' && this.id === 'bark') return this;
       if (selector === '#controls' && ['joystick', 'bark', 'controls'].includes(this.id)) return this;
+      if (selector.includes('.hud-status') && this.inHud) return this;
       if (selector.includes('button') && this.attrs.tag === 'button') return this;
       return null;
     }
@@ -226,7 +233,7 @@ function launch({
     loadDogModels: loadDogs,
     document,
     window: {
-      matchMedia: () => orientation,
+      matchMedia: (query) => (query.includes('hover') ? hoverInput : orientation),
       // Like the real thing, several listeners may watch one event (the controller and the tooltips both do).
       addEventListener: (event, handler) => {
         const earlier = windowEvents.get(event);
@@ -337,6 +344,7 @@ function launch({
     accessModal,
     accessPage,
     timers,
+    hoverInput,
     rotate: (portrait) => {
       orientation.matches = portrait;
       windowEvents.get('orientation-change')?.(orientation);
@@ -1798,7 +1806,9 @@ test('control settings change joystick movement and cap the live controller fram
   ui.emit('pointerdown', { pointerId: 1, clientX: 100, clientY: 100 });
   ui.emit('pointermove', { pointerId: 1, clientX: 184, clientY: 100 });
   assert.ok(ui.app.state().input.x > 0 && ui.app.state().input.x < 1);
-  assert.equal(ui.el('stick').style.transform, 'translate(84px,0px)');
+  // The thumb is a fraction of the drag range, so the stylesheet can draw it inside a ring of any size.
+  assert.equal(ui.el('stick').style['--stick-x'], '0.5');
+  assert.equal(ui.el('stick').style['--stick-z'], '0');
   ui.tick();
   assert.equal(ui.app.state().renderer.lastDt, 0.01);
 });
@@ -1925,6 +1935,85 @@ test('dialogs that replace each other keep the page shielded and follow the curr
   assert.equal(ui.accessPage.inert, true, 'back in the pause dialog');
   await ui.click('resume');
   assert.equal(ui.accessPage.inert, false, 'closing releases it once, back to its own prior state');
+});
+
+test('the drawn thumb is a 0 to 1 fraction of the drag range, so ring size never changes steering', async () => {
+  const ui = launch();
+  await ui.enter();
+  const range = controlsSettings.pointer.joystickRangePixels.value;
+  const gesture = { pointerId: 1, clientX: 300, clientY: 200 };
+  const joystick = ui.el('joystick');
+  assert.equal(joystick.classList.contains('active'), false);
+  ui.emit('pointerdown', gesture);
+  assert.equal(joystick.classList.contains('active'), true, 'the joystick is lit while a drag holds it');
+  const speeds = [];
+  for (const [fraction, drawn] of [
+    [0.25, 0.25],
+    [0.5, 0.5],
+    [0.9, 0.9],
+    [1, 1],
+    [3, 1],
+  ]) {
+    ui.emit('pointermove', { ...gesture, clientY: 200 + range * fraction });
+    assert.equal(ui.el('stick').style['--stick-x'], '0');
+    assert.ok(Math.abs(Number(ui.el('stick').style['--stick-z']) - drawn) < 1e-12, `${fraction} of the range`);
+    speeds.push(ui.app.state().input.z);
+  }
+  // The stylesheet, not the controller, knows the ring's size; the speed for a drag is the same on every phone.
+  assert.ok(speeds.every((speed, i) => i === 0 || speed >= speeds[i - 1]));
+  assert.ok(Math.abs(speeds[3] - 1) < 1e-12 && Math.abs(speeds[4] - 1) < 1e-12);
+  ui.emit('pointerup', gesture);
+  assert.equal(ui.el('stick').style['--stick-z'], '0');
+  assert.equal(joystick.classList.contains('active'), false);
+});
+
+test('a touch on the status pills, weather or countdown never starts steering or moves the joystick', async () => {
+  const ui = launch();
+  await ui.enter();
+  for (const id of ['mission', 'weather-status', 'countdown']) {
+    ui.el(id).inHud = true;
+    ui.emit('pointerdown', { pointerId: 3, clientX: 40, clientY: 30, target: ui.el(id) });
+    assert.equal(ui.app.state().pointer, null, `${id} does not capture movement`);
+    assert.ok(!ui.el('joystick').style.left, `${id} leaves the joystick resting`);
+  }
+  ui.emit('pointerdown', { pointerId: 4, clientX: 40, clientY: 30 });
+  assert.equal(ui.app.state().pointer, 4, 'the canvas still steers');
+});
+
+test('Woof names itself for the input it has: a tooltip with the key on desktop, plain on touch', async () => {
+  const touch = launch();
+  assert.equal(touch.el('bark').attrs['data-tooltip'], 'Woof');
+  const desktop = launch({ hover: true });
+  assert.equal(desktop.el('bark').attrs['data-tooltip'], 'Woof (Space)');
+  desktop.hoverInput.matches = false;
+  desktop.windowEvents.get('hover-change')();
+  assert.equal(desktop.el('bark').attrs['data-tooltip'], 'Woof', 'it follows a mouse being unplugged');
+  const html = readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(html, /id="bark"[^>]*data-tooltip-on="hover"/, 'a held press is never a tooltip long-press');
+  assert.doesNotMatch(html, /<strong>Woof/, 'the button is an icon, not a word');
+});
+
+test('Woof shows a pip per charge in step with the simulation and bounces on every bark', async () => {
+  const ui = launch({ highestLevel: 20, kennel: { dogs: [{ id: 'pip', catalogId: 'pip', training: { bark: 3 } }] } });
+  await ui.enter();
+  const bark = ui.el('bark');
+  assert.deepEqual([bark.dataset.capacity, bark.dataset.charges], ['2', '2']);
+  assert.equal(bark.classes.has('bounce'), false);
+  await ui.click('bark');
+  assert.deepEqual([bark.dataset.capacity, bark.dataset.charges], ['2', '1']);
+  assert.equal(bark.classes.has('bounce'), true);
+  assert.match(bark.attrs['aria-label'], /^Woof · 1 bark ready$/, 'the live label still reports the state');
+  ui.emit('keydown', { key: ' ', repeat: false });
+  assert.equal(bark.dataset.charges, '0');
+  assert.equal(bark.attrs['aria-label'], 'Woof recharging');
+  ui.advance(barkAPI.BARK_COOLDOWN + 0.2);
+  assert.deepEqual([bark.dataset.capacity, bark.dataset.charges], ['2', '2']);
+  await ui.click('pause');
+  await ui.enter('restart');
+  assert.equal(bark.classes.has('bounce'), false, 'a restart starts without a half-played bounce');
+  const single = launch();
+  await single.enter();
+  assert.equal(single.el('bark').dataset.capacity, '1', 'one charge shows no pips');
 });
 
 // --- The one modal shell: header, close pattern, backdrop dismissal and Escape on the landing screen ---
