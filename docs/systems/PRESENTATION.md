@@ -659,6 +659,18 @@ FLOCK-70 (UI-03, epic FLOCK-67). One module, `src/ui/modal-accessibility.js`, ow
 
 `tests/modal-accessibility.test.js` runs the real module against jsdom (inert toggling and restore, repeated opens, labels, trap edge cases) and `tests/ui.test.js` drives it through the controller's pause, restart-confirm and resume flow. Verified in Chrome over the DevTools protocol: Tab and Shift+Tab cycle inside each dialog, background controls cannot take focus, and the accessibility tree names each dialog and lists no background buttons. Screen readers and keyboard use on real phones are pending a device check ([DEVELOPMENT](../DEVELOPMENT.md#modal-accessibility-device-checks--21-december-2026)).
 
+## Pause menu icon grid — 21 December 2026
+
+FLOCK-82 (UI-15, epic FLOCK-67). `src/ui/pause-menu.js` builds the Pause body for `main.js`'s `menu()`: `pauseMenuMarkup({ variant, points, music })` returns `#resume`, a `.pause-tiles` row and a `.pause-footer`; `syncPauseSound(button, music)` is what `updateWallet` calls to flip the sound tile in place. The ids (`resume`, `kennel-menu`, `choose-meadow-menu`, `restart`, `quit`, `menu-sound`, `restart-game-menu`) and the handlers wired to them are unchanged.
+
+- **Tiles.** `.icon-tile` (modal-shell.css, generic so another dialog can reuse it): an icon over a 13 px label, at least 60 px tall, sage ground, a leaf ring and ink when `aria-pressed="true"`, content starting at the top so icons line up across the row, and an optional `.icon-tile-badge` that follows the label in the flow (so it can never cover the icon; the Kennel tile, and with it the row, is about 26 px taller for it). Tooltips come from `data-tooltip`; the sound tile's text is "Turn sound on or off" in both states so an open tooltip never goes stale. The Kennel tile's accessible name is "Kennel, N bones". The Pause-only rules are in `pause-menu.css`.
+- **Grid.** `grid-template-columns: repeat(auto-fit, minmax(72px, 1fr))`: empty tracks collapse, so the five tiles of a game (or the three on the landing screen) share one row with no hole, in the 450 px card on tall screens and the 720 px one on short ones.
+- **Footer.** The whole-game reset is a bin icon (`trash`, drawn for this, so it is not mistaken for the circular Restart arrow) with the visible label "Reset game", at least 44 px tall, tooltip "Start over and erase all progress", under a hairline and centred, so it is neither beside Sound nor under it. Its accessible name is its visible label. It stays subtle: no danger colour (danger tokens are for the confirmation).
+- **Balance.** The header pill is dropped for Pause and the badge is the one place the balance shows. A dialog may therefore omit `balance`; Kennel, Party and Results still pass it.
+- **Measured (Chrome, `scripts/ui-viewport-check.mjs --screens pause`).** Pause has 0 findings at all 12 viewports (568 × 320 uses about 260 of its 304 px). Also checked on the landing variant, sound off and 12,345 bones at 568 × 320, 844 × 340, 844 × 390 and 1440 × 900.
+
+`tests/pause-menu.test.js` runs the markup in jsdom (both variants, badge and names, the in-place sound flip); `tests/ui.test.js` drives it through the controller (focus, persistence, delayed audio).
+
 ## Results screen: stars, stat pills and action bar — 21 December 2026
 
 FLOCK-83 (epic FLOCK-67). `complete()` in `src/app/main.js` still opens the dialog and wires the buttons; `src/ui/results.js` (pure, no DOM) builds the body, with `src/ui/results.css` (scoped to `.results`, tokens only). It sits under the shared modal header from `modal-shell.js` (a star icon, the title and the `[bone] N` balance, no close button).

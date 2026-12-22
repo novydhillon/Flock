@@ -10,7 +10,7 @@ const parse = (html) => new JSDOM(`<body>${html}</body>`).window.document;
 test('the set covers navigation, HUD, weather and kennel icons the screens need', () => {
   const required = [
     ...['home', 'chevron-left', 'chevron-right', 'chevron-up', 'chevron-down', 'arrow-right', 'close', 'move'],
-    ...['sound-on', 'sound-off', 'pause', 'play', 'restart', 'reset', 'help', 'bark', 'flock', 'timer'],
+    ...['sound-on', 'sound-off', 'pause', 'play', 'restart', 'trash', 'help', 'bark', 'flock', 'timer'],
     ...['bone', 'paw', 'kennel', 'lock', 'check', 'star', 'meadow'],
     ...['sun', 'breeze', 'rain-light', 'rain-heavy', 'storm'],
   ];

@@ -862,9 +862,20 @@ FLOCK-71 (epic FLOCK-67).
 - **One header.** Meadows, Kennel, Team picker, Pause, the restart confirmation and Results share one compact header: an optional icon, a short title with no final period, an optional `[bone] N` balance and one top-right close or back icon button with a tooltip. A dialog that returns to the one before it (a kennel opened from Pause or Results, the team picker opened from Meadows, Pause or Results, the restart confirmation) shows a back arrow; the others show a cross. Results has no close button because the player must pick what happens next.
 - **No bottom Back or Cancel.** Where the header has the close or back button, the dialog has no Back or Cancel button at the bottom.
 - **Backdrop.** Tapping the backdrop closes Pause, Meadows, Kennel and the team picker, doing what the header button does. It needs a whole tap on the backdrop (a drag or selection from the card, or the tap that opened the dialog, does not count) and nothing behind the dialog receives the release. Results and the restart confirmation never close this way.
-- **Balance.** Bones show as `[bone icon] N` in the same style on the landing screen (the wallet button that opens the kennel, with the spoken name "N bones. Visit the kennel") and on the Kennel, Team picker, Pause and Results dialogs, and the numbers update as bones are spent. A balance such as 12,345 must not wrap a title or collide with the close button.
+- **Balance.** Bones show as `[bone icon] N` in the same style on the landing screen (the wallet button that opens the kennel, with the spoken name "N bones. Visit the kennel") and on the Kennel, Team picker and Results dialogs (Pause shows it once, as the badge on its Kennel tile, below), and the numbers update as bones are spent. A balance such as 12,345 must not wrap a title or collide with the close button.
 - **Landing screen.** Escape and the FLOCK logo no longer open the pause menu there. Escape still pauses a game in play and closes or goes back from every dialog (Results ignores it; the restart confirmation keeps progress).
 - The dialog fits the short landscape screen inside the safe area. A dialog whose content still needs scrolling is fixed by its own screen story, under the no-vertical-scrolling requirement above.
+
+## Pause menu icon grid — 21 December 2026
+
+FLOCK-82 (epic FLOCK-67). Supersedes the stacked text-bar Pause menu.
+
+- **Layout.** No eyebrow and no herding paragraph. A prominent **Resume** button (play icon, tooltip "Keep herding", or "Back to the meadow" on the landing screen) sits above one row of icon tiles: **Kennel** (with the bone count as a badge), **Meadows**, **Restart** (restarts this meadow), **Home** (quits to the landing page) and **Sound on/off**. Every tile is at least 60 px tall with an icon, a one- or two-word label and a tooltip.
+- **Sound.** The tile is a toggle: its icon, label ("Sound on" or "Sound off"), `aria-pressed` and a leaf ring change together, in place; toggling does not rebuild the dialog, move focus or open a tooltip.
+- **Reset whole game.** It is no longer one of the main actions. It is a subtle button, a bin icon with the visible label "Reset game" (at least 44 px tall, tooltip "Start over and erase all progress"), centred in a footer under a hairline and away from Sound, so touch players can read what it does without a long-press. It keeps its confirmation dialog.
+- **Landing screen variant.** Pause opened from the landing screen has no meadow in play, so it shows Resume, Kennel, Meadows, Sound and the reset footer (no Restart or Home); what each does is unchanged.
+- **Balance.** The pause header no longer shows the bone pill: the Kennel tile's badge, which sits under its label and never over its icon, is the balance, so it appears once.
+- **Fit.** The whole menu fits every landscape viewport in `scripts/ui-viewport-check.mjs`, down to 568 × 320 and 844 × 340, with no vertical scrolling and no clipping.
 
 ## Results screen — 21 December 2026
 

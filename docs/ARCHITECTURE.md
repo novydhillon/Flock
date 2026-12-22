@@ -29,7 +29,7 @@ F-ARCH-002 relocates modules with direct explicit imports; there are no compatib
 | Folder | Responsibility |
 |---|---|
 | `src/app/` | Browser startup, controller and frame-loop orchestration |
-| `src/ui/` | Loading/landing helpers, the icon set (`icons.js`), the shared tooltip (`tooltip.js`), the dialog accessibility helper (`modal-accessibility.js`), the shared dialog shell (`modal-shell.js`: header, close and back button, balance pill and backdrop dismissal), the meadow selector (`meadow-select.js`) and application styles |
+| `src/ui/` | Loading/landing helpers, the icon set (`icons.js`), the shared tooltip (`tooltip.js`), the dialog accessibility helper (`modal-accessibility.js`), the shared dialog shell (`modal-shell.js`: header, close and back button, balance pill and backdrop dismissal), the pause menu body (`pause-menu.js`), the meadow selector (`meadow-select.js`) and application styles |
 | `src/simulation/` | Herd/gameplay rules, bark, gates, delivery and transient roaming |
 | `src/simulation/companions/` | Buddy decisions and companion herd assistance |
 | `src/simulation/navigation/` | Physical navigation, bridge commitment and chokepoint yielding |
