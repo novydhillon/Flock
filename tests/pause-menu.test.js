@@ -6,9 +6,9 @@ import { pauseMenuMarkup, syncPauseSound } from '../src/ui/pause-menu.js';
 const render = (options) => new JSDOM(`<div id="body">${pauseMenuMarkup(options)}</div>`).window.document;
 const ids = (root) => [...root.querySelectorAll('.pause-tiles button')].map((button) => button.id);
 
-test('the pause menu has Resume, five icon tiles and the reset in a separate footer', () => {
+test('the pause menu has Resume and four icon tiles with no Meadows or reset footer', () => {
   const doc = render({ points: 12345, music: true });
-  assert.deepEqual(ids(doc), ['kennel-menu', 'choose-meadow-menu', 'restart', 'quit', 'menu-sound']);
+  assert.deepEqual(ids(doc), ['kennel-menu', 'restart', 'quit', 'menu-sound']);
   const resume = doc.querySelector('#resume');
   assert.equal(resume.textContent.trim(), 'Resume');
   assert.ok(resume.querySelector('svg'), 'Resume has the play icon');
@@ -19,13 +19,9 @@ test('the pause menu has Resume, five icon tiles and the reset in a separate foo
     assert.ok(tile.dataset.tooltip, `${tile.id} has a tooltip`);
     assert.doesNotMatch(tile.querySelector('.icon-tile-label').textContent.trim(), /\s.*\s/, 'a short label');
   }
-  const reset = doc.querySelector('.pause-footer #restart-game-menu');
-  assert.ok(reset, 'the whole-game reset is in the footer');
-  assert.equal(doc.querySelector('.pause-tiles #restart-game-menu'), null, 'and not among the tiles');
-  assert.equal(reset.textContent.trim(), 'Reset game', 'a visible label, so touch players need no long-press');
-  assert.equal(reset.hasAttribute('aria-label'), false, 'the accessible name is the visible label');
-  assert.match(reset.dataset.tooltip, /erase all progress/, 'the tooltip says what is lost');
-  assert.ok(reset.querySelector('svg'));
+  assert.equal(doc.querySelector('#choose-meadow-menu'), null, 'Meadows is not in the pause menu');
+  assert.equal(doc.querySelector('#restart-game-menu'), null, 'Reset game is not in the pause menu');
+  assert.equal(doc.querySelector('.pause-footer'), null, 'no empty footer remains');
   assert.equal(doc.querySelector('p, .eyebrow'), null, 'no herding paragraph or eyebrow');
 });
 
