@@ -745,3 +745,9 @@ FLOCK-76 (UI-09, epic FLOCK-67). `renderTraining` in `src/ui/kennel-ui.js` (with
 - **Height.** The info buttons are 44 px (they were 42) and the row's extra 1 px padding is gone: the kennel dialog needs 351 px where it needed 359 at the three phones that still scroll. Paws stay on one line at short landscape sizes (16 px under 460 px tall). The kennel still scrolls at 568 × 320, 740 × 360 and 844 × 340, which FLOCK-77 resolves with the roster and adoption controls.
 
 `tests/kennel-ui.test.js` covers the three states, the lock-first rule, agreement with `trainingAvailability` over four profiles, the Max badge, the names, the tooltip text and focus after a purchase; `tests/tooltip.test.js` covers `data-tooltip-tap`; `tests/icons.test.js` the new icons. Appearance and touch feel are pending ([DEVELOPMENT](../DEVELOPMENT.md#kennel-training-device-checks--21-december-2026)).
+
+## Text-light loading - 22 December 2026
+
+FLOCK-73 supersedes visible technical startup sentences. Bootstrap loads token and loading styles before importing the game. Stage updates use a polite screen-reader-only region; soft dots are indeterminate. Loading styles stop vignette and dot animation under reduced motion independently of the main stylesheet.
+
+Recovery and Retry use inline SVG in index.html, so a failed main.js import still has usable controls. Slow work and connection errors focus Retry. GRAPHICS_UNAVAILABLE instead explains graphics settings or another browser and hides Retry. Capture accepts clicks on Retry descendants while blocking game input until removal, which restores prior inert values.
