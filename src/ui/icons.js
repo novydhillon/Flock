@@ -38,7 +38,13 @@ const ICONS = {
     shape('M14.5 5.5H17a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1z'),
   play: shape('M8 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 8 5.8z'),
   restart: line('M19.5 12A7.5 7.5 0 1 1 17.3 6.7') + line('M19.5 4.5V9H15'),
-  reset: line('M9 14 4 9l5-5') + line('M4 9h10a6 6 0 0 1 0 12h-3'),
+  // Erases saved progress, so it is a bin and cannot be mistaken for the circular restart arrow.
+  trash:
+    shape('M6 7l1 12a1.5 1.5 0 0 0 1.5 1.4h7A1.5 1.5 0 0 0 17 19l1-12z') +
+    line('M4 7h16') +
+    line('M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2') +
+    line('M10 11v5') +
+    line('M14 11v5'),
   help:
     tone('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +
     line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +

@@ -1,0 +1,50 @@
+/*
+ * The pause menu (pause-menu.js): Resume, one row of icon tiles and a separated footer. Everything is sized so the
+ * whole dialog fits a 568x320 landscape phone without scrolling: about 190px of body under the shell's header. The
+ * tile style itself is the shared `.icon-tile` in modal-shell.css. Colours come only from tokens.css.
+ */
+.modal-card .pause-menu .pause-resume {
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: 0;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-5);
+  font-size: 16px;
+}
+.pause-resume .pause-resume-icon {
+  display: grid;
+  font-size: 24px;
+}
+/* Five tiles fit one row from a 450px card up; the landing variant has three. Tracks that hold no tile collapse, so
+   the tiles share the row evenly and never leave a hole. */
+.pause-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.pause-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-sage);
+}
+.pause-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-soft);
+  font: 600 13px / 1.2 var(--font-body);
+}
+.pause-reset-icon {
+  display: grid;
+  font-size: 20px;
+}
+.pause-reset:hover {
+  background: var(--surface-sage-100);
+}

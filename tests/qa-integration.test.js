@@ -17,6 +17,7 @@ import * as iconsAPI from '../src/ui/icons.js';
 import * as tooltipAPI from '../src/ui/tooltip.js';
 import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
 import * as modalShellAPI from '../src/ui/modal-shell.js';
+import * as pauseMenuAPI from '../src/ui/pause-menu.js';
 import * as resultsAPI from '../src/ui/results.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { grantKennelCatalog, KENNEL_CATALOG } from '../src/progression/kennel.js';
@@ -94,6 +95,7 @@ function launch({ music = false } = {}) {
     ...tooltipAPI,
     ...modalAccessAPI,
     ...modalShellAPI,
+    ...pauseMenuAPI,
     ...resultsAPI,
     document,
     window: dom.window,

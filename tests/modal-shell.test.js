@@ -201,5 +201,9 @@ test('every place that shows the balance uses the one pill: the landing wallet a
   ])
     assert.doesNotMatch(read(path), gone, path);
   const passed = read('src/app/main.js').match(/balance: [\w.]*points/g) ?? [];
-  assert.equal(passed.length, 4, 'kennel, team picker, pause and results pass their balance to the shell');
+  assert.equal(
+    passed.length,
+    3,
+    'kennel, team picker and results pass their balance to the shell; pause shows it on its kennel tile',
+  );
 });
