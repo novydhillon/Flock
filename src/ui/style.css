@@ -6,8 +6,8 @@
   --hud-top: max(12px, env(safe-area-inset-top));
   --hud-left: max(20px, env(safe-area-inset-left));
   --hud-right: max(20px, env(safe-area-inset-right));
-  /* Pause and Help hold two fixed 44 px slots, so the map beside them never moves when Help is hidden. */
-  --hud-cluster-width: calc(2 * 44px + var(--space-2));
+  /* Pause sits in the top-right corner and Help stacks under it, so the map beside the column never moves when Help hides. */
+  --hud-cluster-width: 44px;
   --control-bottom: max(24px, env(safe-area-inset-bottom));
   --tip-bottom: calc(var(--control-bottom) + 124px);
 }
@@ -130,9 +130,9 @@ canvas#world {
   display: none;
 }
 .in-game .top-actions {
+  flex-direction: column;
+  align-items: flex-end;
   gap: var(--space-2);
-  min-width: var(--hud-cluster-width);
-  justify-content: flex-start;
 }
 .in-game .scene-tag {
   display: none;

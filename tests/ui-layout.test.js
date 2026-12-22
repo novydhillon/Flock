@@ -122,13 +122,31 @@ test('urgent countdown turns coral and pulses, and the pulse stops for reduced m
   assert.match(style, /prefers-reduced-motion:\s*reduce\)\s*\{\s*#countdown\.urgent\s*\{\s*animation:\s*none/);
 });
 
-test('Pause and Help share a fixed two-slot cluster, and the map clears it by the cluster width', () => {
-  assert.match(style, /--hud-cluster-width:\s*calc\(2 \* 44px \+ var\(--space-2\)\)/);
-  const cluster = bodyOf('.in-game .top-actions');
-  assert.match(cluster, /min-width:\s*var\(--hud-cluster-width\)/);
-  assert.match(cluster, /justify-content:\s*flex-start/, 'Pause keeps its slot when Help is hidden');
-  assert.match(cluster, /gap:\s*var\(--space-2\)/);
+test('Pause sits in the top-right corner with Help stacked under it, so hiding Help moves nothing', () => {
+  const column = bodyOf('.in-game .top-actions');
+  assert.match(column, /flex-direction:\s*column/);
+  assert.match(column, /align-items:\s*flex-end/, 'both buttons hug the safe-area edge');
+  assert.match(column, /gap:\s*var\(--space-2\)/);
+  const topbar = bodyOf('.in-game .topbar');
+  assert.match(topbar, /top:\s*var\(--hud-top\)/);
+  assert.match(topbar, /right:\s*var\(--hud-right\)/);
+  const buttons = [...document.querySelectorAll('.top-actions > button')].map((button) => button.id);
+  assert.deepEqual(buttons.slice(-2), ['pause', 'toggle-tip'], 'Pause comes first, so it is the top of the column');
+  assert.match(style, /--hud-cluster-width:\s*44px/);
   assert.match(style, /right:\s*calc\(var\(--hud-right\) \+ var\(--hud-cluster-width\) \+ var\(--space-3\)\)/);
+});
+
+test('the Pause and Help column ends above the tip panel that sits under the smallest landscape map', () => {
+  const px = (pattern) => Number(style.match(pattern)[1]);
+  const smallest = px(
+    /orientation: landscape\) and \(max-height: 360px\)\s*\{\s*:root\s*\{\s*--map-diameter:\s*(\d+)px/,
+  );
+  const orbitGap = px(/--map-orbit-gap:(\d+)px/);
+  const column = 44 + 8 + 44;
+  // The tip starts a map diameter plus 10 px below the HUD top, and its own margin adds the orbit gap.
+  const tipTop = smallest + 10 + orbitGap;
+  assert.ok(tipTop - column >= 8, `Help ends ${tipTop - column}px above the tip, needs 8`);
+  assert.match(bodyOf('.tip'), /margin-top:\s*var\(--map-orbit-gap\)/);
 });
 
 test('the minimap has a light cream ring and the level number a soft light halo', () => {

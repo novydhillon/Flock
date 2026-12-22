@@ -738,6 +738,6 @@ FLOCK-79. Headless tests cover the markup, the CSS rules and the contrast pairs;
 1. **Status pills.** In play on a small phone (about 568 px wide) and a tall-notch phone, the top-left weather and flock count pill is readable at arm's length over dark trees and bright grass, clear of the notch, and the count never wraps on a long flock such as 100/100.
 2. **Countdown.** Deliver one animal: a small clock pill appears under the count and counts down. At 10 s it turns coral and pulses gently; with reduced motion on it stays coral and does not pulse.
 3. **Weather.** On levels with each weather, the icon changes (sun, breeze, light rain, heavy rain, storm). Long-press the icon: its tooltip names the weather. Steering with a finger that starts elsewhere never opens a tooltip.
-4. **Minimap and cluster.** The map has a cream ring and the goal arrow shows over it. Pause sits beside the map whether the tip `?` is shown or hidden, with 8 px between the buttons, and nothing moves when `?` appears.
+4. **Minimap and cluster.** The map has a cream ring and the goal arrow shows over it. Pause sits in the top-right corner beside the map and Help stacks under it with 8 px between them. Nothing moves when `?` appears or hides, Help never touches the tip panel or the map, and the corner is clear of any notch.
 5. **Level number.** Over dark trees, bright sand and water the level number stays crisp.
 6. **Frame time.** The HUD adds no visible hitch on a mid-range phone at 60 FPS.
