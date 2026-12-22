@@ -19,6 +19,7 @@ import * as gatesAPI from '../src/simulation/gates.js';
 import * as worldAPI from '../src/world/world.js';
 import * as barkAPI from '../src/simulation/bark.js';
 import * as landingUI from '../src/ui/landing-ui.js';
+import * as meadowSelectAPI from '../src/ui/meadow-select.js';
 import * as iconsAPI from '../src/ui/icons.js';
 import * as tooltipAPI from '../src/ui/tooltip.js';
 import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
@@ -204,6 +205,7 @@ function launch({
     ...gatesAPI,
     ...barkAPI,
     ...landingUI,
+    ...meadowSelectAPI,
     ...iconsAPI,
     ...tooltipAPI,
     ...modalShellAPI,
@@ -932,7 +934,7 @@ for (const origin of ['main', 'pause']) {
     assert.deepEqual(reloaded, { ...simulationAPI.defaultProfile(), music: false });
     await ui.click('pause');
     await ui.click('choose-meadow-menu');
-    assert.equal(ui.el('modal-card').querySelectorAll('[data-level]:not([disabled])').length, 1);
+    assert.equal(ui.el('modal-card').querySelectorAll('[data-level]:not([aria-disabled="true"])').length, 1);
     await ui.click('close');
     ui.completeFlock();
     assert.equal(ui.app.state().profile.points, 80, 'Fresh tutorial can earn its reward again');
@@ -2167,6 +2169,34 @@ test('tapping the backdrop closes the pause menu exactly as its close button doe
   assert.equal(ui.app.state().level, level, 'the meadow carries on');
   assert.ok(ui.el('modal').classList.contains('hidden'));
   assert.equal(ui.app.state().pointer, null, 'the release started no steering');
+});
+
+test('the meadow selector opens on the page of the current meadow, pages in place and never starts a locked meadow', async () => {
+  const ui = launch({ points: 0, highestLevel: 27 });
+  await ui.click('choose-meadow');
+  const card = ui.el('modal-card');
+  assert.equal(ui.app.state().mode, 'meadows');
+  assert.equal(card.querySelector('[data-meadow-range] [aria-hidden]').textContent, '21–40', 'opens on meadows 21-40');
+  assert.equal(card.querySelector('[data-level="27"]').getAttribute('aria-current'), 'step');
+  card.querySelector('[data-level="28"]').click();
+  assert.equal(ui.app.state().mode, 'meadows', 'a locked meadow never opens the team picker');
+  const dot = card.querySelector('[data-page="0"]');
+  dot.focus();
+  dot.click();
+  assert.equal(ui.document.activeElement, dot, 'paging leaves focus on the control that was used');
+  assert.equal(ui.app.state().mode, 'meadows');
+  assert.ok(card.querySelector('[data-level="0"]'));
+  card.querySelector('[data-level="0"]').click();
+  assert.equal(ui.app.state().mode, 'party');
+  await ui.click('close');
+  assert.equal(ui.app.state().mode, 'meadows');
+  assert.equal(
+    ui.el('modal-card').querySelector('[data-meadow-range] [aria-hidden]').textContent,
+    '1–20',
+    'going back returns to the page the player was browsing',
+  );
+  assert.equal(ui.document.activeElement, ui.el('modal-card').querySelector('[data-level="0"]'));
+  assert.equal(ui.app.state().profile.highestLevel, 27, 'browsing does not move the campaign');
 });
 
 test('tapping the backdrop of the meadows, kennel and party dialogs does what their close or back button does', async () => {

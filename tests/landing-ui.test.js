@@ -1,15 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import {
-  continuation,
-  meadowPage,
-  meadowSelectorHTML,
-  workshopUpgrades,
-  workshopHTML,
-  createShowcase,
-  stepShowcase,
-} from '../src/ui/landing-ui.js';
+import { continuation, workshopUpgrades, workshopHTML, createShowcase, stepShowcase } from '../src/ui/landing-ui.js';
 import { defaultProfile, applyLevelReward } from '../src/progression/profile.js';
 import { UPGRADE_CATALOG, purchaseUpgrade } from '../src/progression/progression.js';
 import { updateGrazing, canGrazeAt } from '../src/rendering/animation/grazing.js';
@@ -25,18 +17,6 @@ test('landing continuation follows campaign highest unlocked index, including co
   profile.completedLevels = Array.from({ length: 100 }, (_, i) => i);
   assert.equal(continuation(profile).label, 'Continue · Level 100');
   assert.equal(continuation(defaultProfile()).label, 'Start herding');
-});
-test('selector pages all 100 meadows with completed/current/locked labels and no locked action', () => {
-  const profile = { ...defaultProfile(), highestLevel: 27, completedLevels: [0, 4, 26] };
-  const dom = new JSDOM(meadowSelectorHTML(profile, 1)).window.document;
-  assert.equal(dom.querySelectorAll('[data-level]').length, 20);
-  assert.match(dom.querySelector('[data-level="26"]').getAttribute('aria-label'), /completed/);
-  assert.equal(dom.querySelector('[data-level="27"]').getAttribute('aria-current'), 'step');
-  assert.equal(dom.querySelector('[data-level="28"]').disabled, true);
-  assert.equal(dom.querySelector('[data-level="27"]').disabled, false);
-  assert.equal(meadowPage(profile, 4).levels.at(-1).index, 99);
-  assert.equal(new JSDOM(meadowSelectorHTML(profile, 4)).window.document.querySelector('#meadows-next').disabled, true);
-  assert.equal(profile.highestLevel, 27, 'browsing cannot move campaign continuation');
 });
 test('workshop comparisons use real catalog tiers, prices, locks and affordability', () => {
   const profile = { ...defaultProfile(), highestLevel: 27, points: 0, upgrades: { bark: 1, helper: 1 } };

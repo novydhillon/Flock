@@ -61,6 +61,11 @@ const ICONS = {
     dot(15.01, 9.23, 1.5) +
     line('M19.3 10.7a3 3 0 0 1 0 4') +
     line('M21.3 9a6.5 6.5 0 0 1 0 7.5'),
+  // Rolling grass under a small sun: the meadow picker's mark, distinct from the sheep that stands for a team.
+  meadow:
+    shape('M17 4.8a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z') +
+    shape('M2.5 20C4.8 14 10 12.5 14 17c1.6-1.7 4.8-1.7 7.5 3z') +
+    line('M2.5 20h19'),
   // A front-facing sheep: a woolly cap, a solid face with eye holes, and ears out to the sides.
   flock:
     '<path d="M12 9.6c2.7 0 4.8 1.9 4.8 4.3s-2.1 4.7-4.8 4.7-4.8-2.3-4.8-4.7 2.1-4.3 4.8-4.3zM9.2 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM12.8 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0z" fill="currentColor" fill-rule="evenodd" stroke="none"/>' +

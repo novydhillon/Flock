@@ -348,6 +348,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |
 | `tests/modal-accessibility.test.js` | Inert page behind a dialog, dialog labels, Tab trap edge cases (empty, single, hidden, aria-disabled, strays) in jsdom |
 | `tests/modal-shell.test.js` | Dialog header markup (icon, title, balance pill, close or back button, escaping) and the backdrop-tap rule (whole tap, drags, lone click, cancel, touch capture, blocking, re-arming) in jsdom |
+| `tests/meadow-select.test.js` | Meadow selector page data, tile labels and states, locked tiles, paging, focus and the live range badge in jsdom |
 | `tests/ui-tokens.test.js` | Design tokens: no raw colours or focus restyling in the screen stylesheets, every `var()` defined, WCAG AA contrast of text, icon, fill and focus-ring pairs over cream, sage, frost and the meadow |
 | `tests/delivery.test.js` | First-arrival timer, partial score, lifetime earned ledger and legacy migration |
 | `tests/goal-view.test.js` | Shared target highlight/border/floor and projected minimap corners |
@@ -787,6 +788,17 @@ FLOCK-82. The layout was checked in Chrome at all twelve viewports of `scripts/u
 4. **Reset.** The "Reset game" button (bin icon and label) sits under a line, away from Sound; long-press shows "Start over and erase all progress". Tapping it opens the confirmation; "Keep my progress" returns to Pause.
 5. **Landing.** On the landing screen tap Pause: Resume, Kennel, Meadows and Sound show, without Restart or Home.
 6. **Bones.** The Kennel tile's badge shows the balance (try five digits) and sits under the "Kennel" label and covers neither the icon, the label nor the next tile.
+
+## Meadow selector device checks — 21 December 2026
+
+FLOCK-75. Headless tests and a Chrome run over the DevTools protocol (`node scripts/ui-viewport-check.mjs --screens meadows`) cover the markup, the rules and the layout at 12 viewports with zero findings; the look, touch feel and screen-reader output are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Fit.** Open Choose meadow from the landing page and from Pause, in landscape with browser bars showing and on a notched phone. All twenty tiles and the pager are visible with no vertical swipe and nothing is cut off.
+2. **Touch.** Every tile, both chevrons, each page dot and the close button are easy to hit with a thumb without touching a neighbour.
+3. **States.** On a mixed profile, completed meadows are green with a check, the current meadow has the warm ring, locked meadows are recessed with a lock. Meadow 100 shows all three digits. Long-press a locked tile: its tooltip says which meadow to finish first, and tapping it never opens the team picker.
+4. **Paging.** The opening page holds the current meadow. The chevrons and dots change the page and the range badge; the chevrons stop at 1–20 and 81–100. Long-press a dot for "Meadows 21–40".
+5. **Screen reader.** With TalkBack or VoiceOver, the dialog is "Meadows"; each tile says its number and state; changing the page announces "Meadows 41 to 60 of 100" and focus stays on the control you used.
+6. **Flow.** Choosing a meadow opens team selection, and its back button returns to the same page with that tile focused.
 
 ## Results screen device checks — 21 December 2026
 
