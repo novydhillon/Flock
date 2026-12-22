@@ -23,6 +23,7 @@ import * as iconsAPI from '../src/ui/icons.js';
 import * as tooltipAPI from '../src/ui/tooltip.js';
 import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
 import * as modalShellAPI from '../src/ui/modal-shell.js';
+import * as pauseMenuAPI from '../src/ui/pause-menu.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { Context, DeferredContext, withAudio } from './audio-fixture.js';
 import { stripModuleSyntax } from './helpers/source.js';
@@ -198,6 +199,7 @@ function launch({
     ...iconsAPI,
     ...tooltipAPI,
     ...modalShellAPI,
+    ...pauseMenuAPI,
     // The backdrop is the real dialog element of the jsdom page, so a test can press and release on it.
     createBackdropDismiss: () => modalShellAPI.createBackdropDismiss(accessModal),
     PAGE_BACKGROUND: modalAccessAPI.PAGE_BACKGROUND,
@@ -1352,15 +1354,19 @@ test('pause sound reflects and persists changes while delayed activation cannot 
   await ui.enter();
   await ui.click('pause');
   assert.equal(ui.el('menu-sound').getAttribute('aria-pressed'), 'false');
+  const soundTile = ui.el('menu-sound');
+  soundTile.focus();
   await ui.click('menu-sound');
-  assert.equal(ui.el('menu-sound').textContent, 'Sound: On');
+  assert.equal(ui.el('menu-sound'), soundTile, 'toggling does not rebuild the dialog');
+  assert.equal(ui.document.activeElement, soundTile, 'and keeps focus on the tile');
+  assert.equal(ui.el('menu-sound').textContent, 'Sound on');
   assert.equal(ui.el('menu-sound').getAttribute('aria-pressed'), 'true');
   assert.equal(ui.app.state().mode, 'paused');
   assert.equal(ui.audioEvents.at(-1), 'start');
   assert.equal(simulationAPI.loadProfile({ getItem: (key) => ui.storage.get(key) }).music, true);
   await ui.click('resume');
   await ui.click('pause');
-  assert.match(ui.el('modal-card').innerHTML, /Sound: On/);
+  assert.match(ui.el('modal-card').innerHTML, /Sound on/);
   await ui.click('menu-sound');
   assert.equal(ui.app.state().profile.music, false);
   assert.equal(simulationAPI.loadProfile({ getItem: (key) => ui.storage.get(key) }).music, false);
@@ -1369,14 +1375,14 @@ test('pause sound reflects and persists changes while delayed activation cannot 
   const starting = delayed.enter();
   await delayed.click('pause');
   const enabling = delayed.click('menu-sound');
-  assert.equal(delayed.el('menu-sound').textContent, 'Sound: On', 'label updates before activation resolves');
+  assert.equal(delayed.el('menu-sound').textContent, 'Sound on', 'label updates before activation resolves');
   await delayed.click('resume');
   await delayed.click('pause');
   await delayed.click('menu-sound');
   delayed.settleAudioStart();
   await Promise.all([starting, enabling]);
   assert.equal(delayed.app.state().profile.music, false);
-  assert.equal(delayed.el('menu-sound').textContent, 'Sound: Off');
+  assert.equal(delayed.el('menu-sound').textContent, 'Sound off');
   assert.equal(delayed.app.state().mode, 'paused');
   assert.equal(delayed.audioEvents.at(-1), 'muted:true');
 });
@@ -1984,7 +1990,7 @@ test('the results dialog has the shared header and balance but no close button: 
   );
 });
 
-test('the bone balance is the same pill in the kennel, party, pause and results, and follows what is spent', async () => {
+test('the bone balance is the same pill in the kennel, party and results, and follows what is spent', async () => {
   const ui = launch({
     points: 600,
     highestLevel: 19,
@@ -1993,9 +1999,8 @@ test('the bone balance is the same pill in the kennel, party, pause and results,
   const pill = () => header(ui).querySelector('[data-modal-balance]');
   const amount = () => pill().querySelector('.balance-amount').textContent;
   await ui.click('pause');
-  assert.ok(pill().querySelector('.currency-bone'), 'pause shows [bone] N');
-  assert.equal(amount(), '600');
-  assert.equal(pill().getAttribute('aria-label'), '600 bones');
+  assert.equal(pill(), null, 'pause shows the balance once, as the badge on the kennel tile');
+  assert.equal(ui.el('kennel-menu').querySelector('.balance-amount').textContent, '600');
   await ui.click('close');
 
   await ui.click('play');
