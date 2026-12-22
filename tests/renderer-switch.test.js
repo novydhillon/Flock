@@ -114,3 +114,39 @@ test('the preview renderer keeps its own options and gets the node materials wit
   assert.deepEqual(renderer.options, { canvas: 'preview', alpha: true, antialias: true });
   assert.equal(renderer.library.materialNodes.get('MeshStandardMaterial'), FlockStandardNodeMaterial);
 });
+
+for (const api of ['WebGPU', 'WebGL']) {
+  test(`${api} main loss keeps default handling, reports once and ignores disposal`, async () => {
+    const defaults = [],
+      losses = [];
+    class Renderer {
+      constructor() {
+        this.library = { materialNodes: new Map() };
+        this.backend = {};
+      }
+      async init() {}
+      onDeviceLost(info) {
+        defaults.push(info);
+        this.lost = true;
+      }
+      async dispose() {
+        this.onDeviceLost({ api, reason: 'destroyed' });
+      }
+    }
+    const { renderer } = await createGameRenderer({}, { onDeviceLost: (info) => losses.push(info) }, Renderer);
+    const info = { api, reason: null };
+    renderer.onDeviceLost(info);
+    renderer.onDeviceLost(info);
+    assert.equal(renderer.lost, true);
+    assert.equal(defaults.length, 2);
+    assert.deepEqual(losses, [info]);
+    const other = await createGameRenderer({}, { onDeviceLost: (info) => losses.push(info) }, Renderer);
+    const preview = createWebGPURenderer({}, Renderer);
+    preview.onDeviceLost({ api });
+    assert.equal(losses.length, 1, 'preview loss stays local');
+    await other.renderer.dispose();
+    assert.equal(losses.length, 1);
+    other.renderer.onDeviceLost({ api });
+    assert.equal(losses.length, 1);
+  });
+}

@@ -235,7 +235,7 @@ test('kennel paws: untrained outlined, trained and base filled, and every paw co
 });
 
 test('danger tokens are used only for urgent timers and destructive actions', () => {
-  const allowed = new Set(['#countdown.urgent', '.secondary.danger']);
+  const allowed = new Set(['#countdown.urgent', '.secondary.danger', '.reset-actions .danger']);
   for (const [name, css] of Object.entries(screens)) {
     for (const [selector, body] of rules(css)) {
       if (/var\(--(?:text-danger|danger|on-danger|surface-danger)\)/.test(body)) {

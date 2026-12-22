@@ -943,3 +943,8 @@ FLOCK-76 (UI-09, epic FLOCK-67). Prices, meadow gates and purchase behaviour are
 - **Reasons on touch, mouse and keyboard.** Locked and unaffordable buttons stay focusable (`aria-disabled="true"`). Tapping, hovering or focusing one opens the shared tooltip with the reason: "Unlocks at Meadow 2" or "Need 80 more bones". After a purchase, focus stays on the skill just trained.
 - **Plain words.** Each skill's icon and info button say what it does for a child: "Faster running" (Speed), "Quicker turns" (Agility), "Wider herding" (Influence) and "Stronger woof" (Bark intensity), in the shared tooltip (a tap, hover, focus or long-press opens it), never "m/s" or "×1.9". Its accessible name carries the meaning and the level, such as "Speed, faster running, level 2 of 5".
 - **Readable at small sizes.** The four skill icons are drawn to read at 24 to 32 px, and the skill info buttons are at least 44 px tall.
+
+
+## Safe reset and error recovery — 22 December 2026
+
+FLOCK-84: Keep progress is primary and gets immediate focus. Reset game? uses a short warning, trash icon, danger tokens, a loss tooltip and at least 16 px separation. Reset clears meadows, bones and dogs, including training, while preserving sound preference. It returns to landing with Play focused, no meadow badge, zero bones and no active meadow. Escape and header back return to Pause; backdrop taps do nothing. QA resets never write the campaign save. Main graphics device or context loss after startup stops play and audio and shows a named, described alert dialog with an inert background and Reload. Preview loss and intentional disposal do not open it. Startup failures continue to use the loading splash.
