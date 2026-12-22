@@ -1,10 +1,5 @@
-.modal:has(.meadow-party) {
-  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-}
 .modal-card:has(.meadow-party) {
-  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
-  width: min(660px, 100%);
+  --modal-width: 660px;
   overscroll-behavior: contain;
 }
 .meadow-party {
@@ -56,7 +51,7 @@
   background: var(--surface-sage-50);
 }
 .party-position span,
-.party-balance,
+.party-entry-cost,
 .party-notice,
 .party-clear {
   font-size: 13px;

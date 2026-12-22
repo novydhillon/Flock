@@ -851,6 +851,17 @@ FLOCK-136 records two requirements from the user: "The UI must work on a variety
 - **Legibility and touch.** Visible text is at least 12 CSS px and every touch target at least 44 × 44 CSS px. Controls neither overlap nor extend past the screen.
 - **How it is checked.** `scripts/ui-viewport-check.mjs` ([runbook](../scripts/README.md#ui-viewport-check--21-december-2026)) opens each screen at the matrix of viewports in Chrome, saves screenshots and fails on breaches of the rules above. It runs on emulated devices: it neither replaces nor stands in for checks on real phones, which stay pending. The UI overhaul stories (FLOCK-67) own fixing what it reports.
 
+## One modal shell, close pattern and bone balance — 21 December 2026
+
+FLOCK-71 (epic FLOCK-67).
+
+- **One header.** Meadows, Kennel, Team picker, Pause, the restart confirmation and Results share one compact header: an optional icon, a short title with no final period, an optional `[bone] N` balance and one top-right close or back icon button with a tooltip. A dialog that returns to the one before it (a kennel opened from Pause or Results, the team picker opened from Meadows, Pause or Results, the restart confirmation) shows a back arrow; the others show a cross. Results has no close button because the player must pick what happens next.
+- **No bottom Back or Cancel.** Where the header has the close or back button, the dialog has no Back or Cancel button at the bottom.
+- **Backdrop.** Tapping the backdrop closes Pause, Meadows, Kennel and the team picker, doing what the header button does. It needs a whole tap on the backdrop (a drag or selection from the card, or the tap that opened the dialog, does not count) and nothing behind the dialog receives the release. Results and the restart confirmation never close this way.
+- **Balance.** Bones show as `[bone icon] N` in the same style on the Kennel, Team picker, Pause and Results dialogs, and the numbers update as bones are spent.
+- **Landing screen.** Escape and the FLOCK logo no longer open the pause menu there. Escape still pauses a game in play and closes or goes back from every dialog (Results ignores it; the restart confirmation keeps progress).
+- The dialog fits the short landscape screen inside the safe area. A dialog whose content still needs scrolling is fixed by its own screen story, under the no-vertical-scrolling requirement above.
+
 ## Dog roster requirement references
 
 - F-DOG-001 records the model and animation requirements for Pip and Buddy.
