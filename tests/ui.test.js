@@ -40,6 +40,7 @@ const root = process.env.FLOCK_UI_TEST_ROOT || fileURLToPath(new URL('../', impo
 // and WebAudio are the only substitutes; navigation and rewards are real code.
 function launch({
   deniedStorage = false,
+  reducedMotion = false,
   portrait = false,
   hover = false,
   points = 0,
@@ -260,7 +261,12 @@ function launch({
     loadDogModels: loadDogs,
     document,
     window: {
-      matchMedia: (query) => (query.includes('hover') ? hoverInput : orientation),
+      matchMedia: (query) =>
+        query.includes('reduced-motion')
+          ? { matches: reducedMotion }
+          : query.includes('hover')
+            ? hoverInput
+            : orientation,
       // Like the real thing, several listeners may watch one event (the controller and the tooltips both do).
       addEventListener: (event, handler) => {
         const earlier = windowEvents.get(event);
@@ -288,7 +294,9 @@ function launch({
       : FarmAudio,
     // Timers never fire on their own here; a test that needs one runs it from timers.
     setTimeout: (callback, delay) => timers.push({ callback, delay }),
-    clearTimeout() {},
+    clearTimeout: (id) => {
+      if (timers[id - 1]) timers[id - 1].cancelled = true;
+    },
     requestAnimationFrame() {},
     console: {
       error: (...args) => {
@@ -307,7 +315,7 @@ function launch({
   Object.defineProperty(globalThis, 'localStorage', storageDescriptor);
   vm.runInNewContext(
     `${main}\nrenderer=new MeadowRenderer({onDeviceLost:handleGraphicsLoss});setupShowcase();updateWallet();void activateMusic();\nglobalThis.app = {
-    begin, menu, complete, frame, warmTipMechanics,
+    begin, menu, complete, frame, toast, warmTipMechanics,
     state: () => ({ mode, previousMode, input, pointer, keyCount: keys.size, level, dog, profile, renderer }),
   };`,
     context,
@@ -980,7 +988,7 @@ test('denied localStorage getter permits startup, play and session-only rewards'
   ui.completeFlock();
   assert.equal(ui.app.state().mode, 'complete');
   assert.equal(ui.app.state().profile.points, 80);
-  assert.match(ui.el('toast').textContent, /session/);
+  assert.match(ui.el('toast-label').textContent, /Session/);
 });
 
 test('keyboard movement works while Play or Resume retains browser focus', async () => {
@@ -1093,7 +1101,7 @@ test('Reset returns a full profile to a quiet landing screen', async () => {
   assert.ok(ui.el('controls').classList.contains('hidden'));
   assert.ok(ui.el('modal').classList.contains('hidden'));
   assert.equal(ui.document.activeElement, ui.el('play'));
-  assert.match(ui.el('toast').textContent, /reset/i);
+  assert.match(ui.el('toast-label').textContent, /reset/i);
 });
 
 test('activating the initial reset choice keeps progress', async () => {
@@ -1154,7 +1162,7 @@ test('Restart Game still clears session progress when storage is unavailable', a
   assert.equal(ui.app.state().profile.completedLevels.length, 0);
   assert.equal(ui.app.state().mode, 'intro');
   assert.deepEqual(JSON.parse(JSON.stringify(ui.app.state().profile)), simulationAPI.defaultProfile());
-  assert.equal(ui.el('toast').textContent, 'Reset for now');
+  assert.equal(ui.el('toast-label').textContent, 'Reset for now');
 });
 
 test('delayed Restart Game audio does not move focus out of a newly opened pause menu', async () => {
@@ -1305,13 +1313,28 @@ test('production movement presses ground gate buttons without barking and restar
   Object.assign(state.dog, pads[0]);
   ui.tick();
   assert.equal(gate.open, true);
+  const feedback = () => [
+    ui.el('toast-label').textContent,
+    ui.el('toast-icon').dataset.icon,
+    ui.el('toast-detail').textContent,
+  ];
+  assert.deepEqual(feedback(), ['Gate open', 'gate', 'Guide the flock through.']);
   ui.tick();
   assert.equal(gate.open, true, 'remaining on a pad does not toggle twice');
+  Object.assign(state.dog, state.level.spawn);
+  ui.tick();
+  Object.assign(state.level.animals[0], { x: gate.x, z: gate.z, vx: 0, vz: 0 });
+  Object.assign(state.dog, pads[1]);
+  ui.tick();
+  assert.equal(gate.open, true, 'an animal in the passage blocks closing');
+  assert.deepEqual(feedback(), ['Gate blocked', 'alert', 'Let everyone clear the gate first.']);
+  Object.assign(state.level.animals[0], state.level.spawn);
   Object.assign(state.dog, state.level.spawn);
   ui.tick();
   Object.assign(state.dog, pads[1]);
   ui.tick();
   assert.equal(gate.open, false);
+  assert.deepEqual(feedback(), ['Gate closed', 'gate', 'Touch a switch to open it again.']);
   assert.equal(ui.audioEvents.filter((e) => e === 'bark').length, barks);
   await ui.click('bark');
   assert.equal(ui.audioEvents.filter((e) => e === 'bark').length, barks + 1);
@@ -1720,6 +1743,70 @@ test('minimal HUD keeps only livestock count and resets it per meadow without ch
   assert.equal(ui.el('saved').textContent, 0);
   assert.equal(ui.el('total').textContent, level.animals.length);
   assert.equal(ui.el('mission').attrs['aria-label'], 'Level 2 · Livestock delivery status');
+});
+
+test('toasts replace their label, explanation and icon, and plain strings retain a default icon', () => {
+  const ui = launch();
+  ui.app.toast('Gate blocked', 'close', 'Let everyone clear the gate first.');
+  assert.equal(ui.el('toast-label').textContent, 'Gate blocked');
+  assert.equal(ui.el('toast-detail').textContent, 'Let everyone clear the gate first.');
+  assert.equal(ui.el('toast-icon').dataset.icon, 'close');
+  const previousTimer = ui.timers.at(-1);
+  ui.app.toast('Progress reset');
+  assert.equal(previousTimer.cancelled, true, 'replacement cancels the old expiry');
+  assert.equal(ui.timers.at(-1).cancelled, undefined, 'replacement has a fresh timer');
+  assert.equal(ui.el('toast-label').textContent, 'Progress reset');
+  assert.equal(ui.el('toast-detail').textContent, '');
+  assert.equal(ui.el('toast-icon').dataset.icon, 'paw');
+  assert.equal(ui.el('toast').classList.contains('hidden'), false);
+  ui.timers.at(-1).callback();
+  assert.equal(ui.el('toast').classList.contains('hidden'), true);
+});
+
+test('reduced motion leaves delivery feedback still', async () => {
+  const ui = launch({ reducedMotion: true });
+  let pops = 0;
+  ui.el('mission').animate = () => {
+    pops++;
+  };
+  await ui.enter();
+  ui.completeFlock();
+  assert.equal(pops, 0);
+});
+
+test('delivery feedback restarts for increases and cancels when a meadow starts', async () => {
+  const ui = launch();
+  const pops = [];
+  ui.el('mission').animate = (frames, options) => {
+    const pop = {
+      frames,
+      options,
+      cancelled: false,
+      cancel() {
+        this.cancelled = true;
+      },
+    };
+    pops.push(pop);
+    return pop;
+  };
+  await ui.enter();
+  assert.equal(pops.length, 0, 'entry is quiet');
+  const { level } = ui.app.state();
+  Object.assign(ui.app.state().dog, { x: level.target.x, z: level.target.z });
+  const deliver = (animal) => {
+    Object.assign(animal, { x: level.target.x, z: level.target.z, vx: 0, vz: 0 });
+    ui.tick();
+  };
+  deliver(level.animals[0]);
+  assert.equal(pops.length, 1);
+  ui.tick();
+  assert.equal(pops.length, 1, 'unchanged count stays quiet');
+  deliver(level.animals[1]);
+  assert.equal(pops.length, 2);
+  assert.equal(pops[0].cancelled, true, 'rapid delivery replaces the previous pop');
+  await ui.app.begin(1);
+  assert.equal(pops[1].cancelled, true);
+  assert.equal(pops.length, 2, 'reset does not pop');
 });
 
 test('Level number fades in while expanding, freezes on pause and fades out before replaying', async () => {

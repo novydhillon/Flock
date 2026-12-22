@@ -148,6 +148,13 @@
   font-size: 12px;
 }
 
+/* Closing stays immediate: focus, backdrop and preview disposal share the existing lifecycle. */
+.modal:not(.hidden) .modal-card { animation: dialog-open 180ms ease-out; }
+@keyframes dialog-open {
+  from { opacity: 0; transform: translateY(6px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 /* Compact reset choices stay separated even on short landscape phones. */
 .reset-content {
   display: flex;

@@ -550,12 +550,18 @@ body:not(.in-game) #controls-card {
     animation: none;
   }
 }
+/* Toasts share the tip's horizontal slot, just below its tallest surface. */
 .toast {
+  box-sizing: border-box;
   position: absolute;
-  bottom: calc(var(--tip-bottom) + 72px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 10px var(--space-4);
+  top: calc(var(--hud-top) + var(--tip-slot-height) + var(--space-2));
+  left: var(--tip-slot-left);
+  right: var(--tip-slot-right);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--surface-frost);
   backdrop-filter: var(--surface-frost-blur);
@@ -563,12 +569,23 @@ body:not(.in-game) #controls-card {
   font-size: 12px;
   line-height: 1.4;
   text-align: center;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - var(--tip-slot-left) - var(--tip-slot-right));
   width: max-content;
-  z-index: var(--z-toast);
+  z-index: var(--z-tooltip);
   box-shadow: var(--shadow-float);
   pointer-events: none;
 }
+#toast-icon { flex: none; display: grid; place-items: center; font-size: 18px; }
+/* Landing has no tip slot. A modal toast sits above its scrim, away from its header. */
+body:not(.in-game) .toast,
+body:has(.modal:not(.hidden)) .toast {
+  top: auto;
+  bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  left: max(var(--space-3), env(safe-area-inset-left));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  max-width: calc(100% - 2 * max(var(--space-3), env(safe-area-inset-left), env(safe-area-inset-right)));
+}
+
 .modal {
   position: absolute;
   inset: 0;
@@ -706,9 +723,9 @@ body:not(.in-game) #controls-card {
   color: var(--on-cta);
 }
 #loading .brand{font-size:50px}
-@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.toast{font-size:11px}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
+@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
 /* Short landscape keeps guidance between, rather than above, the thumb areas. */
-@media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,env(safe-area-inset-top));--control-bottom:max(12px,env(safe-area-inset-bottom));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.toast{bottom:calc(var(--control-bottom) + 120px);max-width:calc(100% - 320px)}}
+@media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,env(safe-area-inset-top));--control-bottom:max(12px,env(safe-area-inset-bottom));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}}
 @media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}}
 
 /* P2 controls: top guidance, circular map and a floating movement origin. */
@@ -727,7 +744,7 @@ body:not(.in-game) #controls-card {
 .bark.ready-accent{box-shadow:0 0 0 5px var(--honey),var(--shadow-float)}
 @media(max-width:700px){:root{--map-diameter:124px}}
 @media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}}
-@media(max-height:480px) and (min-width:480px){:root{--map-diameter:104px;}.toast{bottom:calc(var(--control-bottom) + 105px)}}
+@media(max-height:480px) and (min-width:480px){:root{--map-diameter:104px;}}
 @media(prefers-reduced-motion:reduce){.bark.ready-accent{transition:none}}
 
 /* Transparent marker gutter lets the goal arrow orbit outside the round map. */
@@ -824,3 +841,9 @@ button[data-icon],
     scroll-behavior: auto !important;
   }
 }
+
+/* Whole controls move without changing their layout boxes. */
+/* Woof owns its bounce; pointer-held controls never shrink. Disabled paging stays still. */
+/* :where keeps this below any rule a screen sets for its own buttons. */
+button:where(:not(#bark):not([aria-disabled='true']):not(:disabled)) { transition: transform 180ms ease-out; }
+button:active:where(:not(#bark):not([aria-disabled='true']):not(:disabled)) { transform: scale(.97); }
