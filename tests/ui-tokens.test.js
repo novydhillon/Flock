@@ -14,6 +14,7 @@ const SCREENS = [
   'tooltip.css',
   'modal-shell.css',
   'pause-menu.css',
+  'results.css',
 ];
 const tokensCss = read('tokens.css');
 const screens = Object.fromEntries(SCREENS.map((name) => [name, read(name)]));

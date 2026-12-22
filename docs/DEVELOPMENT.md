@@ -787,3 +787,14 @@ FLOCK-82. The layout was checked in Chrome at all twelve viewports of `scripts/u
 4. **Reset.** The "Reset game" button (bin icon and label) sits under a line, away from Sound; long-press shows "Start over and erase all progress". Tapping it opens the confirmation; "Keep my progress" returns to Pause.
 5. **Landing.** On the landing screen tap Pause: Resume, Kennel, Meadows and Sound show, without Restart or Home.
 6. **Bones.** The Kennel tile's badge shows the balance (try five digits) and sits under the "Kennel" label and covers neither the icon, the label nor the next tile.
+
+## Results screen device checks — 21 December 2026
+
+FLOCK-83. Headless tests and a Chrome run over the DevTools protocol cover the markup, the rules and the layout at 12 viewports; the look, touch feel and motion are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Fit.** Finish a meadow in landscape (and once with a sheep short, so time runs out). The stars, three pills and the button row are all visible with no vertical swipe, with browser bars showing and on a notched phone.
+2. **Stars.** Every animal home shows three filled stars, at least half shows two, fewer shows one, none shows a paw. The stars pop in briefly and the buttons work at once. With reduce motion on, they just appear.
+3. **Replay that earns nothing.** Replay a finished meadow and bring fewer animals (or none) home: the bone pill says Best, not +0. A first attempt that delivers nothing shows +0.
+4. **Buttons.** Next (or Retry) and the three icon tiles are easy to hit with a thumb. Long-press each tile for its tooltip: Replay, the kennel with your bone balance, Home. Replay and Retry open the team picker; Home goes to the landing screen; the last meadow has Replay, not Next.
+5. **Kennel dot.** After a first meadow the kennel tile shows a honey dot. Open the kennel and go back: it is still there. After a replay that earns nothing it is gone, and adopting a dog or training in the kennel never makes it appear; buying the offered item removes it.
+6. **Choice.** Escape and a tap beside the card do not close the results.

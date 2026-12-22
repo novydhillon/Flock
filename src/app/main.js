@@ -15,6 +15,7 @@ import '../ui/meadow-party.css';
 import '../ui/tooltip.css';
 import '../ui/modal-shell.css';
 import '../ui/pause-menu.css';
+import '../ui/results.css';
 import { hydrateIcons, setIcon, iconMarkup } from '../ui/icons.js';
 import { mountTooltips } from '../ui/tooltip.js';
 import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
@@ -23,6 +24,7 @@ import { pauseMenuMarkup, syncPauseSound } from '../ui/pause-menu.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
 import { mountKennel } from '../ui/kennel-ui.js';
+import { newlyAffordable, resultsMarkup, resultsTitle, stillAffordable } from '../ui/results.js';
 import { continuation, meadowSelectorHTML, createShowcase, stepShowcase } from '../ui/landing-ui.js';
 import '@fontsource/outfit/latin-600.css';
 import '@fontsource/outfit/latin-700.css';
@@ -479,6 +481,7 @@ function showLanding() {
   tipDismissed = false;
   tipManual = false;
   lastReward = 0;
+  resultContext = { newlyAffordable: [], hadBest: false };
   audio.setGameplayPaused(true);
   setupShowcase();
   document.body.classList.toggle('in-game', false);
@@ -567,9 +570,16 @@ function kennel() {
   });
 }
 let lastReward = 0;
+// What this result changed, kept with it so returning from the kennel never recomputes it from a spent wallet: the
+// kennel offers it made affordable, and whether the meadow already had a best before it.
+let resultContext = { newlyAffordable: [], hadBest: false };
+const walletSnapshot = (wallet) => JSON.parse(JSON.stringify(wallet));
 function complete(award = true) {
   if (award) {
+    const walletBefore = walletSnapshot(kennelProfile(level.index));
+    const hadBest = (profile.bestEarnedBolts?.[level.index] || 0) > 0;
     lastReward = applyLevelReward(profile, level);
+    resultContext = { newlyAffordable: newlyAffordable(walletBefore, kennelProfile(level.index)), hadBest };
     persist();
     updateWallet();
     audio.play('completed');
@@ -577,15 +587,23 @@ function complete(award = true) {
   }
   mode = 'complete';
   const saved = level.result?.saved ?? level.animals.filter((a) => a.saved).length,
-    total = level.animals.length,
-    score = level.result?.score ?? 0;
+    total = level.animals.length;
   // No close button and no backdrop dismissal: the player picks what happens next.
   openModal(
     modalMarkup({
       icon: 'star',
-      title: saved === total ? 'Everyone’s home' : saved > 0 ? 'A flock brought home' : 'Try this meadow again',
+      title: resultsTitle(saved, total),
       balance: profile.points,
-      body: `<p>${saved} / ${total} animals delivered.<br>Score ${score} / ${level.reward} · Best ${profile.bestScores[level.index] || 0} / ${level.reward}<br>${Math.floor(elapsed / 60)}m ${Math.floor(elapsed % 60)}s in the countryside.</p><div class="reward">+${lastReward} <span class="currency-bone" aria-hidden="true"></span></div><p>${lastReward ? 'Bones earned from your improved delivery score.' : 'No extra bones this time. Bring more animals home to improve your best score.'}${saved > 0 && saved < total ? ' The next meadow is open.' : ''}</p><button class="primary" id="next">${saved === 0 ? 'Try again' : level.index >= 99 ? 'Return to the first meadow' : 'Next meadow'} <span aria-hidden="true">${iconMarkup('arrow-right')}</span></button><button class="secondary" id="reward-kennel">Visit the kennel</button><button class="secondary" id="replay">Roam this meadow again</button>`,
+      body: resultsMarkup({
+        saved,
+        total,
+        seconds: elapsed,
+        reward: lastReward,
+        hadBest: resultContext.hadBest,
+        hasNext: level.index < 99,
+        bones: profile.points,
+        kennelDot: stillAffordable(resultContext.newlyAffordable, kennelProfile(level.index)),
+      }),
     }),
     'complete',
   );
@@ -598,9 +616,11 @@ function complete(award = true) {
       },
       { label: 'Back to results', back: true },
     );
-  $('next').onclick = () => selectParty(saved === 0 ? level.index : level.index >= 99 ? 0 : level.index + 1, 'next');
+  // The lead button is Retry or Next, except on the last meadow, where it is Replay.
+  if ($('next')) $('next').onclick = () => selectParty(saved === 0 ? level.index : level.index + 1, 'next');
   $('reward-kennel').onclick = kennel;
-  $('replay').onclick = () => selectParty(level.index, 'replay');
+  $('reward-home').onclick = quitToLanding;
+  if ($('replay')) $('replay').onclick = () => selectParty(level.index, 'replay');
 }
 
 // Pointer capture means a single thumb can roam without lifting off the glass.

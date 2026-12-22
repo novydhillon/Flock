@@ -6,6 +6,7 @@ export const KENNEL_CATALOG = Object.freeze(settings.dogs.map(Object.freeze));
 const catalog = new Map(KENNEL_CATALOG.map((entry) => [entry.id, entry]));
 const slotMeadows = settings.slotMeadows;
 const slotCount = slotMeadows.length;
+export const KENNEL_SLOT_COUNT = slotCount;
 const coatModels = new Map(KENNEL_CATALOG.map(({ coat, model }) => [coat, model]));
 const validSlot = (number) => Number.isInteger(number) && number >= 1 && number <= slotCount;
 
