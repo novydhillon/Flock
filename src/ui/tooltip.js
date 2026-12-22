@@ -7,7 +7,9 @@
 // control points at the tooltip with aria-describedby. It never takes part in gameplay input: the listeners only
 // watch, so the joystick, the bark button and canvas steering see every event untouched. The one exception is
 // the click that follows a long-press, which is swallowed so a long-press explains a control without using it.
-// Controls held during play simply carry no data-tooltip.
+// Controls held during play simply carry no data-tooltip, or mark it data-tooltip-on="hover": that control then
+// opens its tooltip only for a mouse hover and keyboard focus. A touch on it never starts a long-press, so a held
+// press, a repeat or a tap reaches the game exactly as it would without a tooltip.
 
 export const HOVER_DELAY_MS = 350;
 export const LONG_PRESS_MS = 500;
@@ -45,6 +47,7 @@ export function placeTooltip({ anchor, size, bounds, gap = GAP_PX }) {
 }
 
 const targetOf = (node) => node?.closest?.(SELECTOR) ?? null;
+const touchTips = (target) => target.getAttribute('data-tooltip-on') !== 'hover';
 
 export function mountTooltips(doc, win) {
   let layer = null;
@@ -182,7 +185,7 @@ export function mountTooltips(doc, win) {
     const target = targetOf(event.target);
     // A press on the control itself keeps a touch tooltip up; anything else is a tap elsewhere.
     if (active && !(event.pointerType === 'touch' && target === active.target)) hide();
-    if (event.pointerType !== 'touch' || !target) return;
+    if (event.pointerType !== 'touch' || !target || !touchTips(target)) return;
     press = {
       target,
       pointerId: event.pointerId,
