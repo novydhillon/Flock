@@ -334,8 +334,10 @@ test('the joystick ring and Woof button are sized from the short side of the scr
 
 test('on a mouse the joystick rests as a faint cue and lights while dragged; the thumb always stays inside the ring', () => {
   const style = screens['style.css'];
-  const media = style.match(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/);
-  assert.ok(media, 'a hover-capable rule exists');
+  const media = style.match(
+    /@media \(hover: hover\) and \(pointer: fine\) and \(not \(any-pointer: coarse\)\) \{([\s\S]*?)\n\}/,
+  );
+  assert.ok(media, 'the fade applies only when no coarse pointer exists, so a touch laptop keeps the 3:1 ring');
   assert.match(media[1], /#joystick:not\(\.active\) \.joystick-ring \{[^}]*box-shadow:\s*none/);
   assert.match(media[1], /#joystick:not\(\.active\) \.joystick-ring i \{[^}]*opacity:\s*0/);
   const knob = ruleBody(style, '.joystick-ring i');

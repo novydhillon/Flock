@@ -44,15 +44,17 @@ const ICONS = {
     line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z') +
     line('M9.6 9.4a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 2.2-2.5 3.8') +
     dot(12, 17.2, 1.2),
-  // A dog in profile with its mouth open and two sound waves leaving it.
+  // A dog's head in profile, barking: a long muzzle with a nose at its tip, a wide open mouth, one dark floppy ear
+  // behind the eye and two sound waves in front. Few bold shapes, so it still reads at 32 px.
   bark:
-    shape('M3.5 14.5V11a6 6 0 0 1 6-6c1.7 0 3 .6 3.8 1.5l2.6.9c1 .3 1.6 1.1 1.6 2.1v.2c0 .9-.6 1.7-1.5 1.9L11.5 12') +
-    line('m11.5 12 3.3 3.6c.6.7.5 1.6-.2 2.1-.6.4-1.4.3-1.9-.2L10 14.8H7.3a3.8 3.8 0 0 1-3.8-.3') +
-    '<path d="M6.6 5.4C4.5 5.8 3.5 8 4 10.5c.2 1 1.4 1.3 2 .5 1-1.3 1.4-3.4.6-5.6z" fill="currentColor" stroke-width="1.2"/>' +
-    dot(11.2, 8.8) +
-    dot(16.6, 8.8, 1.2) +
-    line('M19.6 11.8a3 3 0 0 1 0 3.6') +
-    line('M21.8 10a5.6 5.6 0 0 1 0 7.2'),
+    shape(
+      'M3.04 19.18V11.96A5.72 5.72 0 0 1 8.76 6.24H10.96C11.84 6.24 12.54 6.86 12.98 7.82H15.54A1.41 1.41 0 0 1 15.54 10.64H10.52L15.71 16.01A1.5 1.5 0 0 1 14.66 19.18H3.04z',
+    ) +
+    '<path d="M5.24 8.44C5.24 7.21 6.21 6.86 7.26 7.03C8.85 7.3 9.55 8.62 9.29 10.64C9.11 12.49 8.32 14.6 6.91 14.6C5.68 14.6 5.24 11.08 5.24 8.44Z" fill="currentColor" stroke-width="1.4"/>' +
+    dot(11.31, 9.06, 1.15) +
+    dot(15.01, 9.23, 1.5) +
+    line('M19.3 10.7a3 3 0 0 1 0 4') +
+    line('M21.3 9a6.5 6.5 0 0 1 0 7.5'),
   // A front-facing sheep: a woolly cap, a solid face with eye holes, and ears out to the sides.
   flock:
     '<path d="M12 9.6c2.7 0 4.8 1.9 4.8 4.3s-2.1 4.7-4.8 4.7-4.8-2.3-4.8-4.7 2.1-4.3 4.8-4.3zM9.2 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM12.8 13.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0z" fill="currentColor" fill-rule="evenodd" stroke="none"/>' +

@@ -493,8 +493,9 @@ canvas#world {
   );
   transition: opacity 200ms ease;
 }
-/* With a mouse the joystick is a quiet cue until a drag starts: a faint ring and no knob. Drag still works from it. */
-@media (hover: hover) and (pointer: fine) {
+/* With only a mouse the joystick is a quiet cue until a drag starts: a faint ring and no knob. Drag still works from
+   it. Any touch screen (a touch laptop, a tablet with a mouse) keeps the full ring, which is the one held at 3:1. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   #joystick:not(.active) .joystick-ring {
     border-color: var(--overlay-line);
     background: transparent;
@@ -535,7 +536,7 @@ canvas#world {
 .bark-icon {
   display: grid;
   place-items: center;
-  font-size: calc(var(--bark-size) * 0.55);
+  font-size: calc(var(--bark-size) * 0.6);
   line-height: 1;
   color: var(--icon-honey);
 }

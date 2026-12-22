@@ -764,4 +764,4 @@ FLOCK-81. Headless tests cover the markup, CSS rules, contrast and controller wi
 6. **Ring visibility.** In bright light the ring is easy to see on light and dark grass.
 7. **Two thumbs.** Steer with one thumb and bark with the other: neither interrupts the other.
 8. **Status pills.** Touch the weather, count and timer pills: the joystick does not jump there and steering does not start. A long press on the weather icon shows its tooltip.
-9. **Desktop.** With a mouse the joystick is a faint ring until you press and drag on the canvas or the ring, then it lights up and follows.
+9. **Desktop.** On a desktop with no touch screen the joystick is a faint ring until you press and drag on the canvas or the ring, then it lights up and follows. A touch laptop or a tablet with a mouse keeps the full ring.
