@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Opens each main screen in Chrome at a matrix of landscape phone, tablet and desktop viewports, saves a
 // screenshot of each and reports layout faults. See scripts/README.md ("UI viewport check").
+import { iconMarkup } from '../src/ui/icons.js';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -294,6 +295,17 @@ async function capture(args) {
       for (const name of args.viewports) {
         const viewport = viewportByName(name);
         await applyViewport(page, viewport);
+        // A stable toast fixture survives the whole resize matrix, alongside the real cue/card.
+        await client.evaluate(`(() => {
+          const toast = document.getElementById('toast');
+          const show = ${JSON.stringify(['hud', 'controls'])}.includes(${JSON.stringify(screen)});
+          if (show) {
+            document.getElementById('toast-label').textContent = 'Session save only';
+            document.getElementById('toast-icon').innerHTML = ${JSON.stringify(iconMarkup('alert'))};
+            document.getElementById('toast-detail').textContent = '';
+          }
+          toast.classList.toggle('hidden', !show);
+        })()`);
         const facts = await client.evaluate(
           `(${collectLayoutFacts})({ document, window, ignored: ${JSON.stringify(IGNORED)}, tolerance: ${TOLERANCE_PX} })`,
         );

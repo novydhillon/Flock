@@ -7,6 +7,8 @@
 :root {
   /* What the status pill needs: the weather icon, the flock count at its widest ("65/65") and its padding. */
   --hud-status-reserve: 168px;
+  /* Reserve the taller controls card: 32px icon, two text lines, padding and border. */
+  --tip-slot-height: 84px;
   --tip-slot-left: calc(var(--hud-left) + var(--hud-status-reserve) + var(--space-2));
   --tip-slot-right: calc(
     var(--hud-right) + var(--hud-cluster-width) + var(--space-3) + var(--landscape-map-diameter, var(--map-diameter)) +

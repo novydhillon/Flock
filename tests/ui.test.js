@@ -1313,13 +1313,28 @@ test('production movement presses ground gate buttons without barking and restar
   Object.assign(state.dog, pads[0]);
   ui.tick();
   assert.equal(gate.open, true);
+  const feedback = () => [
+    ui.el('toast-label').textContent,
+    ui.el('toast-icon').dataset.icon,
+    ui.el('toast-detail').textContent,
+  ];
+  assert.deepEqual(feedback(), ['Gate open', 'gate', 'Guide the flock through.']);
   ui.tick();
   assert.equal(gate.open, true, 'remaining on a pad does not toggle twice');
+  Object.assign(state.dog, state.level.spawn);
+  ui.tick();
+  Object.assign(state.level.animals[0], { x: gate.x, z: gate.z, vx: 0, vz: 0 });
+  Object.assign(state.dog, pads[1]);
+  ui.tick();
+  assert.equal(gate.open, true, 'an animal in the passage blocks closing');
+  assert.deepEqual(feedback(), ['Gate blocked', 'alert', 'Let everyone clear the gate first.']);
+  Object.assign(state.level.animals[0], state.level.spawn);
   Object.assign(state.dog, state.level.spawn);
   ui.tick();
   Object.assign(state.dog, pads[1]);
   ui.tick();
   assert.equal(gate.open, false);
+  assert.deepEqual(feedback(), ['Gate closed', 'gate', 'Touch a switch to open it again.']);
   assert.equal(ui.audioEvents.filter((e) => e === 'bark').length, barks);
   await ui.click('bark');
   assert.equal(ui.audioEvents.filter((e) => e === 'bark').length, barks + 1);
@@ -1742,7 +1757,7 @@ test('toasts replace their label, explanation and icon, and plain strings retain
   assert.equal(ui.timers.at(-1).cancelled, undefined, 'replacement has a fresh timer');
   assert.equal(ui.el('toast-label').textContent, 'Progress reset');
   assert.equal(ui.el('toast-detail').textContent, '');
-  assert.equal(ui.el('toast-icon').dataset.icon, 'help');
+  assert.equal(ui.el('toast-icon').dataset.icon, 'paw');
   assert.equal(ui.el('toast').classList.contains('hidden'), false);
   ui.timers.at(-1).callback();
   assert.equal(ui.el('toast').classList.contains('hidden'), true);

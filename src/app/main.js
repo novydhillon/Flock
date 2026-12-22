@@ -82,6 +82,7 @@ let renderer,
   swallowGesture = false,
   toastTimer,
   deliveryPop,
+  lastSavedCount = 0,
   modalFocus = null;
 let disposeModalContent;
 const audio = new FarmAudio(),
@@ -130,9 +131,9 @@ let qaSession = false,
 const persist = () => {
   if (qaSession) return;
   if (!saveProfile(profile))
-    toast('Session save only', 'help', 'Progress is kept for this session; browser storage is unavailable.');
+    toast('Session save only', 'alert', 'Progress is kept for this session; browser storage is unavailable.');
 };
-function toast(message, icon = 'help', explanation = '') {
+function toast(message, icon = 'paw', explanation = '') {
   $('toast-label').textContent = message;
   $('toast-detail').textContent = explanation;
   setIcon($('toast-icon'), icon);
@@ -279,6 +280,7 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
   $('total').textContent = level.animals.length;
   deliveryPop?.cancel();
   deliveryPop = null;
+  lastSavedCount = 0;
   $('saved').textContent = 0;
   updateCountdown();
   startTips();
@@ -566,7 +568,13 @@ function confirmRestart() {
     meadowBrowsePage = undefined;
     const saved = qaSession || saveProfile(profile);
     showLanding();
-    toast(saved ? 'Game reset' : 'Reset for now');
+    toast(
+      saved ? 'Game reset' : 'Reset for now',
+      saved ? 'check' : 'alert',
+      saved
+        ? 'Ready for a fresh start.'
+        : 'Browser storage is unavailable. Your old progress may return when you reload.',
+    );
   };
 }
 // `party` is the team picker whose Kennel shortcut opened this: coming back mounts it again from the saved
@@ -948,7 +956,7 @@ function frame(now) {
       dt,
       profile.upgrades,
     );
-    if (result.saved > Number($('saved').textContent)) {
+    if (result.saved > lastSavedCount) {
       deliveryPop?.cancel();
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
         deliveryPop = $('mission').animate?.(
@@ -956,6 +964,7 @@ function frame(now) {
           { duration: 180, easing: 'ease-out' },
         );
     }
+    lastSavedCount = result.saved;
     $('saved').textContent = result.saved;
     updateCountdown(result.countdownStarted, result.remaining);
     for (const event of result.events) {
@@ -964,8 +973,12 @@ function frame(now) {
         audio.play('bark', event.model ?? 'buddy');
         renderer.bark(event);
       } else if (event.type === 'gateToggled')
-        toast(event.open ? 'Gate open — guide the flock through.' : 'Gate closed.');
-      else if (event.type === 'gateBlocked') toast('Gate is occupied — let everyone clear it first.');
+        toast(
+          event.open ? 'Gate open' : 'Gate closed',
+          'gate',
+          event.open ? 'Guide the flock through.' : 'Touch a switch to open it again.',
+        );
+      else if (event.type === 'gateBlocked') toast('Gate blocked', 'alert', 'Let everyone clear the gate first.');
     }
     updateBark(now);
     if (tipGuide?.current()) {

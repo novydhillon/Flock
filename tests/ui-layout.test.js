@@ -254,3 +254,61 @@ test('loading keeps decorative dots and self-contained labelled recovery control
   assert.ok(retry.querySelector('svg[aria-hidden="true"]'));
   assert.equal(splash.querySelector('[role="progressbar"]'), null);
 });
+
+test('toast geometry uses the tip slot and leaves its tallest card and the play centre clear', () => {
+  const tips = readFileSync(new URL('../src/ui/tips.css', import.meta.url), 'utf8');
+  const tokens = readFileSync(new URL('../src/ui/tokens.css', import.meta.url), 'utf8');
+  const px = (css, name) => Number(css.match(new RegExp(`${name}:\\s*(\\d+)px`))[1]);
+  const toast = bodyOf('.toast');
+  assert.match(toast, /top:\s*calc\(var\(--hud-top\) \+ var\(--tip-slot-height\) \+ var\(--space-2\)\)/);
+  assert.match(toast, /left:\s*var\(--tip-slot-left\)/);
+  assert.match(toast, /right:\s*var\(--tip-slot-right\)/);
+  assert.match(toast, /max-width:\s*calc\(100% - var\(--tip-slot-left\) - var\(--tip-slot-right\)\)/);
+  const slotHeight = px(tips, '--tip-slot-height');
+  const gap = px(tokens, '--space-2');
+  // Actual card typography from tips.css: icon + two label lines + padding and border.
+  const cardHeight = 32 + 13 * 1.3 + 12 * 1.3 + 2 * gap + 2;
+  assert.ok(slotHeight >= cardHeight);
+  for (const [width, height, inset] of [
+    [568, 320, 12],
+    [667, 375, 12],
+    [844, 390, 47],
+    [932, 430, 59],
+    [1024, 768, 12],
+  ]) {
+    const map = height <= 360 ? 88 : height <= 480 ? 104 : 158;
+    const left = inset + px(tips, '--hud-status-reserve') + gap;
+    const right = inset + px(style, '--hud-cluster-width') + px(tokens, '--space-3') + map + px(tokens, '--space-4');
+    assert.ok(width - left - right >= 180, `toast fits the shared horizontal slot at ${width}`);
+    const top = (height <= 480 ? 8 : 12) + slotHeight + gap;
+    assert.ok(top >= (height <= 480 ? 8 : 12) + cardHeight + gap);
+    assert.ok(top + 34 < height / 2, `toast stays above centre play at ${width}`);
+  }
+  const modal = bodyOf('body:has(.modal:not(.hidden)) .toast');
+  const landing = bodyOf('body:not(.in-game) .toast');
+  for (const rule of [modal, landing]) {
+    assert.match(rule, /top:\s*auto/);
+    assert.match(rule, /bottom:\s*max\(var\(--space-2\), env\(safe-area-inset-bottom\)\)/);
+  }
+  assert.match(toast, /z-index:\s*var\(--z-tooltip\)/);
+  assert.match(tokens, /--z-tooltip: 6/);
+  assert.match(tokens, /--z-modal: 5/);
+});
+
+test('press feedback excludes Woof, disabled buttons and hold-to-steer surfaces', () => {
+  const selector = style
+    .match(/(button:active[^{}]+)\{/)[1]
+    .trim()
+    .replace(':active', '');
+  for (const id of ['bark', 'joystick', 'stick'])
+    assert.equal(document.getElementById(id).matches(selector), false, id);
+  assert.equal(document.getElementById('play').matches(selector), true);
+  for (const attrs of ['', 'disabled', 'aria-disabled="true"']) {
+    const button = document.createElement('button');
+    button.className = 'meadow-tile';
+    button.innerHTML = '1';
+    if (attrs === 'disabled') button.disabled = true;
+    if (attrs.includes('aria')) button.setAttribute('aria-disabled', 'true');
+    assert.equal(button.matches(selector), attrs === '');
+  }
+});
