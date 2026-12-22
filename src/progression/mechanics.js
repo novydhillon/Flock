@@ -16,8 +16,9 @@ export const MECHANICS = Object.freeze({
 
 // One scan serves every mechanic: meadows are generated in order, once each, and a mechanic's first meadow is
 // recorded the moment a meadow uses it. Generating a meadow costs a few milliseconds on a desktop, so the scan is
-// done in steps (`scanNextMeadow`) while the landing screen is idle, and a meadow that is started sooner finishes
-// only what it needs, never past its own index: only earlier meadows can make it "not the first".
+// done in steps (`scanNextMeadow`), started at the landing screen and run to completion in short timer steps, and a
+// meadow that is started sooner finishes only what it needs, never past its own index: only earlier meadows can make
+// it "not the first".
 const firstMeadows = new Map();
 let scanned = 0;
 
@@ -29,13 +30,6 @@ export function scanNextMeadow() {
     if (!firstMeadows.has(mechanic) && uses(level)) firstMeadows.set(mechanic, scanned);
   scanned++;
   return scanned <= MAX_LEVEL_INDEX && firstMeadows.size < Object.keys(MECHANICS).length;
-}
-
-/** The 0-based index of the first meadow that uses `mechanic`, or null when no meadow in the campaign does. */
-export function firstMeadowWith(mechanic) {
-  if (!MECHANICS[mechanic]) throw new Error(`Unknown mechanic: ${mechanic}`);
-  while (!firstMeadows.has(mechanic) && scanNextMeadow());
-  return firstMeadows.get(mechanic) ?? null;
 }
 
 /**

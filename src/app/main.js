@@ -1004,8 +1004,9 @@ function frame(now) {
   }
 }
 // Which meadow first uses each tip mechanic comes from generating meadows (a few ms each). Do it a meadow per timer
-// tick while the landing screen is idle, so starting meadow 6 or 20 never has to; a meadow started sooner finishes
-// only the part of the scan it needs.
+// tick. It starts when the landing screen first shows and runs to completion in these short steps (a meadow that
+// starts first does not stop it), so starting meadow 6 or 20 never has to scan; a meadow started sooner finishes only
+// the part of the scan it needs. A graphics loss stops the chain.
 function warmTipMechanics() {
   if (!graphicsFailed && scanNextMeadow()) setTimeout(warmTipMechanics, 0);
 }

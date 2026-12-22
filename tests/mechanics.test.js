@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MECHANICS, firstMeadowWith, mechanicsToTeach } from '../src/progression/mechanics.js';
+import { MECHANICS, mechanicsToTeach } from '../src/progression/mechanics.js';
 import { createLevel } from '../src/world/world.js';
 
 // The generator is the authority: scan it directly, without the module under test, for where each mechanic starts.
@@ -10,26 +10,29 @@ const scan = (uses) => {
 };
 
 test('each mechanic is introduced on the first meadow the generator gives it, and on no earlier one', () => {
-  assert.equal(firstMeadowWith('basics'), 0);
-  assert.equal(
-    firstMeadowWith('split-trail'),
-    scan((level) => level.routes.length > 1),
-  );
-  assert.equal(
-    firstMeadowWith('gate'),
-    scan((level) => level.gates.some((gate) => gate.operable)),
-  );
+  const introducedOn = (mechanic) => {
+    const meadows = [];
+    for (let index = 0; index < 100; index++)
+      if (mechanicsToTeach(createLevel(index), { completedLevels: [] }).includes(mechanic)) meadows.push(index);
+    return meadows;
+  };
+  const first = {
+    basics: 0,
+    'split-trail': scan((level) => level.routes.length > 1),
+    gate: scan((level) => level.gates.some((gate) => gate.operable)),
+  };
+  for (const mechanic of Object.keys(MECHANICS))
+    assert.deepEqual(introducedOn(mechanic), [first[mechanic]], `${mechanic} is taught once, where it first appears`);
   // The numbers are read from the generator, so pin the ones the tips rely on to catch a generator change early.
-  assert.deepEqual([firstMeadowWith('basics'), firstMeadowWith('split-trail'), firstMeadowWith('gate')], [0, 5, 19]);
-  for (let index = 0; index < firstMeadowWith('gate'); index++)
+  assert.deepEqual([first.basics, first['split-trail'], first.gate], [0, 5, 19]);
+  for (let index = 0; index < first.gate; index++)
     assert.ok(
       createLevel(index).gates.every((gate) => !gate.operable),
       `meadow ${index + 1} has no operable gate`,
     );
 });
 
-test('an unknown mechanic is an error, not a quiet null', () => {
-  assert.throws(() => firstMeadowWith('teleport'), /Unknown mechanic: teleport/);
+test('the mechanics are the three the tips teach', () => {
   assert.deepEqual(Object.keys(MECHANICS), ['basics', 'split-trail', 'gate']);
 });
 
@@ -81,8 +84,7 @@ test('the idle scan finishes the same answer in small steps and then stops', asy
   const idle = await fresh('idle');
   assert.equal(remaining(idle), 20, 'the scan ends once every mechanic is placed, at meadow 20');
   assert.equal(idle.scanNextMeadow(), false);
-  assert.deepEqual(
-    [idle.firstMeadowWith('basics'), idle.firstMeadowWith('split-trail'), idle.firstMeadowWith('gate')],
-    [0, 5, 19],
-  );
+  const taught = (index) => idle.mechanicsToTeach(createLevel(index), { completedLevels: [] });
+  assert.deepEqual([taught(0), taught(5), taught(19)], [['basics'], ['split-trail'], ['gate']]);
+  assert.equal(idle.scanNextMeadow(), false, 'answering from the finished scan generated nothing more');
 });
