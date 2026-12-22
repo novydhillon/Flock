@@ -61,7 +61,6 @@ canvas#world {
   font: 900 32px/1 var(--font-display);
   letter-spacing: -1.6px;
   color: var(--text);
-  text-decoration: none;
 }
 .brand span {
   display: block;
@@ -71,6 +70,7 @@ canvas#world {
 }
 /* Floating chrome sits on frosted cream so its text never depends on the 3D scene behind it. */
 .topbar .brand {
+  margin: 0;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--surface-frost);
@@ -79,9 +79,9 @@ canvas#world {
 }
 .topbar {
   position: absolute;
-  top: max(25px, env(safe-area-inset-top));
-  left: 34px;
-  right: 34px;
+  top: var(--hud-top);
+  left: var(--hud-left);
+  right: var(--hud-right);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -110,9 +110,29 @@ canvas#world {
   padding: 0;
   font: 700 22px var(--font-display);
 }
-.desktop-label {
-  font-size: 12px;
-  color: var(--text-soft);
+/* Landing chrome: the kennel and the sound switch are primary touch targets. There is nothing to pause on the
+   landing screen, so Pause only shows during play, where it stacks with Help. */
+.top-actions .landing-chip {
+  height: 48px;
+}
+.top-actions .kennel-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+.kennel-button-icon {
+  display: grid;
+  font-size: 26px;
+  color: var(--text);
+}
+.top-actions .icon-button.landing-chip {
+  width: 48px;
+  font-size: 26px;
+  color: var(--text);
+}
+body:not(.in-game) #pause {
+  display: none;
 }
 /* Play shares one safe-area top edge; the landing page keeps its own header. */
 .in-game .topbar {
@@ -129,9 +149,6 @@ canvas#world {
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-2);
-}
-.in-game .scene-tag {
-  display: none;
 }
 .hud-status {
   position: absolute;
@@ -271,60 +288,6 @@ canvas#world {
   height: auto;
   aspect-ratio: 3 / 2;
 }
-.scene-tag {
-  position: absolute;
-  top: 110px;
-  right: 36px;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--surface-frost);
-  backdrop-filter: var(--surface-frost-blur);
-  color: var(--text-soft);
-  font-size: 11px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-round);
-  background: var(--done);
-}
-.intro {
-  position: absolute;
-  bottom: 54px;
-  left: 55px;
-  right: 45px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  pointer-events: none;
-}
-.intro-copy {
-  pointer-events: auto;
-  max-width: 468px;
-  padding: var(--space-5);
-  border-radius: var(--radius-lg);
-  background: var(--surface-frost);
-  backdrop-filter: var(--surface-frost-blur);
-  box-shadow: var(--shadow-float);
-}
-.intro h1 {
-  font: 600 clamp(42px, 5.2vw, 74px) / 1.03 var(--font-display);
-  letter-spacing: -3px;
-  margin: var(--space-4) 0 19px;
-}
-.intro em {
-  font-style: normal;
-  color: var(--text-honey);
-}
-.intro p {
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--text-soft);
-  margin: 0 0 25px;
-}
 .primary {
   background: var(--cta);
   color: var(--on-cta);
@@ -349,45 +312,80 @@ canvas#world {
   font-size: 23px;
   font-weight: 400;
 }
-.intro-meta {
-  display: flex;
-  gap: 15px;
-  font-size: 9px;
-  color: var(--text-soft);
-  margin-top: 18px;
+/* The landing screen leaves the meadow open: one frosted capsule in the bottom-right corner (the QA toggle owns
+   the bottom-left), clear of the dogs, which stand near the middle of the scene. */
+.intro {
+  position: absolute;
+  right: var(--hud-right);
+  bottom: var(--control-bottom);
+  pointer-events: none;
 }
-.intro-meta span + span:before {
-  content: '·';
-  margin-right: 15px;
-}
-.intro-note {
+/* Play is the main action, so on a tall screen the capsule grows with the viewport; a phone (480px or less high) keeps
+   the sizes below, and every size is derived from --play-size. */
+.intro-actions {
+  --play-size: 56px;
+  --play-icon: 30px;
+  --play-label: 20px;
+  --play-badge: 13px;
+  pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  font-size: 13px;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
   background: var(--surface-frost);
   backdrop-filter: var(--surface-frost-blur);
-  border-radius: var(--radius-md);
-  padding: 15px var(--space-5);
-  color: var(--text-soft);
   box-shadow: var(--shadow-float);
 }
-.intro-note small {
-  display: block;
-  font-size: 10px;
-  margin-top: 5px;
-  color: var(--text-soft);
+.intro-actions .play-button {
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--play-size);
+  padding: 0 var(--space-5) 0 var(--space-4);
+  font: 700 var(--play-label) / 1 var(--font-display);
 }
-.note-icon {
-  font-size: 29px;
-  color: var(--icon-honey);
+.play-button .play-icon {
+  display: grid;
+  font-size: var(--play-icon);
 }
-.intro-actions {
-  width: 240px;
-  max-width: 100%;
+/* A solid triangle: the shared play icon's tone fill is only a soft wash. */
+.play-icon path:first-child {
+  fill-opacity: 1;
 }
-.intro-actions .primary {
-  width: 100%;
+.play-button .play-label {
+  font-size: var(--play-label);
+  font-weight: 700;
+}
+.play-button .play-badge {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--surface-honey);
+  color: var(--text-honey);
+  font: 700 var(--play-badge) / 1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.intro-actions .meadow-button {
+  display: grid;
+  place-items: center;
+  width: var(--play-size);
+  height: var(--play-size);
+  min-height: var(--play-size);
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--play-icon);
+  color: var(--text);
+}
+@media (min-height: 481px) and (min-width: 560px) {
+  .intro-actions {
+    --play-size: clamp(56px, 8.5vh, 80px);
+    --play-icon: calc(var(--play-size) * 0.54);
+    --play-label: calc(var(--play-size) * 0.36);
+    --play-badge: max(13px, calc(var(--play-size) * 0.2));
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
 }
 .tip {
   position: absolute;
@@ -752,8 +750,7 @@ canvas#world {
   color: var(--on-cta);
 }
 #loading .brand{font-size:50px}
-@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.topbar{top:max(17px,env(safe-area-inset-top));left:20px;right:20px}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.desktop-label{display:none!important}.scene-tag{top:82px;left:22px;right:auto;font-size:9px}.intro{left:26px;right:26px;bottom:max(32px,env(safe-area-inset-bottom))}.intro h1{font-size:47px;letter-spacing:-1.7px;margin:13px 0}.intro p{font-size:12px;line-height:1.6;margin-bottom:19px}.intro .primary{padding:13px 22px;min-height:49px}.intro .eyebrow{font-size:9px}.intro-meta{font-size:8px;margin-top:14px}.intro-note{display:none}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.tip p{font-size:11px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.toast{font-size:11px}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
-@media(max-height:650px){.intro h1{font-size:35px}.intro p{font-size:11px}.intro-meta{display:none}.intro{bottom:24px}.scene-tag{display:none}}
+@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.tip p{font-size:11px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.toast{font-size:11px}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
 /* Short landscape keeps guidance between, rather than above, the thumb areas. */
 @media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,env(safe-area-inset-top));--control-bottom:max(12px,env(safe-area-inset-bottom));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.tip{width:min(340px,calc(100% - 300px));padding-left:11px}.toast{bottom:calc(var(--control-bottom) + 120px);max-width:calc(100% - 320px)}}
 @media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}}
@@ -821,18 +818,6 @@ button[data-icon],
   mask: url('/icons/bone.svg') center / contain no-repeat;
 }
 
-@media (orientation: landscape) and (max-height: 480px) {
-  body:not(.in-game) .topbar {
-    left: var(--hud-left);
-    right: var(--hud-right);
-  }
-  .intro {
-    left: max(26px, env(safe-area-inset-left));
-    right: max(26px, env(safe-area-inset-right));
-    bottom: max(24px, env(safe-area-inset-bottom));
-  }
-}
-
 @media (orientation: landscape) and (max-height: 360px) {
   :root {
     --map-diameter: 88px;
@@ -877,26 +862,9 @@ button[data-icon],
   .secondary {
     margin-top: var(--space-2);
   }
-  .intro-copy {
-    padding: var(--space-2) var(--space-3);
-  }
-  .intro h1 {
-    margin: var(--space-2) 0;
-  }
-  .intro p {
-    margin-bottom: var(--space-3);
-  }
-  /* Keeps the frosted copy panel clear of the brand chip above it. */
   .topbar .brand {
     padding: var(--space-1) var(--space-2);
     font-size: 26px;
-  }
-  .intro-actions .primary {
-    min-height: 44px;
-    padding-block: var(--space-2);
-  }
-  .intro-actions .secondary {
-    margin-top: var(--space-1);
   }
 }
 

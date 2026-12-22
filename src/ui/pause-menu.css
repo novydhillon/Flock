@@ -15,8 +15,7 @@
   display: grid;
   font-size: 24px;
 }
-/* Five tiles fit one row from a 450px card up; the landing variant has three. Tracks that hold no tile collapse, so
-   the tiles share the row evenly and never leave a hole. */
+/* Five tiles fit one row from a 450px card up; a narrower card wraps them, and the tiles share each row evenly. */
 .pause-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));

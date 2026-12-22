@@ -9,13 +9,14 @@ import { canOccupy } from '../src/world/world.js';
 
 test('landing continuation follows campaign highest unlocked index, including completed campaign and reset', () => {
   const profile = defaultProfile();
-  assert.deepEqual(continuation(profile), { index: 0, label: 'Start herding' });
+  assert.deepEqual(continuation(profile), { index: 0, label: 'Start herding', badge: '' });
   profile.highestLevel = 16;
   profile.completedLevels = [0, 15];
-  assert.deepEqual(continuation(profile), { index: 16, label: 'Continue · Level 17' });
+  assert.deepEqual(continuation(profile), { index: 16, label: 'Continue · Meadow 17', badge: 'Meadow 17' });
   profile.highestLevel = 99;
   profile.completedLevels = Array.from({ length: 100 }, (_, i) => i);
-  assert.equal(continuation(profile).label, 'Continue · Level 100');
+  assert.equal(continuation(profile).label, 'Continue · Meadow 100');
+  assert.equal(continuation(profile).badge, 'Meadow 100');
   assert.equal(continuation(defaultProfile()).label, 'Start herding');
 });
 test('workshop comparisons use real catalog tiers, prices, locks and affordability', () => {

@@ -528,8 +528,7 @@ test('entering from the team picker gives the meadow the first Space bark', asyn
 
 test('party cancellation restores the selected meadow or reward action without starting or paying twice', async () => {
   const ui = launch({ highestLevel: 2 });
-  await ui.click('pause');
-  await ui.click('choose-meadow-menu');
+  await ui.click('choose-meadow');
   const meadow = () => ui.el('modal-card').querySelector('[data-level="0"]');
   meadow().click();
   await ui.click('close');
@@ -763,6 +762,46 @@ test('sound activation on landing may finish without starting gameplay', async (
   await activation;
   assert.equal(ui.audioEvents.at(-1), 'start');
   assert.ok(!ui.audioEvents.includes('pause'));
+});
+
+test('the sound switch on the landing screen is a pressed toggle that follows the saved setting', async () => {
+  const ui = launch({ music: false });
+  assert.equal(ui.el('sound').attrs['aria-pressed'], 'false');
+  await ui.click('sound');
+  assert.equal(ui.app.state().profile.music, true);
+  assert.equal(ui.el('sound').attrs['aria-pressed'], 'true');
+  assert.equal(ui.el('sound').dataset.icon, 'sound-on');
+  await ui.click('sound');
+  assert.equal(ui.el('sound').attrs['aria-pressed'], 'false');
+  assert.equal(ui.el('sound').dataset.icon, 'sound-off');
+  assert.equal(JSON.parse(ui.storage.get('flock-foundry-v1')).music, false, 'the choice is saved');
+});
+
+test('the Play button keeps its icon and shows the meadow it continues as a badge and tooltip', () => {
+  assert.doesNotMatch(readFileSync(path.join(root, 'src/app/main.js'), 'utf8'), /\$\('play'\)\.textContent/);
+  const finished = Array.from({ length: 100 }, (_, index) => index);
+  for (const [options, tooltip, badge] of [
+    [{}, 'Start herding', ''],
+    [{ highestLevel: 27, points: 12345, completedLevels: finished.slice(0, 27) }, 'Continue · Meadow 28', 'Meadow 28'],
+    [{ highestLevel: 99, points: 12345, completedLevels: finished }, 'Continue · Meadow 100', 'Meadow 100'],
+  ]) {
+    const ui = launch(options);
+    assert.equal(ui.el('play').attrs['data-tooltip'], tooltip);
+    assert.equal(ui.el('play-badge').textContent, badge);
+    assert.equal(ui.el('play-badge').classList.contains('hidden'), badge === '');
+  }
+});
+
+test('the landing screen has no Pause or Reset game: Kennel, Meadows and sound are its own buttons', async () => {
+  const ui = launch({ points: 600, highestLevel: 9 });
+  assert.equal(ui.el('restart-game-menu'), null, 'Reset game only exists in the pause menu');
+  await ui.click('wallet');
+  assert.equal(ui.app.state().mode, 'kennel');
+  await ui.click('close');
+  await ui.click('choose-meadow');
+  assert.equal(ui.app.state().mode, 'meadows');
+  await ui.click('close');
+  assert.equal(ui.app.state().mode, 'intro');
 });
 
 test('intro starts the tutorial, enables thumb controls and respects audio settings', async () => {
@@ -1035,73 +1074,63 @@ test('touch Woof still works when compatibility click events are suppressed', as
   assert.equal(ui.audioEvents.filter((e) => e === 'bark').length, 1);
 });
 
-for (const origin of ['main', 'pause']) {
-  test(`Restart Game from ${origin} clears persisted progress, money and every upgrade`, async () => {
-    const ui = launch({
-      points: 1250,
-      highestLevel: 20,
-      completedLevels: [0, 1, 19],
-      music: false,
-      upgrades: { speed: 3, flock: 3, drone: 3, helper: 1, bark: 3, cohesion: 3 },
-    });
-    if (origin === 'pause') await ui.enter();
-    await ui.click('pause');
-    await ui.click('restart-game-menu');
-    assert.equal(ui.app.state().mode, 'reset-confirm');
-    assert.equal(ui.app.state().profile.points, 1250, 'Opening confirmation does not erase progress');
-    assert.match(ui.el('modal-card').innerHTML, /cannot be undone/);
-    await ui.enter('confirm-reset');
-    const state = ui.app.state();
-    assert.equal(state.mode, 'playing');
-    assert.equal(state.level.index, 0);
-    assert.equal(state.level.animals.length, 5);
-    assert.equal(state.profile.points, 0);
-    assert.equal(ui.el('points').textContent, '0');
-    assert.equal(state.profile.highestLevel, 0);
-    assert.equal(state.profile.completedLevels.length, 0);
-    assert.equal(Object.keys(state.profile.upgrades).length, 0);
-    assert.equal(state.profile.music, false);
-    assert.ok(!ui.el('controls').classList.contains('hidden'));
-    assert.ok(ui.el('modal').classList.contains('hidden'));
-    assert.equal(ui.document.activeElement, ui.el('world'));
-    const reloaded = simulationAPI.loadProfile({ getItem: (key) => ui.storage.get(key) });
-    assert.deepEqual(reloaded, { ...simulationAPI.defaultProfile(), music: false });
-    await ui.click('pause');
-    await ui.click('choose-meadow-menu');
-    assert.equal(ui.el('modal-card').querySelectorAll('[data-level]:not([aria-disabled="true"])').length, 1);
-    await ui.click('close');
-    ui.completeFlock();
-    assert.equal(ui.app.state().profile.points, 80, 'Fresh tutorial can earn its reward again');
+test('Restart Game from Pause clears persisted progress, money and every upgrade', async () => {
+  const ui = launch({
+    points: 1250,
+    highestLevel: 20,
+    completedLevels: [0, 1, 19],
+    music: false,
+    upgrades: { speed: 3, flock: 3, drone: 3, helper: 1, bark: 3, cohesion: 3 },
   });
-}
+  await ui.enter();
+  await ui.click('pause');
+  await ui.click('restart-game-menu');
+  assert.equal(ui.app.state().mode, 'reset-confirm');
+  assert.equal(ui.app.state().profile.points, 1250, 'Opening confirmation does not erase progress');
+  assert.match(ui.el('modal-card').innerHTML, /cannot be undone/);
+  await ui.enter('confirm-reset');
+  const state = ui.app.state();
+  assert.equal(state.mode, 'playing');
+  assert.equal(state.level.index, 0);
+  assert.equal(state.level.animals.length, 5);
+  assert.equal(state.profile.points, 0);
+  assert.equal(ui.el('points').textContent, '0');
+  assert.equal(state.profile.highestLevel, 0);
+  assert.equal(state.profile.completedLevels.length, 0);
+  assert.equal(Object.keys(state.profile.upgrades).length, 0);
+  assert.equal(state.profile.music, false);
+  assert.ok(!ui.el('controls').classList.contains('hidden'));
+  assert.ok(ui.el('modal').classList.contains('hidden'));
+  assert.equal(ui.document.activeElement, ui.el('world'));
+  const reloaded = simulationAPI.loadProfile({ getItem: (key) => ui.storage.get(key) });
+  assert.deepEqual(reloaded, { ...simulationAPI.defaultProfile(), music: false });
+  await ui.click('pause');
+  await ui.click('choose-meadow-menu');
+  assert.equal(ui.el('modal-card').querySelectorAll('[data-level]:not([aria-disabled="true"])').length, 1);
+  await ui.click('close');
+  ui.completeFlock();
+  assert.equal(ui.app.state().profile.points, 80, 'Fresh tutorial can earn its reward again');
+});
 
-test('canceling Restart Game restores the main screen or pause menu without erasing anything', async () => {
-  for (const origin of ['main', 'pause']) {
-    for (const exit of ['cancel-reset', 'close', 'Escape']) {
-      const ui = launch({ points: 600, highestLevel: 9, completedLevels: [0, 8], upgrades: { speed: 2, drone: 1 } });
-      if (origin === 'pause') await ui.enter();
-      await ui.click('pause');
-      const before = JSON.stringify(ui.app.state().profile),
-        level = ui.app.state().level;
-      const stored = ui.storage.get('flock-foundry-v1');
-      await ui.click('restart-game-menu');
-      ui.tick();
-      if (exit === 'Escape') ui.emit('keydown', { key: 'Escape' });
-      else await ui.click(exit);
-      assert.equal(JSON.stringify(ui.app.state().profile), before);
-      assert.equal(ui.storage.get('flock-foundry-v1'), stored);
-      assert.equal(ui.app.state().level, level);
-      assert.equal(ui.app.state().mode, 'paused');
-      if (origin === 'pause') {
-        assert.ok(ui.el('restart-game-menu'));
-        await ui.click('resume');
-        assert.equal(ui.app.state().mode, 'playing');
-      } else {
-        assert.ok(!ui.el('modal').classList.contains('hidden'));
-        await ui.click('resume');
-        assert.equal(ui.app.state().mode, 'intro');
-      }
-    }
+test('canceling Restart Game goes back to the pause menu without erasing anything', async () => {
+  for (const exit of ['cancel-reset', 'close', 'Escape']) {
+    const ui = launch({ points: 600, highestLevel: 9, completedLevels: [0, 8], upgrades: { speed: 2, drone: 1 } });
+    await ui.enter();
+    await ui.click('pause');
+    const before = JSON.stringify(ui.app.state().profile),
+      level = ui.app.state().level;
+    const stored = ui.storage.get('flock-foundry-v1');
+    await ui.click('restart-game-menu');
+    ui.tick();
+    if (exit === 'Escape') ui.emit('keydown', { key: 'Escape' });
+    else await ui.click(exit);
+    assert.equal(JSON.stringify(ui.app.state().profile), before);
+    assert.equal(ui.storage.get('flock-foundry-v1'), stored);
+    assert.equal(ui.app.state().level, level);
+    assert.equal(ui.app.state().mode, 'paused');
+    assert.ok(ui.el('restart-game-menu'));
+    await ui.click('resume');
+    assert.equal(ui.app.state().mode, 'playing');
   }
 });
 
@@ -1133,6 +1162,7 @@ test('Restart Game still clears session progress when storage is unavailable', a
 
 test('delayed Restart Game audio does not move focus out of a newly opened pause menu', async () => {
   const ui = launch({ points: 600, highestLevel: 9, deferAudioStart: true });
+  await ui.enter();
   await ui.click('pause');
   await ui.click('restart-game-menu');
   const restarting = ui.enter('confirm-reset');
@@ -1712,12 +1742,9 @@ test('real soundtrack keeps one transport from landing through play, overlays, r
     continuous();
     await ui.click('close');
     continuous();
-    await ui.click('pause');
-    await ui.click('restart-game-menu');
+    await ui.click('choose-meadow');
     continuous();
-    await ui.click('cancel-reset');
-    continuous();
-    await ui.click('resume');
+    await ui.click('close');
     continuous();
     await ui.enter();
     continuous();
@@ -1725,6 +1752,10 @@ test('real soundtrack keeps one transport from landing through play, overlays, r
     await ui.click('pause');
     continuous();
     assert.equal(audio.gameplayPaused, true);
+    await ui.click('restart-game-menu');
+    continuous();
+    await ui.click('cancel-reset');
+    continuous();
     await ui.click('kennel-menu');
     continuous();
     await ui.click('close');
@@ -1751,6 +1782,7 @@ test('real soundtrack keeps one transport from landing through play, overlays, r
     await ui.click('quit');
     continuous();
     assert.equal(ui.app.state().mode, 'intro');
+    await ui.enter();
     await ui.click('pause');
     await ui.click('restart-game-menu');
     continuous();
@@ -2040,6 +2072,7 @@ test('joystick radial speed is progressive, continuous, and saturated over the o
 
 test('focus the controller moves into and out of dialogs goes through the tooltip layer, so it never opens a tooltip', async () => {
   const ui = launch();
+  await ui.enter();
   const pause = ui.el('pause');
   await ui.click('pause');
   ui.document.activeElement = null; // the page has not put focus inside the dialog yet
@@ -2055,11 +2088,12 @@ test('focus the controller moves into and out of dialogs goes through the toolti
 test('an open dialog shields the page behind it, is named by its own heading and releases the page on close', async () => {
   const ui = launch();
   assert.equal(ui.accessPage.inert, undefined, 'the page is live before any dialog');
+  await ui.enter();
   await ui.click('pause');
   assert.equal(ui.accessPage.inert, true);
   assert.equal(ui.accessPage.getAttribute('aria-hidden'), 'true');
   const title = ui.accessModal.getAttribute('aria-labelledby');
-  assert.match(ui.el('modal-card').querySelector(`#${title}`).textContent, /Paws|Hello/);
+  assert.match(ui.el('modal-card').querySelector(`#${title}`).textContent, /Paws/);
   assert.equal(ui.accessModal.hasAttribute('aria-label'), false);
   await ui.click('resume');
   assert.equal(ui.accessPage.inert, false);
@@ -2068,6 +2102,7 @@ test('an open dialog shields the page behind it, is named by its own heading and
 
 test('dialogs that replace each other keep the page shielded and follow the current heading', async () => {
   const ui = launch();
+  await ui.enter();
   await ui.click('pause');
   const pauseTitle = ui
     .el('modal-card')
@@ -2206,6 +2241,7 @@ test('every dialog has the same header: a title without a final period, one clos
   await ui.click('wallet');
   seen('kennel');
   await ui.click('close');
+  await ui.enter();
   await ui.click('pause');
   seen('pause');
   await ui.click('restart-game-menu');
@@ -2235,11 +2271,6 @@ test('the bone balance is the same pill in the kennel, party and results, and fo
   });
   const pill = () => header(ui).querySelector('[data-modal-balance]');
   const amount = () => pill().querySelector('.balance-amount').textContent;
-  await ui.click('pause');
-  assert.equal(pill(), null, 'pause shows the balance once, as the badge on the kennel tile');
-  assert.equal(ui.el('kennel-menu').querySelector('.balance-amount').textContent, '600');
-  await ui.click('close');
-
   await ui.click('play');
   assert.equal(amount(), '600');
   ui.el('party-content').querySelector('[data-party-position="2"]').click();
@@ -2254,17 +2285,24 @@ test('the bone balance is the same pill in the kennel, party and results, and fo
   training.click();
   assert.equal(Number(amount()), ui.app.state().profile.points);
   assert.ok(ui.app.state().profile.points < before, 'training spent bones');
+  await ui.click('close');
+
+  await ui.enter();
+  await ui.click('pause');
+  assert.equal(pill(), null, 'pause shows the balance once, as the badge on the kennel tile');
+  assert.equal(
+    ui.el('kennel-menu').querySelector('.balance-amount').textContent,
+    String(ui.app.state().profile.points),
+  );
 });
 
-test('Escape and the FLOCK logo no longer open the pause menu on the landing screen', async () => {
+test('the landing screen has no Pause, and Escape and the FLOCK title open nothing there', async () => {
   const ui = launch();
   ui.emit('keydown', { key: 'Escape' });
   assert.equal(ui.app.state().mode, 'intro');
   assert.ok(ui.el('modal').classList.contains('hidden'));
-  let prevented = false;
-  ui.el('home').onclick({ preventDefault: () => (prevented = true) });
-  assert.equal(prevented, true, 'the logo link does not navigate');
-  assert.equal(ui.app.state().mode, 'intro');
+  await ui.el('pause').onclick();
+  assert.equal(ui.app.state().mode, 'intro', 'even a stray Pause press leaves the landing screen as it is');
   assert.ok(ui.el('modal').classList.contains('hidden'));
 });
 
@@ -2359,6 +2397,7 @@ test('tapping the backdrop of the meadows, kennel and party dialogs does what th
 
 test('the backdrop never dismisses the results or the restart confirmation', async () => {
   const ui = launch({ points: 600, highestLevel: 9 });
+  await ui.enter();
   await ui.click('pause');
   await ui.click('restart-game-menu');
   assert.equal(ui.app.state().mode, 'reset-confirm');
@@ -2368,7 +2407,6 @@ test('the backdrop never dismisses the results or the restart confirmation', asy
   await ui.click('close');
   await ui.click('resume');
 
-  await ui.enter();
   ui.completeFlock();
   tapBackdrop(ui);
   assert.equal(ui.app.state().mode, 'complete');
@@ -2449,6 +2487,9 @@ test('results Home returns to the landing screen like Pause does, with the rewar
   assert.equal(ui.app.state().mode, 'intro');
   assert.ok(ui.el('modal').classList.contains('hidden'));
   assert.ok(!ui.el('intro').classList.contains('hidden'));
+  assert.equal(ui.document.activeElement, ui.el('play'), 'focus lands on Play');
+  assert.equal(ui.el('play').attrs['data-tooltip'], 'Continue · Meadow 2', 'which now continues at the next meadow');
+  assert.equal(ui.el('play-badge').textContent, 'Meadow 2');
   assert.equal(ui.app.state().profile.points, 80);
   assert.equal(ui.app.state().profile.completedLevels.length, 1);
 });

@@ -23,8 +23,8 @@ export const balanceLabel = (amount, action) => (action ? `${boneCount(amount)}.
 
 /**
  * The bone balance, `[bone] N` everywhere it shows. The number is the whole visible text; the label carries the
- * unit for assistive technology, so the pill stays small on a phone. The landing wallet in index.html is the same
- * `.balance-pill` as a button (it opens the kennel), so its markup mirrors this and tests/modal-shell.test.js checks it.
+ * unit for assistive technology, so the pill stays small on a phone. The landing kennel button in index.html holds
+ * this same `.balance-pill` beside a kennel icon, so its markup mirrors this and tests/modal-shell.test.js checks it.
  */
 export function balancePillMarkup(amount) {
   return `<span class="balance-pill" data-modal-balance role="img" aria-label="${boneCount(amount)}"><span class="currency-bone" aria-hidden="true"></span><span class="balance-amount">${formatBones(amount)}</span></span>`;

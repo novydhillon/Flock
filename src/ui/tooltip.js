@@ -5,9 +5,10 @@
 // It opens on mouse hover, on keyboard focus (:focus-visible), on a touch long-press, and on a tap on an
 // aria-disabled control or on one marked data-tooltip-tap (a control that only explains, like a kennel skill's
 // info button). It closes on blur, leaving, scroll, resize, Escape and a tap elsewhere. While open the
-// control points at the tooltip with aria-describedby, unless its own explicit text is already in the aria-label. It never takes part in gameplay input: the listeners only
-// watch, so the joystick, the bark button and canvas steering see every event untouched. The one exception is
-// the click that follows a long-press, which is swallowed so a long-press explains a control without using it.
+// control points at the tooltip with aria-describedby, unless its own explicit text is already in the aria-label.
+// It never takes part in gameplay input: the listeners only watch, so the joystick, the bark button and canvas
+// steering see every event untouched. The one exception is the click that follows a long-press, which is swallowed
+// so a long-press explains a control without using it.
 // Controls held during play simply carry no data-tooltip, or mark it data-tooltip-on="hover": that control then
 // opens its tooltip only for a mouse hover and keyboard focus. A touch on it never starts a long-press, so a held
 // press, a repeat or a tap reaches the game exactly as it would without a tooltip.
