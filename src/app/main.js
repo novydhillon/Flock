@@ -22,7 +22,7 @@ import { balanceLabel, createBackdropDismiss, formatBones, modalMarkup, setModal
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
 import { mountKennel } from '../ui/kennel-ui.js';
-import { newlyAffordable, resultsMarkup, resultsTitle } from '../ui/results.js';
+import { newlyAffordable, resultsMarkup, resultsTitle, stillAffordable } from '../ui/results.js';
 import { continuation, meadowSelectorHTML, createShowcase, stepShowcase } from '../ui/landing-ui.js';
 import '@fontsource/outfit/latin-600.css';
 import '@fontsource/outfit/latin-700.css';
@@ -479,7 +479,7 @@ function showLanding() {
   tipDismissed = false;
   tipManual = false;
   lastReward = 0;
-  walletBeforeResult = null;
+  resultContext = { newlyAffordable: [], hadBest: false };
   audio.setGameplayPaused(true);
   setupShowcase();
   document.body.classList.toggle('in-game', false);
@@ -568,13 +568,16 @@ function kennel() {
   });
 }
 let lastReward = 0;
-// The kennel's wallet as it stood before this result paid out, so the results screen can tell what is newly affordable.
-let walletBeforeResult = null;
+// What this result changed, kept with it so returning from the kennel never recomputes it from a spent wallet: the
+// kennel offers it made affordable, and whether the meadow already had a best before it.
+let resultContext = { newlyAffordable: [], hadBest: false };
 const walletSnapshot = (wallet) => JSON.parse(JSON.stringify(wallet));
 function complete(award = true) {
   if (award) {
-    walletBeforeResult = walletSnapshot(kennelProfile(level.index));
+    const walletBefore = walletSnapshot(kennelProfile(level.index));
+    const hadBest = (profile.bestEarnedBolts?.[level.index] || 0) > 0;
     lastReward = applyLevelReward(profile, level);
+    resultContext = { newlyAffordable: newlyAffordable(walletBefore, kennelProfile(level.index)), hadBest };
     persist();
     updateWallet();
     audio.play('completed');
@@ -594,9 +597,10 @@ function complete(award = true) {
         total,
         seconds: elapsed,
         reward: lastReward,
+        hadBest: resultContext.hadBest,
         hasNext: level.index < 99,
         bones: profile.points,
-        kennelDot: walletBeforeResult !== null && newlyAffordable(walletBeforeResult, kennelProfile(level.index)),
+        kennelDot: stillAffordable(resultContext.newlyAffordable, kennelProfile(level.index)),
       }),
     }),
     'complete',

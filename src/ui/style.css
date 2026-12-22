@@ -751,11 +751,6 @@ canvas#world {
   background: var(--cta);
   color: var(--on-cta);
 }
-.reward {
-  font: 700 50px var(--font-display);
-  color: var(--text-honey);
-  padding: var(--space-4) 0 5px;
-}
 #loading .brand{font-size:50px}
 @media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.topbar{top:max(17px,env(safe-area-inset-top));left:20px;right:20px}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.desktop-label{display:none!important}.scene-tag{top:82px;left:22px;right:auto;font-size:9px}.intro{left:26px;right:26px;bottom:max(32px,env(safe-area-inset-bottom))}.intro h1{font-size:47px;letter-spacing:-1.7px;margin:13px 0}.intro p{font-size:12px;line-height:1.6;margin-bottom:19px}.intro .primary{padding:13px 22px;min-height:49px}.intro .eyebrow{font-size:9px}.intro-meta{font-size:8px;margin-top:14px}.intro-note{display:none}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.tip p{font-size:11px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.toast{font-size:11px}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
 @media(max-height:650px){.intro h1{font-size:35px}.intro p{font-size:11px}.intro-meta{display:none}.intro{bottom:24px}.scene-tag{display:none}}
@@ -824,10 +819,6 @@ button[data-icon],
   vertical-align: -.12em;
   background: currentColor;
   mask: url('/icons/bone.svg') center / contain no-repeat;
-}
-.reward .currency-bone {
-  width: .64em;
-  height: .64em;
 }
 
 @media (orientation: landscape) and (max-height: 480px) {

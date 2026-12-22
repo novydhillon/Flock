@@ -97,6 +97,10 @@
   background: var(--surface-honey);
   color: var(--text-honey);
 }
+.results-bones .currency-bone {
+  width: 1em;
+  height: 1em;
+}
 
 .results-actions {
   display: flex;

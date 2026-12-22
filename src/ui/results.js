@@ -39,30 +39,43 @@ const spokenDuration = (seconds) => {
   return minutes ? `${unit(minutes, 'minute')} ${unit(rest, 'second')}` : unit(rest, 'second');
 };
 
-// Everything the kennel could sell right now, as stable keys, so two profiles can be compared item by item.
+// Everything the kennel could sell right now, as stable keys, so two profiles can be compared item by item. A key
+// names the offer as it stands (the next training step, the next copy of a dog), so buying it retires the key.
 function affordableKeys(profile) {
   const keys = new Set();
-  for (const { id } of KENNEL_CATALOG) if (adoptionAvailability(profile, id).available) keys.add(`adopt:${id}`);
+  const dogs = profile?.kennel?.dogs ?? [];
+  for (const { id } of KENNEL_CATALOG)
+    if (adoptionAvailability(profile, id).available)
+      keys.add(`adopt:${id}:${dogs.filter((dog) => dog.catalogId === id).length}`);
   for (let slot = 1; slot <= KENNEL_SLOT_COUNT; slot++)
     if (slotAvailability(profile, slot).available) keys.add(`slot:${slot}`);
-  for (const dog of profile?.kennel?.dogs ?? [])
-    for (const { id } of DOG_TRAINING_CATALOG)
-      if (trainingAvailability(profile, dog.id, id).available) keys.add(`train:${dog.id}:${id}`);
+  for (const dog of dogs)
+    for (const { id } of DOG_TRAINING_CATALOG) {
+      const offer = trainingAvailability(profile, dog.id, id);
+      if (offer.available) keys.add(`train:${dog.id}:${id}:${offer.level}`);
+    }
   return keys;
 }
 
 /**
- * True when the kennel offers something to buy in `after` that it did not in `before` (the profile as it stood
- * when the level began). The kennel's own checks decide, so balance, meadow gating and ownership all count.
+ * What the kennel offers in `after` that it did not in `before` (the profile just before this result paid out), as
+ * keys. The kennel's own checks decide, so balance, meadow gating and ownership all count. The caller keeps the
+ * keys with the result, because later purchases must not add to them.
  */
 export function newlyAffordable(before, after) {
   const earlier = affordableKeys(before);
-  for (const key of affordableKeys(after)) if (!earlier.has(key)) return true;
-  return false;
+  return [...affordableKeys(after)].filter((key) => !earlier.has(key));
+}
+
+/** True while at least one of the `keys` from `newlyAffordable` is still on offer and affordable in `profile`. */
+export function stillAffordable(keys, profile) {
+  if (!keys.length) return false;
+  const now = affordableKeys(profile);
+  return keys.some((key) => now.has(key));
 }
 
 const pill = (className, label, icon, text) =>
-  `<span class="results-stat ${className}" role="img" aria-label="${label}"><span class="results-stat-icon" aria-hidden="true">${iconMarkup(icon)}</span><span class="results-stat-value">${text}</span></span>`;
+  `<span class="results-stat ${className}" role="img" aria-label="${label}"><span class="results-stat-icon" aria-hidden="true">${icon}</span><span class="results-stat-value">${text}</span></span>`;
 
 function heroMarkup(saved, total) {
   const stars = starRating(saved, total);
@@ -72,12 +85,17 @@ function heroMarkup(saved, total) {
   return `<div class="results-hero results-stars" role="img" aria-label="${stars} of ${MAX_STARS} stars">${Array.from({ length: MAX_STARS }, (_, index) => star(index)).join('')}</div>`;
 }
 
-function statsMarkup({ saved, total, seconds, reward }) {
+// The shared bone glyph (the one in the balance pill), so bones look the same wherever they show.
+const BONE = '<span class="currency-bone"></span>';
+
+// A reward of 0 reads as a badge when the meadow already had a best, so a replay never looks like a failure. A first
+// attempt has no best to stand on, so it keeps its honest `+0`.
+function statsMarkup({ saved, total, seconds, reward, hadBest }) {
   const bones =
-    reward > 0 || saved <= 0
-      ? pill('results-bones', `${boneCount(reward)} earned`, 'bone', `+${formatBones(reward)}`)
-      : pill('results-bones results-best', 'No new bones: your best for this meadow still stands', 'bone', 'Best');
-  return `<div class="results-stats">${pill('results-delivered', `${saved} of ${total} animals delivered`, 'flock', `${saved}/${total}`)}${pill('results-time', `Time ${spokenDuration(seconds)}`, 'timer', formatDuration(seconds))}${bones}</div>`;
+    reward > 0 || !hadBest
+      ? pill('results-bones', `${boneCount(reward)} earned`, BONE, `+${formatBones(reward)}`)
+      : pill('results-bones results-best', 'No new bones: your best for this meadow still stands', BONE, 'Best');
+  return `<div class="results-stats">${pill('results-delivered', `${saved} of ${total} animals delivered`, iconMarkup('flock'), `${saved}/${total}`)}${pill('results-time', `Time ${spokenDuration(seconds)}`, iconMarkup('timer'), formatDuration(seconds))}${bones}</div>`;
 }
 
 function actionsMarkup({ saved, hasNext, bones, kennelDot }) {
@@ -105,9 +123,10 @@ function actionsMarkup({ saved, hasNext, bones, kennelDot }) {
 
 /**
  * The body of the results dialog: stars (or a gentle paw when nothing was delivered), the delivered, time and
- * bone pills, and the action bar. `hasNext` is false on the last meadow, `reward` is the bones this run earned
- * and `bones` is the balance the Kennel tile speaks. `kennelDot` marks the kennel button when something has just become affordable.
+ * bone pills, and the action bar. `reward` is the bones this run earned and `hadBest` says the meadow already had
+ * a best before it (a zero reward is then the Best badge, not +0). `hasNext` is false on the last meadow, `bones`
+ * is the balance the Kennel tile speaks and `kennelDot` marks that tile when this result made something affordable.
  */
-export function resultsMarkup({ saved, total, seconds, reward, hasNext, bones, kennelDot }) {
-  return `<div class="results">${heroMarkup(saved, total)}${statsMarkup({ saved, total, seconds, reward })}${actionsMarkup({ saved, hasNext, bones, kennelDot })}</div>`;
+export function resultsMarkup({ saved, total, seconds, reward, hadBest, hasNext, bones, kennelDot }) {
+  return `<div class="results">${heroMarkup(saved, total)}${statsMarkup({ saved, total, seconds, reward, hadBest })}${actionsMarkup({ saved, hasNext, bones, kennelDot })}</div>`;
 }

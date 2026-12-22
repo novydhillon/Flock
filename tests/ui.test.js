@@ -2346,3 +2346,53 @@ test('the kennel dot marks a newly affordable purchase, and a replay that earns 
   assert.equal(kennelButton().querySelector('.results-dot'), null, 'a replay changes nothing the kennel sells');
   assert.equal(kennelButton().getAttribute('aria-label'), '80 bones. Visit the kennel');
 });
+
+test('a zero-delivery replay after a scored run shows the Best badge, and a first attempt keeps +0', async () => {
+  const first = launch();
+  await first.enter();
+  first.app.complete();
+  assert.equal(first.el('modal-card').querySelector('.results-bones').textContent, '+0');
+  assert.equal(first.el('modal-card').querySelector('.results-best'), null);
+
+  const ui = launch();
+  await ui.enter();
+  ui.completeFlock();
+  await ui.enter('replay');
+  ui.app.complete();
+  assert.ok(ui.el('modal-card').querySelector('.results-paw'), 'nothing was delivered');
+  assert.equal(ui.el('modal-card').querySelector('.results-bones').textContent, 'Best');
+  assert.doesNotMatch(ui.el('modal-card').textContent, /\+0/);
+  assert.equal(ui.app.state().profile.points, 80);
+});
+
+test('the kennel dot follows the result: adopting a dog from Results never turns it on, buying the offer turns it off', async () => {
+  const rich = launch({ points: 5000, highestLevel: 60 });
+  await rich.enter();
+  rich.completeFlock();
+  const dot = () => rich.el('modal-card').querySelector('#reward-kennel .results-dot');
+  assert.equal(dot(), null, 'everything was already affordable, so this result opened nothing');
+  await rich.click('reward-kennel');
+  rich.el('modal-card').querySelector('[data-kennel-offer="dog-3"]').click();
+  rich.el('modal-card').querySelector('.kennel-adopt').click();
+  assert.ok(
+    rich.app.state().profile.kennel.dogs.some((entry) => entry.catalogId === 'dog-3'),
+    'adopted in the kennel',
+  );
+  await rich.click('close');
+  assert.equal(rich.app.state().mode, 'complete');
+  assert.equal(dot(), null, 'a purchase made here is not something the result made affordable');
+  assert.equal(
+    rich.el('reward-kennel').attrs?.['aria-label'] ?? rich.el('reward-kennel').getAttribute('aria-label'),
+    `${rich.app.state().profile.points.toLocaleString()} bones. Visit the kennel`,
+  );
+
+  const ui = launch();
+  await ui.enter();
+  ui.completeFlock();
+  assert.ok(ui.el('modal-card').querySelector('#reward-kennel .results-dot'));
+  await ui.click('reward-kennel');
+  ui.train('speed');
+  await ui.click('close');
+  assert.equal(ui.el('modal-card').querySelector('#reward-kennel .results-dot'), null, 'bought the offered training');
+  assert.doesNotMatch(ui.el('reward-kennel').getAttribute('aria-label'), /affordable/);
+});

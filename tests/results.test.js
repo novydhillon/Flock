@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { defaultProfile } from '../src/progression/profile.js';
+import { buyDogTraining } from '../src/progression/dog-training.js';
+import { adoptKennelDog } from '../src/progression/kennel.js';
 import {
   MAX_STARS,
   formatDuration,
@@ -9,9 +11,19 @@ import {
   resultsMarkup,
   resultsTitle,
   starRating,
+  stillAffordable,
 } from '../src/ui/results.js';
 
-const base = { saved: 5, total: 5, seconds: 42.9, reward: 120, hasNext: true, bones: 120, kennelDot: false };
+const base = {
+  saved: 5,
+  total: 5,
+  seconds: 42.9,
+  reward: 120,
+  hasNext: true,
+  hadBest: false,
+  bones: 120,
+  kennelDot: false,
+};
 function show(overrides = {}) {
   const { document } = new JSDOM(`<div id="card">${resultsMarkup({ ...base, ...overrides })}</div>`).window;
   return document.getElementById('card');
@@ -104,12 +116,32 @@ test('none delivered: a gentle paw instead of stars, Retry leads and Replay is n
 });
 
 test('a replay that earns nothing shows a best-already badge, never +0', () => {
-  const card = show({ saved: 3, total: 5, reward: 0 });
+  const card = show({ saved: 3, total: 5, reward: 0, hadBest: true });
   const bones = card.querySelector('.results-bones');
   assert.equal(bones.textContent, 'Best');
   assert.ok(bones.classList.contains('results-best'));
   assert.match(bones.getAttribute('aria-label'), /No new bones.*best/);
   assert.doesNotMatch(card.textContent, /\+0/);
+});
+
+test('a replay that delivers nothing after a scored run is the badge too; a first attempt keeps +0', () => {
+  const replay = show({ saved: 0, total: 5, reward: 0, hadBest: true });
+  assert.equal(replay.querySelector('.results-bones').textContent, 'Best');
+  assert.ok(replay.querySelector('.results-best'));
+  assert.doesNotMatch(replay.textContent, /\+0/);
+  const first = show({ saved: 0, total: 5, reward: 0, hadBest: false });
+  assert.equal(first.querySelector('.results-bones').textContent, '+0');
+  assert.equal(first.querySelector('.results-bones').getAttribute('aria-label'), '0 bones earned');
+  assert.equal(first.querySelector('.results-best'), null, 'nothing to stand on yet');
+  assert.equal(show({ saved: 4, reward: 32, hadBest: true }).querySelector('.results-bones').textContent, '+32');
+});
+
+test('bones use the same horizontal bone glyph as the balance pill', () => {
+  for (const hadBest of [false, true]) {
+    const bones = show({ reward: hadBest ? 0 : 10, hadBest }).querySelector('.results-bones');
+    assert.ok(bones.querySelector('.currency-bone'), 'the shared bone');
+    assert.equal(bones.querySelector('svg'), null, 'not the diagonal icon-set bone');
+  }
 });
 
 test('bone amounts use the shared grouping and unit', () => {
@@ -164,44 +196,67 @@ test('the results say animals, never robots, and keep no score line or eyebrow',
   }
 });
 
-test('newly affordable: true only for what this result made affordable', () => {
+test('newly affordable: lists only what this result made affordable', () => {
   const before = profile({ points: 0, highestLevel: 0 });
   const earned = profile({ points: 80, highestLevel: 1, completedLevels: [0] });
-  assert.equal(newlyAffordable(before, earned), true, 'speed training opens at meadow 2 for 80 bones');
-  assert.equal(newlyAffordable(earned, earned), false, 'a replay that changes nothing');
-  assert.equal(
+  assert.deepEqual(newlyAffordable(before, earned), ['train:buddy:speed:0'], 'speed training opens at meadow 2 for 80');
+  assert.deepEqual(newlyAffordable(earned, earned), [], 'a replay that changes nothing');
+  assert.deepEqual(
     newlyAffordable(profile({ points: 200, highestLevel: 1 }), profile({ points: 280, highestLevel: 1 })),
-    false,
+    [],
   );
 });
 
 test('newly affordable needs the balance, the meadow and an item the player does not already own', () => {
-  assert.equal(newlyAffordable(profile({ points: 0 }), profile({ points: 50, highestLevel: 1 })), false, 'too poor');
-  assert.equal(newlyAffordable(profile({ points: 0 }), profile({ points: 500, highestLevel: 0 })), false, 'gated');
+  const some = (from, to) => newlyAffordable(from, to).length > 0;
+  assert.equal(some(profile({ points: 0 }), profile({ points: 50, highestLevel: 1 })), false, 'too poor');
+  assert.equal(some(profile({ points: 0 }), profile({ points: 500, highestLevel: 0 })), false, 'gated');
   // Bones alone: meadow 2 is already reached, only the balance moves from just short to enough.
-  assert.equal(
-    newlyAffordable(profile({ points: 79, highestLevel: 1 }), profile({ points: 80, highestLevel: 1 })),
-    true,
-  );
+  assert.equal(some(profile({ points: 79, highestLevel: 1 }), profile({ points: 80, highestLevel: 1 })), true);
   // Gating alone: the bones were already there, the result opened the meadow.
-  assert.equal(
-    newlyAffordable(profile({ points: 80, highestLevel: 0 }), profile({ points: 80, highestLevel: 1 })),
-    true,
-  );
-  // Adopting Pip spends the bones, so the kennel never shows it as newly affordable again.
-  const adopted = profile({ points: 0, highestLevel: 2 });
-  adopted.kennel = {
-    ...adopted.kennel,
-    dogs: [...adopted.kennel.dogs, { id: 'pip', catalogId: 'pip', name: 'Pip', coat: 'tricolour', training: {} }],
-  };
-  assert.equal(newlyAffordable(profile({ points: 0, highestLevel: 2 }), adopted), false);
+  assert.equal(some(profile({ points: 80, highestLevel: 0 }), profile({ points: 80, highestLevel: 1 })), true);
 });
 
 test('newly affordable tolerates a missing or empty profile', () => {
-  assert.equal(newlyAffordable(undefined, undefined), false);
-  assert.equal(newlyAffordable({}, {}), false);
-  assert.equal(
+  assert.deepEqual(newlyAffordable(undefined, undefined), []);
+  assert.deepEqual(newlyAffordable({}, {}), []);
+  assert.deepEqual(
     newlyAffordable(profile({ points: 0 }), { ...profile({ points: 80, highestLevel: 1 }), kennel: null }),
-    false,
+    [],
   );
+});
+
+test('the dot follows the result, not later purchases: adopting elsewhere never turns it on', () => {
+  // Rich player on meadow 61: everything was already affordable, so a +10 result newly offers nothing.
+  const before = profile({ points: 5000, highestLevel: 60, completedLevels: [0] });
+  const after = { ...structuredClone(before), points: 5010 };
+  const offered = newlyAffordable(before, after);
+  assert.deepEqual(offered, []);
+  const adopted = structuredClone(after);
+  assert.equal(adoptKennelDog(adopted, 'dog-3').ok, true);
+  assert.equal(
+    stillAffordable(offered, adopted),
+    false,
+    'a new dog adds training offers, none of them from this result',
+  );
+  assert.equal(stillAffordable([], adopted), false);
+});
+
+test('the dot goes away when the newly affordable item is bought, and stays while any one remains', () => {
+  const before = profile({ points: 0, highestLevel: 0 });
+  const earned = profile({ points: 80, highestLevel: 1, completedLevels: [0] });
+  const offered = newlyAffordable(before, earned);
+  assert.equal(stillAffordable(offered, earned), true);
+  const trained = structuredClone(earned);
+  assert.equal(buyDogTraining(trained, 'buddy', 'speed').ok, true);
+  assert.equal(stillAffordable(offered, trained), false, 'bought, and the next step is a different offer');
+
+  const rich = profile({ points: 2000, highestLevel: 20 });
+  const richer = { ...structuredClone(rich), points: 4000, highestLevel: 45 };
+  const many = newlyAffordable(rich, richer);
+  assert.ok(many.length > 1);
+  const adoptedOne = structuredClone(richer);
+  assert.equal(adoptKennelDog(adoptedOne, 'dog-10').ok, true);
+  assert.equal(stillAffordable(many, adoptedOne), true, 'other offers from the result remain');
+  assert.equal(stillAffordable(many, { ...adoptedOne, points: 0 }), false, 'spent down: nothing is affordable');
 });
