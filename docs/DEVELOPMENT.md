@@ -843,3 +843,13 @@ FLOCK-76. Headless tests and a Chrome run over the DevTools protocol (`node scri
 3. **Icons.** The four skill icons read as speed, turning, herding reach and barking at their drawn size.
 4. **Buying.** Train a skill: the bones drop, a paw fills, and the next price or lock appears in the same place. With a keyboard or switch the focus stays on that skill. A fully trained skill shows a check and "Max".
 5. **Fit.** At the smallest phone and with browser bars showing, check every skill button is easy to hit and the tooltip does not stay behind the header or off the edge. The kennel may still need a short scroll until FLOCK-77 lands.
+
+## Toast and motion smoke check — 22 December 2026
+
+Pending coordinator Chrome checks and real-device observation:
+
+- At 568 × 320, 667 × 375, 812 × 375 and taller landscape sizes, DPR 1–3.5 and notch insets, trigger each gate toast and storage failure. Confirm the pill clears status, map, Pause, Help and tips, with no vertical scrolling and text at least 12 px.
+- Trigger rapid messages and plain-string reset feedback. Confirm the leading icon, replacement, fresh timer and polite screen-reader guidance.
+- Deliver animals separately and rapidly. Confirm the pop restarts without moving neighbours; entry and reset stay still.
+- Open and close each dialog, including previews. Confirm gentle opening, immediate close and focus return, no retained preview and no swallowed next tap. Repeat backdrop taps and drags.
+- Repeat button presses and dialogs with reduced motion. Confirm instant feedback and no tip-panel changes.

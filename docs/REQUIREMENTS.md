@@ -943,3 +943,9 @@ FLOCK-76 (UI-09, epic FLOCK-67). Prices, meadow gates and purchase behaviour are
 - **Reasons on touch, mouse and keyboard.** Locked and unaffordable buttons stay focusable (`aria-disabled="true"`). Tapping, hovering or focusing one opens the shared tooltip with the reason: "Unlocks at Meadow 2" or "Need 80 more bones". After a purchase, focus stays on the skill just trained.
 - **Plain words.** Each skill's icon and info button say what it does for a child: "Faster running" (Speed), "Quicker turns" (Agility), "Wider herding" (Influence) and "Stronger woof" (Bark intensity), in the shared tooltip (a tap, hover, focus or long-press opens it), never "m/s" or "×1.9". Its accessible name carries the meaning and the level, such as "Speed, faster running, level 2 of 5".
 - **Readable at small sizes.** The four skill icons are drawn to read at 24 to 32 px, and the skill info buttons are at least 44 px tall.
+
+## Calm UI feedback — 22 December 2026
+
+Toasts use one frosted icon-and-label pill at the top centre, clear of the HUD, map, Pause, Help and tips from 568 × 320 landscape CSS pixels upwards with safe-area insets. Gate labels are “Gate open”, “Gate closed” and “Gate blocked”; unavailable browser storage shows “Session save only”. Polite announcements replace earlier messages with a fresh timer. Plain-string reset messages remain supported.
+
+Delivery increases briefly pop the whole livestock pill without moving neighbours; entry and reset do not. Dialog opening and button presses use light 150–200 ms surface motion. Closing stays immediate for focus and input safety. Reduced motion makes feedback instant. The tip panel is excluded.

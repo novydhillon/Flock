@@ -76,6 +76,7 @@ let renderer,
   tipChangedAt = 0,
   tipManual = false,
   toastTimer,
+  deliveryPop,
   modalFocus = null;
 let disposeModalContent;
 const audio = new FarmAudio(),
@@ -106,10 +107,13 @@ let qaSession = false,
   campaignProfile = null;
 const persist = () => {
   if (qaSession) return;
-  if (!saveProfile(profile)) toast('Progress is kept for this session; browser storage is unavailable.');
+  if (!saveProfile(profile))
+    toast('Session save only', 'help', 'Progress is kept for this session; browser storage is unavailable.');
 };
-function toast(message) {
-  $('toast').textContent = message;
+function toast(message, icon = 'help', explanation = '') {
+  $('toast-label').textContent = message;
+  $('toast-detail').textContent = explanation;
+  setIcon($('toast-icon'), icon);
   visible('toast', true);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => visible('toast', false), CONTROLS.feedback.toastMs);
@@ -253,6 +257,8 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
   updateLevelIntroduction();
   $('mission').setAttribute('aria-label', `Level ${index + 1} · Livestock delivery status`);
   $('total').textContent = level.animals.length;
+  deliveryPop?.cancel();
+  deliveryPop = null;
   $('saved').textContent = 0;
   updateCountdown();
   tipManual = false;
@@ -883,6 +889,14 @@ function frame(now) {
       dt,
       profile.upgrades,
     );
+    if (result.saved > Number($('saved').textContent)) {
+      deliveryPop?.cancel();
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        deliveryPop = $('mission').animate?.(
+          [{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }],
+          { duration: 180, easing: 'ease-out' },
+        );
+    }
     $('saved').textContent = result.saved;
     updateCountdown(result.countdownStarted, result.remaining);
     for (const event of result.events) {
