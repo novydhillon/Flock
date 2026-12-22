@@ -341,7 +341,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/herding-journey.test.js` | Entire flocks delivered with ordinary simulated dog inputs in selected levels |
 | `tests/progression.test.js` | Tier cost/unlock/activation and legacy data validation |
 | `tests/ui.test.js` | Production controller navigation, rewards, restart, input and continuous soundtrack using real FarmAudio with WebAudio substitutes |
-| `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases, report the staged balance and confirm |
+| `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases, report the staged balance and confirm; locked and unaffordable cards, spoken names, the dog strip and its scroll cue, the Kennel shortcut |
 | `tests/asset-pipeline.test.js` | Catalog, source contracts, dependency failures and packaged asset manifest |
 | `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
@@ -777,6 +777,17 @@ FLOCK-71. Headless tests and a Chrome run over the DevTools protocol cover the l
 3. **Backdrop tap.** Tap the dim area beside Pause, Choose meadow, the kennel and the team picker: each closes like its button, and the joystick, Woof button and the HUD behind it do not react. Drag from inside the card to outside, and press the backdrop and slide onto the card: nothing closes. Tap beside the restart confirmation and the Results dialog: nothing happens.
 4. **Bones.** The bone count looks the same on the landing screen (tap it: the kennel opens), in the kennel, team picker and results, and as the badge on the pause menu's Kennel tile, also with a five-digit balance, and drops as you train a dog or open a partner position.
 5. **Landing screen.** With a hardware keyboard, Escape on the landing screen opens nothing; the FLOCK title is plain text. Escape during play opens Pause, and in a dialog closes it or goes back.
+
+## Team picker device checks — 21 December 2026
+
+FLOCK-78. Tests and a Chrome run at 12 viewports cover the markup, the rules and the fit; the look, touch feel and preview are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Fit.** Open the team picker in landscape on the smallest phone you have, with and without browser bars and on a notched phone. The crew, three position cards, the Kennel icon and Enter meadow are all visible with no vertical swipe, and the bone balance is not clipped. Choose a position: the dog strip appears without pushing Enter meadow off the screen.
+2. **Cards.** A locked partner shows a lock and 20 or 40. A partner you can afford shows a bone price; tapping it opens it, selects it and lowers the header balance. With too few bones, the price is quiet and a tap (or long-press) explains why and spends nothing.
+3. **Dog strip.** With many dogs, the strip swipes sideways, the faded edge shows where more are, and the focus ring is not cut off. Long names end in an ellipsis; same-name dogs show a number.
+4. **Preview.** The dogs on the left are whole, not clipped, with one, two and three on the team, and keep animating after you swap a dog.
+5. **Kennel shortcut.** Open a partner in the picker, then tap the Kennel icon (its tooltip says unsaved changes are discarded). Nothing is charged. Adopt or train, then go back: the picker is for the same meadow, shows the new balance and dogs, and the partner you opened is closed again. Try it from the landing page, Meadows, Pause (Restart this meadow) and Results (Replay and Next); the header back button in the picker still goes where it did.
+6. **Leaving.** Close with the header button, Escape and the backdrop: nothing is charged and the game does not start.
 
 ## Pause menu device checks — 21 December 2026
 
