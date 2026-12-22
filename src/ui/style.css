@@ -131,7 +131,11 @@ canvas#world {
   font-size: 26px;
   color: var(--text);
 }
-body:not(.in-game) #pause {
+/* Pause, Help and the tips belong to play: the landing screen shows none of them, whatever state they were left in. */
+body:not(.in-game) #pause,
+body:not(.in-game) #toggle-tip,
+body:not(.in-game) #tip,
+body:not(.in-game) #controls-card {
   display: none;
 }
 /* Play shares one safe-area top edge; the landing page keeps its own header. */
@@ -381,49 +385,6 @@ body:not(.in-game) #pause {
     gap: var(--space-3);
     padding: var(--space-3);
   }
-}
-.tip {
-  position: absolute;
-  bottom: var(--tip-bottom);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(370px, calc(100% - 32px));
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  background: var(--surface-frost);
-  backdrop-filter: var(--surface-frost-blur);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
-  z-index: var(--z-hud);
-  box-shadow: var(--shadow-chip);
-}
-.tip-number {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-xs);
-  background: var(--surface-honey);
-  color: var(--text-honey);
-  font: 700 14px/1 var(--font-display);
-}
-.tip p {
-  font-size: 12px;
-  line-height: 1.4;
-  margin: 0;
-  flex: 1;
-  min-width: 0;
-}
-.tip button {
-  font-size: 24px;
-  background: none;
-  color: var(--text-soft);
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: var(--radius-xs);
 }
 .controls {
   position: absolute;
@@ -745,16 +706,15 @@ body:not(.in-game) #pause {
   color: var(--on-cta);
 }
 #loading .brand{font-size:50px}
-@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.tip p{font-size:11px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.toast{font-size:11px}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
+@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.toast{font-size:11px}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
 /* Short landscape keeps guidance between, rather than above, the thumb areas. */
-@media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,env(safe-area-inset-top));--control-bottom:max(12px,env(safe-area-inset-bottom));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.tip{width:min(340px,calc(100% - 300px));padding-left:11px}.toast{bottom:calc(var(--control-bottom) + 120px);max-width:calc(100% - 320px)}}
+@media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,env(safe-area-inset-top));--control-bottom:max(12px,env(safe-area-inset-bottom));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.toast{bottom:calc(var(--control-bottom) + 120px);max-width:calc(100% - 320px)}}
 @media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}}
 
 /* P2 controls: top guidance, circular map and a floating movement origin. */
-:root{--map-diameter:158px;--tip-top:calc(var(--hud-top) + var(--map-diameter) + 12px)}
+:root{--map-diameter:158px}
 .map-box{width:var(--map-diameter);height:var(--map-diameter);padding:0;border:0;border-radius:50%;background:transparent}
 .map-box canvas{width:100%;height:100%;aspect-ratio:1;border-radius:50%}
-.tip{top:var(--tip-top);bottom:auto}
 #joystick {
   position: fixed;
   left: calc(var(--hud-left) + var(--joystick-radius) + var(--joystick-left-gap, 0px));
@@ -766,16 +726,9 @@ body:not(.in-game) #pause {
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .bark.ready-accent{box-shadow:0 0 0 5px var(--honey),var(--shadow-float)}
 @media(max-width:700px){:root{--map-diameter:124px}}
-@media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}:root{--tip-top:calc(var(--hud-top) + 76px + var(--map-diameter) + 10px)}}
-@media(max-height:480px) and (min-width:480px){:root{--map-diameter:104px;--tip-top:var(--hud-top)}.tip{left:var(--hud-left);transform:none;width:calc(50% - var(--hud-left) - 64px);top:calc(var(--hud-top) + 62px);padding-left:6px}.tip-number{width:26px;height:26px;font-size:12px}.tip p{font-size:10px}.toast{bottom:calc(var(--control-bottom) + 105px)}}
+@media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}}
+@media(max-height:480px) and (min-width:480px){:root{--map-diameter:104px;}.toast{bottom:calc(var(--control-bottom) + 105px)}}
 @media(prefers-reduced-motion:reduce){.bark.ready-accent{transition:none}}
-
-/* Keep guidance below the map without moving the rest of the HUD. */
-.tip { top: var(--tip-top); bottom: auto; width: min(370px, calc(100% - 32px)); left: 50%; transform: translateX(-50%); }
-@media(max-height:480px) and (min-width:480px) {
-  :root { --tip-top: calc(var(--hud-top) + var(--map-diameter) + 10px); }
-  .tip { top: var(--tip-top); left: 50%; width: min(340px, calc(100% - 32px)); transform: translateX(-50%); }
-}
 
 /* Transparent marker gutter lets the goal arrow orbit outside the round map. */
 :root{--map-orbit-gap:10px}
@@ -784,7 +737,6 @@ body:not(.in-game) #pause {
 /* A light cream ring frames the dark map. It sits under the canvas, so the goal arrow orbits over it. */
 .map-box::before{content:'';position:absolute;inset:calc(-1 * var(--space-1));border:var(--space-1) solid var(--cream);border-radius:var(--radius-round);box-shadow:var(--shadow-chip)}
 
-.tip{margin-top:var(--map-orbit-gap)}
 
 
 
@@ -819,13 +771,12 @@ button[data-icon],
   }
 }
 
-/* Keep the landscape guidance above the bark button, clear of the driving area. */
+/* The landscape map sits beside the Pause and Help column. */
 @media (orientation: landscape) {
   :root {
     --landscape-map-diameter: clamp(64px, calc(50vw - var(--hud-right) - 122px), var(--map-diameter));
   }
-  .map-box,
-  .tip {
+  .map-box {
     left: auto;
     transform: none;
   }
@@ -834,11 +785,6 @@ button[data-icon],
     height: var(--landscape-map-diameter);
     top: var(--hud-top);
     right: calc(var(--hud-right) + var(--hud-cluster-width) + var(--space-3));
-  }
-  .tip {
-    top: calc(var(--hud-top) + var(--landscape-map-diameter) + 10px);
-    right: var(--hud-right);
-    width: min(220px, calc(50vw - var(--hud-right) - 40px));
   }
 }
 

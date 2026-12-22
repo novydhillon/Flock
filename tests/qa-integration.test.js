@@ -20,6 +20,9 @@ import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
 import * as modalShellAPI from '../src/ui/modal-shell.js';
 import * as pauseMenuAPI from '../src/ui/pause-menu.js';
 import * as resultsAPI from '../src/ui/results.js';
+import * as mechanicsAPI from '../src/progression/mechanics.js';
+import * as tipGuideAPI from '../src/ui/tip-guide.js';
+import * as tipsAPI from '../src/ui/tips.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { grantKennelCatalog, KENNEL_CATALOG } from '../src/progression/kennel.js';
 import { mountKennel } from '../src/ui/kennel-ui.js';
@@ -99,6 +102,9 @@ function launch({ music = false } = {}) {
     ...modalShellAPI,
     ...pauseMenuAPI,
     ...resultsAPI,
+    ...mechanicsAPI,
+    ...tipGuideAPI,
+    ...tipsAPI,
     document,
     window: dom.window,
     navigator: dom.window.navigator,
