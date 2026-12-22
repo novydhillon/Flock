@@ -948,3 +948,7 @@ FLOCK-76 (UI-09, epic FLOCK-67). Prices, meadow gates and purchase behaviour are
 ## Safe reset and error recovery — 22 December 2026
 
 FLOCK-84: Keep progress is primary and gets immediate focus. Reset game? uses a short warning, trash icon, danger tokens, a loss tooltip and at least 16 px separation. Reset clears meadows, bones and dogs, including training, while preserving sound preference. It returns to landing with Play focused, no meadow badge, zero bones and no active meadow. Escape and header back return to Pause; backdrop taps do nothing. QA resets never write the campaign save. Main graphics device or context loss after startup stops play and audio and shows a named, described alert dialog with an inert background and Reload. Preview loss and intentional disposal do not open it. Startup failures continue to use the loading splash.
+
+## Text-light startup splash - 22 December 2026
+
+FLOCK-73: Keep FLOCK and the readable Little Dogs, Big Pastures name with the warm dog-and-sheep vignette. Gentle indeterminate dots accompany loading; real stage announcements use a screen-reader-only polite live region. Slow loads offer a focused icon-and-label Retry target at least 48 px high. Connection failures offer Retry; unavailable graphics explain browser/settings recovery without a reload button. Startup must fit safe areas from 568x320 landscape and in portrait without scrolling. Reduced motion stops animation before the game module loads. Input stays blocked through reveal; removal restores prior inert state.

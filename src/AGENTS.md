@@ -52,3 +52,7 @@ Follow the root repeatable-work rule: on the fourth occurrence, save or extend a
 ## Current delivery and formatting - 10 November 2026
 
 Follow the root readable-source policy: pinned Prettier, readable Dev/QA output, minified production output, `npm test` and `npm run format:check` covering everything (no scope arguments) and explicitly authorized `/dev_performance/` staging for F-PERF-002. This supersedes older dense-source guidance. See current DEVELOPMENT.md and scripts/README.md.
+
+## Loading splash - 22 December 2026
+
+`ui/loading.js` and `ui/loading.css` own startup recovery and input blocking before app/main.js loads. Stage text is screen-reader-only; dots are indeterminate. Recovery and Retry icons are inline in index.html so import failure still has usable controls.

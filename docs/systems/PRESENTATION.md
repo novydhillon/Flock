@@ -750,3 +750,9 @@ FLOCK-76 (UI-09, epic FLOCK-67). `renderTraining` in `src/ui/kennel-ui.js` (with
 ## Safe reset and error recovery — 22 December 2026
 
 FLOCK-84: Reset game? uses a short warning and icon-led Meadows, Bones (the shared currency bone) and Dogs labels. Training is mentioned in the Reset tooltip. Keep progress receives synchronous focus. Reset ignores repeated activation and calls showLanding(), then the existing toast() with Game reset or Reset for now when storage is unavailable. Main game-renderer.js preserves three’s default onDeviceLost handling and reports the first unintentional loss to the controller. The controller closes any dialog, stops play and audio, skips further frames and opens #error through error-dialog.js. Its key listener is installed only when shown. The preview factory is unchanged. Bootstrap and loading splash failure handling are unchanged. The unused .eyebrow style is removed; reset automation ids are preserved.
+
+## Text-light loading - 22 December 2026
+
+FLOCK-73 supersedes visible technical startup sentences. Bootstrap loads token and loading styles before importing the game. Stage updates use a polite screen-reader-only region; soft dots are indeterminate. Loading styles stop vignette and dot animation under reduced motion independently of the main stylesheet.
+
+Recovery and Retry use inline SVG in index.html, so a failed main.js import still has usable controls. Slow work and connection errors focus Retry. GRAPHICS_UNAVAILABLE instead explains graphics settings or another browser and hides Retry. Capture accepts clicks on Retry descendants while blocking game input until removal, which restores prior inert values.

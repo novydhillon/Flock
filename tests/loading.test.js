@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { createLoading, graphicsUnavailable, requireGraphics } from '../src/ui/loading.js';
 
-function launch({ reduced = false } = {}) {
+function launch({ reduced = false, initiallyInert = false } = {}) {
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'));
   const { window } = dom,
     document = window.document,
@@ -18,6 +18,7 @@ function launch({ reduced = false } = {}) {
   };
   window.clearTimeout = (id) => timers.delete(id);
   window.matchMedia = () => ({ matches: reduced });
+  document.getElementById('intro').inert = initiallyInert;
   const loading = createLoading({ document, window, reload: () => reloads++ });
   return {
     dom,
@@ -44,7 +45,7 @@ test('real stage announcements stay indeterminate and slow work offers safe retr
   run.tick();
   const retry = run.document.getElementById('loading-retry');
   assert.equal(retry.hidden, false);
-  assert.match(run.document.getElementById('loading-detail').textContent, /Still/);
+  assert.match(run.document.getElementById('loading-detail').textContent, /You can wait/);
   retry.click();
   retry.click();
   assert.equal(run.reloads, 1);
@@ -100,7 +101,7 @@ test('only an unavailable context produces graphics-specific recovery; retry pre
   run.document
     .getElementById('loading-retry')
     .dispatchEvent(new run.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-  assert.equal(run.reloads, 1);
+  assert.equal(run.reloads, 0);
   run.loading.dispose();
   run.dom.window.close();
 });
@@ -300,10 +301,61 @@ test('unavailable graphics headline uses backend-neutral recovery wording', (t) 
   });
   run.loading.fail(Object.assign(new Error('context unavailable'), { code: 'GRAPHICS_UNAVAILABLE' }));
   const headline = run.document.getElementById('loading-status').textContent;
-  assert.match(headline, /could not/i);
+  assert.match(headline, /can’t open here/i);
   assert.doesNotMatch(headline, /WebGL|WebGPU/i);
   assert.equal(run.document.getElementById('loading').classList.contains('loading-failed'), true);
-  assert.equal(run.document.getElementById('loading-retry').hidden, false);
+  assert.equal(run.document.getElementById('loading-retry').hidden, true);
+});
+
+test('slow recovery focuses Retry and clicks on its icon reload only once', () => {
+  const run = launch();
+  run.tick();
+  const retry = run.document.getElementById('loading-retry');
+  assert.equal(run.document.activeElement, retry);
+  const icon = retry.querySelector('svg');
+  assert.ok(icon);
+  icon.dispatchEvent(new run.window.MouseEvent('click', { bubbles: true }));
+  retry.click();
+  assert.equal(run.reloads, 1);
+  run.loading.dispose();
+  run.dom.window.close();
+});
+test('stages remain in a polite hidden region and recovery clears on a new stage', () => {
+  const run = launch();
+  const status = run.document.getElementById('loading-status');
+  assert.equal(status.getAttribute('aria-live'), 'polite');
+  assert.ok(status.classList.contains('sr-only'));
+  run.tick();
+  run.loading.stage('Drawing the meadow');
+  assert.equal(run.document.getElementById('loading-headline').textContent, '');
+  assert.equal(run.document.getElementById('loading-retry').hidden, true);
+  assert.equal(status.textContent, 'Drawing the meadow');
+  run.loading.dispose();
+  run.loading.stage('Too late');
+  assert.equal(status.textContent, 'Drawing the meadow');
+  run.dom.window.close();
+});
+
+test('disposal restores an already inert page and cancels slow recovery', () => {
+  const run = launch({ initiallyInert: true });
+  run.loading.dispose();
+  run.loading.dispose();
+  run.tick();
+  assert.equal(run.document.getElementById('intro').inert, true);
+  assert.equal(run.document.getElementById('loading'), null);
+  assert.equal(run.timers.size, 0);
+  run.dom.window.close();
+});
+test('connection failure focuses Retry and permits reload', () => {
+  const run = launch();
+  run.loading.fail(new Error('fetch failed'));
+  const retry = run.document.getElementById('loading-retry');
+  assert.equal(retry.hidden, false);
+  assert.equal(run.document.activeElement, retry);
+  retry.click();
+  assert.equal(run.reloads, 1);
+  run.loading.dispose();
+  run.dom.window.close();
 });
 
 for (const lossAt of ['before first render', 'after first render', 'during reveal']) {
