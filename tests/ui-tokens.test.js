@@ -13,6 +13,7 @@ const SCREENS = [
   'dog-preview.css',
   'tooltip.css',
   'modal-shell.css',
+  'results.css',
 ];
 const tokensCss = read('tokens.css');
 const screens = Object.fromEntries(SCREENS.map((name) => [name, read(name)]));
