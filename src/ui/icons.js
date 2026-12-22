@@ -10,6 +10,11 @@ const tone = (d) => `<path d="${d}" fill="currentColor" fill-opacity=".2" stroke
 const line = (d) => `<path d="${d}"/>`;
 const shape = (d) => tone(d) + line(d);
 const dot = (cx, cy, r = 1.1) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor" stroke="none"/>`;
+// A rounded square keycap: top-left corner, size, corner radius.
+const cap = (x, y, size, r = 1.3) => {
+  const side = +(size - 2 * r).toFixed(2);
+  return `M${+(x + r).toFixed(2)} ${y}h${side}a${r} ${r} 0 0 1 ${r} ${r}v${side}a${r} ${r} 0 0 1-${r} ${r}h-${side}a${r} ${r} 0 0 1-${r}-${r}v-${side}a${r} ${r} 0 0 1 ${r}-${r}z`;
+};
 
 // A cloud that sits in the upper part of the weather icons, leaving room for rain or lightning below.
 const CLOUD = 'M7.5 15a4.2 4.2 0 0 1-.4-8.4A5.5 5.5 0 0 1 17.7 8a3.5 3.5 0 0 1-.4 7z';
@@ -29,6 +34,25 @@ const ICONS = {
   move:
     line('m9.5 6.5 2.5-2.5 2.5 2.5M9.5 17.5l2.5 2.5 2.5-2.5M6.5 9.5 4 12l2.5 2.5M17.5 9.5 20 12l-2.5 2.5') +
     dot(12, 12, 2),
+
+  // Tips. `drag` is a hand pressing down and sliding sideways, `keys` the arrow-key layout (one cap above three),
+  // `herd` an arrow pushing a small flock, `fork` a trail that splits in two and `gate` a barred gate between posts.
+  drag:
+    shape(
+      'M8.5 13V5a1.5 1.5 0 0 1 3 0v5.5a1.4 1.4 0 0 1 2.8 0 1.4 1.4 0 0 1 2.8 0 1.4 1.4 0 0 1 2.8 1V15c0 3.3-2.2 5.5-5.5 5.5H11c-2 0-3.3-1-4.3-2.3L4.3 15.2a1.4 1.4 0 0 1 2.2-1.7L8.5 16z',
+    ) +
+    line('M4.5 4.5 3 6l1.5 1.5') +
+    line('M19.5 3.5 21 5l-1.5 1.5'),
+  keys: shape(cap(9.2, 5.1, 5.6)) + shape(cap(1, 13.3, 5.6)) + shape(cap(9.2, 13.3, 5.6)) + shape(cap(17.4, 13.3, 5.6)),
+  herd:
+    line('M2 12h8.5') + line('M7.5 8.5 11 12l-3.5 3.5') + dot(16, 6.5, 2.3) + dot(20.5, 12, 2.3) + dot(16, 17.5, 2.3),
+  fork:
+    line('M12 21v-6.5') +
+    line('M12 14.5c0-4-6.5-4-6.5-9') +
+    line('M12 14.5c0-4 6.5-4 6.5-9') +
+    line('M2.8 7.8 5.5 5l2.7 2.8') +
+    line('M15.8 7.8 18.5 5l2.7 2.8'),
+  gate: line('M4 4v16M20 4v16') + line('M4 8.5h16M4 15.5h16') + line('M4 15.5 20 8.5'),
 
   // Heads-up display and menus.
   'sound-on': shape(SPEAKER) + line('M15.8 9.2a4 4 0 0 1 0 5.6') + line('M18.6 6.4a8 8 0 0 1 0 11.2'),

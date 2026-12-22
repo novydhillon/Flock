@@ -29,7 +29,7 @@ F-ARCH-002 relocates modules with direct explicit imports; there are no compatib
 | Folder | Responsibility |
 |---|---|
 | `src/app/` | Browser startup, controller and frame-loop orchestration |
-| `src/ui/` | Loading/landing helpers, the icon set (`icons.js`), the shared tooltip (`tooltip.js`), the dialog accessibility helper (`modal-accessibility.js`), the shared dialog shell (`modal-shell.js`: header, close and back button, balance pill and backdrop dismissal), the pause menu body (`pause-menu.js`), the meadow selector (`meadow-select.js`) and application styles |
+| `src/ui/` | Loading/landing helpers, the icon set (`icons.js`), the shared tooltip (`tooltip.js`), the dialog accessibility helper (`modal-accessibility.js`), the shared dialog shell (`modal-shell.js`: header, close and back button, balance pill and backdrop dismissal), the pause menu body (`pause-menu.js`), the meadow selector (`meadow-select.js`), the tip cues and controls card (`tips.js`, `tip-guide.js`, `tips.css`) and application styles |
 | `src/simulation/` | Herd/gameplay rules, bark, gates, delivery and transient roaming |
 | `src/simulation/companions/` | Buddy decisions and companion herd assistance |
 | `src/simulation/navigation/` | Physical navigation, bridge commitment and chokepoint yielding |
@@ -40,7 +40,7 @@ F-ARCH-002 relocates modules with direct explicit imports; there are no compatib
 | `src/rendering/water/` | Water effects, plants, river detail and pool geometry |
 | `src/rendering/weather/` | Weather state and rain/cloud presentation |
 | `src/audio/` | Audio activation, transport, effects and music |
-| `src/progression/` | Profiles, upgrade catalog and progression rules |
+| `src/progression/` | Profiles, upgrade catalog and progression rules, and which meadow introduces each tip mechanic (`mechanics.js`) |
 | `src/qa/` | Development-only QA editor and styles |
 | `src/config/` | Documented settings, contracts and immutable resolution |
 

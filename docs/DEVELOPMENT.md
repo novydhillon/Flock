@@ -349,6 +349,9 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/modal-accessibility.test.js` | Inert page behind a dialog, dialog labels, Tab trap edge cases (empty, single, hidden, aria-disabled, strays) in jsdom |
 | `tests/modal-shell.test.js` | Dialog header markup (icon, title, balance pill, close or back button, escaping) and the backdrop-tap rule (whole tap, drags, lone click, cancel, touch capture, blocking, re-arming) in jsdom |
 | `tests/meadow-select.test.js` | Meadow selector page data, tile labels and states, locked tiles, paging, focus and the live range badge in jsdom |
+| `tests/mechanics.test.js` | The first meadow each tip mechanic appears on, derived from the generator, and which mechanics a meadow teaches |
+| `tests/tip-guide.test.js` | The tip cue state machine: action advance, dwell, skipped and already-done cues, summed pushing, pause-safe time and dismissal |
+| `tests/tips.test.js` | Cue icons and words per input, input detection and the controls card markup and announcement |
 | `tests/ui-tokens.test.js` | Design tokens: no raw colours or focus restyling in the screen stylesheets, every `var()` defined, WCAG AA contrast of text, icon, fill and focus-ring pairs over cream, sage, frost and the meadow |
 | `tests/delivery.test.js` | First-arrival timer, partial score, lifetime earned ledger and legacy migration |
 | `tests/goal-view.test.js` | Shared target highlight/border/floor and projected minimap corners |
@@ -821,3 +824,16 @@ FLOCK-83. Headless tests and a Chrome run over the DevTools protocol cover the m
 4. **Buttons.** Next (or Retry) and the three icon tiles are easy to hit with a thumb. Long-press each tile for its tooltip: Replay, the kennel with your bone balance, Home. Replay and Retry open the team picker; Home goes to the landing screen; the last meadow has Replay, not Next.
 5. **Kennel dot.** After a first meadow the kennel tile shows a honey dot. Open the kennel and go back: it is still there. After a replay that earns nothing it is gone, and adopting a dog or training in the kennel never makes it appear; buying the offered item removes it.
 6. **Choice.** Escape and a tap beside the card do not close the results.
+
+## Tips and controls card device checks — 22 December 2026
+
+FLOCK-80. Headless tests cover the cue logic, the markup and the controller; a Chrome run over the DevTools protocol covers layout at 12 viewports. Touch feel, how the cue reads in play and screen readers are pending until someone observes them on a device. Run `node scripts/ui-viewport-check.mjs --screens hud,controls` first and read the screenshots. Record the device and result on the Jira issue.
+
+1. **First cue.** On a fresh profile, start meadow 1 on a phone. A hand-and-arrows cue with "Drag to move" sits at the top, level with the weather pill, between it and the map. It does not cover the map, Pause, Help or the trail ahead of the flock, and it stays until you drag (at least 10 seconds).
+2. **Follows you.** Drag: the cue becomes "Get behind the flock" (arrows icon), then "Double-tap to woof" once you have pushed the flock for a moment, and goes away when you bark. Wait without acting: each cue lasts about 10 seconds. Bark first: the bark cue never appears.
+3. **Keyboard.** With a hardware keyboard (or a desktop browser), the cue says "WASD to move" with key caps, then "Space to woof". Touch the screen and it switches back to "Drag". The cue names the dog you are playing.
+4. **Later meadows.** Meadow 6 shows "Choose a trail" once; meadow 7 shows nothing. Meadow 20 shows "Touch a gate switch" once. After completing a meadow, replaying it shows no cue. Play with the game paused or a dialog open: the cue does not run out in the background.
+5. **Help card.** Tap `?` below Pause: a small card shows Move, Herd and Bark icons with a word each, in the same place as the cue, and the game keeps running. Pause does not move. Tap `?` again, tap the card, press Escape, or tap the playfield: it closes, and the playfield tap does not steer. Tap Woof while it is open: it closes and does not bark; the next tap barks.
+6. **Escape order.** With the card open, Escape closes the card; a second Escape opens Pause. Opening Pause with the card open closes it.
+7. **Screen reader.** With TalkBack or VoiceOver, opening the card announces "Controls. Move: ...", and a new cue is announced once.
+8. **Every phone.** On the smallest landscape phone, a tall notch phone and a browser-bar phone, the cue and card never touch the weather pill (with a long flock count), the map, Pause and Help, the joystick or Woof, and the text is easy to read at arm's length.

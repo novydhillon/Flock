@@ -65,7 +65,10 @@ test('HUD controls retain accessible names and tip dismissal while decorative in
   }
   assert.equal(document.getElementById('weather-status').getAttribute('role'), 'img');
   assert.ok(document.getElementById('weather-status').getAttribute('aria-label'));
-  assert.ok(document.querySelector('#tip .tip-number'), 'tip sequencing hook remains available');
+  assert.ok(document.querySelector('#tip #tip-icon') && document.querySelector('#tip #tip-text'), 'cue icon and words');
+  assert.equal(document.getElementById('toggle-tip').getAttribute('aria-controls'), 'controls-card');
+  assert.equal(document.getElementById('controls-card').getAttribute('role'), 'status', 'the card is announced');
+  assert.equal(document.querySelector('.tip-number'), null, 'the unexplained step number is gone');
   assert.ok(!document.getElementById('controls').textContent.includes('DRAG TO ROAM'));
   assert.ok(!document.getElementById('bark').textContent.includes('double tap'));
 });
@@ -138,17 +141,29 @@ test('Pause sits in the top-right corner with Help stacked under it, so hiding H
   assert.match(style, /right:\s*calc\(var\(--hud-right\) \+ var\(--hud-cluster-width\) \+ var\(--space-3\)\)/);
 });
 
-test('the Pause and Help column ends above the tip panel that sits under the smallest landscape map', () => {
-  const px = (pattern) => Number(style.match(pattern)[1]);
-  const smallest = px(
+test('the tip cue and the controls card sit in the top slot between the status pills and the map', () => {
+  const tips = readFileSync(new URL('../src/ui/tips.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const px = (css, pattern) => Number(css.match(pattern)[1]);
+  for (const selector of ['.tip', '.tip-card']) assert.ok(tips.includes(selector), `${selector} is styled in tips.css`);
+  const shared = tips.match(/\.tip,\s*\.tip-card\s*\{([^}]*)\}/)[1];
+  assert.match(shared, /top:\s*var\(--hud-top\)/, 'level with the status pills, not under the map or over the lane');
+  assert.match(shared, /left:\s*var\(--tip-slot-left\)/);
+  assert.match(shared, /right:\s*var\(--tip-slot-right\)/);
+  assert.match(shared, /margin-inline:\s*auto/, 'centred in the gap that is left');
+  assert.doesNotMatch(tips, /backdrop-filter/, 'no new blurred layer over the live canvas');
+  assert.doesNotMatch(tips, /bottom:/, 'never in the lower thumb lane');
+
+  // The smallest supported landscape phone (568 x 320, 12 px edge insets, an 88 px map) must still leave the card
+  // room for three 52 px columns, their gaps and padding.
+  const reserve = px(tips, /--hud-status-reserve:\s*(\d+)px/);
+  const column = Number(style.match(/--hud-cluster-width:\s*(\d+)px/)[1]);
+  const map = px(
+    style,
     /orientation: landscape\) and \(max-height: 360px\)\s*\{\s*:root\s*\{\s*--map-diameter:\s*(\d+)px/,
   );
-  const orbitGap = px(/--map-orbit-gap:(\d+)px/);
-  const column = 44 + 8 + 44;
-  // The tip starts a map diameter plus 10 px below the HUD top, and its own margin adds the orbit gap.
-  const tipTop = smallest + 10 + orbitGap;
-  assert.ok(tipTop - column >= 8, `Help ends ${tipTop - column}px above the tip, needs 8`);
-  assert.match(bodyOf('.tip'), /margin-top:\s*var\(--map-orbit-gap\)/);
+  const slot = 568 - (12 + reserve + 8) - (12 + column + 12 + map + 16);
+  const card = 3 * 52 + 2 * 8 + 2 * 12 + 2;
+  assert.ok(slot >= card, `the slot is ${slot}px wide at 568 px and the card needs ${card}px`);
 });
 
 test('the minimap has a light cream ring and the level number a soft light halo', () => {

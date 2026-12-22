@@ -137,12 +137,26 @@ function screenSteps(page) {
           `${visibleNow('#controls')} && !${visibleNow('#modal')} && ${visibleNow('#mission')}`,
           'the meadow to start',
         );
-        // The level banner fades out by itself; the tip is dismissed after a while, so show it for the check.
+        // The level banner fades out by itself. The first cue of the tutorial waits for the player to move, so it is
+        // still showing; the screenshots and findings include it.
         await until(`!${visibleNow('#level-introduction')}`, 'the level banner to fade').catch(() => {});
-        if (await page.evaluate(`!${visibleNow('#tip')} && ${visibleNow('#toggle-tip')}`)) await click('#toggle-tip');
+        await until(visibleNow('#tip'), 'the first tip cue');
         await sleep(300);
       },
       leave: async () => {},
+    },
+    // The controls card that Help opens. It replaces the cue in the same slot and is left by tapping Help again.
+    controls: {
+      needs: 'hud',
+      enter: async () => {
+        await click('#toggle-tip');
+        await until(`${visibleNow('#controls-card')} && !${visibleNow('#tip')}`, 'the controls card');
+        await sleep(300);
+      },
+      leave: async () => {
+        await click('#toggle-tip');
+        await until(`!${visibleNow('#controls-card')}`, 'the controls card to close');
+      },
     },
     pause: {
       needs: 'hud',

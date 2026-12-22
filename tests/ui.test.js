@@ -26,6 +26,9 @@ import * as modalAccessAPI from '../src/ui/modal-accessibility.js';
 import * as modalShellAPI from '../src/ui/modal-shell.js';
 import * as pauseMenuAPI from '../src/ui/pause-menu.js';
 import * as resultsAPI from '../src/ui/results.js';
+import * as mechanicsAPI from '../src/progression/mechanics.js';
+import * as tipGuideAPI from '../src/ui/tip-guide.js';
+import * as tipsAPI from '../src/ui/tips.js';
 import * as profileAPI from '../src/progression/profile.js';
 import { Context, DeferredContext, withAudio } from './audio-fixture.js';
 import { stripModuleSyntax } from './helpers/source.js';
@@ -211,6 +214,9 @@ function launch({
     ...modalShellAPI,
     ...pauseMenuAPI,
     ...resultsAPI,
+    ...mechanicsAPI,
+    ...tipGuideAPI,
+    ...tipsAPI,
     // The backdrop is the real dialog element of the jsdom page, so a test can press and release on it.
     createBackdropDismiss: () => modalShellAPI.createBackdropDismiss(accessModal),
     PAGE_BACKGROUND: modalAccessAPI.PAGE_BACKGROUND,
@@ -682,45 +688,6 @@ test('from the meadow selector, the team picker and its Kennel shortcut step bac
   assert.equal(ui.app.state().profile.points, 600, 'none of it charged anything');
   await ui.click('close');
   assert.equal(modeNow(), 'intro');
-});
-
-test('manually reopening tips restarts at 01 and cycles through 02, 03, then 01', async () => {
-  const ui = launch();
-  await ui.enter();
-  ui.advance(5.1);
-  assert.equal(ui.el('tip-text').textContent, 'Move behind the flock to guide it.');
-  ui.advance(14.1);
-  assert.equal(ui.el('tip-text').textContent, 'Double-tap to woof.');
-  ui.advance(14.1);
-  assert.ok(ui.el('tip').classList.contains('hidden'));
-  await ui.click('toggle-tip');
-  assert.equal(ui.el('tip-text').textContent, 'Drag to move Buddy.');
-  assert.equal(ui.el('tip').querySelector('.tip-number').textContent, '01');
-  ui.advance(14.1);
-  assert.equal(ui.el('tip-text').textContent, 'Move behind the flock to guide it.');
-  ui.advance(14.1);
-  assert.equal(ui.el('tip-text').textContent, 'Double-tap to woof.');
-  ui.advance(14.1);
-  assert.equal(ui.el('tip-text').textContent, 'Drag to move Buddy.');
-});
-
-test('manual tip dwell time freezes while paused and closing then reopening resets to 01', async () => {
-  const ui = launch();
-  await ui.enter();
-  await ui.click('dismiss-tip');
-  await ui.click('toggle-tip');
-  ui.advance(8);
-  await ui.click('pause');
-  ui.advance(20);
-  assert.equal(ui.el('tip-text').textContent, 'Drag to move Buddy.');
-  await ui.click('resume');
-  ui.advance(6.1);
-  assert.equal(ui.el('tip-text').textContent, 'Move behind the flock to guide it.');
-  await ui.click('toggle-tip');
-  assert.ok(ui.el('tip').classList.contains('hidden'));
-  await ui.click('toggle-tip');
-  assert.equal(ui.el('tip-text').textContent, 'Drag to move Buddy.');
-  assert.equal(ui.el('tip').querySelector('.tip-number').textContent, '01');
 });
 
 test('leaving the kennel returns focus to its pause-menu button', async () => {
@@ -1375,46 +1342,205 @@ test('autonomous partner bark reaches audio and renderer without consuming Pip c
   assert.equal(ui.audioEvents.filter((e) => e === 'bark').length, count);
 });
 
-test('tips finish their cycle and can be reopened and hidden beside pause', async () => {
+// The tip cue: an icon and a few words that follow what the player does, then give way.
+const cue = (ui) => ({
+  text: ui.el('tip-text').textContent,
+  icon: ui.el('tip-icon').dataset.icon,
+  shown: !ui.el('tip').classList.contains('hidden'),
+});
+const hold = (ui, key, seconds) => {
+  ui.emit('keydown', { key });
+  ui.advance(seconds);
+  ui.emit('keyup', { key });
+};
+
+test('meadow 1 shows move, herd and bark cues that advance when the player does each, then go quiet', async () => {
   const ui = launch();
   await ui.enter();
-  const step = () => ui.el('tip').querySelector('.tip-number').textContent;
-  const text = () => ui.el('tip-text').textContent;
-  assert.equal(step(), '01');
-  assert.match(text(), /Drag to move/);
+  assert.deepEqual(cue(ui), { text: 'Drag to move Buddy', icon: 'drag', shown: true });
+  assert.equal(ui.el('toggle-tip').classList.contains('hidden'), false, 'Help is there from the start');
 
-  // An early delivery used to cascade through both tutorial conditions in a
-  // single frame and skip tip 2. Keep the delivery present through every tick.
-  const animal = ui.app.state().level.animals[0];
-  animal.saved = true;
-  for (let i = 0; i < 300; i++) ui.tick();
-  assert.equal(step(), '01', 'tip 1 remains for the initial five seconds');
-  for (let i = 0; i < 13; i++) ui.tick();
-  assert.equal(step(), '02');
-  assert.match(text(), /Move behind/);
+  // Walking away from the flock by keyboard satisfies Move and switches the wording to the keyboard.
+  ui.emit('keydown', { key: 'a' });
+  ui.advance(0.5);
+  ui.emit('keyup', { key: 'a' });
+  assert.deepEqual(
+    [cue(ui).icon, cue(ui).text],
+    ['herd', 'Get behind the flock'],
+    'a brush with the flock is not herding',
+  );
+
+  // Pushing the flock for a moment satisfies Herd.
+  ui.emit('keydown', { key: 'd' });
+  ui.advance(3);
+  ui.emit('keyup', { key: 'd' });
+  assert.deepEqual([cue(ui).icon, cue(ui).text], ['bark', 'Space to woof']);
+
+  ui.emit('keydown', { key: ' ' });
+  ui.tick();
+  assert.equal(cue(ui).shown, false, 'barking was the last step');
+  assert.ok(ui.audioEvents.includes('bark'));
+});
+
+test('without the player acting, each cue waits at least 10 seconds of play and then moves on', async () => {
+  const ui = launch();
+  await ui.enter();
+  ui.advance(9.8);
+  assert.equal(cue(ui).text, 'Drag to move Buddy');
+  ui.advance(0.6);
+  assert.equal(cue(ui).text, 'Get behind the flock');
+  ui.advance(10.4);
+  assert.equal(cue(ui).icon, 'bark');
+  ui.advance(10.4);
+  assert.equal(cue(ui).shown, false);
+});
+
+test('paused time does not count toward a cue, and a pause closes nothing it should not', async () => {
+  const ui = launch();
+  await ui.enter();
+  ui.advance(6);
   await ui.click('pause');
-  for (let i = 0; i < 100; i++) ui.tick();
-  assert.equal(step(), '02', 'pause holds the current tip');
+  ui.advance(60);
   await ui.click('resume');
-  for (let i = 0; i < 870; i++) ui.tick();
-  assert.equal(step(), '02', 'tip 2 remains visible for its full 14-second cycle');
-  for (let i = 0; i < 10; i++) ui.tick();
-  assert.equal(step(), '03');
-  assert.match(text(), /Double-tap/);
-  for (let i = 0; i < 870; i++) ui.tick();
-  assert.equal(ui.el('tip').classList.contains('hidden'), false, 'tip 3 also gets its full cycle');
-  for (let i = 0; i < 10; i++) ui.tick();
-  assert.equal(ui.el('tip').classList.contains('hidden'), true);
-  assert.equal(ui.el('toggle-tip').classList.contains('hidden'), false);
+  ui.advance(3);
+  assert.equal(cue(ui).text, 'Drag to move Buddy', 'only 9 seconds of play have passed');
+  ui.advance(1.5);
+  assert.equal(cue(ui).text, 'Get behind the flock');
+});
+
+test('a cue whose action was already done is skipped rather than flashed', async () => {
+  const ui = launch();
+  await ui.enter();
+  ui.emit('keydown', { key: ' ' });
+  ui.tick();
+  assert.match(cue(ui).text, /to move Buddy/, 'barking early does not hide the move cue');
+  ui.advance(10.4);
+  assert.equal(cue(ui).text, 'Get behind the flock');
+  ui.advance(10.4);
+  assert.equal(cue(ui).shown, false, 'the bark cue never appeared');
+});
+
+test('the cue follows the last real play input and names the dog that is playing', async () => {
+  const ui = launch({ hover: true });
+  await ui.enter();
+  assert.deepEqual([cue(ui).icon, cue(ui).text], ['keys', 'WASD to move Buddy'], 'a mouse and keyboard start on keys');
+  ui.emit('pointerdown', { pointerId: 1, clientX: 50, clientY: 100 });
+  assert.deepEqual([cue(ui).icon, cue(ui).text], ['drag', 'Drag to move Buddy']);
+  ui.emit('pointerup', { pointerId: 1, clientX: 50, clientY: 100 });
+  ui.emit('keydown', { key: 'Tab' });
+  assert.equal(cue(ui).icon, 'drag', 'a key that does not play the game says nothing about the input');
+  ui.app.state().dog.name = 'Pip';
+  ui.emit('keydown', { key: 'ArrowLeft' });
+  assert.deepEqual([cue(ui).icon, cue(ui).text], ['keys', 'WASD to move Pip'], 'it names the dog in play');
+});
+
+test('the dismiss button closes the cue for the rest of the meadow and Help brings the controls back', async () => {
+  const ui = launch();
+  await ui.enter();
+  await ui.click('dismiss-tip');
+  assert.equal(cue(ui).shown, false);
+  ui.advance(40);
+  assert.equal(cue(ui).shown, false);
   await ui.click('toggle-tip');
-  assert.equal(ui.el('tip').classList.contains('hidden'), false);
+  assert.equal(ui.el('controls-card').classList.contains('hidden'), false);
+});
+
+test('Help opens a compact controls card with Move, Herd and Bark, without pausing play', async () => {
+  const ui = launch();
+  await ui.enter();
+  await ui.click('toggle-tip');
+  const card = ui.el('controls-card');
+  assert.equal(card.classList.contains('hidden'), false);
   assert.equal(ui.el('toggle-tip').attrs['aria-expanded'], 'true');
+  for (const word of ['Move', 'Herd', 'Bark']) assert.match(card.innerHTML, new RegExp(`>${word}<`));
+  assert.match(card.innerHTML, /Controls\. Move: drag anywhere/, 'announced to screen readers');
+  assert.equal(cue(ui).shown, false, 'the cue gives way to the card');
+  assert.equal(ui.app.state().mode, 'playing');
+  const time = ui.app.state().level.time ?? 0;
+  ui.advance(1);
+  assert.ok(ui.app.state().level.time > time, 'the game keeps running');
+  ui.emit('keydown', { key: 'd' });
+  assert.match(card.innerHTML, /WASD/, 'the card follows the input too');
+  ui.emit('keyup', { key: 'd' });
+
   await ui.click('toggle-tip');
-  assert.equal(ui.el('tip').classList.contains('hidden'), true);
-  await ui.app.begin(1);
-  assert.equal(ui.el('toggle-tip').classList.contains('hidden'), true);
-  for (let i = 0; i < 900; i++) ui.tick();
-  assert.equal(ui.el('tip').classList.contains('hidden'), true);
+  assert.equal(card.classList.contains('hidden'), true);
+  assert.equal(ui.el('toggle-tip').attrs['aria-expanded'], 'false');
+  assert.equal(cue(ui).shown, true, 'the cue returns when the card closes');
+});
+
+test('Escape closes the card before it opens Pause, and the card never survives a dialog', async () => {
+  const ui = launch();
+  await ui.enter();
+  await ui.click('toggle-tip');
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.el('controls-card').classList.contains('hidden'), true);
+  assert.equal(ui.app.state().mode, 'playing', 'the first Escape only closed the card');
+  ui.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.app.state().mode, 'paused');
+
+  await ui.click('resume');
+  await ui.click('toggle-tip');
+  ui.app.menu();
+  assert.equal(ui.el('controls-card').classList.contains('hidden'), true, 'opening Pause closes the card');
+  assert.equal(ui.app.state().mode, 'paused');
+});
+
+test('a tap elsewhere closes the card without steering or barking', async () => {
+  const ui = launch();
+  await ui.enter();
+  await ui.click('toggle-tip');
+  const barks = () => ui.audioEvents.filter((event) => event === 'bark').length;
+  ui.emit('pointerdown', { pointerId: 1, clientX: 300, clientY: 200 });
+  assert.equal(ui.el('controls-card').classList.contains('hidden'), true);
+  assert.equal(ui.app.state().pointer, null, 'the press did not start steering');
+  ui.emit('pointerup', { pointerId: 1, clientX: 300, clientY: 200 });
+
+  await ui.click('toggle-tip');
+  ui.emit('pointerdown', { pointerId: 2, clientX: 700, clientY: 300, target: ui.el('bark') });
+  ui.emit('touchend', { target: ui.el('bark') });
+  await ui.el('bark').onclick({});
+  assert.equal(ui.el('controls-card').classList.contains('hidden'), true);
+  assert.equal(barks(), 0, 'the tap that closed the card did not bark');
+
+  ui.emit('pointerdown', { pointerId: 3, clientX: 700, clientY: 300, target: ui.el('bark') });
+  ui.emit('touchend', { target: ui.el('bark') });
+  assert.equal(barks(), 1, 'the next tap on Woof barks as usual');
+});
+
+test('a tap on the card itself closes it', async () => {
+  const ui = launch();
+  await ui.enter();
+  await ui.click('toggle-tip');
+  await ui.click('controls-card');
+  assert.equal(ui.el('controls-card').classList.contains('hidden'), true);
+});
+
+test('a meadow that introduces a mechanic shows its cue once, and not after the meadow is completed', async () => {
+  const ui = launch();
+  const profile = ui.app.state().profile;
+  await ui.app.begin(5);
+  assert.deepEqual([cue(ui).icon, cue(ui).text], ['fork', 'Choose a trail']);
+  await ui.app.begin(6);
+  assert.equal(cue(ui).shown, false, 'a later meadow with trails says nothing');
+  await ui.app.begin(19);
+  assert.deepEqual([cue(ui).icon, cue(ui).text], ['gate', 'Touch a gate switch']);
+  await ui.app.begin(20);
+  assert.equal(cue(ui).shown, false);
+
+  profile.completedLevels.push(5);
+  await ui.app.begin(5);
+  assert.equal(cue(ui).shown, false, 'a completed meadow stays quiet');
+  assert.equal(ui.el('toggle-tip').classList.contains('hidden'), false, 'Help is still there');
+});
+
+test('the landing screen hides the cue, the card and Help', async () => {
+  const ui = launch();
+  await ui.enter();
+  await ui.click('toggle-tip');
+  ui.app.menu();
+  await ui.click('quit');
+  for (const id of ['tip', 'controls-card', 'toggle-tip']) assert.ok(ui.el(id).classList.contains('hidden'), id);
 });
 
 test('minimal HUD keeps only livestock count and resets it per meadow without changing rewards', async () => {

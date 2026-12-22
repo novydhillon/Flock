@@ -13,6 +13,7 @@ test('the set covers navigation, HUD, weather and kennel icons the screens need'
     ...['sound-on', 'sound-off', 'pause', 'play', 'restart', 'trash', 'help', 'bark', 'flock', 'timer'],
     ...['bone', 'paw', 'kennel', 'lock', 'check', 'star', 'meadow'],
     ...['sun', 'breeze', 'rain-light', 'rain-heavy', 'storm'],
+    ...['drag', 'keys', 'herd', 'fork', 'gate'],
   ];
   for (const name of required) assert.ok(ICON_NAMES.includes(name), `${name} is in the set`);
 });
