@@ -239,12 +239,33 @@ function earthBand(c, along) {
   return { foot: 0.08 + taper, lip: 0.92 - taper };
 }
 
-/** Coarsest side of a ground square on an earth cliff, in metres. */
-export const CLIFF_SQUARE = 0.35;
+/** Longest side of a ground square on an earth cliff in metres, before its corners move onto the cliff's lines. */
+const CLIFF_SQUARE = 0.35;
 
-/** Moves a ground vertex (x, z) on or right beside an earth face onto the nearest of a few lines that run parallel to the
- * cliff, the first along its foot and the last along its lip. Without this the square grid cuts across the cliff and
- * both edges come out jagged. A vertex elsewhere keeps its place.
+/** Points spread over every earth face and the ground right beside it: the ground cells that hold one need the finest
+ * squares, `side` metres being the longest side of a cell. Returns how many pieces per side that takes.
+ */
+export const cliffFacePieces = (side) => 2 ** Math.ceil(Math.log2(side / CLIFF_SQUARE));
+export function earthFacePoints(level) {
+  const points = [];
+  for (const c of descriptor(level).hillSections.bareSections) {
+    if (c.material !== 'dirt') continue;
+    for (let along = -c.halfLength; along <= c.halfLength; along += 0.3) {
+      const { foot, lip } = earthBand(c, along);
+      if (lip <= foot) continue;
+      const beside = 2 * CLIFF_SQUARE;
+      for (let across = beside - foot * c.run; across >= -lip * c.run - beside; across -= 0.3) {
+        const out = across - cliffWobble(c, along);
+        points.push([c.cx + c.tx * along + c.nx * out, c.cz + c.tz * along + c.nz * out]);
+      }
+    }
+  }
+  return points;
+}
+
+/** Where a ground vertex (x, z) on or right beside an earth face belongs: on the nearest of a few lines that run parallel
+ * to the cliff, the first along its foot and the last along its lip (`edge`). Without this the square grid cuts across
+ * the cliff and both edges come out jagged. Null for a vertex that keeps its place.
  */
 export function alignToCliff(level, x, z) {
   for (const c of descriptor(level).hillSections.bareSections) {
@@ -253,21 +274,51 @@ export function alignToCliff(level, x, z) {
       rz = z - c.cz,
       along = rx * c.tx + rz * c.tz;
     if (Math.abs(along) >= c.halfLength) continue;
-    const across = rx * c.nx + rz * c.nz + cliffWobble(c, along);
-    // The most `across` can change along one side of a square, given how the cliff's line turns here.
-    const turn = (cliffWobble(c, along + 0.05) - cliffWobble(c, along - 0.05)) / 0.1;
-    const reach = CLIFF_SQUARE * Math.max(Math.abs(c.nx + turn * c.tx), Math.abs(c.nz + turn * c.tz));
     const { foot, lip } = earthBand(c, along);
-    const first = -foot * c.run,
-      last = -lip * c.run;
-    if (first - last < reach || across > first + reach / 2 || across < last - reach / 2) continue;
+    if (lip - foot < 0.05) continue;
     // The same number of lines along the whole cliff: where one started or ended, triangles would fold over.
     const gaps = Math.max(1, Math.floor((0.84 * c.run) / (1.2 * CLIFF_SQUARE)));
-    const line = Math.max(0, Math.min(gaps, Math.round(((first - across) / (first - last)) * gaps)));
-    const move = first + ((last - first) * line) / gaps - across;
-    return [x + c.nx * move, z + c.nz * move];
+    // The edge lines come first: of each side of a square that crosses one, the nearer end goes onto it. That is any
+    // vertex within half of what one side can cover. The rest of the face follows its nearest inner line.
+    const isNear = (share) => {
+      const { by, gx, gz } = lineOffset(c, share, x, z);
+      return Math.abs(by) <= (CLIFF_SQUARE * Math.max(Math.abs(gx), Math.abs(gz))) / 2;
+    };
+    const up = -(rx * c.nx + rz * c.nz + cliffWobble(c, along)) / c.run;
+    const share = (up - foot) / (lip - foot);
+    let line = share < 0.5 ? 0 : 1;
+    const edge = isNear(line);
+    if (!edge) {
+      if (share < 0 || share > 1 || gaps < 2) continue;
+      line = Math.max(1, Math.min(gaps - 1, Math.round(share * gaps))) / gaps;
+    }
+    // Straight towards the line, by the shortest way, or the vertex would slide sideways where the line bends. The line
+    // is curved, so close in on it.
+    const place = { x, z, edge };
+    for (let step = 0; step < 4; step++) {
+      const { by, gx, gz } = lineOffset(c, line, place.x, place.z);
+      const size = gx * gx + gz * gz;
+      place.x -= (gx * by) / size;
+      place.z -= (gz * by) / size;
+    }
+    return place;
   }
-  return [x, z];
+  return null;
+}
+
+/** How far (x, z) lies in front of one of an earth face's lines (`share` 0 is its foot, 1 its lip), and the direction
+ * (gx, gz) in which that grows.
+ */
+function lineOffset(c, share, x, z) {
+  const rx = x - c.cx,
+    rz = z - c.cz,
+    along = rx * c.tx + rz * c.tz;
+  const bend = (at) => {
+    const { foot, lip } = earthBand(c, at);
+    return cliffWobble(c, at) + (foot + (lip - foot) * share) * c.run;
+  };
+  const turn = (bend(along + 0.05) - bend(along - 0.05)) / 0.1;
+  return { by: rx * c.nx + rz * c.nz + bend(along), gx: c.nx + turn * c.tx, gz: c.nz + turn * c.tz };
 }
 
 function evalCliff(c, x, z) {
@@ -331,26 +382,16 @@ function touchesEarthCliff(level, x, z, radius) {
   });
 }
 
-/** Into how many pieces per side a ground cell (centre x, z; longest side `side`; half diagonal `pad`) is cut for the
- * cliffs it touches: 1 away from cliffs. An earth face is the ground itself, so its cells are the finest; rock blocks
- * hide theirs.
- */
-export function outerCliffPieces(level, x, z, side, pad) {
-  if (!level) return 1;
-  let pieces = 1;
-  for (const c of descriptor(level).hillSections.bareSections) {
-    if (x + pad < c.minX || x - pad > c.maxX || z + pad < c.minZ || z - pad > c.maxZ) continue;
+/** True when a ground cell (centre x, z; half diagonal `pad`) touches the steep ground of any cliff. */
+export function nearOuterCliff(level, x, z, pad) {
+  return descriptor(level).hillSections.bareSections.some((c) => {
+    if (x + pad < c.minX || x - pad > c.maxX || z + pad < c.minZ || z - pad > c.maxZ) return false;
     const rx = x - c.cx,
       rz = z - c.cz;
-    const along = rx * c.tx + rz * c.tz;
-    if (Math.abs(along) > c.halfLength + pad) continue;
+    if (Math.abs(rx * c.tx + rz * c.tz) > c.halfLength + pad) return false;
     const across = rx * c.nx + rz * c.nz;
-    if (across > 3.5 + pad || across < -c.run - 3.5 - pad) continue;
-    const line = across + cliffWobble(c, along);
-    const onFace = line <= pad && line >= -c.run - pad;
-    pieces = Math.max(pieces, c.material === 'dirt' && onFace ? 2 ** Math.ceil(Math.log2(side / CLIFF_SQUARE)) : 4);
-  }
-  return pieces;
+    return across <= 3.5 + pad && across >= -c.run - 3.5 - pad;
+  });
 }
 
 /** Sight-line elevation ceiling at (x, z) south of the play field.

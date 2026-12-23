@@ -311,16 +311,19 @@ function groundMesh(level) {
   );
 }
 
+/** The ground of every campaign level with earth cliffs, and those cliffs. */
+const earthCliffLevels = Array.from({ length: 100 }, (_, index) => createLevel(index)).flatMap((level, index) => {
+  const cliffs = outerHillSections(level).bareSections.filter((c) => c.material === 'dirt');
+  return cliffs.length ? [{ index, cliffs, geometry: groundMesh(level) }] : [];
+});
+
 test('an earth cliff is the ground mesh itself, bare on its steep face and grass above and below', () => {
-  // Public levels 1, 7, 21 and 54 have earth cliffs on flat and on rolling meadows.
-  for (const index of [0, 6, 20, 53]) {
-    const level = createLevel(index);
-    const cliffs = outerHillSections(level).bareSections.filter((c) => c.material === 'dirt');
-    assert.ok(cliffs.length > 0);
-    const geometry = groundMesh(level);
+  assert.ok(earthCliffLevels.length >= 10);
+  for (const { index, cliffs, geometry } of earthCliffLevels) {
     const { position, normal, outerSoil } = geometry.attributes;
     for (const c of cliffs) {
       let bare = 0,
+        face = 0,
         steep = 0,
         lip = 0,
         foot = 0;
@@ -334,29 +337,36 @@ test('an earth cliff is the ground mesh itself, bare on its steep face and grass
         const earth = outerSoil.getY(v) > 0;
         if (earth) {
           bare++;
-          if (normal.getY(v) < Math.cos((50 * Math.PI) / 180)) steep++;
+          // The face rounds off into the grass at its foot and lip; between them it is a cliff.
+          if (outerSoil.getY(v) < 0.1) continue;
+          face++;
+          if (normal.getY(v) < Math.cos((60 * Math.PI) / 180)) steep++;
         } else if (across > 0.3) foot++;
         else if (across < -c.run - 0.3) lip++;
       }
       assert.ok(bare >= 10, `level ${index + 1} ${c.id}: ${bare} vertices on the face`);
-      assert.ok(steep > bare * 0.9, `level ${index + 1} ${c.id}: earth shows only where it is steep`);
+      assert.ok(steep > face * 0.95, `level ${index + 1} ${c.id}: ${steep} of ${face} vertices are on a cliff`);
       assert.ok(lip > 0 && foot > 0, `level ${index + 1} ${c.id}: grass above and below`);
     }
-    geometry.dispose();
   }
   const green = groundMesh(createLevel(5));
   assert.ok(green.attributes.outerSoil.array.every((value, i) => i % 2 === 0 || value < 0));
   green.dispose();
 });
 
-test('both edges of an earth cliff run along mesh lines parallel to it, and no visible triangle folds over', () => {
-  for (const index of [0, 6, 20, 53]) {
-    const level = createLevel(index);
-    const geometry = groundMesh(level);
+test('both edges of an earth cliff run along mesh lines parallel to it, and no triangle folds over', () => {
+  for (const { index, cliffs, geometry } of earthCliffLevels) {
     const { position, outerSoil } = geometry.attributes,
       triangles = geometry.index.array;
-    for (const c of outerHillSections(level).bareSections) {
-      if (c.material !== 'dirt') continue;
+    for (let t = 0; t < triangles.length; t += 3) {
+      const [i, j, k] = [triangles[t], triangles[t + 1], triangles[t + 2]];
+      const facing =
+        (position.getZ(j) - position.getZ(i)) * (position.getX(k) - position.getX(i)) -
+        (position.getX(j) - position.getX(i)) * (position.getZ(k) - position.getZ(i));
+      // Three points of one curved line turn over by a hair; twice 5 cm2 is the most that is let through.
+      assert.ok(facing > -0.0011, `level ${index + 1}: a ground triangle folds over`);
+    }
+    for (const c of cliffs) {
       // The straight middle of the face, where its foot and lip keep their distance from the cliff's line.
       const local = (v) => {
         const x = position.getX(v) - c.cx,
@@ -365,30 +375,24 @@ test('both edges of an earth cliff run along mesh lines parallel to it, and no v
         return { along, up: -(x * c.nx + z * c.nz + cliffWobble(c, along)) / c.run };
       };
       const middle = ({ along }) => Math.abs(along) < c.halfLength * 0.38;
-      let edges = 0;
+      let edges = 0,
+        onLine = 0;
       for (let t = 0; t < triangles.length; t += 3) {
         const corners = [triangles[t], triangles[t + 1], triangles[t + 2]];
         const at = corners.map(local);
         if (!at.every((p) => middle(p) && p.up > -1 && p.up < 2)) continue;
-        const [i, j, k] = corners;
-        const facing =
-          (position.getZ(j) - position.getZ(i)) * (position.getX(k) - position.getX(i)) -
-          (position.getX(j) - position.getX(i)) * (position.getZ(k) - position.getZ(i));
-        // Slivers between three points of one curved line may turn over; anything a player could see may not.
-        assert.ok(facing / 2 > -0.007, `level ${index + 1} ${c.id}: a triangle of ${-facing / 2} m2 folds over`);
         // A triangle holding both grass and earth lies outside the face, with its earth corners exactly on an edge line.
         const earth = corners.map((v) => outerSoil.getY(v) > 0);
         if (earth.every(Boolean) || !earth.some(Boolean)) continue;
         edges++;
-        at.forEach((p, n) => {
-          if (!earth[n]) return;
-          const off = Math.min(Math.abs(p.up - 0.08), Math.abs(p.up - 0.92)) * c.run;
-          assert.ok(off < 0.01, `level ${index + 1} ${c.id}: the edge is ${off.toFixed(2)} m off its line`);
-        });
+        const straight = at.every(
+          (p, n) => !earth[n] || Math.min(Math.abs(p.up - 0.08), Math.abs(p.up - 0.92)) * c.run < 0.01,
+        );
+        if (straight) onLine++;
       }
       assert.ok(edges > 10, `level ${index + 1} ${c.id}: ${edges} edge triangles`);
+      assert.equal(onLine, edges, `level ${index + 1} ${c.id}: edge triangles off their line`);
     }
-    geometry.dispose();
   }
 });
 

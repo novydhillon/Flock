@@ -3,8 +3,10 @@ import {
   outerLift,
   outerCorridorDistance,
   outerCliffSurface,
-  outerCliffPieces,
+  nearOuterCliff,
   alignToCliff,
+  cliffFacePieces,
+  earthFacePoints,
   OUTER,
 } from '../world/outer-landscape.js';
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
@@ -632,18 +634,68 @@ export function conformSurface(source, height, { spacing = SETTINGS.surfaceSpaci
 // cuts without cracks or the whole-axis growth of the original prototype.
 const meadowGrids = new WeakMap();
 const terrainAsset = meadowAsset.terrain;
-/** Whether the ground square a, b, c, d on a cliff is better split from a to c than, as elsewhere, from b to d: along the
- * slope, or a face that runs the other way is cut into saw teeth, but never so that a triangle folds over where the
- * cliff's lines have pulled the square out of shape.
+/** The smaller (signed) area of the two triangles a ground square is cut into, from b to d or from a to c. Below zero,
+ * one of them folds over.
  */
-function splitsAcross(positions, a, b, c, d) {
-  const at = (v, axis) => positions[v * 3 + axis];
-  const area = (p, q, r) =>
-    (at(q, 2) - at(p, 2)) * (at(r, 0) - at(p, 0)) - (at(q, 0) - at(p, 0)) * (at(r, 2) - at(p, 2));
-  const usual = Math.min(area(a, b, d), area(b, c, d)),
-    across = Math.min(area(a, b, c), area(a, c, d));
-  if (usual < 0 || across < 0) return across > usual;
-  return Math.abs(at(a, 1) - at(c, 1)) < Math.abs(at(b, 1) - at(d, 1));
+function smallestHalves([a, b, c, d]) {
+  const area = (p, q, r) => (q.z - p.z) * (r.x - p.x) - (q.x - p.x) * (r.z - p.z);
+  return { bd: Math.min(area(a, b, d), area(b, c, d)), ac: Math.min(area(a, b, c), area(a, c, d)) };
+}
+
+// Three points of one curved line always turn over by a hair; twice this area (m2) is far too small to see.
+const FOLD_LIMIT = 0.001;
+
+/** Places the vertices of the squares on earth cliffs on the cliffs' lines (see alignToCliff). Where that would fold a
+ * square over, its corners go back towards their grid place, those on the cliff's two edges last. Returns the new
+ * places by grid position, "x,z".
+ */
+function alignCliffSquares(level, cells, xs, zs) {
+  const places = new Map(),
+    squares = [];
+  const nx = xs.length - 1;
+  const corner = (x, z) => {
+    x = Math.fround(x);
+    z = Math.fround(z);
+    const key = x + ',' + z;
+    let place = places.get(key);
+    if (!place) {
+      const target = alignToCliff(level, x, z);
+      place = { x: target?.x ?? x, z: target?.z ?? z, grid: { x, z }, edge: Boolean(target?.edge) };
+      places.set(key, place);
+    }
+    return place;
+  };
+  cells.forEach(({ cliff, pieces }, index) => {
+    if (!cliff) return;
+    const i = index % nx,
+      j = (index - i) / nx;
+    const at = (u, v) => corner(xs[i] + ((xs[i + 1] - xs[i]) * u) / pieces, zs[j] + ((zs[j + 1] - zs[j]) * v) / pieces);
+    for (let v = 0; v < pieces; v++)
+      for (let u = 0; u < pieces; u++) squares.push([at(u, v), at(u, v + 1), at(u + 1, v + 1), at(u + 1, v)]);
+  });
+  for (let round = 0; round < 12; round++) {
+    const folded = squares.filter((square) => {
+      const { bd, ac } = smallestHalves(square);
+      return Math.max(bd, ac) < -FOLD_LIMIT;
+    });
+    if (!folded.length) break;
+    const moving = new Set(folded.flat().filter((place) => !place.edge || round >= 6));
+    for (const place of moving) {
+      place.x = (place.x + place.grid.x) / 2;
+      place.z = (place.z + place.grid.z) / 2;
+    }
+  }
+  return places;
+}
+
+/** Whether a ground square on a cliff is better cut from a to c than, as elsewhere, from b to d: along the slope, or a
+ * face that runs the other way gets saw teeth, but never so that a triangle visibly folds over.
+ */
+function cutsAcross(positions, square) {
+  const [a, b, c, d] = square.map((v) => ({ x: positions[v * 3], y: positions[v * 3 + 1], z: positions[v * 3 + 2] }));
+  const { bd, ac } = smallestHalves([a, b, c, d]);
+  if (Math.min(bd, ac) < -FOLD_LIMIT) return ac > bd;
+  return Math.abs(a.y - c.y) < Math.abs(b.y - d.y);
 }
 
 function meadowGrid(level, width, depth, centerX, centerZ) {
@@ -725,10 +777,8 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
         const cx = (x0 + x1) / 2,
           cz = (z0 + z1) / 2,
           pad = Math.hypot(x1 - x0, z1 - z0) * 0.6;
-        const cliffPieces = outerCliffPieces(level, cx, cz, Math.max(x1 - x0, z1 - z0), pad);
-        if (cliffPieces > 1) {
-          cells[j * nx + i].pieces = Math.min(cliffPieces, maxSub);
-          cells[j * nx + i].cliff = true;
+        if (nearOuterCliff(level, cx, cz, pad)) {
+          cells[j * nx + i].pieces = Math.min(4, maxSub);
           continue;
         }
         if (outerCorridorDistance(level, cx, cz) > 1) continue;
@@ -772,6 +822,16 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
       cells[j * nx + i].pieces = pieces;
     }
   }
+  // The cells an earth face runs through get the finest squares.
+  for (const [x, z] of earthFacePoints(level)) {
+    const i = xs.findIndex((value) => value > x) - 1,
+      j = zs.findIndex((value) => value > z) - 1;
+    const cell = cells[j * nx + i];
+    if (cell.cliff) continue;
+    cell.cliff = true;
+    cell.pieces = Math.min(maxSub, Math.max(4, cliffFacePieces(Math.max(xs[i + 1] - xs[i], zs[j + 1] - zs[j]))));
+  }
+  const aligned = alignCliffSquares(level, cells, xs, zs);
   const positions = [],
     normals = [],
     uvs = [],
@@ -830,7 +890,8 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     vZ[slot] = z;
     vId[slot] = index;
     // The table keeps the grid position; only the vertex itself moves onto the cliff's lines.
-    [x, z] = alignToCliff(level, x, z);
+    const place = aligned.get(x + ',' + z);
+    if (place) ({ x, z } = place);
     const sample = groundSample(level, x, z);
     const lift = outerLift(level, x, z, sample.height);
     if (lift) {
@@ -931,7 +992,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
           ].map((n) => Math.max(1, n / pieces));
           if (edgePieces.every((n) => n === 1)) {
             const [a, b, c, d] = corners.map(([x, z]) => vertex(x, z));
-            if (cell.cliff && splitsAcross(positions, a, b, c, d)) {
+            if (cell.cliff && cutsAcross(positions, [a, b, c, d])) {
               triangle(a, b, c);
               triangle(a, c, d);
             } else {
