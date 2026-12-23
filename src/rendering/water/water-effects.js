@@ -109,87 +109,49 @@ function flowTexture() {
   return t;
 }
 
-// Keep the rendered water's triangles and heights: sampling the analytic
-// waterline on a different strip can put ripples below long sloping faces.
-// Split long faces before assigning local UVs: a sweep triangle can have all
-// three vertices on one bank, which would interpolate bank-faded alpha across
-// the channel. New vertices retain the source plane, including bends and caps.
+// A centerline-owned strip avoids the long sweep triangles of the physical
+// ribbon. Shared stations keep U=0 on the current, with cumulative V at bends.
+// Averaging the adjacent bank normals puts outer joins on the source bevel
+// (rather than a protruding miter), narrowing the effect through tight turns.
 function flowGeometry(river, source) {
   const points = river.points.filter((p, i, all) => !i || Math.hypot(p.x - all[i - 1].x, p.z - all[i - 1].z) > 1e-6);
   if (points.length < 2) return source.clone();
-  const sourcePositions = source.attributes.position,
-    indices = source.index,
-    vertices = [];
-  // Grid cuts bound UV spans without recursively multiplying the ribbon's
-  // very thin sweep triangles. Every new vertex stays on its source face.
-  const slice = (polygons, axis) => {
-    const result = [],
-      cell = flow.uvLength / 2;
-    for (const polygon of polygons) {
-      const minimum = Math.min(...polygon.map((p) => p[axis])),
-        maximum = Math.max(...polygon.map((p) => p[axis]));
-      let active = polygon;
-      for (let line = (Math.floor(minimum / cell) + 1) * cell; line < maximum; line += cell) {
-        const low = [],
-          high = [];
-        for (let i = 0; i < active.length; i++) {
-          const a = active[i],
-            b = active[(i + 1) % active.length];
-          if (a[axis] <= line) low.push(a);
-          if (a[axis] >= line) high.push(a);
-          if ((a[axis] < line && b[axis] > line) || (a[axis] > line && b[axis] < line)) {
-            const hit = a.clone().lerp(b, (line - a[axis]) / (b[axis] - a[axis]));
-            low.push(hit);
-            high.push(hit);
-          }
-        }
-        if (low.length >= 3) result.push(low);
-        active = high;
-      }
-      if (active.length >= 3) result.push(active);
+  const positions = [],
+    uvs = [],
+    indices = [],
+    half = (river.width || flow.fallbackWidth) / 2,
+    y = source.attributes.position.getY(0),
+    normals = [];
+  for (let i = 1; i < points.length; i++) {
+    const dx = points[i].x - points[i - 1].x,
+      dz = points[i].z - points[i - 1].z,
+      length = Math.hypot(dx, dz);
+    normals.push({ x: -dz / length, z: dx / length });
+  }
+  let along = 0;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i],
+      a = normals[Math.max(0, i - 1)],
+      b = normals[Math.min(normals.length - 1, i)];
+    if (i) along += Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z);
+    const nx = (a.x + b.x) * 0.5,
+      nz = (a.z + b.z) * 0.5;
+    for (const side of [-1, 0, 1]) {
+      const x = p.x + nx * half * side,
+        z = p.z + nz * half * side;
+      positions.push(x, river.heightAt?.(x, z) ?? y, z);
+      uvs.push(side * 0.5, along / flow.uvLength);
     }
-    return result;
-  };
-  for (let i = 0; i < (indices?.count ?? sourcePositions.count); i += 3) {
-    const triangle = [];
-    for (let j = 0; j < 3; j++)
-      triangle.push(new THREE.Vector3().fromBufferAttribute(sourcePositions, indices ? indices.getX(i + j) : i + j));
-    for (const polygon of slice(slice([triangle], 'x'), 'z'))
-      for (let j = 1; j < polygon.length - 1; j++)
-        for (const p of [polygon[0], polygon[j], polygon[j + 1]]) vertices.push(p.x, p.y, p.z);
+    if (i) {
+      const j = (i - 1) * 3,
+        k = i * 3;
+      indices.push(j, j + 1, k + 1, j, k + 1, k, j + 1, j + 2, k + 2, j + 1, k + 2, k + 1);
+    }
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  const positions = geometry.attributes.position,
-    uvs = [],
-    width = river.width || flow.fallbackWidth;
-  for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i),
-      z = positions.getZ(i);
-    let nearest = Infinity,
-      along = 0,
-      u = 0,
-      v = 0;
-    for (let j = 1; j < points.length; j++) {
-      const a = points[j - 1],
-        b = points[j],
-        dx = b.x - a.x,
-        dz = b.z - a.z,
-        length = Math.hypot(dx, dz),
-        t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (length * length)),
-        ox = x - a.x - t * dx,
-        oz = z - a.z - t * dz,
-        distance = ox * ox + oz * oz;
-      if (distance < nearest) {
-        nearest = distance;
-        u = (-dz * ox + dx * oz) / (length * width);
-        v = (along + t * length) / flow.uvLength;
-      }
-      along += length;
-    }
-    uvs.push(u, v);
-  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
   return geometry;
 }
 
@@ -280,7 +242,11 @@ export class WaterEffects {
       const overlay = new THREE.Mesh(geometry, material);
       overlay.name = 'River flow';
       overlay.position.copy(mesh.position);
-      overlay.position.y += flow.verticalOffset;
+      // Campaign triangle intersections bound water above this strip by
+      // 12.668 mm, including between vertices. 16 mm clears it by at least 3 mm, without a
+      // depth bias that could pull crests over bridges, rocks or livestock.
+      overlay.position.y +=
+        points?.length > 1 && river.heightAt && level.terrain?.enabled ? 0.016 : flow.verticalOffset;
       overlay.rotation.copy(mesh.rotation);
       overlay.scale.copy(mesh.scale);
       overlay.frustumCulled = mesh.frustumCulled;

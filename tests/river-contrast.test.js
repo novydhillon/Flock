@@ -4,6 +4,125 @@ import * as THREE from 'three';
 import { WaterEffects } from '../src/rendering/water/water-effects.js';
 import { createLevel } from '../src/simulation/simulation.js';
 import { ribbon } from '../src/rendering/surfaces.js';
+import { conformSurface } from '../src/rendering/terrain-view.js';
+import { riverSurfaceHeight } from '../src/world/world.js';
+
+const cross = (a, b, p) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
+function faces(geometry) {
+  const position = geometry.attributes.position,
+    index = geometry.index,
+    result = [];
+  for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+    const triangle = [0, 1, 2].map((j) =>
+      new THREE.Vector3().fromBufferAttribute(position, index ? index.getX(i + j) : i + j),
+    );
+    if (Math.abs(cross(...triangle)) < 1e-10) continue;
+    result.push({
+      triangle,
+      minX: Math.min(...triangle.map((p) => p.x)),
+      maxX: Math.max(...triangle.map((p) => p.x)),
+      minZ: Math.min(...triangle.map((p) => p.z)),
+      maxZ: Math.max(...triangle.map((p) => p.z)),
+    });
+  }
+  return result;
+}
+function height(triangle, p) {
+  const [a, b, c] = triangle,
+    area = cross(a, b, c);
+  return a.y + (cross(c, a, p) / area) * (b.y - a.y) + (cross(a, b, p) / area) * (c.y - a.y);
+}
+// A difference of two triangle planes is affine: extrema occur at vertices of
+// their intersection polygon. This includes crossings between mesh vertices;
+// dense point sampling alone cannot establish clearance everywhere.
+function clearances(water, strip, offset) {
+  let min = Infinity,
+    max = -Infinity,
+    intersections = 0;
+  const base = faces(water);
+  for (const flow of faces(strip))
+    for (const face of base) {
+      if (flow.maxX < face.minX || flow.minX > face.maxX || flow.maxZ < face.minZ || flow.minZ > face.maxZ) continue;
+      let polygon = flow.triangle;
+      const sign = Math.sign(cross(...face.triangle));
+      for (let edge = 0; edge < 3 && polygon.length; edge++) {
+        const a = face.triangle[edge],
+          b = face.triangle[(edge + 1) % 3],
+          clipped = [];
+        for (let i = 0; i < polygon.length; i++) {
+          const p = polygon[i],
+            q = polygon[(i + 1) % polygon.length],
+            dp = cross(a, b, p) * sign,
+            dq = cross(a, b, q) * sign;
+          if (dp >= 0) clipped.push(p);
+          if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) {
+            const t = dp / (dp - dq);
+            clipped.push({ x: p.x + t * (q.x - p.x), z: p.z + t * (q.z - p.z) });
+          }
+        }
+        polygon = clipped;
+      }
+      for (const p of polygon) {
+        const delta = height(flow.triangle, p) + offset - height(face.triangle, p);
+        min = Math.min(min, delta);
+        max = Math.max(max, delta);
+        intersections++;
+      }
+    }
+  return { min, max, intersections };
+}
+
+test('campaign waves never lie below rendered water, including between vertices at bends', (t) => {
+  let minimum = Infinity,
+    maximum = -Infinity,
+    triangles = 0,
+    largest = 0,
+    rivers = 0,
+    worstLevel = 0;
+  const failures = [];
+  for (let index = 0; index < 100; index++) {
+    const level = createLevel(index),
+      effects = new WaterEffects(new THREE.Scene(), { maxPuddles: 0, maxSplashes: 0 });
+    const views = level.rivers.map((river) => {
+      const heightAt = (x, z) => riverSurfaceHeight(level, river, x, z),
+        source = ribbon(river.points, river.width, { y: level.terrain.enabled ? 0 : 0.018 });
+      const geometry = level.terrain.enabled ? conformSurface(source, heightAt, { spacing: Infinity }) : source;
+      if (geometry !== source) source.dispose();
+      return {
+        ...river,
+        heightAt,
+        mesh: new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })),
+      };
+    });
+    effects.setLevel(level, { rivers: views });
+    const overlays = effects.root.children.filter((c) => c.name === 'River flow');
+    for (let i = 0; i < views.length; i++) {
+      const overlay = overlays[i],
+        source = views[i].mesh,
+        result = clearances(source.geometry, overlay.geometry, overlay.position.y - source.position.y);
+      assert.ok(result.intersections > 0);
+      if (result.min < minimum) {
+        minimum = result.min;
+        worstLevel = index + 1;
+      }
+      maximum = Math.max(maximum, result.max);
+      const count = overlay.geometry.index.count / 3,
+        original = (views[i].points.length - 1) * 4;
+      assert.ok(count <= original * 2, 'phone triangle budget');
+      assert.ok(overlay.material.depthTest && !overlay.material.depthWrite, 'obstacles occlude waves');
+      triangles += count;
+      largest = Math.max(largest, count);
+      rivers++;
+      if (result.min < 0) failures.push(`level ${index + 1} river ${i}: ${result.min}`);
+      source.geometry.dispose();
+      source.material.dispose();
+    }
+    effects.dispose();
+  }
+  t.diagnostic(JSON.stringify({ rivers, minimum, maximum, worstLevel, triangles, largest }));
+  assert.deepEqual(failures, [], 'wave surfaces must stay above visible water everywhere');
+  assert.ok(maximum < 0.026, `crest separation must stay below 26 mm, got ${maximum}`);
+});
 
 test('river crests add light contrast in every fixed weather tier without filling troughs or tiling seams', () => {
   const effects = new WaterEffects(new THREE.Scene(), { maxPuddles: 0, maxSplashes: 0 }),
