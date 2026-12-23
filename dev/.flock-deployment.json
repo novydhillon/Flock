@@ -1,7 +1,7 @@
 {
   "environment": "dev",
-  "branch": "FLOCK-144-ground-dirt-cliffs",
-  "sourceSha": "4112cd5e8b922ecfd11989475c2a7f310468bab2",
+  "branch": "FLOCK-67-ui-overhaul",
+  "sourceSha": "37d9b04d0dd5a4063a88ae28f2f16dc682a1361c",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
