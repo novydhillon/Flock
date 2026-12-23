@@ -864,8 +864,8 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
       cells[j * nx + i].pieces = pieces;
     }
   }
-  // The cells an earth face or rock cliff edge runs through get the finest squares so foot/lip stay clean.
-  for (const [x, z] of [...earthFacePoints(level), ...rockEdgePoints(level)]) {
+  // The cells an earth face runs through get the finest squares so both dirt edges stay clean.
+  for (const [x, z] of earthFacePoints(level)) {
     const i = xs.findIndex((value) => value > x) - 1,
       j = zs.findIndex((value) => value > z) - 1;
     if (i < 0 || i >= nx || j < 0 || j >= nz) continue;
@@ -876,6 +876,15 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
       cell.pieces,
       Math.min(maxSub, Math.max(4, cliffFacePieces(Math.max(xs[i + 1] - xs[i], zs[j + 1] - zs[j])))),
     );
+  }
+  // Rock cliff foot and sharp lip align cleanly at half the dirt subdivision (max 8), keeping triangle count low.
+  for (const [x, z] of rockEdgePoints(level)) {
+    const i = xs.findIndex((value) => value > x) - 1,
+      j = zs.findIndex((value) => value > z) - 1;
+    if (i < 0 || i >= nx || j < 0 || j >= nz) continue;
+    const cell = cells[j * nx + i];
+    cell.cliff = true;
+    cell.pieces = Math.max(cell.pieces, Math.min(8, maxSub));
   }
   // Rock rims use existing near-cliff squares; keep the finer dirt refinement above.
   for (const cell of cells) if (cell.alignLip) cell.cliff = true;
@@ -1059,19 +1068,27 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
       const footDark = southOnly ? 0 : -0.18 * Math.min(1, slopeMag * 0.85) * (1 - Math.min(1, lift / 7));
       const sunDot = nx * SUN_DIR[0] + ny * SUN_DIR[1] + nz * SUN_DIR[2];
       const aspect = sunDot - SUN_DIR[1];
-      const onDirt = cliff.bare > 0 && dirt ? dirt.strength : 0;
+      // Smoothly damp synthetic vertex-color contrast across steep cliff faces and their tapered
+      // green flanks so unaligned end triangles never show a jagged dark-green saw-tooth fringe.
+      const onDirt = dirt ? smooth((cliff.bare + 0.35) / 0.55) * dirt.strength : 0;
+      const steepDamp = allCliffs.length ? smooth((slopeMag - 0.9) / 1.0) : 0;
+      const onCliffFace = Math.max(onDirt, steepDamp);
       const lightShift =
-        aspect >= 0 ? aspect * (0.26 * (1 - onDirt) + 0.02 * onDirt) : aspect * (0.65 * (1 - onDirt) + 0.16 * onDirt);
-      const crestTerm = ridgeCrest * (1 - onDirt * 0.7);
-      let shade = 1 + formBlend * (crestTerm + footDark + (elevFactor - 0.14) * 0.22 + lightShift);
+        aspect >= 0
+          ? aspect * (0.26 * (1 - onCliffFace) + 0.02 * onCliffFace)
+          : aspect * (0.65 * (1 - onCliffFace) + 0.12 * onCliffFace);
+      const crestTerm = ridgeCrest * (1 - onCliffFace * 0.82);
+      const footTerm = footDark * (1 - onCliffFace * 0.65);
+      let shade = 1 + formBlend * (crestTerm + footTerm + (elevFactor - 0.14) * 0.22 + lightShift);
       // Broad gentle turf roll above dirt, with the grounded trough retained below its foot.
-      if (dirt && cliff.bare <= 0) {
+      if (dirt) {
+        const grassSide = 1 - smooth((cliff.bare + 0.08) / 0.16);
         if (dirt.share >= 1) {
           const brow = Math.exp(-Math.pow(((dirt.up - dirt.lip) * dirt.run) / 1.4, 2));
-          shade += 0.04 * brow * dirt.strength;
+          shade += 0.04 * brow * dirt.strength * grassSide;
         } else if (dirt.share <= 0) {
           const trough = Math.exp(-Math.pow(((dirt.foot - dirt.up) * dirt.run) / 0.7, 2));
-          shade -= 0.18 * trough * dirt.strength;
+          shade -= 0.14 * trough * dirt.strength * grassSide;
         }
       }
       // Subtle cool shadow tint in folds/shade-side and warm sunlit tint on crests.

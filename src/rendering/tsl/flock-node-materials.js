@@ -71,33 +71,31 @@ const bumpFromHeight = (heightAt, scale, extraBump = null) => {
 // Turns the field's sandy soil into the medium-dark brown earth of the outer cliffs (linear RGB factors).
 const CLIFF_EARTH_TINT = [0.44, 0.43, 0.55];
 
-// Angular cellular fracture network for rock cliffs: blends Euclidean and Chebyshev distance
-// across a 3x3 neighbourhood so joints read as broken polygonal stone blocks, not bricks or cobbles.
-function rockVoronoi(p) {
-  const i = floor(p),
-    f = fract(p);
+// 1D irregular cell partition (3-tap Voronoi) used to build tall, narrow, uneven rock columns
+// and their staggered horizontal cross-breaks without crazy-paving polygons or brick grids.
+function cells1D(coord, seedA, seedB) {
+  const i = floor(coord),
+    f = fract(coord);
   let d1 = float(8),
     d2 = float(8),
     id = float(0),
-    id2 = float(0);
-  for (let oy = -1; oy <= 1; oy++) {
-    for (let ox = -1; ox <= 1; ox++) {
-      const cell = i.add(vec2(ox, oy));
-      const rx = fract(sin(dot(cell, vec2(127.1, 311.7))).mul(43758.5453));
-      const ry = fract(sin(dot(cell, vec2(269.5, 183.3))).mul(43758.5453));
-      const offset = vec2(ox, oy).add(vec2(rx, ry).mul(0.74).add(0.13)).sub(f);
-      const absOff = offset.abs();
-      // Blend Euclidean and Chebyshev distance for angular, planar-fractured stone blocks.
-      const dist = mix(length(offset), max(absOff.x, absOff.y), 0.52);
-      const closer1 = dist.lessThan(d1);
-      const closer2 = dist.lessThan(d2);
-      d2 = select(closer1, d1, select(closer2, dist, d2));
-      id = select(closer1, rx, id);
-      id2 = select(closer1, ry, id2);
-      d1 = select(closer1, dist, d1);
-    }
+    id2 = float(0),
+    signed = float(0);
+  for (let o = -1; o <= 1; o++) {
+    const c = i.add(o);
+    const r1 = fract(sin(c.mul(seedA).add(1.37)).mul(43758.5453));
+    const r2 = fract(sin(c.mul(seedB).add(4.91)).mul(24634.6345));
+    const off = float(o).add(r1.mul(0.68).add(0.16)).sub(f);
+    const dist = off.abs();
+    const closer1 = dist.lessThan(d1);
+    const closer2 = dist.lessThan(d2);
+    d2 = select(closer1, d1, select(closer2, dist, d2));
+    id = select(closer1, r1, id);
+    id2 = select(closer1, r2, id2);
+    signed = select(closer1, off, signed);
+    d1 = select(closer1, dist, d1);
   }
-  return { edge: d2.sub(d1), id, id2 };
+  return { edge: d2.sub(d1), id, id2, signed };
 }
 
 // One builder per patch name (see the install functions in terrain-view.js,
@@ -173,70 +171,66 @@ const BUILDERS = {
         .mul(float(1).sub(bedSeam.mul(0.18)))
         .mul(soilGrain.mul(0.15).add(1)),
       dirtColor = mix(dirtBase, topSoilCol, topSoilMask.mul(0.54)).mul(footShade).mul(lipShadow).mul(footCool),
-      // Fractured blocky grey stone: crisp angular Voronoi blocks + deep vertical/horizontal fissures + per-facet shading.
-      rockWarpU = sin(py.mul(2.1).add(along.mul(0.7)))
-        .mul(0.08)
-        .add(sin(py.mul(6.3).sub(along.mul(3.9))).mul(0.035)),
-      rockWarpV = sin(along.mul(1.8).add(py.mul(0.85)))
-        .mul(0.07)
-        .add(sin(along.mul(5.7).add(py.mul(4.3))).mul(0.03)),
-      rockCoords = vec2(along.mul(0.74).add(rockWarpU), py.mul(0.66).add(rockWarpV)),
-      rockBlocks = rockVoronoi(rockCoords),
-      // Vary crack width & depth across the face so deep fissures alternate with faint hairline fractures.
-      crackVar = sin(along.mul(0.9).sub(py.mul(1.1)))
-        .mul(0.5)
-        .add(0.5),
-      crackWidth = mix(float(0.045), float(0.095), crackVar),
-      primaryCrack = float(1).sub(smoothstep(0.01, crackWidth, rockBlocks.edge)),
-      // Crisp vertical rock jointing and secondary bedding fractures.
-      vertJoint = float(1).sub(
-        smoothstep(
-          0.025,
-          0.085,
-          sin(
-            along
-              .mul(2.25)
-              .add(sin(py.mul(1.6)).mul(0.28))
-              .add(rockBlocks.id.mul(1.9)),
-          ).abs(),
-        ),
-      ),
-      bedFracture = float(1).sub(
-        smoothstep(
-          0.025,
-          0.08,
-          sin(
-            py
-              .mul(2.45)
-              .add(sin(along.mul(1.9)).mul(0.22))
-              .add(rockBlocks.id2.mul(1.6)),
-          ).abs(),
-        ),
-      ),
-      subCracks = max(vertJoint.mul(0.45), bedFracture.mul(0.35)),
-      allCracks = max(primaryCrack.mul(mix(float(0.55), float(1.0), crackVar)), subCracks.mul(0.5)),
+      // Tall, narrow, irregular columnar rock blocks (~3.6:1 height:width in world space):
+      // long mostly-vertical joints with slight jagged rock wander and fewer staggered horizontal breaks.
+      colWander = sin(py.mul(0.85).add(along.mul(0.32)))
+        .mul(0.11)
+        .add(sin(py.mul(2.55).sub(along.mul(0.95))).mul(0.052))
+        .add(sin(py.mul(5.8).add(along.mul(1.8))).mul(0.02)),
+      // ~0.90 m average column width in world space.
+      cols = cells1D(along.mul(1.12).add(colWander), 127.1, 269.5),
+      // Staggered vertical block segments (~3.3 m tall -> ~3.6:1 aspect ratio) with slight natural dip per column.
+      breakTilt = cols.signed.mul(cols.id2.sub(0.5).mul(0.18)),
+      breakJig = sin(along.mul(2.9).add(cols.id.mul(13.7)))
+        .mul(0.032)
+        .add(sin(along.mul(7.1).sub(py.mul(1.4))).mul(0.01)),
+      blocks = cells1D(py.mul(0.3).add(cols.id.mul(7.13)).add(breakTilt).add(breakJig), 311.7, 183.3),
+      // Major vertical clefts alternate between deep shadowed fissures and tighter joints.
+      cleftDepth = smoothstep(0.15, 0.85, cols.id2),
+      vertWidth = mix(float(0.05), float(0.115), cleftDepth),
+      vertCrack = float(1).sub(smoothstep(0.012, vertWidth, cols.edge)),
+      // Fewer, narrower staggered horizontal cross-breaks that terminate cleanly at column joints.
+      horizStrength = smoothstep(0.28, 0.72, blocks.id2),
+      horizCrack = float(1)
+        .sub(smoothstep(0.006, 0.032, blocks.edge))
+        .mul(mix(float(0.45), float(0.92), horizStrength)),
+      // Subtle vertical internal striations/sub-fissures within wider columns.
+      innerFissure = float(1)
+        .sub(
+          smoothstep(
+            0.018,
+            0.065,
+            sin(
+              along
+                .mul(3.4)
+                .add(sin(py.mul(1.4)).mul(0.22))
+                .add(cols.id.mul(4.1)),
+            ).abs(),
+          ),
+        )
+        .mul(0.32),
+      allCracks = max(max(vertCrack, horizCrack), innerFissure),
       rockGrain = sin(along.mul(11.3).add(py.mul(9.7)))
         .mul(sin(along.mul(17.9).sub(py.mul(15.1))))
         .mul(0.5)
         .add(sin(along.mul(29.1).add(py.mul(31.7))).mul(0.25)),
-      // Per-block planar facet catch-light: mimics angled cleaved rock planes catching the sun.
-      facetSlope = sin(along.mul(0.74).add(rockBlocks.id.mul(6.28)))
-        .mul(0.08)
-        .add(rockBlocks.id.sub(0.5).mul(0.24)),
-      coolSlate = vec3(0.22, 0.245, 0.275),
-      midGranite = vec3(0.39, 0.405, 0.4),
-      lightLimestone = vec3(0.56, 0.565, 0.54),
-      warmWeather = vec3(0.41, 0.39, 0.335),
+      // Strong per-column identity + subtle block variation + directional pillar flank shading (sun vs shadow side).
+      pillarTone = mix(cols.id, blocks.id, 0.26),
+      pillarFacet = cols.signed.mul(0.32).add(cols.id.sub(0.5).mul(0.28)),
+      coolSlate = vec3(0.2, 0.225, 0.255),
+      midGranite = vec3(0.39, 0.405, 0.405),
+      lightLimestone = vec3(0.56, 0.565, 0.545),
+      warmWeather = vec3(0.41, 0.395, 0.35),
       stoneTone = mix(
-        mix(coolSlate, midGranite, smoothstep(0.0, 0.62, rockBlocks.id)),
+        mix(coolSlate, midGranite, smoothstep(0.0, 0.62, pillarTone)),
         lightLimestone,
-        smoothstep(0.52, 1.0, rockBlocks.id),
+        smoothstep(0.52, 1.0, pillarTone),
       ),
-      stoneWeathered = mix(stoneTone, warmWeather, smoothstep(0.68, 0.98, rockBlocks.id2).mul(0.42)).mul(
-        clamp(facetSlope.add(1), 0.72, 1.24),
+      stoneWeathered = mix(stoneTone, warmWeather, smoothstep(0.7, 0.98, cols.id2).mul(0.35)).mul(
+        clamp(pillarFacet.add(1), 0.68, 1.26),
       ),
-      creviceColor = vec3(0.06, 0.07, 0.08),
-      stoneColor = mix(stoneWeathered.mul(rockGrain.mul(0.14).add(1)), creviceColor, allCracks.mul(0.84)),
+      creviceColor = vec3(0.05, 0.06, 0.07),
+      stoneColor = mix(stoneWeathered.mul(rockGrain.mul(0.14).add(1)), creviceColor, allCracks.mul(0.86)),
       baseSoil = soilMap.rgb.mul(mix(vec3(1), vec3(...CLIFF_EARTH_TINT), outerMask)),
       faceColor = mix(mix(baseSoil, dirtColor, outerMask), stoneColor, rockMask.mul(outerMask)),
       soilColor = vec4(faceColor, soilMap.a);
@@ -247,11 +241,14 @@ const BUILDERS = {
     const grassBump = texture(material.bumpMap),
       soilTexture = getShared(soilBump);
     // Replace directional UV grain on cliff faces with world-space procedural relief:
-    // gentle horizontal bedding & soil grain on dirt, chiseled blocky stone bevels & cracks on rock.
+    // gentle horizontal bedding & soil grain on dirt, protruding chiseled vertical pillars & cross-notches on rock.
     const dirtHeight = bedBroad.mul(0.08).add(bedMed.mul(0.07)).sub(bedSeam.mul(0.09)).add(soilGrain.mul(0.12));
-    const rockHeight = smoothstep(0.0, 0.16, rockBlocks.edge)
-      .mul(rockBlocks.id.mul(0.5).add(0.5))
-      .add(rockGrain.mul(0.09));
+    const colBevel = smoothstep(0.0, 0.2, cols.edge),
+      blockNotch = smoothstep(0.0, 0.06, blocks.edge),
+      rockHeight = colBevel
+        .mul(mix(float(0.65), float(1.0), blockNotch))
+        .mul(cols.id.mul(0.55).add(0.45))
+        .add(rockGrain.mul(0.08));
     chain.height = (at) =>
       mix(
         texture(material.bumpMap, grassBump.getTransformedUV(at)).r,

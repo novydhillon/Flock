@@ -306,9 +306,10 @@ export function alignToCliff(level, x, z) {
     const gaps = Math.max(1, Math.floor((0.84 * c.run) / (1.2 * CLIFF_SQUARE)));
     // The edge lines come first: of each side of a square that crosses one, the nearer end goes onto it. That is any
     // vertex within half of what one side can cover. The rest of the face follows its nearest inner line.
+    const squareSize = c.material === 'rock' ? 0.56 : CLIFF_SQUARE;
     const isNear = (share) => {
       const { by, gx, gz } = lineOffset(c, share, x, z);
-      return Math.abs(by) <= (CLIFF_SQUARE * Math.max(Math.abs(gx), Math.abs(gz))) / 2;
+      return Math.abs(by) <= (squareSize * Math.max(Math.abs(gx), Math.abs(gz))) / 2;
     };
     const up = -(rx * c.nx + rz * c.nz + cliffWobble(c, along)) / c.run;
     const share = (up - foot) / (lip - foot);
@@ -381,12 +382,13 @@ function evalCliff(c, x, z) {
   const crown = isDirt ? 0.36 * Math.sin(Math.PI * Math.min(1, topDepth / 18)) * bodyEndFade * backFade : 0;
   const lift = (c.height * step + crown) * bodyEndFade * backFade;
   // How far inside the bare earth/rock this point lies; below zero it is grass. Just above zero on
-  // the lines the mesh is aligned to (see alignToCliff): the shader's edge follows them cleanly.
+  // the lines the mesh is aligned to (see alignToCliff): the shader's edge follows them cleanly,
+  // while tapering the small bias to zero at the pinched tips removes any protruding brown nib.
   let inside = -1;
   if (faceFade > 0) {
     if (isDirt) {
       const { foot, lip } = earthBand(c, along);
-      inside = Math.min(up - foot, lip - up) + 0.04;
+      inside = Math.min(up - foot, lip - up) + 0.04 * smooth((lip - foot) / 0.15);
     } else {
       const { foot, lip } = rockBand(c, along);
       inside = Math.min(up - foot, lip - up);
