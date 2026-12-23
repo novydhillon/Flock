@@ -185,7 +185,7 @@ test('exterior ground height is continuous with no vertical tears across all 13 
         let prevH = visibleGroundHeight(level, xStart, z);
         for (let x = xStart + 1.5; x <= xEnd; x += 1.5) {
           const h = visibleGroundHeight(level, x, z);
-          if (Math.abs(h - prevH) > 1.8) {
+          if (Math.abs(h - prevH) > maxStepJump) {
             const probe = bisectJump(level, x - 1.5, z, x, z);
             if (probe.jump > worst.jump) worst = probe;
           }
@@ -196,7 +196,7 @@ test('exterior ground height is continuous with no vertical tears across all 13 
         let prevH = visibleGroundHeight(level, x, zStart);
         for (let z = zStart + 1.5; z <= zEnd; z += 1.5) {
           const h = visibleGroundHeight(level, x, z);
-          if (Math.abs(h - prevH) > 1.8) {
+          if (Math.abs(h - prevH) > maxStepJump) {
             const probe = bisectJump(level, x, z - 1.5, x, z);
             if (probe.jump > worst.jump) worst = probe;
           }

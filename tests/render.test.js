@@ -2396,6 +2396,11 @@ test('shared grass shader receives complete neutral colors on the first five and
       level.terrain.enabled ? 1 : 0,
       'level replacement resets shared relief shading',
     );
+    assert.equal(
+      renderer.cliffShadingEnabled.value,
+      outerHillSections(level).bareSections.length ? 1 : 0,
+      'level replacement toggles cliff shading uniform for cliff and cliff-free levels',
+    );
     const ground = renderer.terrain.getObjectByName('Meadow ground');
     assert.ok(ground);
     assert.equal(renderer.grass.vertexColors, true);
@@ -2721,4 +2726,17 @@ test('bushes are partly buried so their rim sits on the ground instead of hoveri
     'the bush origin is sunk below the lowest ground under it',
   );
   assert.ok(bush.position.y > lowestSurface - 1.5, 'but not so far that the mound disappears');
+});
+
+test('setLevel enables cliffShadingEnabled on cliff levels and resets it to 0 on cliff-free levels', () => {
+  const renderer = setup();
+  const cliffLevel = createLevel(6);
+  assert.ok(outerHillSections(cliffLevel).bareSections.length > 0, 'level 7 has cliffs');
+  renderer.setLevel(cliffLevel);
+  assert.equal(renderer.cliffShadingEnabled.value, 1);
+
+  const greenLevel = createLevel(1);
+  assert.equal(outerHillSections(greenLevel).bareSections.length, 0, 'level 2 has no cliffs');
+  renderer.setLevel(greenLevel);
+  assert.equal(renderer.cliffShadingEnabled.value, 0);
 });

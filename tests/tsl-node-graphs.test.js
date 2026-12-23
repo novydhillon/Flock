@@ -129,13 +129,32 @@ for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
     const material = new THREE.MeshStandardMaterial({ map: texture, bumpMap: texture });
     installSlopeSoil(material, texture, texture);
     try {
-      const { vertexShader, fragmentShader } = buildNodeGraph(Builder, new THREE.Mesh(shape, material));
+      const { vertexShader, fragmentShader } = buildNodeGraph(Builder, new THREE.Mesh(shape, material), undefined, {
+        lit: true,
+      });
       assert.match(vertexShader, /outerSoil/);
       assert.match(vertexShader, /cliffLayer/);
       assert.match(vertexShader, /cliffRock/);
       assert.match(fragmentShader, /floor\(/, 'fractured courses reach fragment graph');
       assert.match(fragmentShader, /fract\(/, 'rock joints reach fragment graph');
-      assert.match(fragmentShader, /if\s*\(/, 'cliff strata and columnar rock shader work is branched on masks');
+      // Uniform cliff gate must guard both the procedural cliff block and the lit extraBump derivatives.
+      const uniformGates = [...fragmentShader.matchAll(/if\s*\(\s*\(\s*([\w.]+)\s*>\s*0\.5\s*\)\s*\)\s*\{/g)];
+      assert.ok(uniformGates.length >= 2, 'cliff uniform > 0.5 gates both cliff shading and extraBump');
+      const uniformName = uniformGates[0][1];
+      assert.equal(uniformGates[1][1], uniformName, 'extraBump uses the same cliff uniform gate');
+      const bumpGateBody = fragmentShader.slice(uniformGates[1].index, uniformGates[1].index + 400);
+      assert.match(bumpGateBody, /\b(?:dpdx|dFdx)\(/, 'extraBump derivatives sit inside the uniform cliff gate');
+      // Per-fragment face-weight and rock-mask branches must all be emitted.
+      const faceGate = fragmentShader.match(/if\s*\(\s*\(\s*([\w.]+)\s*>\s*0\.001\s*\)\s*\)\s*\{/);
+      assert.ok(faceGate, 'cliff face weight > 0.001 gates per-fragment cliff work');
+      const rockLowGate = fragmentShader.match(/if\s*\(\s*\(\s*([\w.]+)\s*<\s*0\.999\s*\)\s*\)\s*\{/);
+      assert.ok(rockLowGate, 'rock mask < 0.999 gates dirt strata work');
+      const rockName = rockLowGate[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      assert.match(
+        fragmentShader,
+        new RegExp(`if\\s*\\(\\s*\\(\\s*${rockName}\\s*>\\s*0\\.001\\s*\\)\\s*\\)\\s*\\{`),
+        'matching rock mask > 0.001 gates columnar rock work',
+      );
       // The height decoder must reach the emitted fragment graph, not merely be declared.
       assert.match(fragmentShader, /clamp\(\s*\(\s*[^()\n]+\.x\s*-\s*1\.0\s*\)\s*,\s*0\.0\s*,\s*1\.0\s*\)/);
       assert.match(vertexShader, /dirtCliff/, 'separate dirt shading mask reaches the graph');

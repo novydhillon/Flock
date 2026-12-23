@@ -57,16 +57,11 @@ const bumpFromHeight = (heightAt, scale, extraBump = null) => {
     if (extraBump) {
       const eh = float(extraBump.height),
         ew = float(extraBump.weight);
-      if (extraBump.active) {
-        // Uniform control flow: skip procedural cliff bump derivatives completely on cliff-free levels.
-        If(extraBump.active.greaterThan(0.5), () => {
-          gx.assign(mix(gx, eh.dFdx().mul(extraBump.scale), ew));
-          gy.assign(mix(gy, eh.dFdy().mul(extraBump.scale), ew));
-        });
-      } else {
+      // Uniform control flow: skip procedural cliff bump derivatives completely on cliff-free levels.
+      If(extraBump.active.greaterThan(0.5), () => {
         gx.assign(mix(gx, eh.dFdx().mul(extraBump.scale), ew));
         gy.assign(mix(gy, eh.dFdy().mul(extraBump.scale), ew));
-      }
+      });
     }
     const sigmaX = positionView.dFdx().normalize(),
       sigmaY = positionView.dFdy().normalize(),
@@ -131,8 +126,8 @@ const BUILDERS = {
       cliffRock = attribute('cliffRock', 'vec2'),
       rockMask = smoothstep(-0.018, 0.018, cliffRock.y),
       along = cliffRock.x.mul(16),
-      cliffHolder = cliffEnabled ? getShared(cliffEnabled) : null,
-      cliffActive = uniform(1).onRenderUpdate(() => (cliffHolder ? cliffHolder.value : 1)),
+      cliffHolder = getShared(cliffEnabled),
+      cliffActive = uniform(1).onRenderUpdate(() => cliffHolder.value),
       outerMask = smoothstep(0.0, 0.15, clamp(outer.x, 0, 1)),
       cliffUp = clamp(outer.x.sub(1), 0, 1),
       // Dirt rolls softly from grass to earth at the rounded brow; rock keeps a sharp edge.
