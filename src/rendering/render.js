@@ -929,8 +929,7 @@ export class MeadowRenderer {
       this.terrain.add(batch);
       this.trackScenery(batch);
     }
-    const outerCliffs = buildOuterCliffs(level, groundAt);
-    for (const mesh of outerCliffs.meshes) {
+    for (const mesh of buildOuterCliffs(level, groundAt)) {
       this.terrain.add(mesh);
       if (mesh.isInstancedMesh) this.trackScenery(mesh);
     }
@@ -939,7 +938,7 @@ export class MeadowRenderer {
     this.nature.setLevel(level);
     this.waterEffects.setLevel(level, {
       grassMaterials: [this.grass],
-      pathMaterials: [this.path, roadCore, ...outerCliffs.wetMaterials],
+      pathMaterials: [this.path, roadCore],
       waterMaterial: this.water,
       terrain: this.terrain,
       rivers: riverViews,

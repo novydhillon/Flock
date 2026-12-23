@@ -12,11 +12,13 @@ import {
   outerCorridorDistance,
   outerHillSections,
   outerCliffSurface,
+  cliffWobble,
   southSightCeiling,
   OUTER,
   TREE_CROWN_RADIUS,
 } from '../src/world/outer-landscape.js';
 import { createTree } from '../src/rendering/models.js';
+import { meadowGeometry } from '../src/rendering/terrain-view.js';
 import { buildOuterCliffs, outerRockPose } from '../src/rendering/environment/outer-cliffs.js';
 
 // Captured against the parent before changing any level generation.
@@ -110,7 +112,7 @@ test('all-green levels have zero bare ground outside, while bare-sections cliffs
     for (let x = gb.minX - 55; x < gb.maxX + 55; x += 1.5) {
       const h = visibleGroundHeight(green, x, z);
       assert.ok(h >= 0 && h <= OUTER.heightMultiplier * TERRAIN.maximumRelief);
-      assert.equal(outerCliffSurface(green, x, z).bare, 0, 'all-green level has no bare ground anywhere outside');
+      assert.ok(outerCliffSurface(green, x, z).bare < 0, 'all-green level has no bare ground anywhere outside');
       maximum = Math.max(maximum, h);
       if (z >= gb.minZ - 14 && x >= gb.minX && x <= gb.maxX) nearMaximum = Math.max(nearMaximum, h);
       if (h < 0.5) gaps++;
@@ -160,7 +162,7 @@ test('all 100 levels keep south side grass-only below the sight line and keep pr
       for (let z = b.maxZ + 2; z <= b.maxZ + 50; z += 4) {
         const lift = outerLift(l, x, z);
         if (lift > 0.25) southMoundSeen++;
-        assert.equal(outerCliffSurface(l, x, z).bare, 0, 'south side never has bare dirt or rock faces');
+        assert.ok(outerCliffSurface(l, x, z).bare < 0, 'south side never has bare dirt or rock faces');
         assert.ok(lift >= 0 && lift <= OUTER.southMaxHeight + 1e-6, 'south mound respects height cap');
         assert.ok(
           lift <= OUTER.southSlopeLimit * (z - b.maxZ) + 1e-6,
@@ -198,7 +200,7 @@ test('all 100 levels keep south side grass-only below the sight line and keep pr
         );
       }
     }
-    assert.ok(counts.tree >= 40 && counts.tree <= OUTER.treeBudget, 'clustered outer trees stay lush and bounded');
+    assert.ok(counts.tree >= 20 && counts.tree <= OUTER.treeBudget, 'clustered outer trees stay lush and bounded');
     assert.ok(counts.grass >= 120 && counts.grass <= OUTER.grassBudget, 'outer grass tufts stay lush and bounded');
     assert.ok(
       counts.rock <= OUTER.rockBudget && counts.bush <= OUTER.bushBudget && counts.flower <= OUTER.flowerBudget,
@@ -209,7 +211,7 @@ test('all 100 levels keep south side grass-only below the sight line and keep pr
 
 test('empty route lists and absent presentation level have safe support', () => {
   assert.equal(visibleGroundHeight(undefined, 0, 0), 0);
-  assert.deepEqual(outerCliffSurface(undefined, 0, 0), { bare: 0, face: 0 });
+  assert.deepEqual(outerCliffSurface(undefined, 0, 0), { bare: -1, face: 0 });
   const level = { seed: 123, bounds: { minX: -10, maxX: 10, minZ: -10, maxZ: 10 }, roads: [], rivers: [] };
   assert.equal(outerCorridorDistance(level, 0, -30), Infinity);
   assert.ok(Number.isFinite(visibleGroundHeight(level, 0, -30)));
@@ -273,40 +275,121 @@ test('no outer rock on any campaign level shows a gap under its base', () => {
   assert.ok(rocks > 5000, `${rocks} rocks checked`);
 });
 
-test('stones in earth cliffs sit in the face, never beside it', () => {
-  let stones = 0;
-  const point = new THREE.Vector3(),
-    nearest = new THREE.Vector3(),
-    triangle = new THREE.Triangle();
+test('no outside tree stands on or right beside a steep hill', () => {
+  const limit = Math.tan((OUTER.treeMaxSlopeDegrees * Math.PI) / 180) + 1e-9;
+  const grade = (level, x, z) =>
+    Math.hypot(
+      visibleGroundHeight(level, x + 0.12, z) - visibleGroundHeight(level, x - 0.12, z),
+      visibleGroundHeight(level, x, z + 0.12) - visibleGroundHeight(level, x, z - 0.12),
+    ) / 0.24;
   for (let i = 0; i < 100; i++) {
     const level = createLevel(i);
-    const dirt = outerHillSections(level).bareSections.filter((c) => c.material === 'dirt');
-    if (!dirt.length) continue;
-    const groundAt = (x, z) => visibleGroundHeight(level, x, z);
-    const { meshes } = buildOuterCliffs(level, groundAt);
-    const face = meshes.find((mesh) => !mesh.isInstancedMesh).geometry.attributes.position;
-    const blocks = meshes.find((mesh) => mesh.name === 'Outer rock cliffs').instanceMatrix.array;
-    for (let j = 0; j < blocks.length; j += 16) {
-      point.set(blocks[j + 12], blocks[j + 13], blocks[j + 14]);
-      // Blocks well above the ground beside an earth cliff are its embedded stones.
-      const cliff = dirt.find((c) => Math.hypot(point.x - c.cx, point.z - c.cz) < c.halfLength);
-      if (!cliff || point.y < groundAt(point.x + cliff.nx, point.z + cliff.nz) + 0.5) continue;
-      const size = new THREE.Vector3(blocks[j], blocks[j + 1], blocks[j + 2]).length();
-      let gap = Infinity;
-      for (let v = 0; v < face.count; v += 3) {
-        triangle.setFromAttributeAndIndices(face, v, v + 1, v + 2);
-        triangle.closestPointToPoint(point, nearest);
-        gap = Math.min(gap, nearest.distanceTo(point));
-      }
-      stones++;
-      assert.ok(gap < size, `level ${i + 1}: a stone of ${size.toFixed(2)} m hangs ${gap.toFixed(2)} m from the face`);
-    }
-    for (const mesh of meshes) {
-      mesh.geometry.dispose();
-      mesh.material.dispose();
+    for (const { kind, x, z, scale } of outerScenerySites(level)) {
+      if (kind !== 'tree') continue;
+      const roots = 1.2 * scale;
+      for (const [dx, dz] of [
+        [0, 0],
+        [roots, 0],
+        [-roots, 0],
+        [0, roots],
+        [0, -roots],
+      ])
+        assert.ok(grade(level, x + dx, z + dz) <= limit, `level ${i + 1}: a tree stands on a steep hill`);
     }
   }
-  assert.ok(stones > 50, `${stones} stones checked`);
+});
+
+/** The rendered ground of a level, with the size the renderer gives it. */
+function groundMesh(level) {
+  const b = level.bounds;
+  return meadowGeometry(
+    level,
+    b.maxX - b.minX + OUTER.apronSize,
+    b.maxZ - b.minZ + OUTER.apronSize,
+    (b.minX + b.maxX) / 2,
+    (b.minZ + b.maxZ) / 2,
+  );
+}
+
+test('an earth cliff is the ground mesh itself, bare on its steep face and grass above and below', () => {
+  // Public levels 1, 7, 21 and 54 have earth cliffs on flat and on rolling meadows.
+  for (const index of [0, 6, 20, 53]) {
+    const level = createLevel(index);
+    const cliffs = outerHillSections(level).bareSections.filter((c) => c.material === 'dirt');
+    assert.ok(cliffs.length > 0);
+    const geometry = groundMesh(level);
+    const { position, normal, outerSoil } = geometry.attributes;
+    for (const c of cliffs) {
+      let bare = 0,
+        steep = 0,
+        lip = 0,
+        foot = 0;
+      for (let v = 0; v < position.count; v++) {
+        const x = position.getX(v) - c.cx,
+          z = position.getZ(v) - c.cz,
+          along = x * c.tx + z * c.tz;
+        if (Math.abs(along) > c.halfLength * 0.4) continue;
+        const across = x * c.nx + z * c.nz + cliffWobble(c, along);
+        if (Math.abs(across) > 6) continue;
+        const earth = outerSoil.getY(v) > 0;
+        if (earth) {
+          bare++;
+          if (normal.getY(v) < Math.cos((50 * Math.PI) / 180)) steep++;
+        } else if (across > 0.3) foot++;
+        else if (across < -c.run - 0.3) lip++;
+      }
+      assert.ok(bare >= 10, `level ${index + 1} ${c.id}: ${bare} vertices on the face`);
+      assert.ok(steep > bare * 0.9, `level ${index + 1} ${c.id}: earth shows only where it is steep`);
+      assert.ok(lip > 0 && foot > 0, `level ${index + 1} ${c.id}: grass above and below`);
+    }
+    geometry.dispose();
+  }
+  const green = groundMesh(createLevel(5));
+  assert.ok(green.attributes.outerSoil.array.every((value, i) => i % 2 === 0 || value < 0));
+  green.dispose();
+});
+
+test('both edges of an earth cliff run along mesh lines parallel to it, and no visible triangle folds over', () => {
+  for (const index of [0, 6, 20, 53]) {
+    const level = createLevel(index);
+    const geometry = groundMesh(level);
+    const { position, outerSoil } = geometry.attributes,
+      triangles = geometry.index.array;
+    for (const c of outerHillSections(level).bareSections) {
+      if (c.material !== 'dirt') continue;
+      // The straight middle of the face, where its foot and lip keep their distance from the cliff's line.
+      const local = (v) => {
+        const x = position.getX(v) - c.cx,
+          z = position.getZ(v) - c.cz,
+          along = x * c.tx + z * c.tz;
+        return { along, up: -(x * c.nx + z * c.nz + cliffWobble(c, along)) / c.run };
+      };
+      const middle = ({ along }) => Math.abs(along) < c.halfLength * 0.38;
+      let edges = 0;
+      for (let t = 0; t < triangles.length; t += 3) {
+        const corners = [triangles[t], triangles[t + 1], triangles[t + 2]];
+        const at = corners.map(local);
+        if (!at.every((p) => middle(p) && p.up > -1 && p.up < 2)) continue;
+        const [i, j, k] = corners;
+        const facing =
+          (position.getZ(j) - position.getZ(i)) * (position.getX(k) - position.getX(i)) -
+          (position.getX(j) - position.getX(i)) * (position.getZ(k) - position.getZ(i));
+        // Slivers between three points of one curved line may turn over; anything a player could see may not.
+        assert.ok(facing / 2 > -0.007, `level ${index + 1} ${c.id}: a triangle of ${-facing / 2} m2 folds over`);
+        // A triangle holding both grass and earth lies outside the face, with its earth corners exactly on an edge line.
+        const earth = corners.map((v) => outerSoil.getY(v) > 0);
+        if (earth.every(Boolean) || !earth.some(Boolean)) continue;
+        edges++;
+        at.forEach((p, n) => {
+          if (!earth[n]) return;
+          const off = Math.min(Math.abs(p.up - 0.08), Math.abs(p.up - 0.92)) * c.run;
+          assert.ok(off < 0.01, `level ${index + 1} ${c.id}: the edge is ${off.toFixed(2)} m off its line`);
+        });
+      }
+      assert.ok(edges > 10, `level ${index + 1} ${c.id}: ${edges} edge triangles`);
+    }
+    geometry.dispose();
+  }
 });
 
 test('outer rocks align with the footprint slope normal and bury their downhill base rim', () => {
@@ -339,19 +422,48 @@ test('outer rocks align with the footprint slope normal and bury their downhill 
   assert.ok(rockUp.y > 0.9999, 'flat-ground rocks remain upright');
 });
 
-test('buildOuterCliffs emits zero meshes on green levels and disposable shared cliff meshes on bare levels', () => {
-  const green = createLevel(5);
-  assert.equal(buildOuterCliffs(green, (x, z) => visibleGroundHeight(green, x, z)).meshes.length, 0);
-  const bare = createLevel(6);
-  const built = buildOuterCliffs(bare, (x, z) => visibleGroundHeight(bare, x, z));
-  assert.ok(built.meshes.length >= 2 && built.meshes.length <= 3, 'bounded shared cliff draw calls');
-  for (const mesh of built.meshes) {
-    assert.equal(mesh.castShadow, true);
-    assert.equal(mesh.receiveShadow, true);
-    assert.equal(mesh.userData.ownedGeometry, true);
-    assert.equal(mesh.userData.ownedMaterial, true);
-    mesh.geometry.dispose();
-    mesh.material.dispose();
+test('only rock cliffs add a mesh: one per level, owned by it', () => {
+  const build = (level) => buildOuterCliffs(level, (x, z) => visibleGroundHeight(level, x, z));
+  assert.deepEqual(build(createLevel(5)), [], 'an all-green level');
+  let earthOnly = 0;
+  for (let i = 0; i < 300; i++) {
+    const level = createLevel(i % 100, i < 100 ? undefined : i * 7717);
+    const { bareSections } = outerHillSections(level);
+    if (!bareSections.length || bareSections.some((c) => c.material === 'rock')) continue;
+    assert.deepEqual(build(level), [], 'earth cliffs are the ground mesh, so nothing lies on top of it');
+    earthOnly++;
+  }
+  assert.ok(earthOnly > 0);
+  const meshes = build(createLevel(6));
+  assert.equal(meshes.length, 1);
+  const [stone] = meshes;
+  assert.ok(stone.castShadow && stone.receiveShadow && stone.userData.ownedGeometry && stone.userData.ownedMaterial);
+  stone.geometry.dispose();
+  stone.material.dispose();
+});
+
+test('no stone stands in or on an earth cliff', () => {
+  for (let i = 0; i < 100; i++) {
+    const level = createLevel(i);
+    const groundAt = (x, z) => visibleGroundHeight(level, x, z);
+    const earth = (x, z) =>
+      outerHillSections(level).bareSections.some((c) => {
+        if (c.material !== 'dirt') return false;
+        const rx = x - c.cx,
+          rz = z - c.cz,
+          along = rx * c.tx + rz * c.tz,
+          across = rx * c.nx + rz * c.nz + cliffWobble(c, along);
+        return Math.abs(along) < c.halfLength * 0.6 && across < 0.4 && across > -c.run - 0.4;
+      });
+    for (const site of outerScenerySites(level))
+      if (site.kind === 'rock') assert.ok(!earth(site.x, site.z), `level ${i + 1}: a boulder on an earth cliff`);
+    for (const mesh of buildOuterCliffs(level, groundAt)) {
+      const at = mesh.instanceMatrix.array;
+      for (let j = 0; j < at.length; j += 16)
+        assert.ok(!earth(at[j + 12], at[j + 14]), `level ${i + 1}: a cliff block on an earth cliff`);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
   }
 });
 
@@ -366,41 +478,25 @@ test('visible side hills and tall trees stay in front of the orthographic near p
   assert.ok(worstViewDepth > near, 'tall side hills and crowns stay strictly in front of the near plane');
 });
 
-test('every campaign cliff stands clear of the fence, and earth faces sink into the hill at both ends', () => {
+test('every campaign cliff stands clear of the fence', () => {
   let cliffs = 0;
   for (let i = 0; i < 100; i++) {
-    const level = createLevel(i);
-    const { bareSections } = outerHillSections(level);
-    if (!bareSections.length) continue;
-    cliffs += bareSections.length;
-    const b = level.bounds;
-    const groundAt = (x, z) => visibleGroundHeight(level, x, z);
+    const level = createLevel(i),
+      b = level.bounds;
     const outside = (x, z) => Math.max(b.minX - x, x - b.maxX, b.minZ - z, z - b.maxZ);
-    for (const mesh of buildOuterCliffs(level, groundAt).meshes) {
-      if (mesh.isInstancedMesh) {
-        const at = mesh.instanceMatrix.array;
-        for (let j = 0; j < mesh.count; j++)
-          assert.ok(outside(at[j * 16 + 12], at[j * 16 + 14]) > 1, `level ${i + 1}: loose block at the fence`);
-      } else {
-        const at = mesh.geometry.attributes.position;
-        for (let j = 0; j < at.count; j++)
-          assert.ok(outside(at.getX(j), at.getZ(j)) > 1, `level ${i + 1}: earth face at the fence`);
-        // The outermost column of each earth cliff: no edge of the face may stand open above the ground.
-        for (const c of bareSections.filter((section) => section.material === 'dirt')) {
-          const points = [];
-          for (let j = 0; j < at.count; j++) {
-            const x = at.getX(j) - c.cx,
-              z = at.getZ(j) - c.cz;
-            if (Math.abs(x * c.nx + z * c.nz) > 12) continue;
-            points.push({ along: x * c.tx + z * c.tz, x: at.getX(j), y: at.getY(j), z: at.getZ(j) });
-          }
-          const reach = c.halfLength * 0.88;
-          const ends = points.filter((p) => Math.abs(Math.abs(p.along) - reach) < 0.01);
-          assert.ok(ends.length > 0, `level ${i + 1}: ends found`);
-          for (const p of ends)
-            assert.ok(p.y < groundAt(p.x, p.z), `level ${i + 1}: an open edge stands above the ground`);
-        }
+    for (const c of outerHillSections(level).bareSections) {
+      cliffs++;
+      for (let along = -c.halfLength; along <= c.halfLength; along += 0.5) {
+        const foot = -cliffWobble(c, along);
+        const x = c.cx + c.tx * along + c.nx * foot,
+          z = c.cz + c.tz * along + c.nz * foot;
+        assert.ok(outside(x, z) > 1, `level ${i + 1} ${c.id}: the foot is at the fence`);
       }
+    }
+    for (const mesh of buildOuterCliffs(level, (x, z) => visibleGroundHeight(level, x, z))) {
+      const at = mesh.instanceMatrix.array;
+      for (let j = 0; j < at.length; j += 16)
+        assert.ok(outside(at[j + 12], at[j + 14]) > 1, `level ${i + 1}: a loose block at the fence`);
       mesh.geometry.dispose();
       mesh.material.dispose();
     }

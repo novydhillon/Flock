@@ -231,6 +231,45 @@ export function outerHillSections(level) {
   return descriptor(level).hillSections;
 }
 
+/** Where an earth face starts and ends at `along`, as shares of the cliff's run from foot (0) to top (1). The two lines
+ * close in on each other towards both ends, so the bare earth tapers off into the grass.
+ */
+function earthBand(c, along) {
+  const taper = smooth((Math.abs(along) / c.halfLength - 0.4) / 0.42) * 0.5;
+  return { foot: 0.08 + taper, lip: 0.92 - taper };
+}
+
+/** Coarsest side of a ground square on an earth cliff, in metres. */
+export const CLIFF_SQUARE = 0.35;
+
+/** Moves a ground vertex (x, z) on or right beside an earth face onto the nearest of a few lines that run parallel to the
+ * cliff, the first along its foot and the last along its lip. Without this the square grid cuts across the cliff and
+ * both edges come out jagged. A vertex elsewhere keeps its place.
+ */
+export function alignToCliff(level, x, z) {
+  for (const c of descriptor(level).hillSections.bareSections) {
+    if (c.material !== 'dirt' || x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+    const rx = x - c.cx,
+      rz = z - c.cz,
+      along = rx * c.tx + rz * c.tz;
+    if (Math.abs(along) >= c.halfLength) continue;
+    const across = rx * c.nx + rz * c.nz + cliffWobble(c, along);
+    // The most `across` can change along one side of a square, given how the cliff's line turns here.
+    const turn = (cliffWobble(c, along + 0.05) - cliffWobble(c, along - 0.05)) / 0.1;
+    const reach = CLIFF_SQUARE * Math.max(Math.abs(c.nx + turn * c.tx), Math.abs(c.nz + turn * c.tz));
+    const { foot, lip } = earthBand(c, along);
+    const first = -foot * c.run,
+      last = -lip * c.run;
+    if (first - last < reach || across > first + reach / 2 || across < last - reach / 2) continue;
+    // The same number of lines along the whole cliff: where one started or ended, triangles would fold over.
+    const gaps = Math.max(1, Math.floor((0.84 * c.run) / (1.2 * CLIFF_SQUARE)));
+    const line = Math.max(0, Math.min(gaps, Math.round(((first - across) / (first - last)) * gaps)));
+    const move = first + ((last - first) * line) / gaps - across;
+    return [x + c.nx * move, z + c.nz * move];
+  }
+  return [x, z];
+}
+
 function evalCliff(c, x, z) {
   if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) return null;
   const rx = x - c.cx,
@@ -245,51 +284,73 @@ function evalCliff(c, x, z) {
   const step = smooth(-across / c.run);
   const backFade = 1 - smooth((-across - c.run - 3.5) / 14);
   const lift = c.height * endFade * step * backFade;
-  // Soil backing stays strictly inside the steep step behind rock cliffs (never on hilltops
-  // above the lip, and never behind dirt cliffs which have their own full face mesh).
-  const faceBand =
-    c.material === 'rock' ? smooth((0.4 - across) / 0.6) * (1 - smooth((-across - c.run * 0.72) / 0.45)) : 0;
-  const bareMask = endFade * faceBand;
+  // How far inside the bare earth this point lies; below zero it is grass. It is just above zero on
+  // the lines the mesh is aligned to (see alignToCliff): the shader's edge follows them, and earth between two edge
+  // lines, near the ends of a cliff, stays earth.
+  const up = -across / c.run;
+  let inside;
+  if (c.material === 'dirt') {
+    const { foot, lip } = earthBand(c, along);
+    inside = Math.min(up - foot, lip - up) + 0.04;
+  } else inside = endFade * smooth((0.4 - across) / 0.6) * (1 - smooth((-across - c.run * 0.72) / 0.45)) - 0.5;
   // Separate face occupancy mask for scenery exclusion (covers both dirt and rock cliff faces).
   const cliffFace = endFade * smooth((1.4 - across) / 1.0) * (1 - smooth((-across - c.run - 0.6) / 1.0));
-  return { lift, bareMask, cliffFace };
+  return { lift, inside, cliffFace };
 }
 
-/** Returns { bare, face } in [0, 1] for exterior cliff backing and scenery exclusion at (x, z).
- * Strictly zeros on all-green levels, on the south side, and outside bare sections.
+const NO_CLIFF = Object.freeze({ bare: -1, face: 0 });
+
+/** `bare` is above zero on bare cliff earth and below it on grass; `face` (0 to 1) keeps scenery off the whole face.
+ * On all-green levels, on the south side and away from cliffs there is no bare earth.
  */
 export function outerCliffSurface(level, x, z) {
-  if (!level) return { bare: 0, face: 0 };
+  if (!level) return NO_CLIFF;
   const b = level.bounds;
-  if (z > b.maxZ && x >= b.minX && x <= b.maxX) return { bare: 0, face: 0 };
+  if (z > b.maxZ && x >= b.minX && x <= b.maxX) return NO_CLIFF;
   const { bareSections } = descriptor(level).hillSections;
-  if (!bareSections.length) return { bare: 0, face: 0 };
-  let bare = 0,
-    face = 0;
+  let { bare, face } = NO_CLIFF;
   for (const c of bareSections) {
     const res = evalCliff(c, x, z);
     if (!res) continue;
-    bare = Math.max(bare, res.bareMask);
+    bare = Math.max(bare, res.inside);
     face = Math.max(face, res.cliffFace);
   }
-  return { bare, face };
+  return { bare: Math.min(1, bare), face };
 }
 
-/** True when a ground cell (centered at x, z with half-diagonal pad) overlaps a bare cliff face. */
-export function nearOuterCliff(level, x, z, pad = 2) {
-  if (!level) return false;
-  const { bareSections } = descriptor(level).hillSections;
-  if (!bareSections.length) return false;
-  for (const c of bareSections) {
+/** True where something of `radius` would touch an earth cliff's face: nothing may stand in it or stick out of it. */
+function touchesEarthCliff(level, x, z, radius) {
+  return descriptor(level).hillSections.bareSections.some((c) => {
+    if (c.material !== 'dirt') return false;
+    const rx = x - c.cx,
+      rz = z - c.cz,
+      along = rx * c.tx + rz * c.tz;
+    if (Math.abs(along) > c.halfLength + radius) return false;
+    const across = rx * c.nx + rz * c.nz + cliffWobble(c, along);
+    return across < radius && across > -c.run - radius;
+  });
+}
+
+/** Into how many pieces per side a ground cell (centre x, z; longest side `side`; half diagonal `pad`) is cut for the
+ * cliffs it touches: 1 away from cliffs. An earth face is the ground itself, so its cells are the finest; rock blocks
+ * hide theirs.
+ */
+export function outerCliffPieces(level, x, z, side, pad) {
+  if (!level) return 1;
+  let pieces = 1;
+  for (const c of descriptor(level).hillSections.bareSections) {
     if (x + pad < c.minX || x - pad > c.maxX || z + pad < c.minZ || z - pad > c.maxZ) continue;
     const rx = x - c.cx,
       rz = z - c.cz;
-    const along = Math.abs(rx * c.tx + rz * c.tz);
-    if (along > c.halfLength + pad) continue;
+    const along = rx * c.tx + rz * c.tz;
+    if (Math.abs(along) > c.halfLength + pad) continue;
     const across = rx * c.nx + rz * c.nz;
-    if (across <= 3.5 + pad && across >= -c.run - 3.5 - pad) return true;
+    if (across > 3.5 + pad || across < -c.run - 3.5 - pad) continue;
+    const line = across + cliffWobble(c, along);
+    const onFace = line <= pad && line >= -c.run - pad;
+    pieces = Math.max(pieces, c.material === 'dirt' && onFace ? 2 ** Math.ceil(Math.log2(side / CLIFF_SQUARE)) : 4);
   }
-  return false;
+  return pieces;
 }
 
 /** Sight-line elevation ceiling at (x, z) south of the play field.
@@ -433,6 +494,7 @@ export function outerScenerySites(level) {
     grass: OUTER.grassBudget,
   };
   const placedTrees = [];
+  const treeMaxGrade = Math.tan((OUTER.treeMaxSlopeDegrees * Math.PI) / 180);
 
   const perimeterAnchor = (minSetback, maxSetback, bias = 1.45) => {
     const northLen = width + reach * 1.4;
@@ -463,6 +525,17 @@ export function outerScenerySites(level) {
     if (outerCorridorDistance(level, x, z) < routeClearance) return false;
     const grade = surfaceGrade(level, x, z);
     if (grade > maxGrade) return false;
+    // The whole root area must be gentle, or a tree beside a steep drop still looks planted on a steep hill.
+    if (kind === 'tree') {
+      const reachOut = 1.2 * scale;
+      const steep = [-1, 1].some(
+        (side) =>
+          surfaceGrade(level, x + side * reachOut, z) > maxGrade ||
+          surfaceGrade(level, x, z + side * reachOut) > maxGrade,
+      );
+      if (steep) return false;
+    }
+    if (kind === 'rock' && touchesEarthCliff(level, x, z, scale)) return false;
     // Trees, bushes and flowers never stand on bare cliff faces; trees and bushes
     // also stay out of the viewing corridor between a cliff face and the fence.
     if (kind === 'tree' || kind === 'bush' || kind === 'flower') {
@@ -500,7 +573,7 @@ export function outerScenerySites(level) {
   };
 
   // 1. Tree groves: clusters of varied sizes including big hero trees, plus nearby understory bushes.
-  const groveAttempts = Math.max(36, Math.ceil((width + depth) * 0.26));
+  const groveAttempts = Math.max(70, Math.ceil((width + depth) * 0.5));
   for (let g = 0; g < groveAttempts && counts.tree < limits.tree; g++) {
     const anchor = perimeterAnchor(3.2, reach - 2, 1.55);
     const members = 2 + Math.floor(random() * 4);
@@ -516,7 +589,7 @@ export function outerScenerySites(level) {
           anchor.x + Math.cos(a) * r,
           anchor.z + Math.sin(a) * r,
           scale,
-          0.85,
+          treeMaxGrade,
           0.5 + TREE_CROWN_RADIUS * scale,
           2.8,
         )

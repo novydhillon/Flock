@@ -3,7 +3,8 @@ import {
   outerLift,
   outerCorridorDistance,
   outerCliffSurface,
-  nearOuterCliff,
+  outerCliffPieces,
+  alignToCliff,
   OUTER,
 } from '../world/outer-landscape.js';
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
@@ -631,6 +632,20 @@ export function conformSurface(source, height, { spacing = SETTINGS.surfaceSpaci
 // cuts without cracks or the whole-axis growth of the original prototype.
 const meadowGrids = new WeakMap();
 const terrainAsset = meadowAsset.terrain;
+/** Whether the ground square a, b, c, d on a cliff is better split from a to c than, as elsewhere, from b to d: along the
+ * slope, or a face that runs the other way is cut into saw teeth, but never so that a triangle folds over where the
+ * cliff's lines have pulled the square out of shape.
+ */
+function splitsAcross(positions, a, b, c, d) {
+  const at = (v, axis) => positions[v * 3 + axis];
+  const area = (p, q, r) =>
+    (at(q, 2) - at(p, 2)) * (at(r, 0) - at(p, 0)) - (at(q, 0) - at(p, 0)) * (at(r, 2) - at(p, 2));
+  const usual = Math.min(area(a, b, d), area(b, c, d)),
+    across = Math.min(area(a, b, c), area(a, c, d));
+  if (usual < 0 || across < 0) return across > usual;
+  return Math.abs(at(a, 1) - at(c, 1)) < Math.abs(at(b, 1) - at(d, 1));
+}
+
 function meadowGrid(level, width, depth, centerX, centerZ) {
   const key = [width, depth, centerX, centerZ].join(',');
   let cache = meadowGrids.get(level);
@@ -710,9 +725,10 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
         const cx = (x0 + x1) / 2,
           cz = (z0 + z1) / 2,
           pad = Math.hypot(x1 - x0, z1 - z0) * 0.6;
-        // Refine only cells overlapping a bare cliff face so lips and feet stay crisp.
-        if (nearOuterCliff(level, cx, cz, pad)) {
-          cells[j * nx + i].pieces = Math.min(4, maxSub);
+        const cliffPieces = outerCliffPieces(level, cx, cz, Math.max(x1 - x0, z1 - z0), pad);
+        if (cliffPieces > 1) {
+          cells[j * nx + i].pieces = Math.min(cliffPieces, maxSub);
+          cells[j * nx + i].cliff = true;
           continue;
         }
         if (outerCorridorDistance(level, cx, cz) > 1) continue;
@@ -813,6 +829,8 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     vX[slot] = x;
     vZ[slot] = z;
     vId[slot] = index;
+    // The table keeps the grid position; only the vertex itself moves onto the cliff's lines.
+    [x, z] = alignToCliff(level, x, z);
     const sample = groundSample(level, x, z);
     const lift = outerLift(level, x, z, sample.height);
     if (lift) {
@@ -833,7 +851,8 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
       nz = -sample.dz / length;
     positions.push(x, y, z);
     normals.push(nx, ny, nz);
-    uvs.push((x - centerX + width / 2) / width, 1 - (z - centerZ + depth / 2) / depth);
+    // Outside, the texture climbs with the hill, so a steep face the camera sees is not smeared from top to bottom.
+    uvs.push((x - centerX + width / 2) / width, 1 - (z - lift - centerZ + depth / 2) / depth);
     const high = Math.max(
       0,
       Math.min(1, (y - GROUND_SURFACE_OFFSET + TERRAIN.channelDepth + TERRAIN.downstreamDrop) / reliefSpan),
@@ -846,7 +865,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
       Math.max(bounds.minZ - z, z - bounds.maxZ, 0),
     );
     const outerMask = outDist > 0 ? 1 : 0;
-    const cliff = outDist > 0 ? outerCliffSurface(level, x, z) : { bare: 0 };
+    const cliff = outDist > 0 ? outerCliffSurface(level, x, z) : { bare: -1 };
     outerSoils.push(outerMask, cliff.bare);
     // Give outer hills clear 3D form via vertex color: darker feet/folds, brighter
     // convex crests and ridge lines, and stronger sun-side vs shade-side contrast.
@@ -912,8 +931,13 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
           ].map((n) => Math.max(1, n / pieces));
           if (edgePieces.every((n) => n === 1)) {
             const [a, b, c, d] = corners.map(([x, z]) => vertex(x, z));
-            triangle(a, b, d);
-            triangle(b, c, d);
+            if (cell.cliff && splitsAcross(positions, a, b, c, d)) {
+              triangle(a, b, c);
+              triangle(a, c, d);
+            } else {
+              triangle(a, b, d);
+              triangle(b, c, d);
+            }
           } else {
             const rim = [];
             for (let e = 0; e < 4; e++)
