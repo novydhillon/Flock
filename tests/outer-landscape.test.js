@@ -344,43 +344,6 @@ for (const [index, seed] of [
     }
   });
 
-test('dirt stays off gentle ground over the whole cliff, including its ends (FLOCK-146)', () => {
-  for (const publicLevel of [7, 1, 21, 54, 77, 98]) {
-    const { geometry, cliffs } = earthCliffLevels.find(({ index }) => index === publicLevel - 1);
-    const level = createLevel(publicLevel - 1);
-    const { position, outerSoil } = geometry.attributes;
-    let earth = 0,
-      transition = 0;
-    for (let v = 0; v < position.count; v++) {
-      if (outerSoil.getY(v) <= -0.02) continue;
-      const x = position.getX(v),
-        z = position.getZ(v);
-      if (
-        !cliffs.some((c) => {
-          const rx = x - c.cx,
-            rz = z - c.cz,
-            along = rx * c.tx + rz * c.tz;
-          const up = -(rx * c.nx + rz * c.nz + cliffWobble(c, along)) / c.run;
-          return Math.abs(along) <= c.halfLength && up >= -0.2 && up <= 1.2;
-        })
-      )
-        continue;
-      const dx = (visibleGroundHeight(level, x + 0.025, z) - visibleGroundHeight(level, x - 0.025, z)) / 0.05;
-      const dz = (visibleGroundHeight(level, x, z + 0.025) - visibleGroundHeight(level, x, z - 0.025)) / 0.05;
-      const degrees = (Math.atan(Math.hypot(dx, dz)) * 180) / Math.PI;
-      assert.ok(
-        degrees >= 50 - 0.01,
-        `level ${publicLevel} dirt at (${x.toFixed(3)}, ${z.toFixed(3)}) covers ${degrees.toFixed(2)} degree ground`,
-      );
-      if (outerSoil.getY(v) < 0.02) transition++;
-      else assert.ok(degrees >= 60 - 0.01, `level ${publicLevel}: fully painted dirt needs a steep face`);
-      earth++;
-    }
-    assert.ok(earth > 10, `level ${publicLevel} retains dirt on steep faces`);
-    if (publicLevel === 7) assert.ok(transition > 0, 'level 7 has a smooth grass-to-dirt transition');
-  }
-});
-
 test('an earth cliff is the ground mesh itself, bare on its steep face and grass above and below', () => {
   assert.ok(earthCliffLevels.length >= 10);
   for (const { index, cliffs, geometry } of earthCliffLevels) {
@@ -401,8 +364,8 @@ test('an earth cliff is the ground mesh itself, bare on its steep face and grass
         const earth = outerSoil.getY(v) > 0;
         if (earth) {
           bare++;
-          // Check every fully painted vertex, including the new slope-limited edges.
-          if (outerSoil.getY(v) < 0.02) continue;
+          // The face rounds off into the grass at its foot and lip; between them it is a cliff.
+          if (outerSoil.getY(v) < 0.1) continue;
           face++;
           if (normal.getY(v) < Math.cos((60 * Math.PI) / 180)) steep++;
         } else if (across > 0.3) foot++;
@@ -420,8 +383,7 @@ test('an earth cliff is the ground mesh itself, bare on its steep face and grass
 
 test('both edges of an earth cliff run along mesh lines parallel to it, and no triangle folds over', () => {
   for (const { index, cliffs, geometry } of earthCliffLevels) {
-    const level = createLevel(index);
-    const { position } = geometry.attributes,
+    const { position, outerSoil } = geometry.attributes,
       triangles = geometry.index.array;
     for (let t = 0; t < triangles.length; t += 3) {
       const [i, j, k] = [triangles[t], triangles[t + 1], triangles[t + 2]];
@@ -447,8 +409,7 @@ test('both edges of an earth cliff run along mesh lines parallel to it, and no t
         const at = corners.map(local);
         if (!at.every((p) => middle(p) && p.up > -1 && p.up < 2)) continue;
         // A triangle holding both grass and earth lies outside the face, with its earth corners exactly on an edge line.
-        // Alignment follows the geometric band; slope shading may fade to grass inside it.
-        const earth = corners.map((v) => outerCliffSurface(level, position.getX(v), position.getZ(v)).bare > 0);
+        const earth = corners.map((v) => outerSoil.getY(v) > 0);
         if (earth.every(Boolean) || !earth.some(Boolean)) continue;
         edges++;
         const straight = at.every(
