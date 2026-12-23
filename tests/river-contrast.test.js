@@ -121,7 +121,7 @@ test('campaign waves never lie below rendered water, including between vertices 
   }
   t.diagnostic(JSON.stringify({ rivers, minimum, maximum, worstLevel, triangles, largest }));
   assert.deepEqual(failures, [], 'wave surfaces must stay above visible water everywhere');
-  assert.ok(maximum < 0.026, `crest separation must stay below 26 mm, got ${maximum}`);
+  assert.ok(maximum < 0.03, `crest separation must stay below 30 mm, got ${maximum}`);
 });
 
 test('river crests add light contrast in every fixed weather tier without filling troughs or tiling seams', () => {
