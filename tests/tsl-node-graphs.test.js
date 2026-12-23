@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { WGSLNodeBuilder, GLSLNodeBuilder } from 'three/webgpu';
+import { WGSLNodeBuilder, GLSLNodeBuilder, MeshBasicNodeMaterial } from 'three/webgpu';
+import { createLevel, riverSurfaceHeight } from '../src/world/world.js';
+import { ribbon } from '../src/rendering/surfaces.js';
+import { conformSurface } from '../src/rendering/terrain-view.js';
+import { WaterEffects } from '../src/rendering/water/water-effects.js';
 import { configureTreeMaterial } from '../src/rendering/environment/tree-geometry.js';
 import { RiverDetails } from '../src/rendering/water/river-details.js';
 import { FlockWakeNodeMaterial } from '../src/rendering/tsl/flock-node-materials.js';
@@ -28,6 +32,33 @@ function tree(count) {
 }
 
 for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
+  test(`${Builder.name}: level 7 river flow samples its moving texture`, () => {
+    const level = createLevel(6),
+      river = level.rivers[0],
+      heightAt = (x, z) => riverSurfaceHeight(level, river, x, z),
+      shape = conformSurface(ribbon(river.points, river.width), heightAt, { spacing: Infinity }),
+      surface = new THREE.Mesh(shape, new THREE.MeshBasicMaterial()),
+      effects = new WaterEffects(new THREE.Scene(), { maxPuddles: 0, maxSplashes: 0 });
+    effects.setLevel(level, { rivers: [{ ...river, mesh: surface, heightAt }] });
+    const overlay = effects.root.children.find((child) => child.name === 'River flow'),
+      material = new MeshBasicNodeMaterial().copy(overlay.material);
+    try {
+      // Three's built-in MeshBasic node material handles this shared overlay
+      // on both backends; it has no Flock-specific shader patch.
+      const builder = buildNodeGraph(Builder, new THREE.Mesh(overlay.geometry, material));
+      assert.match(builder.fragmentShader, /textureSample|texture\(/);
+      const before = material.map.offset.y;
+      effects.update(0.1, { weather: { type: 'sun' } });
+      assert.ok(material.map.offset.y > before);
+      assert.equal(material.map.offset.x, 0);
+    } finally {
+      material.dispose();
+      effects.dispose();
+      shape.dispose();
+      surface.material.dispose();
+    }
+  });
+
   test(`${Builder.name}: river wake graph builds`, () => {
     const surface = new THREE.Mesh(
       new THREE.PlaneGeometry(40, 40, 1, 1).rotateX(-Math.PI / 2),

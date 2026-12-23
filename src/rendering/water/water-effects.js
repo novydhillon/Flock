@@ -242,7 +242,11 @@ export class WaterEffects {
       const overlay = new THREE.Mesh(geometry, material);
       overlay.name = 'River flow';
       overlay.position.copy(mesh.position);
-      overlay.position.y += flow.verticalOffset;
+      // Campaign triangle intersections bound water above this strip by
+      // 12.668 mm, including between vertices. 16 mm clears it by at least 3 mm, without a
+      // depth bias that could pull crests over bridges, rocks or livestock.
+      overlay.position.y +=
+        points?.length > 1 && river.heightAt && level.terrain?.enabled ? 0.016 : flow.verticalOffset;
       overlay.rotation.copy(mesh.rotation);
       overlay.scale.copy(mesh.scale);
       overlay.frustumCulled = mesh.frustumCulled;
