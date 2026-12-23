@@ -501,6 +501,9 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
   const digest = (geometry) => {
     const hash = createHash('sha256');
     for (const [name, attr] of Object.entries(geometry.attributes)) {
+      // Keep the pre-FLOCK-147 buffers bit-identical; the added cliff-only coordinates
+      // are checked numerically in outer-landscape.test.js rather than changing these goldens.
+      if (name === 'cliffLayer' || name === 'cliffRock') continue;
       hash.update(`${name}:${attr.itemSize}:${attr.count}:`);
       hash.update(new Uint8Array(attr.array.buffer, attr.array.byteOffset, attr.array.byteLength));
     }

@@ -212,7 +212,7 @@ test('all 100 levels keep south side grass-only below the sight line and keep pr
 
 test('empty route lists and absent presentation level have safe support', () => {
   assert.equal(visibleGroundHeight(undefined, 0, 0), 0);
-  assert.deepEqual(outerCliffSurface(undefined, 0, 0), { bare: -1, face: 0 });
+  assert.deepEqual(outerCliffSurface(undefined, 0, 0), { bare: -1, face: 0, rock: -1 });
   const level = { seed: 123, bounds: { minX: -10, maxX: 10, minZ: -10, maxZ: 10 }, roads: [], rivers: [] };
   assert.equal(outerCorridorDistance(level, 0, -30), Infinity);
   assert.ok(Number.isFinite(visibleGroundHeight(level, 0, -30)));
@@ -704,3 +704,79 @@ for (const index of [0, 6]) {
     }
   });
 }
+
+test('cliff layer coordinate follows actual elevation across all slopes and turns', () => {
+  for (const { index, geometry } of earthCliffLevels) {
+    const { position, cliffLayer, dirtCliff } = geometry.attributes;
+    assert.ok(cliffLayer, `level ${index + 1}: elevation layer attribute exists`);
+    let samples = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (dirtCliff.getX(i) <= 0) continue;
+      const x = position.getX(i),
+        y = position.getY(i),
+        z = position.getZ(i);
+      assert.ok(
+        Math.abs(cliffLayer.getX(i) - y) <= 0.026,
+        'layer elevation wavers at most 2.5cm, independent of face slope',
+      );
+      const expected = y + 0.025 * Math.sin(x * 0.1 + z * 0.13);
+      assert.ok(
+        Math.abs(cliffLayer.getX(i) - expected) < 0.00001,
+        'layer uses rendered elevation rather than foot/lip share or UV',
+      );
+      samples++;
+    }
+    assert.ok(samples > 10);
+  }
+});
+
+test('rock face pattern has its own mask and never colours dirt or the field', () => {
+  for (const index of [6, 53]) {
+    const level = createLevel(index),
+      geometry = groundMesh(level);
+    try {
+      const { position, cliffRock } = geometry.attributes;
+      assert.ok(cliffRock, 'rock face has a pattern mask');
+      let stone = 0;
+      for (let i = 0; i < position.count; i++) {
+        const x = position.getX(i),
+          z = position.getZ(i),
+          b = level.bounds;
+        if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) assert.equal(cliffRock.getY(i), -1);
+        if (cliffRock.getY(i) > 0) {
+          stone++;
+          assert.ok(
+            outerHillSections(level).bareSections.some((c) => {
+              const along = (x - c.cx) * c.tx + (z - c.cz) * c.tz;
+              const up = -((x - c.cx) * c.nx + (z - c.cz) * c.nz + cliffWobble(c, along)) / c.run;
+              return c.material === 'rock' && Math.abs(along) < c.halfLength && up > -0.5 && up < 1.5;
+            }),
+            'stone only on rock cliff faces',
+          );
+        }
+      }
+      assert.ok(stone > 10);
+    } finally {
+      geometry.dispose();
+    }
+  }
+});
+
+test('every cliff level keeps unfolded ground including rock-only levels', () => {
+  for (const number of [1, 7, 21, 26, 28, 33, 44, 48, 54, 63, 77, 98, 99]) {
+    const cached = earthCliffLevels.find(({ index }) => index === number - 1);
+    const geometry = cached?.geometry ?? groundMesh(createLevel(number - 1));
+    try {
+      const p = geometry.attributes.position,
+        ids = geometry.index.array;
+      for (let t = 0; t < ids.length; t += 3) {
+        const [a, b, c] = [ids[t], ids[t + 1], ids[t + 2]];
+        const area =
+          (p.getZ(b) - p.getZ(a)) * (p.getX(c) - p.getX(a)) - (p.getX(b) - p.getX(a)) * (p.getZ(c) - p.getZ(a));
+        assert.ok(area > -0.0011, `level ${number}: ground triangle folded`);
+      }
+    } finally {
+      if (!cached) geometry.dispose();
+    }
+  }
+});

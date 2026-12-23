@@ -1009,3 +1009,13 @@ FLOCK-144, from the user's review of FLOCK-142. Where they disagree, this sectio
 ### Dirt cliff shading - 22 December 2026
 
 FLOCK-146: keep the dirt cliff size, placement, chances, levels and interior unchanged, and shade dirt cliffs through colouring and shading only so they read as a wall from the game camera, with a crisp top edge and darker toward the foot, while keeping the face medium-dark brown with low-contrast layers and no rocks.
+
+### Dirt and rock cliff profiles - 23 December 2026
+
+FLOCK-147, from the owner's cliff reference photographs. This section supersedes FLOCK-146's crisp dirt top edge and restriction to shading-only changes, and the earlier description of rock cliffs as blocks and rubble.
+
+- Dirt layers follow nearly constant world elevation (`y`), with only slight natural waver, on every face regardless of its slope or turn. They must not follow the face's foot, lip or normalized up coordinate; level 7 must read as a cliff rather than a striped hillside.
+- Behind a dirt face, the hill has a broad, deep body with a flat or slightly rounded top rather than a thin ridge. Grass rolls softly over the lip. Keep the medium-dark brown earth, low-contrast layers and darker foot; no rocks protrude from dirt faces.
+- Sharp top edges belong to rock cliffs. The face itself is grey stone with a procedural pattern of cracks, fractured blocks and some vertical joints. Some loose rocks are allowed, but blocks must not hide the face or make it read only as a pile of rocks.
+- Keep the existing cliff chances and cliff-bearing levels, everything inside the fence, simulation and saved data unchanged. Faces have no mesh folds, and trees and bushes stay off them.
+- Both WebGPU (TSL node materials) and WebGL 2 show these features using procedural materials, with no new dependencies or texture files. Keep phone rendering costs bounded without a large triangle-count increase; compare levels 7 and 54 before and after. Geometry and material tests do not establish rendered appearance or phone frame time.
