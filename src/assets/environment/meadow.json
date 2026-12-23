@@ -1,7 +1,6 @@
 {
   "terrain": {
     "textureRepeatMetres": 15,
-    "verge": 2,
     "maxCellSubdivisions": 16,
     "errorMetres": 0.024,
     "boundaryOffset": -0.025,

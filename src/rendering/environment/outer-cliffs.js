@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { outerHillSections, smooth } from '../../world/outer-landscape.js';
+import { cliffWobble, outerHillSections, smooth } from '../../world/outer-landscape.js';
 import { pastureRockGeometry } from '../pasture-view.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -10,10 +10,6 @@ function makeRng(seed) {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
     return s / 4294967296;
   };
-}
-
-function cliffWobble(cliff, along) {
-  return Math.sin(along * 0.27 + cliff.phase) * 1.85 + Math.sin(along * 0.62 + cliff.phase * 1.9) * 0.8;
 }
 
 function fenceDistance(bounds, x, z) {
@@ -73,21 +69,19 @@ export function outerRockPose(groundAt, x, z, scale, heading, variant = 0) {
   const sinkFrac = isSloped ? 0.38 + 0.1 * Math.min(1, slopeAngle / 0.85) : 0.15;
   const pos = new THREE.Vector3(x, isSloped ? avgY : centerY, z).addScaledVector(normal, -sy * sinkFrac);
 
-  if (isSloped) {
-    // Verify the base rim around the footprint sits below the local ground; sink further if convex hill curves away.
-    const rim = new THREE.Vector3();
-    let maxAbove = 0;
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4;
-      rim
-        .set(Math.cos(a) * sx * 0.85, 0, Math.sin(a) * sz * 0.85)
-        .applyQuaternion(quat)
-        .add(pos);
-      const above = rim.y - groundAt(rim.x, rim.z);
-      if (above > maxAbove) maxAbove = above;
-    }
-    if (maxAbove > 0) pos.addScaledVector(normal, -(maxAbove + 0.06));
+  // Lower the rock until its whole base rim is under the ground. Straight down keeps every rim point over the same
+  // spot, so one correction is exact even where the hill curves away or drops.
+  const rim = new THREE.Vector3();
+  let above = 0;
+  for (let k = 0; k < 16; k++) {
+    const a = (k * Math.PI) / 8;
+    rim
+      .set(Math.cos(a) * sx * 0.85, 0, Math.sin(a) * sz * 0.85)
+      .applyQuaternion(quat)
+      .add(pos);
+    above = Math.max(above, rim.y - groundAt(rim.x, rim.z));
   }
+  if (above > 0) pos.y -= above + 0.04;
 
   return { position: pos, quaternion: quat, scale: new THREE.Vector3(sx, sy, sz), normal };
 }
@@ -101,8 +95,10 @@ const DIRT_LAYERS = [
   new THREE.Color('#9c7040'), // upper clay
   new THREE.Color('#755331'), // topsoil under the turf; the overhang's own shadow darkens it further
 ];
-const TURF_LIP_COLOR = new THREE.Color('#5a8632');
-const TURF_BACK_COLOR = new THREE.Color('#68983b');
+// Share of an earth cliff's half length that stands straight; beyond it the face curls back and sinks into the hill.
+const STRAIGHT_PART = 0.55;
+const TURF_LIP_COLOR = new THREE.Color('#7f9f48');
+const TURF_BACK_COLOR = new THREE.Color('#94b257');
 
 function pushQuad(positions, colors, a, b, c, d, color) {
   positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
@@ -244,7 +240,7 @@ export function buildOuterCliffs(level, groundAt) {
         colPts.push([bx, backY + 0.04, bz]);
         // Both ends curl back and sink into the hill, so the face never stops at a cut edge. They sink faster than
         // they curl, or the top corner would stand clear of the slope as a horn.
-        const end = Math.max(0, (Math.abs(along) / span - 0.55) / 0.45);
+        const end = Math.max(0, (Math.abs(along) / span - STRAIGHT_PART) / (1 - STRAIGHT_PART));
         const curl = smooth(end),
           sink = smooth(end * 1.5);
         grid.push(
@@ -263,13 +259,18 @@ export function buildOuterCliffs(level, groundAt) {
           pushQuad(dirtPositions, dirtColors, A[r], A[r + 1], B[r + 1], B[r], DIRT_LAYERS[r]);
         }
         pushQuad(dirtPositions, dirtColors, A[rows], A[rows + 1], B[rows + 1], B[rows], TURF_LIP_COLOR);
-        pushQuad(dirtPositions, dirtColors, A[rows + 1], A[rows + 2], B[rows + 2], B[rows + 1], TURF_BACK_COLOR);
+        // The turf runs back onto the hilltop, except at the sinking ends: there the hill itself shows, and the turf
+        // would stand up beside it as a flap.
+        const middle = Math.max(Math.abs(i / cols - 0.5), Math.abs((i + 1) / cols - 0.5)) * 2;
+        if (middle <= STRAIGHT_PART)
+          pushQuad(dirtPositions, dirtColors, A[rows + 1], A[rows + 2], B[rows + 2], B[rows + 1], TURF_BACK_COLOR);
       }
 
       // Stones embedded in the dirt cliff face + crumbled dirt clods at the foot.
       const faceStones = 3 + Math.floor(random() * 3);
       for (let k = 0; k < faceStones; k++) {
-        const along = (random() - 0.5) * span * 1.45;
+        // Only on the straight middle: towards its ends the face curls away and a stone would hang in the air.
+        const along = (random() - 0.5) * span;
         const w = cliffWobble(c, along);
         const frac = 0.25 + random() * 0.5;
         const out = 0.75 - w + (-c.run * 0.42 - 0.75) * frac;

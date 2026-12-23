@@ -55,6 +55,10 @@ function segmentDistance(x, z, a, b) {
   return Math.hypot(x - a.x - t * dx, z - a.z - t * dz);
 }
 
+// Widest reach of a tree's crown from its trunk, at scale 1. Trees stand at least this far (scaled) from the fence, or
+// a side crown would hang over the field and hide animals.
+export const TREE_CROWN_RADIUS = 1.6;
+
 const cache = new WeakMap();
 
 function mixSeed(seed) {
@@ -66,13 +70,15 @@ function mixSeed(seed) {
   return (s ^ (s >>> 16)) >>> 0;
 }
 
+/** How far a cliff's line swings back (or, below zero, forward) at `along`: its bays and corners. */
+export const cliffWobble = (cliff, along) =>
+  Math.sin(along * 0.27 + cliff.phase) * 1.85 + Math.sin(along * 0.62 + cliff.phase * 1.9) * 0.8;
+
 function buildSections(level, routeDistance) {
   const random = makeRng(mixSeed((level.seed ^ 0x62617265) >>> 0));
   // 15% per-level roll: all other levels remain strictly green outside the field.
   const enabled = random() < OUTER.bareLevelChance;
   const b = level.bounds;
-  const width = b.maxX - b.minX;
-  const depth = b.maxZ - b.minZ;
   const sectionWidth = 28;
   const sections = [];
   const bareSections = [];
@@ -130,14 +136,17 @@ function buildSections(level, routeDistance) {
         cz = alongPos;
       }
 
-      // Skip cliff creation if its center falls directly inside a river/road corridor.
-      if (routeDistance(cx, cz) < 3) {
+      const tx = -nz,
+        tz = nx;
+      // A river or road keeps its valley: no cliff where one passes the middle or any other part of its line.
+      const blocked = [-1, -0.5, 0, 0.5, 1].some(
+        (part) => routeDistance(cx + tx * halfLength * part, cz + tz * halfLength * part) < (part ? 0 : 3),
+      );
+      if (blocked) {
         sections.push({ id, side, bare: false, material: 'grass' });
         continue;
       }
 
-      const tx = -nz,
-        tz = nx;
       const backReach = run + 18;
       const pad = halfLength + backReach + 3;
       const entry = {
@@ -231,9 +240,7 @@ function evalCliff(c, x, z) {
   if (absAlong >= c.halfLength) return null;
   const endFade = 1 - smooth((absAlong - c.halfLength * 0.5) / (c.halfLength * 0.5));
   if (endFade <= 0) return null;
-  // Uneven cliff line with bays and corners along its length.
-  const wobble = Math.sin(along * 0.27 + c.phase) * 1.85 + Math.sin(along * 0.62 + c.phase * 1.9) * 0.8;
-  const across = rx * c.nx + rz * c.nz + wobble;
+  const across = rx * c.nx + rz * c.nz + cliffWobble(c, along);
   if (across >= 1.8) return null;
   const step = smooth(-across / c.run);
   const backFade = 1 - smooth((-across - c.run - 3.5) / 14);
@@ -245,33 +252,27 @@ function evalCliff(c, x, z) {
   const bareMask = endFade * faceBand;
   // Separate face occupancy mask for scenery exclusion (covers both dirt and rock cliff faces).
   const cliffFace = endFade * smooth((1.4 - across) / 1.0) * (1 - smooth((-across - c.run - 0.6) / 1.0));
-  return { lift, bareMask, cliffFace, isRock: c.material === 'rock' ? 1 : 0 };
+  return { lift, bareMask, cliffFace };
 }
 
-/** Returns { bare, face, rock } in [0, 1] for exterior cliff backing and scenery exclusion at (x, z).
+/** Returns { bare, face } in [0, 1] for exterior cliff backing and scenery exclusion at (x, z).
  * Strictly zeros on all-green levels, on the south side, and outside bare sections.
  */
 export function outerCliffSurface(level, x, z) {
-  if (!level) return { bare: 0, face: 0, rock: 0 };
+  if (!level) return { bare: 0, face: 0 };
   const b = level.bounds;
-  if (z > b.maxZ && x >= b.minX && x <= b.maxX) return { bare: 0, face: 0, rock: 0 };
+  if (z > b.maxZ && x >= b.minX && x <= b.maxX) return { bare: 0, face: 0 };
   const { bareSections } = descriptor(level).hillSections;
-  if (!bareSections.length) return { bare: 0, face: 0, rock: 0 };
+  if (!bareSections.length) return { bare: 0, face: 0 };
   let bare = 0,
-    face = 0,
-    rockSum = 0,
-    weightSum = 0;
+    face = 0;
   for (const c of bareSections) {
     const res = evalCliff(c, x, z);
     if (!res) continue;
     bare = Math.max(bare, res.bareMask);
     face = Math.max(face, res.cliffFace);
-    if (res.cliffFace > 0) {
-      rockSum += res.cliffFace * res.isRock;
-      weightSum += res.cliffFace;
-    }
   }
-  return { bare, face, rock: weightSum > 0 ? rockSum / weightSum : 0 };
+  return { bare, face };
 }
 
 /** True when a ground cell (centered at x, z with half-diagonal pad) overlaps a bare cliff face. */
@@ -509,7 +510,17 @@ export function outerScenerySites(level) {
       const a = random() * Math.PI * 2;
       const r = m === 0 ? 0 : Math.sqrt(random()) * radius;
       const scale = 0.95 + Math.pow(random(), 0.85) * 1.75;
-      if (tryPlace('tree', anchor.x + Math.cos(a) * r, anchor.z + Math.sin(a) * r, scale, 0.85, 3.0, 2.8)) {
+      if (
+        tryPlace(
+          'tree',
+          anchor.x + Math.cos(a) * r,
+          anchor.z + Math.sin(a) * r,
+          scale,
+          0.85,
+          0.5 + TREE_CROWN_RADIUS * scale,
+          2.8,
+        )
+      ) {
         placedInGrove++;
       }
     }
@@ -541,8 +552,7 @@ export function outerScenerySites(level) {
     const rubbleCount = 6 + Math.floor(random() * 5);
     for (let m = 0; m < rubbleCount && counts.rock < limits.rock; m++) {
       const along = (random() - 0.5) * cliff.halfLength * 1.6;
-      const wobble = Math.sin(along * 0.27 + cliff.phase) * 1.85 + Math.sin(along * 0.62 + cliff.phase * 1.9) * 0.8;
-      const footDist = 0.6 + random() * 3.2 - wobble;
+      const footDist = 0.6 + random() * 3.2 - cliffWobble(cliff, along);
       const x = cliff.cx + cliff.tx * along + cliff.nx * footDist;
       const z = cliff.cz + cliff.tz * along + cliff.nz * footDist;
       const scale = m < 2 ? 0.95 + random() * 0.85 : 0.35 + random() * 0.55;

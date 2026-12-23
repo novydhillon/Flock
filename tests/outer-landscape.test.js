@@ -14,7 +14,9 @@ import {
   outerCliffSurface,
   southSightCeiling,
   OUTER,
+  TREE_CROWN_RADIUS,
 } from '../src/world/outer-landscape.js';
+import { createTree } from '../src/rendering/models.js';
 import { buildOuterCliffs, outerRockPose } from '../src/rendering/environment/outer-cliffs.js';
 
 // Captured against the parent before changing any level generation.
@@ -207,10 +209,104 @@ test('all 100 levels keep south side grass-only below the sight line and keep pr
 
 test('empty route lists and absent presentation level have safe support', () => {
   assert.equal(visibleGroundHeight(undefined, 0, 0), 0);
-  assert.deepEqual(outerCliffSurface(undefined, 0, 0), { bare: 0, face: 0, rock: 0 });
+  assert.deepEqual(outerCliffSurface(undefined, 0, 0), { bare: 0, face: 0 });
   const level = { seed: 123, bounds: { minX: -10, maxX: 10, minZ: -10, maxZ: 10 }, roads: [], rivers: [] };
   assert.equal(outerCorridorDistance(level, 0, -30), Infinity);
   assert.ok(Number.isFinite(visibleGroundHeight(level, 0, -30)));
+});
+
+// Tree materials paint their textures on a canvas; only the browser's canvas is substituted.
+const paint = new Proxy(
+  {},
+  {
+    get: (target, key) =>
+      key === 'createImageData'
+        ? (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) })
+        : (target[key] ?? (() => paint)),
+  },
+);
+globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) };
+
+test('no tree crown reaches over the fence, whatever its size', () => {
+  let crown = 0;
+  for (let variant = 0; variant < 3; variant++)
+    for (let maturity = 0; maturity < 3; maturity++) {
+      const box = new THREE.Box3().setFromObject(createTree(variant, maturity));
+      crown = Math.max(crown, -box.min.x, box.max.x, -box.min.z, box.max.z);
+    }
+  assert.ok(crown <= TREE_CROWN_RADIUS, `the widest crown reaches ${crown} m at scale 1`);
+  for (let i = 0; i < 100; i++) {
+    const level = createLevel(i),
+      b = level.bounds;
+    for (const { kind, x, z, scale } of outerScenerySites(level)) {
+      if (kind !== 'tree') continue;
+      const fence = Math.max(b.minX - x, x - b.maxX, b.minZ - z, z - b.maxZ);
+      assert.ok(
+        fence >= crown * scale,
+        `level ${i + 1}: a crown of ${crown * scale} m stands ${fence} m from the fence`,
+      );
+    }
+  }
+});
+
+test('no outer rock on any campaign level shows a gap under its base', () => {
+  const rim = new THREE.Vector3();
+  let rocks = 0;
+  for (let i = 0; i < 100; i++) {
+    const level = createLevel(i);
+    const groundAt = (x, z) => visibleGroundHeight(level, x, z);
+    for (const [j, site] of outerScenerySites(level)
+      .filter((s) => s.kind === 'rock')
+      .entries()) {
+      const pose = outerRockPose(groundAt, site.x, site.z, site.scale, site.heading, j);
+      rocks++;
+      for (let k = 0; k < 16; k++) {
+        const a = (k * Math.PI) / 8;
+        rim
+          .set(Math.cos(a) * pose.scale.x * 0.85, 0, Math.sin(a) * pose.scale.z * 0.85)
+          .applyQuaternion(pose.quaternion)
+          .add(pose.position);
+        assert.ok(rim.y <= groundAt(rim.x, rim.z) + 1e-4, `level ${i + 1}: rock ${j} stands clear of the ground`);
+      }
+    }
+  }
+  assert.ok(rocks > 5000, `${rocks} rocks checked`);
+});
+
+test('stones in earth cliffs sit in the face, never beside it', () => {
+  let stones = 0;
+  const point = new THREE.Vector3(),
+    nearest = new THREE.Vector3(),
+    triangle = new THREE.Triangle();
+  for (let i = 0; i < 100; i++) {
+    const level = createLevel(i);
+    const dirt = outerHillSections(level).bareSections.filter((c) => c.material === 'dirt');
+    if (!dirt.length) continue;
+    const groundAt = (x, z) => visibleGroundHeight(level, x, z);
+    const { meshes } = buildOuterCliffs(level, groundAt);
+    const face = meshes.find((mesh) => !mesh.isInstancedMesh).geometry.attributes.position;
+    const blocks = meshes.find((mesh) => mesh.name === 'Outer rock cliffs').instanceMatrix.array;
+    for (let j = 0; j < blocks.length; j += 16) {
+      point.set(blocks[j + 12], blocks[j + 13], blocks[j + 14]);
+      // Blocks well above the ground beside an earth cliff are its embedded stones.
+      const cliff = dirt.find((c) => Math.hypot(point.x - c.cx, point.z - c.cz) < c.halfLength);
+      if (!cliff || point.y < groundAt(point.x + cliff.nx, point.z + cliff.nz) + 0.5) continue;
+      const size = new THREE.Vector3(blocks[j], blocks[j + 1], blocks[j + 2]).length();
+      let gap = Infinity;
+      for (let v = 0; v < face.count; v += 3) {
+        triangle.setFromAttributeAndIndices(face, v, v + 1, v + 2);
+        triangle.closestPointToPoint(point, nearest);
+        gap = Math.min(gap, nearest.distanceTo(point));
+      }
+      stones++;
+      assert.ok(gap < size, `level ${i + 1}: a stone of ${size.toFixed(2)} m hangs ${gap.toFixed(2)} m from the face`);
+    }
+    for (const mesh of meshes) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+  }
+  assert.ok(stones > 50, `${stones} stones checked`);
 });
 
 test('outer rocks align with the footprint slope normal and bury their downhill base rim', () => {

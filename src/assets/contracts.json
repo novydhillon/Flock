@@ -2991,7 +2991,6 @@
     "shape": {
       "terrain": {
         "textureRepeatMetres": "number",
-        "verge": "number",
         "maxCellSubdivisions": "number",
         "errorMetres": "number",
         "boundaryOffset": "number",

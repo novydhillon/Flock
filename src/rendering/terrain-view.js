@@ -846,7 +846,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
       Math.max(bounds.minZ - z, z - bounds.maxZ, 0),
     );
     const outerMask = outDist > 0 ? 1 : 0;
-    const cliff = outDist > 0 ? outerCliffSurface(level, x, z) : { bare: 0, rock: 0 };
+    const cliff = outDist > 0 ? outerCliffSurface(level, x, z) : { bare: 0 };
     outerSoils.push(outerMask, cliff.bare);
     // Give outer hills clear 3D form via vertex color: darker feet/folds, brighter
     // convex crests and ridge lines, and stronger sun-side vs shade-side contrast.

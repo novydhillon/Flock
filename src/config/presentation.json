@@ -453,8 +453,8 @@
       "min": 1
     },
     "shadowReach": {
-      "value": 22,
-      "_comment": "Margin in metres outside level bounds fitted by the baked static shadow map.",
+      "value": 32,
+      "_comment": "Margin in metres outside level bounds fitted by the baked static shadow map. Keep it above sceneryReach, or the outermost trees lose their shadows in view.",
       "min": 1
     },
     "sceneryReach": {

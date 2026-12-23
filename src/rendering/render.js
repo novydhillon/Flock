@@ -5,6 +5,7 @@ import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' 
 import feedback from '../assets/environment/feedback.json' with { type: 'json' };
 import actorMotion from '../assets/actors/livestock-motion.json' with { type: 'json' };
 import { pastureGrassSites } from '../world/pasture.js';
+import { TERRAIN } from '../world/terrain.js';
 import { pastureClumpGeometry, pastureRockGeometry } from './pasture-view.js';
 import { plantClumpGeometry, bankClumpSites } from './environment/plant-clumps.js';
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
@@ -945,8 +946,6 @@ export class MeadowRenderer {
       weather: this.nature.weather,
     });
     this.terrain.updateMatrixWorld(true);
-    // Only moving actors use the live map; static casters are captured by the fitted bake.
-    this.viewShadows.maxHeight = Math.max(12, level.terrain?.enabled ? level.terrain.maximumRelief + 3 : 12);
     this.batchScenery();
     this.dog = assignedDogMesh(level.dog, 'pip');
     this.dogGuides = new THREE.Group();
@@ -1041,7 +1040,11 @@ export class MeadowRenderer {
     const shadowReach = OUTER.shadowReach;
     const shadowCoverage = new THREE.Box3(
       new THREE.Vector3(b.minX - shadowReach, -8, b.minZ - shadowReach),
-      new THREE.Vector3(b.maxX + shadowReach, OUTER.heightMultiplier * 9 + 10, b.maxZ + shadowReach),
+      new THREE.Vector3(
+        b.maxX + shadowReach,
+        OUTER.heightMultiplier * TERRAIN.maximumRelief + 10,
+        b.maxZ + shadowReach,
+      ),
     );
     this.staticShadows.bake(this.renderer, this.scene, this.sun, this.terrain, shadowCoverage);
     this.center.set(
