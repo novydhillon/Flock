@@ -436,6 +436,7 @@ export class MeadowRenderer {
           0.5 - (positions.getZ(i) - cz) / (d + OUTER.apronSize),
         );
       geometry.setAttribute('outerSoil', new THREE.Float32BufferAttribute(new Float32Array(positions.count * 2), 2));
+      geometry.setAttribute('dirtCliff', new THREE.Float32BufferAttribute(new Float32Array(positions.count), 1));
       const meadow = new THREE.Mesh(geometry, this.grass);
       meadow.name = 'playable-meadow';
       meadow.position.y = terrain.boundaryOffset;

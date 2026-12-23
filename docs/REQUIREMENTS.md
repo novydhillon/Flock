@@ -1005,3 +1005,7 @@ FLOCK-144, from the user's review of FLOCK-142. Where they disagree, this sectio
 - No rocks stick out of dirt cliffs, and there is no loose dirt at their foot. Rock cliffs keep their blocks and rubble.
 - No tree stands on a steep hill (more than 20 degrees). Rocks, bushes, flowers and grass may.
 - The chances (15% of levels, 33% of hill sections) and everything inside the field are unchanged.
+
+### Dirt cliff shading - 22 December 2026
+
+FLOCK-146: keep the dirt cliff size, placement, chances, levels and interior unchanged, and shade dirt cliffs through colouring and shading only so they read as a wall from the game camera, with a crisp top edge and darker toward the foot, while keeping the face medium-dark brown with low-contrast layers and no rocks.

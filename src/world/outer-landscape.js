@@ -234,7 +234,7 @@ export function outerHillSections(level) {
 /** Where an earth face starts and ends at `along`, as shares of the cliff's run from foot (0) to top (1). The two lines
  * close in on each other towards both ends, so the bare earth tapers off into the grass.
  */
-function earthBand(c, along) {
+export function earthBand(c, along) {
   const taper = smooth((Math.abs(along) / c.halfLength - 0.4) / 0.42) * 0.5;
   return { foot: 0.08 + taper, lip: 0.92 - taper };
 }

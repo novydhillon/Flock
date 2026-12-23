@@ -7,6 +7,7 @@ import { ribbon } from '../src/rendering/surfaces.js';
 import { conformSurface } from '../src/rendering/terrain-view.js';
 import { WaterEffects } from '../src/rendering/water/water-effects.js';
 import { configureTreeMaterial } from '../src/rendering/environment/tree-geometry.js';
+import { installSlopeSoil } from '../src/rendering/terrain-view.js';
 import { RiverDetails } from '../src/rendering/water/river-details.js';
 import { FlockWakeNodeMaterial } from '../src/rendering/tsl/flock-node-materials.js';
 import { addMaterialPatch } from '../src/rendering/tsl/patch-registry.js';
@@ -116,6 +117,31 @@ for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
       mesh.dispose();
       shape.dispose();
       material.dispose();
+    }
+  });
+}
+
+for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
+  test(`${Builder.name}: slope soil graph consumes cliff height separately from exterior mask`, () => {
+    const shape = geometry({ outerSoil: 2, dirtCliff: 1, uv: 2 });
+    const texture = new THREE.Texture();
+    const material = new THREE.MeshStandardMaterial({ map: texture, bumpMap: texture });
+    installSlopeSoil(material, texture, texture);
+    try {
+      const { vertexShader, fragmentShader } = buildNodeGraph(Builder, new THREE.Mesh(shape, material));
+      assert.match(vertexShader, /outerSoil/);
+      // The height decoder must reach the emitted fragment graph, not merely be declared.
+      assert.match(fragmentShader, /clamp\(\s*\(\s*[^()\n]+\.x\s*-\s*1\.0\s*\)\s*,\s*0\.0\s*,\s*1\.0\s*\)/);
+      assert.match(vertexShader, /dirtCliff/, 'separate dirt shading mask reaches the graph');
+      const mask = vertexShader.match(/(nodeVarying\w*) = dirtCliff/);
+      assert.ok(mask, 'dirt mask is interpolated independently of outer soil');
+      const maskName = mask[1];
+      const gatedMixes = fragmentShader.match(new RegExp('mix\\([^;\\n]*' + maskName, 'g')) ?? [];
+      assert.ok(gatedMixes.length >= 3, 'dirt mask gates edge width, earth tint and grass shading');
+    } finally {
+      shape.dispose();
+      material.dispose();
+      texture.dispose();
     }
   });
 }
