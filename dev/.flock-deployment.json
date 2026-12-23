@@ -1,17 +1,17 @@
 {
   "environment": "dev",
   "branch": "FLOCK-67-ui-overhaul",
-  "sourceSha": "7ffdda6dd40e15925570494b5f7f5abe05d3743b",
+  "sourceSha": "837f848d63481cbbd3896d2f6042577617ca2832",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
     {
-      "path": "dev/assets/GLTFLoader-E2nBqvBi.js",
-      "sha256": "f54eba57d1bf26f4bc5270f7d15f3115237767c96e95d9df0dd7ba7233ee38aa"
+      "path": "dev/assets/GLTFLoader-B3H-plAM.js",
+      "sha256": "0a9a10a524e4d2eee6dd4e2177f9a2b21859f982bcd9121c0ff194599790fc87"
     },
     {
-      "path": "dev/assets/SkeletonUtils-BD0hQ7LR.js",
-      "sha256": "e5f3b7618c893ea04a6cd0ee63d05fc9084d83333ffe911d31bd13f569fa0c3a"
+      "path": "dev/assets/SkeletonUtils-BwdYI62I.js",
+      "sha256": "ca806bd97e3f92e6c3babd9ecfe817dbd66a7e29ed55274b53d2eecb20363301"
     },
     {
       "path": "dev/assets/_virtual_flock-model-assets-ByAZYUL_.js",
@@ -127,35 +127,35 @@
     },
     {
       "path": "dev/assets/flock-3d-manifest.json",
-      "sha256": "aa7b502ef1935133e5f7b18f5b8105ec991017395cdffc6ae3b58fdc4f5d88ed"
+      "sha256": "685328b23b5a5c059f671364d7d432d13f7ff48b8c369043d145912ee0e61f05"
     },
     {
       "path": "dev/assets/flock-model-manifest.json",
       "sha256": "2ed2e2e52d403da549cc86b004e48f8eb2113575c246a2eda0a44551e817c1a9"
     },
     {
+      "path": "dev/assets/index-D0QtnUTZ.js",
+      "sha256": "13b85492390ab38f188d806782222147416197add48226dbfda30c64790a4fb5"
+    },
+    {
       "path": "dev/assets/index-bpaqu511.css",
       "sha256": "fe4923d075a94b2081e1f973825ee811ddbb31df0059e9f122498173a93e41e5"
-    },
-    {
-      "path": "dev/assets/index-j4LXjAia.js",
-      "sha256": "9a4347c1915e1cbdfef86d9b3ed5809fbc409893d92c3f43b3e7b8aa8c4b32c1"
-    },
-    {
-      "path": "dev/assets/main-B11Rl0o2.js",
-      "sha256": "a93d76ecc1c685394370e5a79f184cf68a03562a6a5cdc50c6eb9251e5b3ce65"
     },
     {
       "path": "dev/assets/main-DjAIiTY1.css",
       "sha256": "3ed9937df15489531b8e59f1bc57214e9fbd094ee34354e1c00ab158cdb8a4f1"
     },
     {
+      "path": "dev/assets/main-vTmebaso.js",
+      "sha256": "1932d59895349b432405a7f097cf7703fbe00947782329f0aa9333c6c79459d3"
+    },
+    {
       "path": "dev/assets/meadow-bush-a2eb29122591.glb",
       "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4"
     },
     {
-      "path": "dev/assets/model-assets-DprH44So.js",
-      "sha256": "00846ce5e1eb06fafc64f15f3e77da313957e8906bb96578a1ba27f4db3876ae"
+      "path": "dev/assets/model-assets-B6Y1QnkI.js",
+      "sha256": "381148daa54d572c1f7a59ef8b07faf6af26862478a9e465105c118525f31561"
     },
     {
       "path": "dev/assets/outfit-latin-600-normal-B7SfZ07L.woff2",
@@ -186,8 +186,8 @@
       "sha256": "fd59aba393c0eb3bd5069216972cf5c71f711e84139dfaa264e380dfb85a4292"
     },
     {
-      "path": "dev/assets/qa-BYynwK8m.js",
-      "sha256": "b9c41bf11b304d7f1a63a42fc6c885fc639bf1ba68dfa86e76e5eee13bedce3f"
+      "path": "dev/assets/qa-C7RJ0EAo.js",
+      "sha256": "60c2584a9b2f19f4097bd58e858ff97e2857912ba3a2503e8f55bd25c00015b8"
     },
     {
       "path": "dev/assets/qa-D56ixl3P.css",
@@ -263,7 +263,7 @@
     },
     {
       "path": "dev/index.html",
-      "sha256": "f2ca2512eccb43896450543fd1b6a5df0c1a914b8c616854cf742945a88694c5"
+      "sha256": "5dbec6a4112607136fd1f518c6babbf3ac32e1795241c1214a4042a2981adbbc"
     },
     {
       "path": "dev/site.webmanifest",
