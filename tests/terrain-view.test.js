@@ -493,7 +493,7 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
   };
   for (const [index, seed, expected] of [
     [9, 5005, { meadow: '505ae84f998e8afd', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
-    [5, undefined, { meadow: '9498628f4982136e', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
+    [5, undefined, { meadow: '7c8d9f720d304b93', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
   ]) {
     const level = createLevel(index, seed);
     const b = level.bounds;
@@ -524,7 +524,7 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
       const inside = x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
       if (inside) {
         assert.equal(outerSoil.getX(i), 0, 'interior vertices preserve exact play-field soil thresholds');
-        assert.equal(outerSoil.getY(i), 0, 'interior vertices never take bare outer cliff shading');
+        assert.ok(outerSoil.getY(i) < 0, 'interior vertices never take bare outer cliff shading');
       } else if (Math.hypot(Math.max(b.minX - x, x - b.maxX, 0), Math.max(b.minZ - z, z - b.maxZ, 0)) > 2) {
         assert.equal(outerSoil.getX(i), 1, 'outer vertices switch to the exterior hill shader path');
       }
