@@ -1,6 +1,7 @@
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   Fn,
+  If,
   attribute,
   clamp,
   uniformArray,
@@ -50,19 +51,29 @@ const bumpFromHeight = (heightAt, scale, extraBump = null) => {
   const h = float(heightAt(base));
   let dhdx = float(heightAt(base.add(base.dFdx()))).sub(h),
     dhdy = float(heightAt(base.add(base.dFdy()))).sub(h);
-  if (extraBump) {
-    const eh = float(extraBump.height),
-      ew = float(extraBump.weight);
-    dhdx = mix(dhdx, eh.dFdx().mul(extraBump.scale), ew);
-    dhdy = mix(dhdy, eh.dFdy().mul(extraBump.scale), ew);
-  }
   return Fn(() => {
+    const gx = dhdx.toVar(),
+      gy = dhdy.toVar();
+    if (extraBump) {
+      const eh = float(extraBump.height),
+        ew = float(extraBump.weight);
+      if (extraBump.active) {
+        // Uniform control flow: skip procedural cliff bump derivatives completely on cliff-free levels.
+        If(extraBump.active.greaterThan(0.5), () => {
+          gx.assign(mix(gx, eh.dFdx().mul(extraBump.scale), ew));
+          gy.assign(mix(gy, eh.dFdy().mul(extraBump.scale), ew));
+        });
+      } else {
+        gx.assign(mix(gx, eh.dFdx().mul(extraBump.scale), ew));
+        gy.assign(mix(gy, eh.dFdy().mul(extraBump.scale), ew));
+      }
+    }
     const sigmaX = positionView.dFdx().normalize(),
       sigmaY = positionView.dFdy().normalize(),
       r1 = sigmaY.cross(normalView),
       r2 = normalView.cross(sigmaX),
       det = sigmaX.dot(r1).mul(faceDirection),
-      slope = vec2(dhdx, dhdy).mul(scale),
+      slope = vec2(gx, gy).mul(scale),
       grad = det.sign().mul(slope.x.mul(r1).add(slope.y.mul(r2)));
     return det.abs().mul(normalView).sub(grad).normalize();
   })();
@@ -109,7 +120,7 @@ const BUILDERS = {
   // foot to 2 at the top lip so the shader can keep a soft turf roll, subtle under-lip
   // overhang shadow, and vertical darkening toward the foot. dirtCliff independently
   // fades these effects at tapered ends and leaves rock cliffs and plain exterior unchanged.
-  slopeSoil(chain, material, { soil, soilBump, cosFull, cosStart }) {
+  slopeSoil(chain, material, { soil, soilBump, cliffEnabled, cosFull, cosStart }) {
     const grassMap = texture(material.map),
       outer = attribute('outerSoil', 'vec2'),
       dirtMask = attribute('dirtCliff', 'float'),
@@ -120,120 +131,154 @@ const BUILDERS = {
       cliffRock = attribute('cliffRock', 'vec2'),
       rockMask = smoothstep(-0.018, 0.018, cliffRock.y),
       along = cliffRock.x.mul(16),
+      cliffHolder = cliffEnabled ? getShared(cliffEnabled) : null,
+      cliffActive = uniform(1).onRenderUpdate(() => (cliffHolder ? cliffHolder.value : 1)),
       outerMask = smoothstep(0.0, 0.15, clamp(outer.x, 0, 1)),
       cliffUp = clamp(outer.x.sub(1), 0, 1),
       // Dirt rolls softly from grass to earth at the rounded brow; rock keeps a sharp edge.
       edgeHalf = mix(float(0.018), mix(float(0.032), float(0.125), smoothstep(0.4, 0.92, cliffUp)), dirtMask),
       cliffEarth = smoothstep(edgeHalf.negate(), edgeHalf, outer.y),
+      cliffFaceWeight = outerMask.mul(cliffEarth),
       innerWeight = float(1).sub(smoothstep(cosFull, cosStart, normalLocal.y)),
       weight = mix(innerWeight, cliffEarth, outerMask),
-      // Horizontal dirt strata follow world elevation (layerHeight) with varied natural bed thicknesses,
-      // rich dark topsoil under the grass brow, granular world-space soil grain, and a darker damp foot.
-      strataY = layerHeight.add(sin(px.mul(0.55).add(pz.mul(0.48))).mul(0.035)),
-      bedBroad = sin(strataY.mul(2.5).add(0.4)),
-      bedMed = sin(strataY.mul(5.8).add(1.7)),
-      bedFine = sin(strataY.mul(11.6).add(2.9)),
-      bedSeam = smoothstep(
-        0.68,
-        0.95,
-        sin(strataY.mul(5.8).add(0.3))
-          .mul(0.65)
-          .add(sin(strataY.mul(11.6)).mul(0.35)),
-      ),
-      strataMix = clamp(bedBroad.mul(0.24).add(bedMed.mul(0.18)).add(bedFine.mul(0.07)).add(0.5), 0, 1),
-      // Isotropic world-space granular soil texture (no directional UV smearing on steep slopes).
-      soilGrain = sin(px.mul(7.3).add(py.mul(5.9)).add(pz.mul(6.7)))
-        .mul(sin(px.mul(11.1).sub(py.mul(13.7)).add(pz.mul(9.3))))
-        .mul(0.5)
-        .add(sin(px.mul(19.3).add(py.mul(17.9)).sub(pz.mul(21.1))).mul(0.25)),
-      // Subtle vertical soil wash & broad earthy mottle break up uniform stripes without tilting horizontal beds.
-      washMod = sin(
-        px
-          .mul(2.1)
-          .sub(pz.mul(1.8))
-          .add(sin(py.mul(1.4)).mul(0.5)),
-      )
-        .mul(0.06)
-        .add(sin(px.mul(0.9).add(pz.mul(1.1)).sub(py.mul(0.8))).mul(0.05)),
-      ochreBand = vec3(0.45, 0.295, 0.15),
-      loamBand = vec3(0.24, 0.138, 0.066),
-      topSoilCol = vec3(0.125, 0.075, 0.038),
-      topSoilMask = smoothstep(0.64, 0.96, cliffUp),
-      lipShadow = float(1).sub(smoothstep(0.8, 0.98, cliffUp).mul(0.16)),
-      footShade = mix(float(0.68), float(1.04), smoothstep(0.0, 0.58, cliffUp)),
-      footCool = mix(vec3(0.86, 0.9, 1.03), vec3(1), smoothstep(0.0, 0.5, cliffUp)),
       nearEdge = smoothstep(-0.32, 0.0, outer.y).mul(outerMask),
       browLift = nearEdge.mul(smoothstep(0.62, 0.95, cliffUp)).mul(0.04),
       footGrassAo = nearEdge.mul(float(1).sub(smoothstep(0.05, 0.35, cliffUp))).mul(0.18),
       grassTint = mix(float(1), float(1).add(browLift).sub(footGrassAo), dirtMask),
       soilMap = texture(getShared(soil), grassMap.getTransformedUV(uv())),
-      dirtBase = mix(loamBand, ochreBand, clamp(strataMix.add(washMod), 0, 1))
-        .mul(float(1).sub(bedSeam.mul(0.18)))
-        .mul(soilGrain.mul(0.15).add(1)),
-      dirtColor = mix(dirtBase, topSoilCol, topSoilMask.mul(0.54)).mul(footShade).mul(lipShadow).mul(footCool),
-      // Tall, narrow, irregular columnar rock blocks (~3.6:1 height:width in world space):
-      // long mostly-vertical joints with slight jagged rock wander and fewer staggered horizontal breaks.
-      colWander = sin(py.mul(0.85).add(along.mul(0.32)))
-        .mul(0.11)
-        .add(sin(py.mul(2.55).sub(along.mul(0.95))).mul(0.052))
-        .add(sin(py.mul(5.8).add(along.mul(1.8))).mul(0.02)),
-      // ~0.90 m average column width in world space.
-      cols = cells1D(along.mul(1.12).add(colWander), 127.1, 269.5),
-      // Staggered vertical block segments (~3.3 m tall -> ~3.6:1 aspect ratio) with slight natural dip per column.
-      breakTilt = cols.signed.mul(cols.id2.sub(0.5).mul(0.18)),
-      breakJig = sin(along.mul(2.9).add(cols.id.mul(13.7)))
-        .mul(0.032)
-        .add(sin(along.mul(7.1).sub(py.mul(1.4))).mul(0.01)),
-      blocks = cells1D(py.mul(0.3).add(cols.id.mul(7.13)).add(breakTilt).add(breakJig), 311.7, 183.3),
-      // Major vertical clefts alternate between deep shadowed fissures and tighter joints.
-      cleftDepth = smoothstep(0.15, 0.85, cols.id2),
-      vertWidth = mix(float(0.05), float(0.115), cleftDepth),
-      vertCrack = float(1).sub(smoothstep(0.012, vertWidth, cols.edge)),
-      // Fewer, narrower staggered horizontal cross-breaks that terminate cleanly at column joints.
-      horizStrength = smoothstep(0.28, 0.72, blocks.id2),
-      horizCrack = float(1)
-        .sub(smoothstep(0.006, 0.032, blocks.edge))
-        .mul(mix(float(0.45), float(0.92), horizStrength)),
-      // Subtle vertical internal striations/sub-fissures within wider columns.
-      innerFissure = float(1)
-        .sub(
-          smoothstep(
-            0.018,
-            0.065,
-            sin(
-              along
-                .mul(3.4)
-                .add(sin(py.mul(1.4)).mul(0.22))
-                .add(cols.id.mul(4.1)),
-            ).abs(),
-          ),
-        )
-        .mul(0.32),
-      allCracks = max(max(vertCrack, horizCrack), innerFissure),
-      rockGrain = sin(along.mul(11.3).add(py.mul(9.7)))
-        .mul(sin(along.mul(17.9).sub(py.mul(15.1))))
-        .mul(0.5)
-        .add(sin(along.mul(29.1).add(py.mul(31.7))).mul(0.25)),
-      // Strong per-column identity + subtle block variation + directional pillar flank shading (sun vs shadow side).
-      pillarTone = mix(cols.id, blocks.id, 0.26),
-      pillarFacet = cols.signed.mul(0.32).add(cols.id.sub(0.5).mul(0.28)),
-      coolSlate = vec3(0.2, 0.225, 0.255),
-      midGranite = vec3(0.39, 0.405, 0.405),
-      lightLimestone = vec3(0.56, 0.565, 0.545),
-      warmWeather = vec3(0.41, 0.395, 0.35),
-      stoneTone = mix(
-        mix(coolSlate, midGranite, smoothstep(0.0, 0.62, pillarTone)),
-        lightLimestone,
-        smoothstep(0.52, 1.0, pillarTone),
-      ),
-      stoneWeathered = mix(stoneTone, warmWeather, smoothstep(0.7, 0.98, cols.id2).mul(0.35)).mul(
-        clamp(pillarFacet.add(1), 0.68, 1.26),
-      ),
-      creviceColor = vec3(0.05, 0.06, 0.07),
-      stoneColor = mix(stoneWeathered.mul(rockGrain.mul(0.14).add(1)), creviceColor, allCracks.mul(0.86)),
-      baseSoil = soilMap.rgb.mul(mix(vec3(1), vec3(...CLIFF_EARTH_TINT), outerMask)),
-      faceColor = mix(mix(baseSoil, dirtColor, outerMask), stoneColor, rockMask.mul(outerMask)),
-      soilColor = vec4(faceColor, soilMap.a);
+      baseSoil = soilMap.rgb.mul(mix(vec3(1), vec3(...CLIFF_EARTH_TINT), outerMask));
+    // Branch on both the per-level cliff uniform and per-fragment cliff/rock masks so cliff-free
+    // levels, the field interior and green exterior hills skip the strata/columnar rock loops.
+    const cliffSample = Fn(() => {
+      const outColor = baseSoil.toVar();
+      const outHeight = float(0.5).toVar();
+      If(cliffActive.greaterThan(0.5), () => {
+        If(cliffFaceWeight.greaterThan(0.001), () => {
+          const dirtCol = baseSoil.toVar();
+          const dirtH = float(0.5).toVar();
+          If(rockMask.lessThan(0.999), () => {
+            // Horizontal dirt strata follow world elevation (layerHeight) with varied natural bed thicknesses,
+            // rich dark topsoil under the grass brow, granular world-space soil grain, and a darker damp foot.
+            const strataY = layerHeight.add(sin(px.mul(0.55).add(pz.mul(0.48))).mul(0.035)),
+              bedBroad = sin(strataY.mul(2.5).add(0.4)),
+              bedMed = sin(strataY.mul(5.8).add(1.7)),
+              bedFine = sin(strataY.mul(11.6).add(2.9)),
+              bedSeam = smoothstep(
+                0.68,
+                0.95,
+                sin(strataY.mul(5.8).add(0.3))
+                  .mul(0.65)
+                  .add(sin(strataY.mul(11.6)).mul(0.35)),
+              ),
+              strataMix = clamp(bedBroad.mul(0.24).add(bedMed.mul(0.18)).add(bedFine.mul(0.07)).add(0.5), 0, 1),
+              // Isotropic world-space granular soil texture (no directional UV smearing on steep slopes).
+              soilGrain = sin(px.mul(7.3).add(py.mul(5.9)).add(pz.mul(6.7)))
+                .mul(sin(px.mul(11.1).sub(py.mul(13.7)).add(pz.mul(9.3))))
+                .mul(0.5)
+                .add(sin(px.mul(19.3).add(py.mul(17.9)).sub(pz.mul(21.1))).mul(0.25)),
+              // Subtle vertical soil wash & broad earthy mottle break up uniform stripes without tilting horizontal beds.
+              washMod = sin(
+                px
+                  .mul(2.1)
+                  .sub(pz.mul(1.8))
+                  .add(sin(py.mul(1.4)).mul(0.5)),
+              )
+                .mul(0.06)
+                .add(sin(px.mul(0.9).add(pz.mul(1.1)).sub(py.mul(0.8))).mul(0.05)),
+              ochreBand = vec3(0.45, 0.295, 0.15),
+              loamBand = vec3(0.24, 0.138, 0.066),
+              topSoilCol = vec3(0.125, 0.075, 0.038),
+              topSoilMask = smoothstep(0.64, 0.96, cliffUp),
+              lipShadow = float(1).sub(smoothstep(0.8, 0.98, cliffUp).mul(0.16)),
+              footShade = mix(float(0.68), float(1.04), smoothstep(0.0, 0.58, cliffUp)),
+              footCool = mix(vec3(0.86, 0.9, 1.03), vec3(1), smoothstep(0.0, 0.5, cliffUp)),
+              dirtBase = mix(loamBand, ochreBand, clamp(strataMix.add(washMod), 0, 1))
+                .mul(float(1).sub(bedSeam.mul(0.18)))
+                .mul(soilGrain.mul(0.15).add(1));
+            dirtCol.assign(
+              mix(dirtBase, topSoilCol, topSoilMask.mul(0.54)).mul(footShade).mul(lipShadow).mul(footCool),
+            );
+            dirtH.assign(bedBroad.mul(0.08).add(bedMed.mul(0.07)).sub(bedSeam.mul(0.09)).add(soilGrain.mul(0.12)));
+          });
+          const stoneCol = dirtCol.toVar();
+          const stoneH = dirtH.toVar();
+          If(rockMask.greaterThan(0.001), () => {
+            // Tall, narrow, irregular columnar rock blocks (~3.6:1 height:width in world space):
+            // long mostly-vertical joints with slight jagged rock wander and fewer staggered horizontal breaks.
+            const colWander = sin(py.mul(0.85).add(along.mul(0.32)))
+                .mul(0.11)
+                .add(sin(py.mul(2.55).sub(along.mul(0.95))).mul(0.052))
+                .add(sin(py.mul(5.8).add(along.mul(1.8))).mul(0.02)),
+              // ~0.90 m average column width in world space.
+              cols = cells1D(along.mul(1.12).add(colWander), 127.1, 269.5),
+              // Staggered vertical block segments (~3.3 m tall -> ~3.6:1 aspect ratio) with slight natural dip per column.
+              breakTilt = cols.signed.mul(cols.id2.sub(0.5).mul(0.18)),
+              breakJig = sin(along.mul(2.9).add(cols.id.mul(13.7)))
+                .mul(0.032)
+                .add(sin(along.mul(7.1).sub(py.mul(1.4))).mul(0.01)),
+              blocks = cells1D(py.mul(0.3).add(cols.id.mul(7.13)).add(breakTilt).add(breakJig), 311.7, 183.3),
+              // Major vertical clefts alternate between deep shadowed fissures and tighter joints.
+              cleftDepth = smoothstep(0.15, 0.85, cols.id2),
+              vertWidth = mix(float(0.05), float(0.115), cleftDepth),
+              vertCrack = float(1).sub(smoothstep(0.012, vertWidth, cols.edge)),
+              // Fewer, narrower staggered horizontal cross-breaks that terminate cleanly at column joints.
+              horizStrength = smoothstep(0.28, 0.72, blocks.id2),
+              horizCrack = float(1)
+                .sub(smoothstep(0.006, 0.032, blocks.edge))
+                .mul(mix(float(0.45), float(0.92), horizStrength)),
+              // Subtle vertical internal striations/sub-fissures within wider columns.
+              innerFissure = float(1)
+                .sub(
+                  smoothstep(
+                    0.018,
+                    0.065,
+                    sin(
+                      along
+                        .mul(3.4)
+                        .add(sin(py.mul(1.4)).mul(0.22))
+                        .add(cols.id.mul(4.1)),
+                    ).abs(),
+                  ),
+                )
+                .mul(0.32),
+              allCracks = max(max(vertCrack, horizCrack), innerFissure),
+              rockGrain = sin(along.mul(11.3).add(py.mul(9.7)))
+                .mul(sin(along.mul(17.9).sub(py.mul(15.1))))
+                .mul(0.5)
+                .add(sin(along.mul(29.1).add(py.mul(31.7))).mul(0.25)),
+              // Strong per-column identity + subtle block variation + directional pillar flank shading (sun vs shadow side).
+              pillarTone = mix(cols.id, blocks.id, 0.26),
+              pillarFacet = cols.signed.mul(0.32).add(cols.id.sub(0.5).mul(0.28)),
+              coolSlate = vec3(0.2, 0.225, 0.255),
+              midGranite = vec3(0.39, 0.405, 0.405),
+              lightLimestone = vec3(0.56, 0.565, 0.545),
+              warmWeather = vec3(0.41, 0.395, 0.35),
+              stoneTone = mix(
+                mix(coolSlate, midGranite, smoothstep(0.0, 0.62, pillarTone)),
+                lightLimestone,
+                smoothstep(0.52, 1.0, pillarTone),
+              ),
+              stoneWeathered = mix(stoneTone, warmWeather, smoothstep(0.7, 0.98, cols.id2).mul(0.35)).mul(
+                clamp(pillarFacet.add(1), 0.68, 1.26),
+              ),
+              creviceColor = vec3(0.05, 0.06, 0.07),
+              colBevel = smoothstep(0.0, 0.2, cols.edge),
+              blockNotch = smoothstep(0.0, 0.06, blocks.edge);
+            stoneCol.assign(mix(stoneWeathered.mul(rockGrain.mul(0.14).add(1)), creviceColor, allCracks.mul(0.86)));
+            stoneH.assign(
+              colBevel
+                .mul(mix(float(0.65), float(1.0), blockNotch))
+                .mul(cols.id.mul(0.55).add(0.45))
+                .add(rockGrain.mul(0.08)),
+            );
+          });
+          outColor.assign(mix(dirtCol, stoneCol, rockMask));
+          outHeight.assign(mix(dirtH.mul(0.32), stoneH, rockMask));
+        });
+      });
+      return vec4(outColor, outHeight);
+    })();
+    const soilColor = vec4(cliffSample.xyz, soilMap.a);
     chain.color = vec4(
       mix(grassMap.rgb.mul(grassTint), soilColor.rgb, weight).mul(materialReference('color', 'color')),
       mix(grassMap.a, soilColor.a, weight),
@@ -242,13 +287,6 @@ const BUILDERS = {
       soilTexture = getShared(soilBump);
     // Replace directional UV grain on cliff faces with world-space procedural relief:
     // gentle horizontal bedding & soil grain on dirt, protruding chiseled vertical pillars & cross-notches on rock.
-    const dirtHeight = bedBroad.mul(0.08).add(bedMed.mul(0.07)).sub(bedSeam.mul(0.09)).add(soilGrain.mul(0.12));
-    const colBevel = smoothstep(0.0, 0.2, cols.edge),
-      blockNotch = smoothstep(0.0, 0.06, blocks.edge),
-      rockHeight = colBevel
-        .mul(mix(float(0.65), float(1.0), blockNotch))
-        .mul(cols.id.mul(0.55).add(0.45))
-        .add(rockGrain.mul(0.08));
     chain.height = (at) =>
       mix(
         texture(material.bumpMap, grassBump.getTransformedUV(at)).r,
@@ -256,9 +294,10 @@ const BUILDERS = {
         weight,
       );
     chain.extraBump = {
-      height: mix(dirtHeight.mul(0.32), rockHeight.mul(1.0), rockMask),
-      weight: outerMask.mul(cliffEarth),
+      height: cliffSample.w,
+      weight: cliffFaceWeight,
       scale: float(5.0),
+      active: cliffActive,
     };
   },
   // World elevation darkens valleys and lifts hills; the shared holder turns

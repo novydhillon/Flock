@@ -365,18 +365,20 @@ function evalCliff(c, x, z) {
   if (across >= 6.5) return null;
   const isDirt = c.material === 'dirt';
   // Widen a dirt headland behind its lip into a broad flat/rounded hill without pushing a steep wall
-  // out in front of the cliff ends toward the fence.
+  // out in front of the cliff ends toward the fence. Rock cliffs end their height and sharp lip
+  // together where the stone tapers into the flanking grass, leaving no sharp grass-green step.
   const behind = Math.max(0, -across);
   const behindSpread = isDirt ? smooth((behind - c.run * 0.4) / 3.2) : 0;
   const farSpread = isDirt ? smooth((behind - c.run * 0.5) / 10) * 10 : 0;
-  const bodyCore = isDirt ? c.halfLength * (0.78 + 0.45 * behindSpread) + farSpread * 0.25 : c.halfLength * 0.85;
-  const bodyHalf = bodyCore + (isDirt ? 8 + 6 * behindSpread + farSpread * 0.75 : 3.5);
+  const bodyCore = isDirt ? c.halfLength * (0.78 + 0.45 * behindSpread) + farSpread * 0.25 : c.halfLength * 0.65;
+  const bodyHalf = isDirt ? bodyCore + 8 + 6 * behindSpread + farSpread * 0.75 : c.halfLength * 1.02;
   if (absAlong >= bodyHalf) return null;
   const faceFade = absAlong < c.halfLength ? 1 - smooth((absAlong - c.halfLength * 0.5) / (c.halfLength * 0.5)) : 0;
   const bodyEndFade = 1 - smooth((absAlong - bodyCore) / (bodyHalf - bodyCore));
   if (bodyEndFade <= 0 && faceFade <= 0) return null;
   const up = -across / c.run;
-  const step = cliffRise(c.material, up);
+  const stoneEnd = isDirt ? 0 : smooth((absAlong / c.halfLength - 0.72) / 0.28);
+  const step = isDirt ? cliffRise('dirt', up) : cliffRise('rock', up) * (1 - stoneEnd) + smooth(up) * stoneEnd;
   const backFade = isDirt ? 1 - smooth((-across - c.run - 14) / 28) : 1 - smooth((-across - c.run - 3.5) / 14);
   const topDepth = Math.max(0, -across - c.run);
   const crown = isDirt ? 0.36 * Math.sin(Math.PI * Math.min(1, topDepth / 18)) * bodyEndFade * backFade : 0;
@@ -542,9 +544,14 @@ function landscapeLift(level, x, z, base, includeCliffs = true) {
     return bases.get(c);
   };
 
+  const greenLift = nearLift + backLift - (nearLift * backLift) / maxHeight;
   let cliffLift = 0;
-  let bodyTarget = null;
-  let faceOwner = null;
+  let bodyUnion = 0;
+  let bodyWeightSum = 0;
+  let bodyBaseSum = 0;
+  let faceUnion = 0;
+  let faceWeightSum = 0;
+  let faceLiftSum = 0;
   if (includeCliffs && desc.hillSections.bareSections.length && !(south > 0 && dx <= 0)) {
     const faceSafe = smooth((dist - 1.4) / 1.8);
     const wingSafe = smooth((dist - 1.4) / 3.8);
@@ -553,27 +560,32 @@ function landscapeLift(level, x, z, base, includeCliffs = true) {
         const res = evalCliff(c, x, z);
         if (!res) continue;
         const safe = wingSafe + (faceSafe - wingSafe) * (1 - smooth(res.faceDistance / 3.0));
-        if (res.faceDistance < 2 && (!faceOwner || res.faceDistance < faceOwner.res.faceDistance)) {
-          faceOwner = { c, res, safe };
-        }
         const scaledLift = res.lift * safe;
         if (scaledLift > cliffLift) cliffLift = scaledLift;
-        const bodyWeight = res.body * safe;
-        if (bodyWeight > (bodyTarget?.weight ?? 0)) {
-          bodyTarget = { weight: bodyWeight, elevation: baseOf(c) };
+        const w = res.body * safe;
+        const baseElev = baseOf(c);
+        if (w > 0) {
+          bodyUnion = 1 - (1 - bodyUnion) * (1 - w);
+          bodyWeightSum += w;
+          bodyBaseSum += w * baseElev;
+        }
+        const facePrior = (1 - smooth(res.faceDistance / 2)) * res.body;
+        if (facePrior > 0) {
+          // A neighbouring headland may merge behind this cliff, but cannot fill in its exposed wall;
+          // overlapping faces blend smoothly by weight rather than switching winner-take-all.
+          const ownLift = greenLift + (baseElev - support - greenLift) * w + scaledLift;
+          faceUnion = 1 - (1 - faceUnion) * (1 - facePrior);
+          faceWeightSum += facePrior;
+          faceLiftSum += facePrior * ownLift;
         }
       }
     }
   }
 
-  const greenLift = nearLift + backLift - (nearLift * backLift) / maxHeight;
-  const bodyCorrection = bodyTarget ? (bodyTarget.elevation - support - greenLift) * bodyTarget.weight : 0;
+  const bodyCorrection = bodyWeightSum > 0 ? (bodyBaseSum / bodyWeightSum - support - greenLift) * bodyUnion : 0;
   let rawLift = greenLift + bodyCorrection + cliffLift;
-  if (faceOwner) {
-    const { c, res, safe } = faceOwner;
-    // A neighbouring headland may merge behind this cliff, but cannot fill in its exposed wall.
-    const ownLift = greenLift + (baseOf(c) - support - greenLift) * (res.body * safe) + res.lift * safe;
-    rawLift += (ownLift - rawLift) * (1 - smooth(res.faceDistance / 2));
+  if (faceWeightSum > 0) {
+    rawLift += (faceLiftSum / faceWeightSum - rawLift) * faceUnion;
   }
   const highLift = Math.min(room, Math.max(0, rawLift));
 

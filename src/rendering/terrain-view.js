@@ -35,16 +35,18 @@ const SUN_DIR = (() => {
  * Sampling before bump lighting keeps the soil mask stable as the camera moves.
  * Both textures share the meadow UV transform and its existing weather tint.
  */
-export function installSlopeSoil(material, soilMap, soilBumpMap) {
+export function installSlopeSoil(material, soilMap, soilBumpMap, cliffEnabled = { value: 1 }) {
   const key = material.customProgramCacheKey();
   // Distinct keys keep patched and plain materials from sharing a compiled program.
   material.customProgramCacheKey = () => key + ':slope-soil-v1';
   registerShared('meadowSoilMap', soilMap);
   registerShared('meadowSoilBumpMap', soilBumpMap);
+  registerShared('cliffShadingEnabled', cliffEnabled);
   addMaterialPatch(material, {
     name: 'slopeSoil',
     soil: 'meadowSoilMap',
     soilBump: 'meadowSoilBumpMap',
+    cliffEnabled: 'cliffShadingEnabled',
     cosFull: Math.cos((TERRAIN.soilFullDegrees * Math.PI) / 180),
     cosStart: Math.cos((TERRAIN.soilStartDegrees * Math.PI) / 180),
   });

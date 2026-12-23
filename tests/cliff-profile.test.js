@@ -134,3 +134,119 @@ test('rock colour boundary meets the exact geometric foot and lip', () => {
     }
   }
 });
+
+const CLIFF_LEVEL_NUMBERS = [1, 7, 21, 26, 28, 33, 44, 48, 54, 63, 77, 98, 99];
+
+test('exterior ground height is continuous with no vertical tears across all 13 cliff levels', () => {
+  const step = 0.05;
+  // Steepest valid cliff is ~85 degrees (grade <= 11.5); a 0.05 m step cannot legitimately jump > 0.75 m.
+  const maxStepJump = 0.75;
+  const bisectJump = (level, ax, az, bx, bz) => {
+    let x0 = ax,
+      z0 = az,
+      x1 = bx,
+      z1 = bz;
+    let h0 = visibleGroundHeight(level, x0, z0),
+      h1 = visibleGroundHeight(level, x1, z1);
+    while (Math.hypot(x1 - x0, z1 - z0) > step) {
+      const mx = (x0 + x1) / 2,
+        mz = (z0 + z1) / 2;
+      const hm = visibleGroundHeight(level, mx, mz);
+      if (Math.abs(hm - h0) >= Math.abs(h1 - hm)) {
+        x1 = mx;
+        z1 = mz;
+        h1 = hm;
+      } else {
+        x0 = mx;
+        z0 = mz;
+        h0 = hm;
+      }
+    }
+    return { jump: Math.abs(h1 - h0), x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+  };
+
+  for (const number of CLIFF_LEVEL_NUMBERS) {
+    const level = createLevel(number - 1),
+      b = level.bounds;
+    const halfApron = OUTER.apronSize / 2;
+    const minX = b.minX - halfApron,
+      maxX = b.maxX + halfApron,
+      minZ = b.minZ - halfApron,
+      maxZ = b.maxZ + halfApron;
+    const cliffs = outerHillSections(level).bareSections;
+    let worst = { jump: 0, x: 0, z: 0 };
+    for (const c of cliffs) {
+      const xStart = Math.max(minX, Math.floor(c.minX)),
+        xEnd = Math.min(maxX, Math.ceil(c.maxX));
+      // Cliffs exist only north of maxZ; stay clear of the pre-existing z = maxZ south-corner join.
+      const zStart = Math.max(minZ, Math.floor(c.minZ)),
+        zEnd = Math.min(maxZ, b.maxZ - 0.1, Math.ceil(c.maxZ));
+      for (let z = zStart; z <= zEnd; z += 1.5) {
+        let prevH = visibleGroundHeight(level, xStart, z);
+        for (let x = xStart + 1.5; x <= xEnd; x += 1.5) {
+          const h = visibleGroundHeight(level, x, z);
+          if (Math.abs(h - prevH) > 1.8) {
+            const probe = bisectJump(level, x - 1.5, z, x, z);
+            if (probe.jump > worst.jump) worst = probe;
+          }
+          prevH = h;
+        }
+      }
+      for (let x = xStart; x <= xEnd; x += 1.5) {
+        let prevH = visibleGroundHeight(level, x, zStart);
+        for (let z = zStart + 1.5; z <= zEnd; z += 1.5) {
+          const h = visibleGroundHeight(level, x, z);
+          if (Math.abs(h - prevH) > 1.8) {
+            const probe = bisectJump(level, x, z - 1.5, x, z);
+            if (probe.jump > worst.jump) worst = probe;
+          }
+          prevH = h;
+        }
+      }
+    }
+    assert.ok(
+      worst.jump <= maxStepJump,
+      `level ${number}: vertical tear of ${worst.jump.toFixed(2)} m over ${step} m at (${worst.x.toFixed(2)}, ${worst.z.toFixed(2)})`,
+    );
+  }
+});
+
+test('rock cliff flanks do not leave a tall sharp grass-green step past the stone taper', () => {
+  for (const number of CLIFF_LEVEL_NUMBERS) {
+    const level = createLevel(number - 1);
+    const allCliffs = outerHillSections(level).bareSections;
+    for (const c of allCliffs.filter((s) => s.material === 'rock')) {
+      for (const sign of [-1, 1]) {
+        for (const frac of [1.0, 1.1]) {
+          const along = sign * frac * c.halfLength;
+          const w = cliffWobble(c, along);
+          const px = c.cx + c.tx * along - c.nx * w,
+            pz = c.cz + c.tz * along - c.nz * w;
+          const at = (up) => {
+            const d = -up * c.run - w;
+            return visibleGroundHeight(level, c.cx + c.tx * along + c.nx * d, c.cz + c.tz * along + c.nz * d);
+          };
+          const footH = at(0),
+            lipH = at(1);
+          const stepDrop = lipH - footH;
+          const grade = stepDrop / c.run;
+          // At the stone tip (1.0x) and beyond (1.1x), the surface is grass, not stone, so it must never
+          // retain a sharp angular lip.
+          const slopeBelow = (at(1) - at(0.95)) / (0.05 * c.run);
+          const slopeAbove = (at(1.05) - at(1)) / (0.05 * c.run);
+          const lipCrease = Math.abs(slopeBelow - slopeAbove);
+          assert.ok(
+            lipCrease < 0.8,
+            `level ${number} ${c.id} at ${sign * frac}x: sharp grass lip crease ${lipCrease.toFixed(2)} (drop ${stepDrop.toFixed(2)} m)`,
+          );
+          if (number === 7 && c.id === 'W-2') {
+            assert.ok(
+              stepDrop < 1.2,
+              `level 7 W-2 at ${sign * frac}x: grass flank drop ${stepDrop.toFixed(2)} m past stone end`,
+            );
+          }
+        }
+      }
+    }
+  }
+});

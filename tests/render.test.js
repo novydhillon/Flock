@@ -1,4 +1,4 @@
-import { visibleGroundHeight, outerScenerySites, OUTER } from '../src/world/outer-landscape.js';
+import { visibleGroundHeight, outerScenerySites, outerHillSections, OUTER } from '../src/world/outer-landscape.js';
 import { buildOuterCliffs, outerRockPose } from '../src/rendering/environment/outer-cliffs.js';
 import { TERRAIN } from '../src/world/terrain.js';
 import actorMotion from '../src/assets/actors/livestock-motion.json' with { type: 'json' };
@@ -250,6 +250,7 @@ function setup({
     pastureGrassSites,
     visibleGroundHeight,
     outerScenerySites,
+    outerHillSections,
     OUTER,
     TERRAIN,
     buildOuterCliffs,

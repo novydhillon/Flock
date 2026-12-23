@@ -1,4 +1,4 @@
-import { visibleGroundHeight, outerScenerySites, OUTER } from '../world/outer-landscape.js';
+import { visibleGroundHeight, outerScenerySites, outerHillSections, OUTER } from '../world/outer-landscape.js';
 import { buildOuterCliffs, outerRockPose } from './environment/outer-cliffs.js';
 import sceneryAsset from '../assets/environment/scenery.json' with { type: 'json' };
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
@@ -281,7 +281,8 @@ export class MeadowRenderer {
       ...groundMaterials.shoulder,
       side: THREE.DoubleSide,
     });
-    installSlopeSoil(this.grass, this.path.map, this.path.bumpMap);
+    this.cliffShadingEnabled = { value: 0 };
+    installSlopeSoil(this.grass, this.path.map, this.path.bumpMap, this.cliffShadingEnabled);
     this.terrainReliefEnabled = { value: 0 };
     for (const material of [this.grass, this.path, this.pathShoulder])
       installTerrainRelief(material, this.terrainReliefEnabled);
@@ -362,6 +363,7 @@ export class MeadowRenderer {
     this.level = level;
     this.barkEffects = [];
     this.terrainReliefEnabled.value = level.terrain?.enabled ? 1 : 0;
+    this.cliffShadingEnabled.value = outerHillSections(level).bareSections.length ? 1 : 0;
     this.waterEffects.restoreMaterials();
     this.cutaway?.dispose();
     this.cutaway = null;

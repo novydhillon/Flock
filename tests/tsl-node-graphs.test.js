@@ -135,6 +135,7 @@ for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
       assert.match(vertexShader, /cliffRock/);
       assert.match(fragmentShader, /floor\(/, 'fractured courses reach fragment graph');
       assert.match(fragmentShader, /fract\(/, 'rock joints reach fragment graph');
+      assert.match(fragmentShader, /if\s*\(/, 'cliff strata and columnar rock shader work is branched on masks');
       // The height decoder must reach the emitted fragment graph, not merely be declared.
       assert.match(fragmentShader, /clamp\(\s*\(\s*[^()\n]+\.x\s*-\s*1\.0\s*\)\s*,\s*0\.0\s*,\s*1\.0\s*\)/);
       assert.match(vertexShader, /dirtCliff/, 'separate dirt shading mask reaches the graph');
