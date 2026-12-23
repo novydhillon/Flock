@@ -918,3 +918,9 @@ FLOCK-139 and FLOCK-140. Headless tests, Chrome viewport checks across all 12 vi
 3. **Opening focus and centering.** With progress at a mid-campaign meadow (such as Meadow 28), opening the selector centres that meadow immediately without animation and focuses it. Going into a meadow's team picker and pressing Back returns to the selector with focus on the picked meadow.
 4. **Weather and best results.** Every tile (including locked ones) shows a weather icon that matches the weather when entering that meadow. Completed meadows show `delivered/total` (including `65/65` on Meadow 100) with no overlap or clipping, and VoiceOver/TalkBack reads the meadow state, delivered count and weather.
 5. **Keyboard focus.** Tab and arrow keys move through the two rows and columns; focused tiles scroll into view with their focus ring uncut.
+
+## Outer landscape phone checks - 22 December 2026
+
+FLOCK-142: check flat and rolling levels, box and concave boundaries, levels 1 and 100. At 568 x 320, desktop and 21:9, walk Pip to every fence edge and corner; inspect landing and showcase scans too. Confirm no foreground tree/hill hides livestock or fences, no near-plane cuts, ground edges, holes or stitching seams. Inspect steep soil, grass lighting, valley roads and water, river reeds and grounded plants. Compare live animal shadow sharpness and mobile frame time with the parent. These checks remain pending until observed on devices.
+
+`tests/outer-landscape.test.js` covers campaign data identity, physical support preservation, boundary joins, route clearance, cap/steep relief, deterministic placement and foreground safety. Renderer lifecycle tests cover level replacement and owned-resource disposal.

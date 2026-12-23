@@ -8,6 +8,7 @@ export class ViewShadows {
     this.ray = new THREE.Vector3();
     this.lightPoint = new THREE.Vector3();
     this.bounds = new THREE.Box3();
+    // The tallest live caster: an animal on top of a play-area hill. Trees and outer hills are in the static bake.
     this.maxHeight = 12;
     this.minHeight = -1;
     this.reach = 0;

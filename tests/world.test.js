@@ -199,17 +199,9 @@ test('bridge decks and terrain height share the same rotated physical footprint'
     );
   }
 });
-test('scenery hills stay outside the entire playable area and spawn support matches bare pasture', () => {
+test('spawn support matches bare pasture across the campaign', () => {
   for (let i = 0; i < 100; i++) {
-    const l = createLevel(i),
-      b = l.bounds;
-    for (const hill of l.sceneryHills)
-      assert.ok(
-        hill.x + hill.radius < b.minX ||
-          hill.x - hill.radius > b.maxX ||
-          hill.z + hill.radius < b.minZ ||
-          hill.z - hill.radius > b.maxZ,
-      );
+    const l = createLevel(i);
     assert.equal(terrainHeight(l, l.spawn.x, l.spawn.z), groundHeight(l, l.spawn.x, l.spawn.z));
     if (i < 5 || !l.terrain.enabled) assert.equal(groundHeight(l, l.spawn.x, l.spawn.z), 0);
   }

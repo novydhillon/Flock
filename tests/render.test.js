@@ -1,3 +1,6 @@
+import { visibleGroundHeight, outerScenerySites, OUTER } from '../src/world/outer-landscape.js';
+import { buildOuterCliffs, outerRockPose } from '../src/rendering/environment/outer-cliffs.js';
+import { TERRAIN } from '../src/world/terrain.js';
 import actorMotion from '../src/assets/actors/livestock-motion.json' with { type: 'json' };
 import feedback from '../src/assets/environment/feedback.json' with { type: 'json' };
 import meadowAsset from '../src/assets/environment/meadow.json' with { type: 'json' };
@@ -245,6 +248,12 @@ function setup({
     installTerrainRelief,
     addMaterialPatch,
     pastureGrassSites,
+    visibleGroundHeight,
+    outerScenerySites,
+    OUTER,
+    TERRAIN,
+    buildOuterCliffs,
+    outerRockPose,
     pastureClumpGeometry,
     pastureRockGeometry,
     alignGroundProp,
@@ -487,9 +496,7 @@ test('flat angular playable turf is triangulated from the physical boundary and 
   renderer.setLevel(level);
   const meadow = renderer.terrain.getObjectByName('playable-meadow');
   assert.ok(meadow);
-  const ground = renderer.terrain.children.find(
-    (o) => o.isMesh && o.geometry.type === 'PlaneGeometry' && o.material === renderer.grass,
-  );
+  const ground = renderer.terrain.children.find((o) => o.name === 'Meadow ground');
   assert.ok(ground);
   assert.equal(meadow.material, ground.material, 'field and surrounding grass share color and wetness');
   const uv = meadow.geometry.attributes.uv,
@@ -498,13 +505,17 @@ test('flat angular playable turf is triangulated from the physical boundary and 
     assert.ok(
       Math.abs(
         uv.getX(i) -
-          ((mp.getX(i) - (level.bounds.minX + level.bounds.maxX) / 2) / ground.geometry.parameters.width + 0.5),
+          ((mp.getX(i) - (level.bounds.minX + level.bounds.maxX) / 2) /
+            (level.bounds.maxX - level.bounds.minX + OUTER.apronSize) +
+            0.5),
       ) < 1e-6,
     );
     assert.ok(
       Math.abs(
         uv.getY(i) -
-          (0.5 - (mp.getZ(i) - (level.bounds.minZ + level.bounds.maxZ) / 2) / ground.geometry.parameters.height),
+          (0.5 -
+            (mp.getZ(i) - (level.bounds.minZ + level.bounds.maxZ) / 2) /
+              (level.bounds.maxZ - level.bounds.minZ + OUTER.apronSize)),
       ) < 1e-6,
     );
   }
@@ -2400,9 +2411,18 @@ test('shared grass shader receives complete neutral colors on the first five and
       assert.equal(color.count, position.count);
       for (const component of color.array)
         assert.ok(Number.isFinite(component) && component > 0, `${mesh.name} color must not black out the texture`);
-      if (!level.terrain.enabled)
-        for (const component of color.array)
-          assert.equal(component, 1, 'flat grass must preserve the original texture and weather tint');
+      if (!level.terrain.enabled) {
+        const b = level.bounds;
+        for (let i = 0; i < position.count; i++) {
+          const x = position.getX(i),
+            z = position.getZ(i);
+          if (mesh.name !== 'Meadow ground' || (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ)) {
+            assert.equal(color.getX(i), 1, 'flat playable grass must preserve the original texture and weather tint');
+            assert.equal(color.getY(i), 1, 'flat playable grass must preserve the original texture and weather tint');
+            assert.equal(color.getZ(i), 1, 'flat playable grass must preserve the original texture and weather tint');
+          }
+        }
+      }
     }
     if (level.boundary.length > 4 && !level.terrain.enabled)
       assert.ok(

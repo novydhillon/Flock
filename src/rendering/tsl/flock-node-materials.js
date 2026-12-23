@@ -66,10 +66,16 @@ const bumpFromHeight = (heightAt, scale) => {
 // color/normal/opacity chain that a standard node material would otherwise
 // derive from its map and color.
 const BUILDERS = {
-  // Grass above ~18 degrees of slope fades to soil; steep banks are all soil.
+  // Grass above ~18 degrees of slope fades to soil inside the field. Outside the
+  // boundary (outerSoil.x -> 1), hills stay green except directly behind rolled cliff
+  // geometry (outerSoil.y -> 1), which keeps soil backing so no green gaps peek through.
   slopeSoil(chain, material, { soil, soilBump, cosFull, cosStart }) {
     const grassMap = texture(material.map),
-      weight = float(1).sub(smoothstep(cosFull, cosStart, normalLocal.y)),
+      outer = attribute('outerSoil', 'vec2'),
+      outerMask = smoothstep(0.0, 0.15, clamp(outer.x, 0, 1)),
+      cliffBack = clamp(outer.y, 0, 1),
+      innerWeight = float(1).sub(smoothstep(cosFull, cosStart, normalLocal.y)),
+      weight = mix(innerWeight, cliffBack, outerMask),
       soilColor = texture(getShared(soil), grassMap.getTransformedUV(uv()));
     chain.color = vec4(
       mix(grassMap.rgb, soilColor.rgb, weight).mul(materialReference('color', 'color')),

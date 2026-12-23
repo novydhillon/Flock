@@ -827,7 +827,6 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
     routes,
     roads,
     reward: maximumLevelReward(index),
-    sceneryHills: [],
   };
   level.terrain = createTerrain(level, { angle, halfV, channels: riverFunctions });
   // A later river's low crossing corridor can lower an earlier candidate's
@@ -962,20 +961,6 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
     }
   }
   addPastureRocks(level, (x, z, radius) => canOccupy(level, x, z, radius));
-  for (let i = 0; i < 14; i++) {
-    const radius = 7 + random() * 8,
-      height = 3 + random() * 5;
-    const side = i % 4,
-      p =
-        side === 0
-          ? { x: bounds.minX - radius - 3, z: bounds.minZ + random() * (bounds.maxZ - bounds.minZ) }
-          : side === 1
-            ? { x: bounds.maxX + radius + 3, z: bounds.minZ + random() * (bounds.maxZ - bounds.minZ) }
-            : side === 2
-              ? { x: bounds.minX + random() * (bounds.maxX - bounds.minX), z: bounds.minZ - radius - 3 }
-              : { x: bounds.minX + random() * (bounds.maxX - bounds.minX), z: bounds.maxZ + radius + 3 };
-    level.sceneryHills.push({ ...p, radius, height });
-  }
   return level;
 }
 

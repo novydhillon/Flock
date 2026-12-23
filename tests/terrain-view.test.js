@@ -1,3 +1,4 @@
+import { OUTER, visibleGroundHeight } from '../src/world/outer-landscape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -38,17 +39,20 @@ test('rolling ground samples one smooth height field and smooth normals across a
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       z = p.getZ(i),
+      inside = x >= level.bounds.minX && x <= level.bounds.maxX && z >= level.bounds.minZ && z <= level.bounds.maxZ,
       expected = terrainNormal(level, x, z);
     assert.equal(
       p.getY(i),
-      Math.fround(groundHeight(level, x, z) + GROUND_SURFACE_OFFSET),
+      Math.fround((inside ? groundHeight(level, x, z) : visibleGroundHeight(level, x, z)) + GROUND_SURFACE_OFFSET),
       'position stores the exact Float32 representation of shared support',
     );
     normal.fromBufferAttribute(n, i);
-    assert.ok(
-      normal.distanceTo(new THREE.Vector3(expected.x, expected.y, expected.z)) < 2e-6,
-      'normals follow the smooth gradient rather than individual triangle faces',
-    );
+    if (inside) {
+      assert.ok(
+        normal.distanceTo(new THREE.Vector3(expected.x, expected.y, expected.z)) < 2e-6,
+        'normals follow the smooth gradient rather than individual triangle faces',
+      );
+    }
   }
   geometry.dispose();
 });
@@ -92,8 +96,8 @@ test('large rolling surfaces share a bounded indexed geometry budget', (t) => {
     const b = level.bounds;
     const ground = meadowGeometry(
       level,
-      b.maxX - b.minX + 90,
-      b.maxZ - b.minZ + 90,
+      b.maxX - b.minX + OUTER.apronSize,
+      b.maxZ - b.minZ + OUTER.apronSize,
       (b.minX + b.maxX) / 2,
       (b.minZ + b.maxZ) / 2,
     );
@@ -269,8 +273,8 @@ test('pool support matches actual ground triangles at their vertices and interio
     if (!level.terrain.enabled) continue;
     const geometry = meadowGeometry(
       level,
-      b.maxX - b.minX + 90,
-      b.maxZ - b.minZ + 90,
+      b.maxX - b.minX + OUTER.apronSize,
+      b.maxZ - b.minZ + OUTER.apronSize,
       (b.minX + b.maxX) / 2,
       (b.minZ + b.maxZ) / 2,
     );
@@ -307,8 +311,8 @@ test('dense ground triangle interiors retain support clearance across hills and 
     if (!level.terrain.enabled) continue;
     const geometry = meadowGeometry(
       level,
-      b.maxX - b.minX + 90,
-      b.maxZ - b.minZ + 90,
+      b.maxX - b.minX + OUTER.apronSize,
+      b.maxZ - b.minZ + OUTER.apronSize,
       (b.minX + b.maxX) / 2,
       (b.minZ + b.maxZ) / 2,
     );
@@ -488,16 +492,16 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
     return hash.digest('hex').slice(0, 16);
   };
   for (const [index, seed, expected] of [
-    [9, 5005, { meadow: 'b76ba93b1eff4d78', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
-    [5, undefined, { meadow: 'a9758f3c90fa217e', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
+    [9, 5005, { meadow: '27cc31a74d251ff5', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
+    [5, undefined, { meadow: '9498628f4982136e', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
   ]) {
     const level = createLevel(index, seed);
     const b = level.bounds;
     const groundAt = (x, z) => groundHeight(level, x, z);
     const meadow = meadowGeometry(
       level,
-      b.maxX - b.minX + 90,
-      b.maxZ - b.minZ + 90,
+      b.maxX - b.minX + OUTER.apronSize,
+      b.maxZ - b.minZ + OUTER.apronSize,
       (b.minX + b.maxX) / 2,
       (b.minZ + b.maxZ) / 2,
     );
@@ -511,6 +515,20 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
       expected,
       `public level ${index + 1} (seed ${level.seed}) geometry buffers match golden digests`,
     );
+    const pos = meadow.attributes.position,
+      outerSoil = meadow.attributes.outerSoil;
+    assert.ok(outerSoil && outerSoil.itemSize === 2, 'meadow geometry carries the vec2 outerSoil attribute');
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        z = pos.getZ(i);
+      const inside = x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+      if (inside) {
+        assert.equal(outerSoil.getX(i), 0, 'interior vertices preserve exact play-field soil thresholds');
+        assert.equal(outerSoil.getY(i), 0, 'interior vertices never take bare outer cliff shading');
+      } else if (Math.hypot(Math.max(b.minX - x, x - b.maxX, 0), Math.max(b.minZ - z, z - b.maxZ, 0)) > 2) {
+        assert.equal(outerSoil.getX(i), 1, 'outer vertices switch to the exterior hill shader path');
+      }
+    }
     meadow.dispose();
     roadCore.dispose();
     riverBank.dispose();

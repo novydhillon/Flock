@@ -1,3 +1,11 @@
+import {
+  visibleGroundHeight,
+  outerLift,
+  outerCorridorDistance,
+  outerCliffSurface,
+  nearOuterCliff,
+  OUTER,
+} from '../world/outer-landscape.js';
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import * as THREE from 'three';
 import { groundHeight, terrainHeight, GROUND_SURFACE_OFFSET } from '../world/world.js';
@@ -7,7 +15,13 @@ import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import { resolveConfig } from '../config/resolve.js';
 import { addMaterialPatch, registerShared } from './tsl/patch-registry.js';
 
-const SETTINGS = resolveConfig(settings, 'presentation', CONFIG_CONTRACTS.presentation).terrain;
+const PRESENTATION = resolveConfig(settings, 'presentation', CONFIG_CONTRACTS.presentation);
+const SETTINGS = PRESENTATION.terrain;
+const SUN_DIR = (() => {
+  const [sx, sy, sz] = PRESENTATION.lighting.sunOffset;
+  const len = Math.hypot(sx, sy, sz) || 1;
+  return [sx / len, sy / len, sz / len];
+})();
 
 /** Blend painted grass and granular soil using the unperturbed support normal.
  * Sampling before bump lighting keeps the soil mask stable as the camera moves.
@@ -627,18 +641,30 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
   const axis = (extent, center, low, high) => {
     const start = center - extent / 2,
       end = center + extent / 2;
+    const clamp = (v) => Math.max(start, Math.min(end, v));
+    // Align grid cuts directly with bounds so no cell straddles the fence join
+    // and triggers play-area curvature subdivision on exterior hills.
     const cuts = [
       start,
-      Math.max(start, Math.min(end, low - terrainAsset.verge)),
-      Math.max(start, Math.min(end, high + terrainAsset.verge)),
+      clamp(low - OUTER.nearOuterReach),
+      clamp(low),
+      clamp(high),
+      clamp(high + OUTER.nearOuterReach),
       end,
     ];
+    const spacings = [
+      OUTER.exteriorSpacing,
+      OUTER.nearExteriorSpacing,
+      level.terrain?.enabled ? SETTINGS.groundSpacing : OUTER.exteriorSpacing,
+      OUTER.nearExteriorSpacing,
+      OUTER.exteriorSpacing,
+    ];
     const values = [Math.fround(start)];
-    for (let section = 0; section < 3; section++) {
+    for (let section = 0; section < 5; section++) {
       const a = cuts[section],
         b = cuts[section + 1];
-      const spacing = section === 1 ? SETTINGS.groundSpacing : terrainAsset.exteriorSpacing;
-      const count = Math.ceil((b - a) / spacing);
+      if (b <= a) continue;
+      const count = Math.ceil((b - a) / spacings[section]);
       for (let i = 1; i <= count; i++) values.push(Math.fround(a + ((b - a) * i) / count));
     }
     return values;
@@ -647,7 +673,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
   const zs = axis(depth, centerZ, level.bounds.minZ, level.bounds.maxZ);
   const nx = xs.length - 1,
     nz = zs.length - 1;
-  const height = (x, z) => groundHeight(level, x, z) + GROUND_SURFACE_OFFSET;
+  const height = (x, z) => visibleGroundHeight(level, x, z) + GROUND_SURFACE_OFFSET;
   const cells = Array.from({ length: nx * nz }, () => ({ pieces: 1, triangles: [] }));
   // Measure actual triangular interpolation, including the diagonal: a
   // bilinear estimate misses mixed-axis curvature on the steepest bank faces.
@@ -673,13 +699,28 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
   for (let j = 0; j < nz; j++) {
     const z0 = zs[j],
       z1 = zs[j + 1];
-    if (z1 < bounds.minZ - terrainAsset.verge || z0 > bounds.maxZ + terrainAsset.verge) continue;
+
     for (let i = 0; i < nx; i++) {
       const x0 = xs[i],
         x1 = xs[i + 1];
-      if (x1 < bounds.minX - terrainAsset.verge || x0 > bounds.maxX + terrainAsset.verge) continue;
+      // Small epsilon absorbs Math.fround rounding on bounds cuts.
+      const exterior =
+        z1 <= bounds.minZ + 1e-4 || z0 >= bounds.maxZ - 1e-4 || x1 <= bounds.minX + 1e-4 || x0 >= bounds.maxX - 1e-4;
+      if (exterior) {
+        const cx = (x0 + x1) / 2,
+          cz = (z0 + z1) / 2,
+          pad = Math.hypot(x1 - x0, z1 - z0) * 0.6;
+        // Refine only cells overlapping a bare cliff face so lips and feet stay crisp.
+        if (nearOuterCliff(level, cx, cz, pad)) {
+          cells[j * nx + i].pieces = Math.min(4, maxSub);
+          continue;
+        }
+        if (outerCorridorDistance(level, cx, cz) > 1) continue;
+      }
+      // Outside the play area only route edges need a single split; keep play refinement intact.
+      const cellMaxSub = exterior ? Math.min(2, maxSub) : maxSub;
       let pieces = 1;
-      while (pieces < maxSub) {
+      while (pieces < cellMaxSub) {
         const stride = pieces + 1;
         for (let v = 0; v <= pieces; v++) {
           const z = z0 + ((z1 - z0) * v) / pieces;
@@ -719,6 +760,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     normals = [],
     uvs = [],
     colors = [],
+    outerSoils = [],
     indices = [];
   // Open-addressed (fround(x), fround(z)) -> vertex index table avoids string keys.
   let vMask = 4095,
@@ -772,20 +814,72 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     vZ[slot] = z;
     vId[slot] = index;
     const sample = groundSample(level, x, z);
+    const lift = outerLift(level, x, z, sample.height);
+    if (lift) {
+      sample.height += lift;
+      sample.dx +=
+        (outerLift(level, x + 0.025, z, sample.height - lift + sample.dx * 0.025) -
+          outerLift(level, x - 0.025, z, sample.height - lift - sample.dx * 0.025)) /
+        0.05;
+      sample.dz +=
+        (outerLift(level, x, z + 0.025, sample.height - lift + sample.dz * 0.025) -
+          outerLift(level, x, z - 0.025, sample.height - lift - sample.dz * 0.025)) /
+        0.05;
+    }
     const y = sample.height + GROUND_SURFACE_OFFSET;
     const length = Math.hypot(sample.dx, 1, sample.dz);
+    const nx = -sample.dx / length,
+      ny = 1 / length,
+      nz = -sample.dz / length;
     positions.push(x, y, z);
-    normals.push(-sample.dx / length, 1 / length, -sample.dz / length);
+    normals.push(nx, ny, nz);
     uvs.push((x - centerX + width / 2) / width, 1 - (z - centerZ + depth / 2) / depth);
     const high = Math.max(
       0,
       Math.min(1, (y - GROUND_SURFACE_OFFSET + TERRAIN.channelDepth + TERRAIN.downstreamDrop) / reliefSpan),
     );
-    colors.push(
-      lowColor[0] + high * riseColor[0],
-      lowColor[1] + high * riseColor[1],
-      lowColor[2] + high * riseColor[2],
+    let cr = !level.terrain?.enabled ? 1 : lowColor[0] + high * riseColor[0];
+    let cg = !level.terrain?.enabled ? 1 : lowColor[1] + high * riseColor[1];
+    let cb = !level.terrain?.enabled ? 1 : lowColor[2] + high * riseColor[2];
+    const outDist = Math.hypot(
+      Math.max(bounds.minX - x, x - bounds.maxX, 0),
+      Math.max(bounds.minZ - z, z - bounds.maxZ, 0),
     );
+    const outerMask = outDist > 0 ? 1 : 0;
+    const cliff = outDist > 0 ? outerCliffSurface(level, x, z) : { bare: 0 };
+    outerSoils.push(outerMask, cliff.bare);
+    // Give outer hills clear 3D form via vertex color: darker feet/folds, brighter
+    // convex crests and ridge lines, and stronger sun-side vs shade-side contrast.
+    // Skip form darkening on the low south foreground so no dark ditch parallels the south fence.
+    if (outDist > 0) {
+      const southOnly = z > bounds.maxZ && x >= bounds.minX && x <= bounds.maxX;
+      const ft = Math.max(0, Math.min(1, outDist / 3.5));
+      const formBlend = southOnly ? 0 : ft * ft * (3 - 2 * ft);
+      const step = 3.0;
+      const lap =
+        (outerLift(level, x + step, z) +
+          outerLift(level, x - step, z) +
+          outerLift(level, x, z + step) +
+          outerLift(level, x, z - step) -
+          4 * lift) /
+        (step * step);
+      // Negative Laplacian = convex crest/ridge (brighten); positive = concave fold/foot (darken).
+      const ridgeCrest = Math.max(-0.26, Math.min(0.26, -lap * 1.35));
+      const elevFactor = Math.max(0, Math.min(1, lift / (OUTER.heightMultiplier * TERRAIN.maximumRelief)));
+      const slopeMag = Math.hypot(sample.dx, sample.dz);
+      const footDark = southOnly ? 0 : -0.18 * Math.min(1, slopeMag * 0.85) * (1 - Math.min(1, lift / 7));
+      const sunDot = nx * SUN_DIR[0] + ny * SUN_DIR[1] + nz * SUN_DIR[2];
+      const aspect = sunDot - SUN_DIR[1];
+      const lightShift = aspect >= 0 ? aspect * 0.26 : aspect * 0.65;
+      const shade = 1 + formBlend * (ridgeCrest + footDark + (elevFactor - 0.14) * 0.22 + lightShift);
+      // Subtle cool shadow tint in folds/shade-side and warm sunlit tint on crests.
+      const cool = formBlend * Math.max(0, -aspect * 0.5 + Math.max(0, lap * 0.9));
+      const warm = formBlend * Math.max(0, aspect * 0.35 + Math.max(0, -lap * 0.7));
+      cr *= Math.max(0.52, Math.min(1.26, shade * (1 - cool * 0.13 + warm * 0.06)));
+      cg *= Math.max(0.56, Math.min(1.24, shade * (1 - cool * 0.03 + warm * 0.03)));
+      cb *= Math.max(0.56, Math.min(1.22, shade * (1 + cool * 0.1 - warm * 0.06)));
+    }
+    colors.push(cr, cg, cb);
     return index;
   };
   const piecesAt = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? 1 : cells[j * nx + i].pieces);
@@ -834,25 +928,31 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
           }
         }
     }
-  const grid = { xs, zs, nx, nz, cells, positions: new Float32Array(positions), normals, uvs, colors, indices };
+  const grid = {
+    xs,
+    zs,
+    nx,
+    nz,
+    cells,
+    positions: new Float32Array(positions),
+    normals,
+    uvs,
+    colors,
+    outerSoils: new Float32Array(outerSoils),
+    indices,
+  };
   cache.set(key, grid);
   return grid;
 }
 
 export function meadowGeometry(level, width, depth, centerX, centerZ) {
-  if (!level.terrain?.enabled) {
-    const geometry = new THREE.PlaneGeometry(width, depth);
-    geometry.rotateX(-Math.PI / 2);
-    geometry.translate(centerX, GROUND_SURFACE_OFFSET, centerZ);
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
-    return geometry;
-  }
   const grid = meadowGrid(level, width, depth, centerX, centerZ),
     geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(grid.positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(grid.normals, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(grid.uvs, 2));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(grid.colors, 3));
+  geometry.setAttribute('outerSoil', new THREE.Float32BufferAttribute(grid.outerSoils, 2));
   geometry.setIndex(grid.indices);
   return geometry;
 }
@@ -861,8 +961,8 @@ export function meadowGeometry(level, width, depth, centerX, centerZ) {
 export function meadowSurfaceHeight(level, x, z) {
   if (!level.terrain?.enabled) return GROUND_SURFACE_OFFSET;
   const b = level.bounds,
-    width = b.maxX - b.minX + terrainAsset.apronSize,
-    depth = b.maxZ - b.minZ + terrainAsset.apronSize;
+    width = b.maxX - b.minX + OUTER.apronSize,
+    depth = b.maxZ - b.minZ + OUTER.apronSize;
   const g = meadowGrid(level, width, depth, (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
   const interval = (values, value) => {
     let low = 0,

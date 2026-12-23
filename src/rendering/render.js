@@ -1,8 +1,11 @@
+import { visibleGroundHeight, outerScenerySites, OUTER } from '../world/outer-landscape.js';
+import { buildOuterCliffs, outerRockPose } from './environment/outer-cliffs.js';
 import sceneryAsset from '../assets/environment/scenery.json' with { type: 'json' };
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import feedback from '../assets/environment/feedback.json' with { type: 'json' };
 import actorMotion from '../assets/actors/livestock-motion.json' with { type: 'json' };
 import { pastureGrassSites } from '../world/pasture.js';
+import { TERRAIN } from '../world/terrain.js';
 import { pastureClumpGeometry, pastureRockGeometry } from './pasture-view.js';
 import { plantClumpGeometry, bankClumpSites } from './environment/plant-clumps.js';
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
@@ -326,7 +329,7 @@ export class MeadowRenderer {
     return bush;
   }
   place(group, x, z, scale = 1, owned = false, footprint = 0) {
-    const groundAt = (px, pz) => groundHeight(this.level, px, pz);
+    const groundAt = (px, pz) => visibleGroundHeight(this.level, px, pz);
     group.position.set(x, footprint ? footprintGround(groundAt, x, z, footprint * scale) : groundAt(x, z), z);
     group.scale.multiplyScalar(scale);
     group.traverse((o) => {
@@ -402,17 +405,14 @@ export class MeadowRenderer {
       cz = (b.maxZ + b.minZ) / 2;
     const { terrain, road, river: riverAsset, destination, grass: grassAsset, bankReed } = meadowAsset;
     const { barn: barnAsset } = destination;
-    const ground = new THREE.Mesh(
-      meadowGeometry(level, w + terrain.apronSize, d + terrain.apronSize, cx, cz),
-      this.grass,
-    );
+    const ground = new THREE.Mesh(meadowGeometry(level, w + OUTER.apronSize, d + OUTER.apronSize, cx, cz), this.grass);
     ground.name = 'Meadow ground';
     ground.receiveShadow = true;
     ground.userData.ownedGeometry = true;
     this.terrain.add(ground);
     this.grass.map.repeat.set(
-      (w + terrain.apronSize) / terrain.textureRepeatMetres,
-      (d + terrain.apronSize) / terrain.textureRepeatMetres,
+      (w + OUTER.apronSize) / terrain.textureRepeatMetres,
+      (d + OUTER.apronSize) / terrain.textureRepeatMetres,
     );
     this.grass.bumpMap.repeat.copy(this.grass.map.repeat);
     if (level.boundary?.length > 4 && !level.terrain?.enabled) {
@@ -432,9 +432,10 @@ export class MeadowRenderer {
       for (let i = 0; i < positions.count; i++)
         uv.setXY(
           i,
-          (positions.getX(i) - cx) / (w + terrain.apronSize) + 0.5,
-          0.5 - (positions.getZ(i) - cz) / (d + terrain.apronSize),
+          (positions.getX(i) - cx) / (w + OUTER.apronSize) + 0.5,
+          0.5 - (positions.getZ(i) - cz) / (d + OUTER.apronSize),
         );
+      geometry.setAttribute('outerSoil', new THREE.Float32BufferAttribute(new Float32Array(positions.count * 2), 2));
       const meadow = new THREE.Mesh(geometry, this.grass);
       meadow.name = 'playable-meadow';
       meadow.position.y = terrain.boundaryOffset;
@@ -442,21 +443,9 @@ export class MeadowRenderer {
       meadow.userData.ownedGeometry = true;
       this.terrain.add(meadow);
     }
-    for (const spec of level.sceneryHills || []) {
-      const hill = new THREE.Mesh(
-        new THREE.SphereGeometry(...terrain.hill.geometry),
-        new THREE.MeshStandardMaterial({
-          color: terrain.hill.palette[Math.floor(r() * terrain.hill.palette.length)],
-          roughness: 1,
-        }),
-      );
-      hill.position.set(spec.x, groundHeight(level, spec.x, spec.z) - terrain.hill.groundInset, spec.z);
-      hill.scale.set(spec.radius, spec.height, spec.radius);
-      hill.castShadow = hill.receiveShadow = true;
-      hill.userData.ownedGeometry = hill.userData.ownedMaterial = true;
-      this.terrain.add(hill);
-    }
-    const groundAt = (x, z) => groundHeight(level, x, z);
+    // Preserve the retired hills' palette draws in the interior decoration stream.
+    for (let i = 0; i < 14; i++) r();
+    const groundAt = (x, z) => visibleGroundHeight(level, x, z);
     const surface = (g, m, height = groundAt, spacing) => {
       if (level.terrain?.enabled) g = conformSurface(g, height, { spacing });
       const mesh = new THREE.Mesh(g, m);
@@ -816,36 +805,147 @@ export class MeadowRenderer {
       this.terrain.add(batch);
       this.trackScenery(batch);
     }
-    const sceneryCount = Math.min(62, 28 + Math.floor(level.index / 3));
-    for (let i = 0; i < sceneryCount; i++) {
-      let x, z;
-      const side = i % 4;
-      if (side < 2) {
-        x = b.minX - 12 + r() * (w + 24);
-        z = side === 0 ? b.minZ - 4 - r() * 17 : b.maxZ + 4 + r() * 17;
-      } else {
-        x = side === 2 ? b.minX - 5 - r() * 18 : b.maxX + 5 + r() * 18;
-        z = b.minZ + r() * d;
+    this.outerScenery = outerScenerySites(level);
+    const outerRocks = [];
+    for (const [i, site] of this.outerScenery.entries()) {
+      const { x, z, kind, scale, heading } = site;
+      if (kind === 'rock') {
+        outerRocks.push(site);
+        continue;
       }
-      if (level.rivers.some((v) => lineDistance(x, z, v.points) < v.width / 2 + 3)) continue;
-      const treeScale = 1.3 + r() * 1.8;
-      const tree = createTree(i % 3, treeScale < 1.7 ? 0 : treeScale < 2.4 ? 1 : 2);
-      tree.rotation.y = treeRotation() * Math.PI * 2;
-      this.place(tree, x, z, treeScale, false, TREE_FOOTPRINT);
+      if (kind === 'tree') {
+        const tier = scale < 1.35 ? 0 : scale < 2.0 ? 1 : 2;
+        const tree = createTree(i % 3, tier);
+        tree.rotation.y = heading;
+        this.place(tree, x, z, scale, false, TREE_FOOTPRINT);
+        tree.position.y -= 0.25 * scale;
+      } else if (kind === 'bush') {
+        const bush = createBush(i % 4);
+        bush.rotation.y = heading;
+        this.placeBush(bush, x, z, scale);
+      } else if (kind === 'flower') {
+        const patch = createFlowerPatch(i % 4, 2);
+        patch.rotation.y = heading;
+        this.place(patch, x, z, scale);
+        alignGroundProp(patch, groundAt, x, z);
+      }
+    }
+    if (outerRocks.length) {
+      const geometry = pastureRockGeometry();
+      const material = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1 });
+      const batch = new THREE.InstancedMesh(geometry, material, outerRocks.length);
+      const pose = new THREE.Object3D();
+      outerRocks.forEach((site, i) => {
+        const rock = outerRockPose(groundAt, site.x, site.z, site.scale, site.heading, i);
+        pose.position.copy(rock.position);
+        pose.quaternion.copy(rock.quaternion);
+        pose.scale.copy(rock.scale);
+        pose.updateMatrix();
+        batch.setMatrixAt(i, pose.matrix);
+      });
+      batch.castShadow = batch.receiveShadow = true;
+      batch.userData.ownedGeometry = batch.userData.ownedMaterial = true;
+      this.terrain.add(batch);
+      this.trackScenery(batch);
+    }
+    const outerGrass = this.outerScenery.filter((site) => site.kind === 'grass');
+    if (outerGrass.length) {
+      const geometry = plantClumpGeometry(...grassAsset.geometry, 5);
+      const material = new THREE.MeshStandardMaterial(grassAsset.material);
+      const batch = new THREE.InstancedMesh(geometry, material, outerGrass.length);
+      const pose = new THREE.Object3D();
+      outerGrass.forEach((site, i) => {
+        pose.position.set(site.x, site.height, site.z);
+        pose.rotation.set(0, site.heading, 0);
+        pose.scale.set(site.scale * 0.9, site.scale * 0.85, site.scale * 0.9);
+        pose.updateMatrix();
+        batch.setMatrixAt(i, pose.matrix);
+        batch.setColorAt(i, new THREE.Color(grassAsset.color));
+      });
+      batch.castShadow = batch.receiveShadow = false;
+      batch.userData.ownedGeometry = batch.userData.ownedMaterial = true;
+      this.terrain.add(batch);
+      this.trackScenery(batch);
+    }
+    if (this.roughPasture && outerGrass.length) {
+      const pastureSites = outerGrass.filter((_, i) => i % 3 === 0);
+      const geometry = pastureClumpGeometry(5);
+      // Pasture clump geometry carries vertex colors; do not multiply by instance color.
+      const material = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 1,
+        side: THREE.DoubleSide,
+      });
+      const batch = new THREE.InstancedMesh(geometry, material, pastureSites.length);
+      const pose = new THREE.Object3D();
+      pastureSites.forEach((site, i) => {
+        const px = site.x + Math.cos(site.heading) * 0.35;
+        const pz = site.z + Math.sin(site.heading) * 0.35;
+        pose.position.set(px, groundAt(px, pz) - 0.018, pz);
+        pose.rotation.set(0, site.heading + 1.1, 0);
+        pose.scale.setScalar(site.scale * 0.9);
+        pose.updateMatrix();
+        batch.setMatrixAt(i, pose.matrix);
+      });
+      batch.castShadow = batch.receiveShadow = false;
+      batch.userData.ownedGeometry = batch.userData.ownedMaterial = true;
+      this.terrain.add(batch);
+      this.trackScenery(batch);
+    }
+    const outerRandom = rng(level.seed ^ 0x6f726565);
+    const expanded = {
+      minX: b.minX - OUTER.sceneryReach,
+      maxX: b.maxX + OUTER.sceneryReach,
+      minZ: b.minZ - OUTER.sceneryReach,
+      maxZ: b.maxZ + OUTER.sceneryReach,
+    };
+    const outerReeds = level.rivers
+      .flatMap((river) => bankClumpSites(river, outerRandom, expanded))
+      .filter((site) => site.z < b.minZ - 2 || site.z > b.maxZ + 2 || site.x < b.minX - 2 || site.x > b.maxX + 2)
+      .filter((site) => !level.roads.some((road) => lineDistance(site.x, site.z, road.points) < road.width / 2 + 1.5))
+      .filter(
+        (site) =>
+          Math.hypot(
+            groundAt(site.x + 0.1, site.z) - groundAt(site.x - 0.1, site.z),
+            groundAt(site.x, site.z + 0.1) - groundAt(site.x, site.z - 0.1),
+          ) /
+            0.2 <
+          0.65,
+      );
+    if (outerReeds.length) {
+      const geometry = plantClumpGeometry(...bankReed.geometry, 5);
+      const material = new THREE.MeshStandardMaterial(bankReed.material);
+      const batch = new THREE.InstancedMesh(geometry, material, outerReeds.length);
+      const pose = new THREE.Object3D();
+      outerReeds.forEach((site, i) => {
+        pose.position.set(site.x, groundAt(site.x, site.z), site.z);
+        alignGroundProp(pose, groundAt, site.x, site.z);
+        pose.updateMatrix();
+        batch.setMatrixAt(i, pose.matrix);
+      });
+      batch.castShadow = batch.receiveShadow = false;
+      batch.userData.ownedGeometry = batch.userData.ownedMaterial = true;
+      this.terrain.add(batch);
+      this.trackScenery(batch);
+    }
+    const outerCliffs = buildOuterCliffs(level, groundAt);
+    for (const mesh of outerCliffs.meshes) {
+      this.terrain.add(mesh);
+      if (mesh.isInstancedMesh) this.trackScenery(mesh);
     }
     this.bushPlacements = generateBushClusters(level);
     for (const b of this.bushPlacements) this.placeBush(createBush(b.variant), b.x, b.z, b.scale);
     this.nature.setLevel(level);
     this.waterEffects.setLevel(level, {
       grassMaterials: [this.grass],
-      pathMaterials: [this.path, roadCore],
+      pathMaterials: [this.path, roadCore, ...outerCliffs.wetMaterials],
       waterMaterial: this.water,
       terrain: this.terrain,
       rivers: riverViews,
       weather: this.nature.weather,
     });
     this.terrain.updateMatrixWorld(true);
-    this.viewShadows.maxHeight = Math.max(12, new THREE.Box3().setFromObject(this.terrain).max.y + 1);
     this.batchScenery();
     this.dog = assignedDogMesh(level.dog, 'pip');
     this.dogGuides = new THREE.Group();
@@ -937,7 +1037,16 @@ export class MeadowRenderer {
       );
     }
     boostEnvironmentVibrancy(this.terrain, this.actors);
-    this.staticShadows.bake(this.renderer, this.scene, this.sun, this.terrain);
+    const shadowReach = OUTER.shadowReach;
+    const shadowCoverage = new THREE.Box3(
+      new THREE.Vector3(b.minX - shadowReach, -8, b.minZ - shadowReach),
+      new THREE.Vector3(
+        b.maxX + shadowReach,
+        OUTER.heightMultiplier * TERRAIN.maximumRelief + 10,
+        b.maxZ + shadowReach,
+      ),
+    );
+    this.staticShadows.bake(this.renderer, this.scene, this.sun, this.terrain, shadowCoverage);
     this.center.set(
       level.spawn.x +
         (this.aspect <= 1 ? PRESENTATION.camera.previewPortraitOffsetX : PRESENTATION.camera.previewLandscapeOffsetX),

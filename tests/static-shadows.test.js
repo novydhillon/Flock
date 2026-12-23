@@ -250,6 +250,22 @@ test('a node bake that finishes after the level was replaced is discarded', asyn
   assert.equal(baked.uniforms.bakedShadowEnabled.value, 0);
 });
 
+test('optional coverage bounds tighten static shadow resolution while preserving upstream casters', async () => {
+  const f = fixture(),
+    baked = new StaticShadows();
+  const distant = new THREE.Mesh(new THREE.BoxGeometry(2, 20, 2), f.material);
+  distant.position.set(-220, 10, 200);
+  distant.castShadow = distant.receiveShadow = true;
+  f.terrain.add(distant);
+  const coverage = new THREE.Box3(new THREE.Vector3(-40, -4, -40), new THREE.Vector3(40, 18, 40));
+  baked.bake(f.renderer, f.scene, f.sun, f.terrain, coverage);
+  await settle();
+  const cam = baked.light.shadow.camera;
+  assert.ok(cam.right - cam.left < 140, 'tight coverage keeps shadow map width bounded despite distant casters');
+  assert.equal(distant.castShadow, false, 'distant static casters stay off the live shadow pass');
+  baked.dispose();
+});
+
 test('each bake request says whether its level is still the one on screen', async () => {
   const f = fixture(),
     baked = new StaticShadows();

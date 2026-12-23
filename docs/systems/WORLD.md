@@ -78,7 +78,7 @@ Positions use `{x, z}` on a flat ground plane; vertical height belongs to render
 | `fenceSegments` | Physical `{a,b,kind,material}` segments: boundary, interior, target; material is wood or stone. `fences` currently starts empty. |
 | `gates` | `{id,x,z,width,heading,operable,open,material}` panels; displayed levels 20+ begin closed. |
 | `routes`, `roads` | Sampled routes `{id,points,length}`; roads reference route points plus width. |
-| `obstacles`, `sceneryHills` | Circular tree collision footprints; decorative hills outside bounds. |
+| `obstacles` | Circular tree collision footprints. |
 
 Simulation attaches runtime state such as time, completion, helpers and visibility caches. Do not reuse a stepped level as a pristine generation fixture.
 
@@ -210,3 +210,9 @@ An independent seeded35% candidate selection applies only to rolling meadows; th
 ## Compact elevated banks — 9 November 2026
 
 F-TERRAIN-BANK-001 separates bridge setback from layout clearance: raised crossings use2.75m per-bank span setbacks while retaining the existing7m meadow breathing room. A seeded slow shelf variation changes ordinary banks; a localized quintic rise beside selected elevated spans raises dry banks without changing the wet edge. Current doubled hills retain9m relief and30degree pasture/deck caps; localized compact faces have a user-authorized80degree cap. `compactBankRegion` classifies that analytic deformation for validation, not collision. Existing planar bank occupancy remains unchanged. Dense full-width landing/interior validation can downgrade invalid elevated candidates, rebuilding the terrain field before acceptance.
+
+## Visible outer landscape - 22 December 2026
+
+FLOCK-142 removes the decorative hill descriptor from `createLevel`. All remaining generated fields and physical support heights retain the parent output. `src/world/outer-landscape.js` owns a pure presentation support field: `visibleGroundHeight` adds `outerLift` to bare ground; simulation continues using `groundHeight` and `terrainHeight`. A weak per-level cache indexes route segments for valley clearance without changing level data.
+
+The conservative zero-lift envelope includes the entire bounds box, protecting both box and polygon boundaries. Just outside a narrow fence verge, domain-warped green hills and spurs climb on N/E/W with green bays and saddles between them and receding ridges reaching up to 3 times `maximumRelief` (27 m), independent of flat/rolling selection. `outerHillSections` partitions the N/E/W perimeter into countable hill sections (~28 m wide) using an independent seeded stream: each level rolls `bareLevelChance` (0.15), and on bare-sections levels each section rolls `bareSectionChance` (0.33) for one steep bare cliff (70–85 degrees, randomly `dirt` or `rock`, facing toward the field/camera). River and road half-widths plus a shoulder remain zero-lift along their full polylines. The south foreground receives low green rolling mounds strictly capped below the fixed camera sight line (`southSightCeiling`) and never receives bare cliffs. Outer decoration uses its own seed stream to generate clustered groves, bush clumps, rock outcrops, rock-cliff foot rubble, flowers and grass tufts concentrated in the camera-visible perimeter band, keeping trees, bushes and flowers off bare cliff faces and creating no colliders.
