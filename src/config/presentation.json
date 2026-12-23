@@ -185,9 +185,9 @@
       "max": 100
     },
     "near": {
-      "value": 0.1,
-      "_comment": "Orthographic near clip distance.",
-      "min": 0.001,
+      "value": -50,
+      "_comment": "Orthographic near clip distance; negative values keep tall side hills from clipping behind the camera plane without flattening relief.",
+      "min": -200,
       "max": 10
     },
     "far": {
@@ -375,6 +375,134 @@
       "_comment": "Rolling surface brightness at the highest pasture crests; smooth elevation blend preserves texture and existing weather effects.",
       "min": 1,
       "max": 1.3
+    }
+  },
+  "outerLandscape": {
+    "heightMultiplier": {
+      "value": 3,
+      "_comment": "Outer visible elevation ceiling in multiples of playable maximum relief.",
+      "min": 1
+    },
+    "joinMetres": {
+      "value": 12,
+      "_comment": "Smooth zero-slope transition outside the bounding fence envelope so hills climb visibly just beyond the fence.",
+      "min": 1
+    },
+    "ridgeLength": {
+      "value": 26,
+      "_comment": "Primary warped hill and spur wavelength in metres.",
+      "min": 1
+    },
+    "southMaxHeight": {
+      "value": 3.2,
+      "_comment": "Maximum rolling mound height in metres on the south foreground side.",
+      "min": 0,
+      "max": 20
+    },
+    "southSlopeLimit": {
+      "value": 0.16,
+      "_comment": "Maximum south mound elevation gain per metre from the south fence, well below the camera sight-line slope.",
+      "min": 0,
+      "max": 0.5
+    },
+    "soilStartDegrees": {
+      "value": 52,
+      "_comment": "Outer cliff face slope angle in degrees where bare dirt or rock begins with an irregular grass lip.",
+      "min": 20,
+      "max": 85
+    },
+    "soilFullDegrees": {
+      "value": 62,
+      "_comment": "Outer cliff face slope angle in degrees where bare dirt or rock reaches full coverage.",
+      "min": 25,
+      "max": 88
+    },
+    "bareLevelChance": {
+      "value": 0.15,
+      "_comment": "Seeded per-level probability that exterior hills may contain bare dirt or rock cliffs; all other levels stay fully green.",
+      "min": 0,
+      "max": 1
+    },
+    "bareSectionChance": {
+      "value": 0.33,
+      "_comment": "On a bare-sections level, independent probability per exterior hill section of having a steep bare dirt or rock cliff.",
+      "min": 0,
+      "max": 1
+    },
+    "corridorShoulder": {
+      "value": 3,
+      "_comment": "Flat clearance beyond road and river half widths.",
+      "min": 0
+    },
+    "corridorBlend": {
+      "value": 13,
+      "_comment": "Smooth valley shoulder rise in metres beside roads and rivers.",
+      "min": 1
+    },
+    "apronSize": {
+      "value": 110,
+      "_comment": "Total extra ground width and depth, split equally on both sides; covers every viewport and preview framing without showing a world edge.",
+      "min": 1
+    },
+    "nearOuterReach": {
+      "value": 22,
+      "_comment": "Distance outside level bounds using finer outer ground cells for smooth steep hill faces.",
+      "min": 1
+    },
+    "nearExteriorSpacing": {
+      "value": 2.6,
+      "_comment": "Near outer ground cell size in metres.",
+      "min": 1
+    },
+    "exteriorSpacing": {
+      "value": 5.5,
+      "_comment": "Far outer ground base cell size in metres.",
+      "min": 1
+    },
+    "shadowReach": {
+      "value": 22,
+      "_comment": "Margin in metres outside level bounds fitted by the baked static shadow map.",
+      "min": 1
+    },
+    "sceneryReach": {
+      "value": 30,
+      "_comment": "Outer scenery sampling reach in metres, concentrated in the visible camera band.",
+      "min": 1
+    },
+    "sightMargin": {
+      "value": 2.2,
+      "_comment": "Vertical clearance margin in metres below the south camera sight line for mounds and standing props.",
+      "min": 0
+    },
+    "treeBudget": {
+      "value": 110,
+      "_comment": "Maximum accepted outer tree sites; bounded independently of field area.",
+      "min": 0,
+      "max": 1000
+    },
+    "bushBudget": {
+      "value": 75,
+      "_comment": "Maximum accepted outer bush sites; bounded independently of field area.",
+      "min": 0,
+      "max": 1000
+    },
+    "rockBudget": {
+      "value": 150,
+      "_comment": "Maximum accepted outer rock and cliff-foot rubble sites; bounded independently of field area.",
+      "min": 0,
+      "max": 1000
+    },
+    "flowerBudget": {
+      "value": 65,
+      "_comment": "Maximum accepted outer flower sites; bounded independently of field area.",
+      "min": 0,
+      "max": 1000
+    },
+    "grassBudget": {
+      "value": 480,
+      "_comment": "Maximum accepted outer grass sites; bounded independently of field area.",
+      "min": 0,
+      "max": 2000
     }
   }
 }

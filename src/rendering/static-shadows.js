@@ -78,7 +78,7 @@ export class StaticShadows {
     });
   }
 
-  bake(renderer, scene, sun, terrain) {
+  bake(renderer, scene, sun, terrain, coverage = null) {
     // installFlockNodeMaterials gives the renderer its depth-bake hook. Without
     // one, the static casters simply stay on the live sun shadow.
     const nodeBake = renderer.flockDepthBake;
@@ -90,10 +90,15 @@ export class StaticShadows {
     // The light is never added to the scene: it only supplies the fitted camera.
     const light = new THREE.DirectionalLight(0xffffff, 0);
     this.light = light;
-    const bounds = new THREE.Box3().setFromObject(terrain);
-    for (const object of this.staticCasters) bounds.expandByObject(object);
+    const allBounds = new THREE.Box3().setFromObject(terrain);
+    for (const object of this.staticCasters) allBounds.expandByObject(object);
+    const bounds = coverage ? coverage.clone() : allBounds;
+    if (coverage) {
+      bounds.min.y = Math.max(bounds.min.y, allBounds.min.y);
+      bounds.max.y = Math.min(bounds.max.y, allBounds.max.y);
+    }
     const center = bounds.getCenter(new THREE.Vector3());
-    const size = bounds.getSize(new THREE.Vector3());
+    const size = allBounds.getSize(new THREE.Vector3());
     const radius = Math.max(1, size.length() / 2 + 2);
     const direction = sun.position.clone().sub(sun.target.position).normalize();
     light.target.position.copy(center);
@@ -108,12 +113,16 @@ export class StaticShadows {
     light.target.updateMatrixWorld(true);
     light.shadow.updateMatrices(light);
     const lightBounds = bounds.clone().applyMatrix4(light.shadow.camera.matrixWorldInverse);
+    // Keep upstream casters outside the visible box from clipping the light near plane.
+    const allLightBounds = coverage
+      ? allBounds.clone().applyMatrix4(light.shadow.camera.matrixWorldInverse)
+      : lightBounds;
     Object.assign(light.shadow.camera, {
       left: lightBounds.min.x - 1,
       right: lightBounds.max.x + 1,
       bottom: lightBounds.min.y - 1,
       top: lightBounds.max.y + 1,
-      near: Math.max(0.1, -lightBounds.max.z - 1),
+      near: Math.max(0.1, -Math.max(lightBounds.max.z, allLightBounds.max.z) - 1),
       far: -lightBounds.min.z + 1,
     });
     light.shadow.camera.updateProjectionMatrix();

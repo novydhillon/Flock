@@ -895,3 +895,9 @@ FLOCK-80. Headless tests cover the cue logic, the markup and the controller; a C
 6. **Escape order.** With the card open, Escape closes the card; a second Escape opens Pause. Opening Pause with the card open closes it.
 7. **Screen reader.** With TalkBack or VoiceOver, opening the card announces "Controls. Move: ...", and a new cue is announced once.
 8. **Every phone.** On the smallest landscape phone, a tall notch phone and a browser-bar phone, the cue and card never touch the weather pill (with a long flock count), the map, Pause and Help, the joystick or Woof, and the text is easy to read at arm's length.
+
+## Outer landscape phone checks - 22 December 2026
+
+FLOCK-142: check flat and rolling levels, box and concave boundaries, levels 1 and 100. At 568 x 320, desktop and 21:9, walk Pip to every fence edge and corner; inspect landing and showcase scans too. Confirm no foreground tree/hill hides livestock or fences, no near-plane cuts, ground edges, holes or stitching seams. Inspect steep soil, grass lighting, valley roads and water, river reeds and grounded plants. Compare live animal shadow sharpness and mobile frame time with the parent. These checks remain pending until observed on devices.
+
+`tests/outer-landscape.test.js` covers campaign data identity, physical support preservation, boundary joins, route clearance, cap/steep relief, deterministic placement and foreground safety. Renderer lifecycle tests cover level replacement and owned-resource disposal.
