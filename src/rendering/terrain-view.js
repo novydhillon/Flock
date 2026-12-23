@@ -3,10 +3,13 @@ import {
   outerLift,
   outerCorridorDistance,
   outerCliffSurface,
+  outerHillSections,
   nearOuterCliff,
   alignToCliff,
   cliffFacePieces,
+  cliffWobble,
   earthFacePoints,
+  earthBand,
   OUTER,
 } from '../world/outer-landscape.js';
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
@@ -913,6 +916,37 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
   const reliefSpan = TERRAIN.valleyLift + TERRAIN.waveAmplitude + 2 * TERRAIN.downstreamDrop;
   const lowColor = terrainAsset.lowColor,
     riseColor = terrainAsset.riseColor;
+  const dirtCliffs = outerHillSections(level).bareSections.filter((c) => c.material === 'dirt');
+  const dirtCliffAt = (x, z) => {
+    let best = null;
+    for (const c of dirtCliffs) {
+      if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+      const rx = x - c.cx,
+        rz = z - c.cz,
+        along = rx * c.tx + rz * c.tz;
+      if (Math.abs(along) >= c.halfLength) continue;
+      const { foot, lip } = earthBand(c, along);
+      if (lip - foot < 0.05) continue;
+      const across = rx * c.nx + rz * c.nz + cliffWobble(c, along);
+      const up = -across / c.run;
+      const pad = 1.6 / c.run;
+      if (up < foot - pad || up > lip + pad) continue;
+      const share = (up - foot) / (lip - foot);
+      const dist = share < 0 ? (foot - up) * c.run : share > 1 ? (up - lip) * c.run : 0;
+      if (!best || dist < best.dist) {
+        best = {
+          share,
+          dist,
+          up,
+          foot,
+          lip,
+          run: c.run,
+          strength: Math.min(1, (lip - foot) / 0.45),
+        };
+      }
+    }
+    return best;
+  };
   const vertex = (x, z) => {
     x = Math.fround(x);
     z = Math.fround(z);
@@ -966,7 +1000,9 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     );
     const outerMask = outDist > 0 ? 1 : 0;
     const cliff = outDist > 0 ? outerCliffSurface(level, x, z) : { bare: -1 };
-    outerSoils.push(outerMask, cliff.bare);
+    const dirt = outDist > 0 && dirtCliffs.length ? dirtCliffAt(x, z) : null;
+    const cliffUp = dirt ? Math.max(0, Math.min(1, dirt.share)) : 0;
+    outerSoils.push(outerMask + cliffUp, cliff.bare);
     // Give outer hills clear 3D form via vertex color: darker feet/folds, brighter
     // convex crests and ridge lines, and stronger sun-side vs shade-side contrast.
     // Skip form darkening on the low south foreground so no dark ditch parallels the south fence.
@@ -989,8 +1025,21 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
       const footDark = southOnly ? 0 : -0.18 * Math.min(1, slopeMag * 0.85) * (1 - Math.min(1, lift / 7));
       const sunDot = nx * SUN_DIR[0] + ny * SUN_DIR[1] + nz * SUN_DIR[2];
       const aspect = sunDot - SUN_DIR[1];
-      const lightShift = aspect >= 0 ? aspect * 0.26 : aspect * 0.65;
-      const shade = 1 + formBlend * (ridgeCrest + footDark + (elevFactor - 0.14) * 0.22 + lightShift);
+      const onDirt = cliff.bare > 0 && dirt ? dirt.strength : 0;
+      const lightShift =
+        aspect >= 0 ? aspect * (0.26 * (1 - onDirt) + 0.02 * onDirt) : aspect * (0.65 * (1 - onDirt) + 0.16 * onDirt);
+      const crestTerm = ridgeCrest * (1 - onDirt * 0.7);
+      let shade = 1 + formBlend * (crestTerm + footDark + (elevFactor - 0.14) * 0.22 + lightShift);
+      // Crisp sunlit turf brow right above a dirt cliff lip and grounded trough shadow right below its foot.
+      if (dirt && cliff.bare <= 0) {
+        if (dirt.share >= 1) {
+          const brow = Math.exp(-Math.pow(((dirt.up - dirt.lip) * dirt.run) / 0.75, 2));
+          shade += 0.12 * brow * dirt.strength;
+        } else if (dirt.share <= 0) {
+          const trough = Math.exp(-Math.pow(((dirt.foot - dirt.up) * dirt.run) / 0.7, 2));
+          shade -= 0.18 * trough * dirt.strength;
+        }
+      }
       // Subtle cool shadow tint in folds/shade-side and warm sunlit tint on crests.
       const cool = formBlend * Math.max(0, -aspect * 0.5 + Math.max(0, lap * 0.9));
       const warm = formBlend * Math.max(0, aspect * 0.35 + Math.max(0, -lap * 0.7));

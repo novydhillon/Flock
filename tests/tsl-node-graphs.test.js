@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { WGSLNodeBuilder, GLSLNodeBuilder } from 'three/webgpu';
 import { configureTreeMaterial } from '../src/rendering/environment/tree-geometry.js';
+import { installSlopeSoil } from '../src/rendering/terrain-view.js';
 import { RiverDetails } from '../src/rendering/water/river-details.js';
 import { FlockWakeNodeMaterial } from '../src/rendering/tsl/flock-node-materials.js';
 import { addMaterialPatch } from '../src/rendering/tsl/patch-registry.js';
@@ -85,6 +86,29 @@ for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
       mesh.dispose();
       shape.dispose();
       material.dispose();
+    }
+  });
+}
+
+for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
+  test(`${Builder.name}: slope soil graph consumes cliff height separately from exterior mask`, () => {
+    const shape = geometry({ outerSoil: 2, uv: 2 });
+    const texture = new THREE.Texture();
+    const material = new THREE.MeshStandardMaterial({ map: texture, bumpMap: texture });
+    installSlopeSoil(material, texture, texture);
+    try {
+      const { vertexShader, fragmentShader } = buildNodeGraph(Builder, new THREE.Mesh(shape, material));
+      assert.match(vertexShader, /outerSoil/);
+      // The height decoder must reach the emitted fragment graph, not merely be declared.
+      assert.match(fragmentShader, /clamp\(\s*\(\s*[^()\n]+\.x\s*-\s*1\.0\s*\)\s*,\s*0\.0\s*,\s*1\.0\s*\)/);
+      assert.match(fragmentShader, /smoothstep\(\s*0\.86\s*,\s*0\.99\s*,/);
+      assert.match(fragmentShader, /smoothstep\(\s*0\.0\s*,\s*0\.86\s*,/);
+      assert.match(fragmentShader, /smoothstep\(\s*0\.5\s*,\s*0\.95\s*,/);
+      assert.match(fragmentShader, /smoothstep\(\s*0\.0\s*,\s*0\.15\s*,\s*clamp\(/);
+    } finally {
+      shape.dispose();
+      material.dispose();
+      texture.dispose();
     }
   });
 }

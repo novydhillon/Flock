@@ -13,6 +13,7 @@ import {
   outerHillSections,
   outerCliffSurface,
   cliffWobble,
+  earthBand,
   southSightCeiling,
   OUTER,
   TREE_CROWN_RADIUS,
@@ -533,4 +534,117 @@ test('every campaign cliff stands clear of the fence', () => {
     }
   }
   assert.ok(cliffs > 50, `${cliffs} cliffs checked`);
+});
+
+for (const index of [6, 0]) {
+  test(`dirt cliff height encoding increases from foot to lip (index ${index})`, () => {
+    const level = createLevel(index);
+    const cliffs = outerHillSections(level).bareSections.filter((c) => c.material === 'dirt');
+    assert.ok(cliffs.length > 0, 'fixture has dirt cliffs');
+    const geometry = groundMesh(level);
+    try {
+      const { position, outerSoil } = geometry.attributes;
+      for (const c of cliffs) {
+        const columns = new Map();
+        const values = [];
+        for (let i = 0; i < position.count; i++) {
+          const x = position.getX(i) - c.cx;
+          const z = position.getZ(i) - c.cz;
+          const along = x * c.tx + z * c.tz;
+          const up = -(x * c.nx + z * c.nz + cliffWobble(c, along)) / c.run;
+          if (Math.abs(along) > c.halfLength * 0.35 || up < 0.08 || up > 0.92 || outerSoil.getY(i) <= 0) continue;
+          const value = outerSoil.getX(i);
+          assert.ok(value >= 1 && value <= 2, `face value ${value} is in [1, 2]`);
+          values.push(value);
+          const key = along.toFixed(1);
+          if (!columns.has(key)) columns.set(key, []);
+          columns.get(key).push({ height: position.getY(i), value });
+        }
+        assert.ok(values.length > 10, `${c.id}: sampled the face`);
+        assert.ok(Math.min(...values) < 1.1, `${c.id}: foot is about 1`);
+        assert.ok(Math.max(...values) > 1.9, `${c.id}: lip is about 2`);
+        let compared = 0;
+        for (const column of columns.values()) {
+          column.sort((a, b) => a.height - b.height);
+          for (let j = 1; j < column.length; j++) {
+            const a = column[0],
+              b = column[j];
+            if (b.height - a.height < 0.5) continue;
+            assert.ok(b.value > a.value, `${c.id}: encoding increases with face height`);
+            compared++;
+          }
+        }
+        assert.ok(compared > 10, `${c.id}: compared vertical face samples`);
+      }
+    } finally {
+      geometry.dispose();
+    }
+  });
+
+  test(`cliff encoding preserves interior and distant exterior masks (index ${index})`, () => {
+    const level = createLevel(index);
+    const cliffs = outerHillSections(level).bareSections.filter((c) => c.material === 'dirt');
+    const geometry = groundMesh(level);
+    try {
+      const { position, outerSoil } = geometry.attributes;
+      let inside = 0,
+        outside = 0,
+        near = 0,
+        paddedGrass = 0;
+      for (let i = 0; i < position.count; i++) {
+        const x = position.getX(i),
+          z = position.getZ(i);
+        const b = level.bounds;
+        const distance = Math.hypot(Math.max(b.minX - x, x - b.maxX, 0), Math.max(b.minZ - z, z - b.maxZ, 0));
+        if (distance <= 0) {
+          assert.equal(outerSoil.getX(i), 0, `inside fence at ${x}, ${z}`);
+          inside++;
+        } else {
+          const inBand = cliffs.some((c) => {
+            if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) return false;
+            const rx = x - c.cx,
+              rz = z - c.cz;
+            const along = rx * c.tx + rz * c.tz;
+            if (Math.abs(along) >= c.halfLength) return false;
+            const { foot, lip } = earthBand(c, along);
+            if (lip - foot < 0.05) return false;
+            const up = -(rx * c.nx + rz * c.nz + cliffWobble(c, along)) / c.run;
+            // The shader also shades grass within 1.6 metres of the foot and lip.
+            return up >= foot - 1.6 / c.run && up <= lip + 1.6 / c.run;
+          });
+          if (inBand) {
+            assert.ok(outerSoil.getX(i) >= 1 && outerSoil.getX(i) <= 2, `padded cliff band at ${x}, ${z}`);
+            near++;
+            if (outerCliffSurface(level, x, z).bare <= 0 && outerSoil.getX(i) > 1) paddedGrass++;
+          } else {
+            assert.equal(outerSoil.getX(i), 1, `exterior away from dirt cliff bands at ${x}, ${z}`);
+            outside++;
+          }
+        }
+      }
+      assert.ok(inside > 0 && outside > 0 && near > 0, 'checked interior, distant exterior and padded cliff band');
+      assert.ok(paddedGrass > 0, 'grass beside the cliff retains height encoding for brow and foot shading');
+    } finally {
+      geometry.dispose();
+    }
+  });
+}
+
+test('all-green level keeps binary outer soil masks and no bare faces', () => {
+  const level = createLevel(5);
+  assert.equal(outerHillSections(level).bareSections.length, 0);
+  const geometry = groundMesh(level);
+  try {
+    const { position, outerSoil } = geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const b = level.bounds,
+        x = position.getX(i),
+        z = position.getZ(i);
+      const outside = x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ;
+      assert.equal(outerSoil.getX(i), outside ? 1 : 0);
+      assert.ok(outerSoil.getY(i) < 0);
+    }
+  } finally {
+    geometry.dispose();
+  }
 });
