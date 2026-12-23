@@ -464,7 +464,17 @@ function angularFields(index, seed, minU, endU, halfV) {
     f = unit(b.x - a.x, b.z - a.z);
   return { kind, side, corners, boundary: fieldOutline(rectangles), heading: Math.atan2(f.x, f.z), target: b, width };
 }
-export function createLevel(index = 0, seed = index * 7919 + 42) {
+export function defaultLevelSeed(index = 0) {
+  const levelIndex = clamp(Math.floor(Number(index) || 0), 0, MAX_LEVEL_INDEX);
+  return (levelIndex * 7919 + 42) >>> 0;
+}
+
+export function levelAnimalCount(index = 0) {
+  const levelIndex = clamp(Math.floor(Number(index) || 0), 0, MAX_LEVEL_INDEX);
+  return Math.min(5 + levelIndex * 3, 65);
+}
+
+export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
   index = clamp(Math.floor(Number(index) || 0), 0, MAX_LEVEL_INDEX);
   seed = Number(seed) >>> 0;
   // A broad first crossing accepts the starter flock before later lessons
@@ -473,7 +483,7 @@ export function createLevel(index = 0, seed = index * 7919 + 42) {
     layoutRandom = rng(seed ^ 0x4d415053);
   const random = rng(seed),
     early = index < 5,
-    count = Math.min(5 + index * 3, 65),
+    count = levelAnimalCount(index),
     roadWidth = index === 1 ? 9.4 : early ? 4.1 : 4.8;
   // Early lessons preserve their intimate footprint; level six opens into a
   // meadow 3.5 times deeper, then later chapters expand further.

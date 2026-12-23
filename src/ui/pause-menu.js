@@ -1,8 +1,6 @@
-// The pause menu body: a prominent Resume button, a row of icon tiles (kennel, meadows, restart, home, sound) and
-// the whole-game reset as a small labelled button in a separated footer, so it is never next to a frequently used tile. It
+// The pause menu body: a prominent Resume button and a row of four icon tiles (kennel, restart, home, sound). It
 // builds markup only; main.js wires the buttons, which keep the ids the controller and the viewport check use.
-// It only opens during play: the landing screen has its own Kennel, Meadows and sound buttons and no Pause. Reset
-// game is therefore reachable only from here.
+// It only opens during play: the landing screen has its own Kennel, Meadows and sound buttons and no Pause.
 
 import { iconMarkup, setIcon } from './icons.js';
 import { balanceLabel, formatBones } from './modal-shell.js';
@@ -31,7 +29,6 @@ export function pauseMenuMarkup({ points, music }) {
       ariaLabel: `Kennel, ${balanceLabel(points)}`,
       badge: kennelBadge(points),
     }),
-    tile({ id: 'choose-meadow-menu', icon: 'flock', label: 'Meadows', tooltip: 'Choose a meadow' }),
     tile({ id: 'restart', icon: 'restart', label: 'Restart', tooltip: 'Restart this meadow' }),
     tile({ id: 'quit', icon: 'home', label: 'Home', tooltip: 'Quit to the landing page' }),
     tile({
@@ -42,7 +39,7 @@ export function pauseMenuMarkup({ points, music }) {
       pressed: music,
     }),
   ].join('');
-  return `<div class="pause-menu"><button type="button" class="primary pause-resume" id="resume" data-tooltip="Keep herding"><span class="pause-resume-icon" aria-hidden="true">${iconMarkup('play')}</span>Resume</button><div class="pause-tiles">${tiles}</div><div class="pause-footer"><button type="button" class="pause-reset" id="restart-game-menu" data-tooltip="Start over and erase all progress"><span class="pause-reset-icon" aria-hidden="true">${iconMarkup('trash')}</span>Reset game</button></div></div>`;
+  return `<div class="pause-menu"><button type="button" class="primary pause-resume" id="resume" data-tooltip="Keep herding"><span class="pause-resume-icon" aria-hidden="true">${iconMarkup('play')}</span>Resume</button><div class="pause-tiles">${tiles}</div></div>`;
 }
 
 /** Brings the sound tile in step with the setting in place, so toggling never rebuilds the dialog or moves focus. */

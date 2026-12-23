@@ -18,6 +18,7 @@ import {
   float,
   ivec2,
   floor,
+  fract,
   materialColor,
   materialOpacity,
   materialReference,
@@ -211,9 +212,35 @@ export function registerPatchBuilder(name, build) {
   BUILDERS[name] = build;
 }
 
-// The sun's baked depth map is sampled with a 3x3 comparison filter and scales
-// the live sun shadow, so only direct sunlight is dimmed. The map's y axis
-// follows the WebGPU convention used by three's own shadow nodes.
+/**
+ * Soft visibility at `texel` (a position measured in map texels) from the 3x3 texels around it: `litAt(x, y)` gives
+ * the hard 0 or 1 of the texel at that offset. The quadratic B-spline weights add up to 1 and change smoothly from
+ * texel to texel. Equal weights jump at every texel edge, which draws the map's texels (up to a quarter of a metre
+ * wide on a large meadow) as overlapping squares.
+ */
+export function smoothVisibility(texel, litAt) {
+  const weights = (position) => {
+    const t = fract(position),
+      rest = t.oneMinus(),
+      fromCentre = t.sub(0.5);
+    return [rest.mul(rest).mul(0.5), float(0.75).sub(fromCentre.mul(fromCentre)), t.mul(t).mul(0.5)];
+  };
+  const across = weights(texel.x),
+    down = weights(texel.y);
+  let visible = float(0);
+  for (let y = -1; y <= 1; y++)
+    for (let x = -1; x <= 1; x++)
+      visible = visible.add(
+        litAt(x, y)
+          .mul(across[x + 1])
+          .mul(down[y + 1]),
+      );
+  return visible;
+}
+
+// The sun's baked depth map is sampled with a smooth 3x3 comparison filter and
+// scales the live sun shadow, so only direct sunlight is dimmed. The map's y
+// axis follows the WebGPU convention used by three's own shadow nodes.
 function bakedVisibility(name) {
   const holders = getShared(name),
     read = (key, type) => reference('value', type, holders[key]).setGroup(renderGroup),
@@ -232,16 +259,15 @@ function bakedVisibility(name) {
       .and(p.z.greaterThanEqual(0))
       .and(p.z.lessThanEqual(1)),
     size = float(BAKE_MAP_SIZE),
-    base = ivec2(floor(vec2(p.x, float(1).sub(p.y)).mul(size))),
+    texel = vec2(p.x, float(1).sub(p.y)).mul(size),
+    base = ivec2(floor(texel)),
     depth = p.z.add(bias);
-  let visible = float(0);
-  for (let y = -1; y <= 1; y++)
-    for (let x = -1; x <= 1; x++) {
-      // Edge texels must not read outside the map: that returns 0 and fringes.
-      const at = clamp(base.add(ivec2(x, y)), ivec2(0), ivec2(BAKE_MAP_SIZE - 1));
-      visible = visible.add(select(depth.lessThanEqual(sampleMap(at)), float(1), float(0)));
-    }
-  const node = select(enabled.greaterThan(0.5).and(inside), visible.div(9), float(1));
+  const visible = smoothVisibility(texel, (x, y) => {
+    // Edge texels must not read outside the map: that returns 0 and fringes.
+    const at = clamp(base.add(ivec2(x, y)), ivec2(0), ivec2(BAKE_MAP_SIZE - 1));
+    return select(depth.lessThanEqual(sampleMap(at)), float(1), float(0));
+  });
+  const node = select(enabled.greaterThan(0.5).and(inside), visible, float(1));
   return node;
 }
 

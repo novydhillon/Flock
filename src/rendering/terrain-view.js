@@ -8,7 +8,7 @@ import {
 } from '../world/outer-landscape.js';
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import * as THREE from 'three';
-import { groundHeight, terrainHeight, terrainNormal, GROUND_SURFACE_OFFSET } from '../world/world.js';
+import { groundHeight, terrainHeight, GROUND_SURFACE_OFFSET } from '../world/world.js';
 import { TERRAIN, groundSample } from '../world/terrain.js';
 import settings from '../config/presentation.json' with { type: 'json' };
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
@@ -68,9 +68,11 @@ export function installTerrainRelief(material, enabled) {
   return material;
 }
 
-/** Analytic support normals also work for water and gently graded decks. */
+const NORMAL_STEP = 0.025;
+
+/** Analytic support normals also work for water and gently graded decks. conformSurface inlines this formula. */
 export function surfaceNormal(height, x, z) {
-  const step = 0.025;
+  const step = NORMAL_STEP;
   return new THREE.Vector3(
     (height(x - step, z) - height(x + step, z)) / (2 * step),
     1,
@@ -142,7 +144,10 @@ export function conformSurface(source, height, { spacing = SETTINGS.surfaceSpaci
   let qCap = 1024;
   let qCount = 0;
   let qSupport = new Float64Array(qCap).fill(NaN);
+  // Per point: the emitted normal and height. Both come from the first vertex emitted there, not from the
+  // refinement probe that may have filled qSupport a hair to one side.
   let qNormal = new Float64Array(qCap * 3);
+  let qHeight = new Float64Array(qCap);
   let qHasNormal = new Uint8Array(qCap);
 
   const growPoints = () => {
@@ -175,6 +180,9 @@ export function conformSurface(source, height, { spacing = SETTINGS.surfaceSpaci
     const nN = new Float64Array(qCap * 3);
     nN.set(qNormal);
     qNormal = nN;
+    const nY = new Float64Array(qCap);
+    nY.set(qHeight);
+    qHeight = nY;
     const nH = new Uint8Array(qCap);
     nH.set(qHasNormal);
     qHasNormal = nH;
@@ -525,14 +533,14 @@ export function conformSurface(source, height, { spacing = SETTINGS.surfaceSpaci
 
   const outIndices = new Uint32Array(triCount * 3);
   let outIdxCount = 0;
-  const step = 0.025;
+  // surfaceNormal without its Vector3; props aligned with surfaceNormal must meet these surfaces exactly.
+  const step = NORMAL_STEP;
   const emitVertex = (vId) => {
     const o = vId * stride;
     const x = verts[o + xOff],
       originalY = verts[o + yOff],
       z = verts[o + zOff];
     const q = getQid(vId);
-    const y = getSupport(vId, q);
     if (!qHasNormal[q]) {
       const dx = (height(x - step, z) - height(x + step, z)) / (2 * step);
       const dz = (height(x, z - step) - height(x, z + step)) / (2 * step);
@@ -541,11 +549,12 @@ export function conformSurface(source, height, { spacing = SETTINGS.surfaceSpaci
       qNormal[no] = dx * inv;
       qNormal[no + 1] = inv;
       qNormal[no + 2] = dz * inv;
+      qHeight[q] = height(x, z);
       qHasNormal[q] = 1;
     }
     const no = q * 3;
     for (let c = 0; c < stride; c++) f32Row[c] = verts[o + c];
-    f32Row[yOff] = y + originalY + offset;
+    f32Row[yOff] = qHeight[q] + originalY + offset;
     f32Row[stride] = qNormal[no];
     f32Row[stride + 1] = qNormal[no + 1];
     f32Row[stride + 2] = qNormal[no + 2];
@@ -788,7 +797,6 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     vZ = nZ;
     vId = nId;
   };
-  const reliefShift = TERRAIN.channelDepth + TERRAIN.downstreamDrop;
   const reliefSpan = TERRAIN.valleyLift + TERRAIN.waveAmplitude + 2 * TERRAIN.downstreamDrop;
   const lowColor = terrainAsset.lowColor,
     riseColor = terrainAsset.riseColor;
@@ -828,7 +836,10 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     positions.push(x, y, z);
     normals.push(nx, ny, nz);
     uvs.push((x - centerX + width / 2) / width, 1 - (z - centerZ + depth / 2) / depth);
-    const high = Math.max(0, Math.min(1, (y - GROUND_SURFACE_OFFSET + reliefShift) / reliefSpan));
+    const high = Math.max(
+      0,
+      Math.min(1, (y - GROUND_SURFACE_OFFSET + TERRAIN.channelDepth + TERRAIN.downstreamDrop) / reliefSpan),
+    );
     let cr = !level.terrain?.enabled ? 1 : lowColor[0] + high * riseColor[0];
     let cg = !level.terrain?.enabled ? 1 : lowColor[1] + high * riseColor[1];
     let cb = !level.terrain?.enabled ? 1 : lowColor[2] + high * riseColor[2];
