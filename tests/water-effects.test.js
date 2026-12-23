@@ -1,4 +1,4 @@
-import { meadowSurfaceHeight } from '../src/rendering/terrain-view.js';
+import { meadowSurfaceHeight, conformSurface } from '../src/rendering/terrain-view.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -7,8 +7,74 @@ import { ribbon } from '../src/rendering/surfaces.js';
 import { riverSurfaceContains } from '../src/rendering/water/river-details.js';
 import { createWeatherState } from '../src/rendering/weather/weather.js';
 import { createLevel } from '../src/simulation/simulation.js';
-import { canOccupy, groundHeight, poolingSite, GROUND_SURFACE_OFFSET } from '../src/world/world.js';
+import { canOccupy, groundHeight, poolingSite, riverSurfaceHeight, GROUND_SURFACE_OFFSET } from '../src/world/world.js';
 import { HorizontalPoolGeometry } from '../src/rendering/water/pool-geometry.js';
+
+test('level 7 river ripples cover the channel above the rendered surface, including bends and caps', () => {
+  // Public level 7 first: the owner's screenshot has this level's 23 animals.
+  for (const index of [6, 1, 7, 23, 99]) {
+    const level = createLevel(index),
+      river = level.rivers[0],
+      heightAt = (x, z) => riverSurfaceHeight(level, river, x, z),
+      source = ribbon(river.points, river.width, { y: 0.018 }),
+      geometry = level.terrain.enabled ? conformSurface(source, heightAt, { spacing: Infinity }) : source,
+      mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })),
+      effects = new WaterEffects(new THREE.Scene(), { maxPuddles: 0, maxSplashes: 0 });
+    effects.setLevel(level, { rivers: [{ ...river, mesh, heightAt }] });
+    const overlay = effects.root.children.find((c) => c.name === 'River flow'),
+      ray = new THREE.Raycaster(),
+      positions = geometry.attributes.position,
+      indices = geometry.index;
+    mesh.updateMatrixWorld();
+    overlay.updateMatrixWorld();
+    try {
+      const { data, width, height } = overlay.material.map.image;
+      for (const point of river.points.filter((_, i) => i % 12 === 6)) {
+        const i = river.points.indexOf(point),
+          next = river.points[i + 1],
+          dx = next.x - point.x,
+          dz = next.z - point.z,
+          length = Math.hypot(dx, dz);
+        for (const across of [-0.75, -0.4, 0, 0.4, 0.75]) {
+          const x = point.x - ((dz / length) * across * river.width) / 2,
+            z = point.z + ((dx / length) * across * river.width) / 2;
+          ray.set(new THREE.Vector3(x, 100, z), new THREE.Vector3(0, -1, 0));
+          const hit = ray.intersectObject(overlay)[0];
+          assert.ok(hit, `level ${index + 1}: missing channel strip ${across} at ${x}, ${z}`);
+          const column = Math.round((((hit.uv.x % 1) + 1) % 1) * (width - 1));
+          let peak = 0;
+          // One full moving texture period must reveal crests in every strip,
+          // rather than a permanently transparent bank-faded middle.
+          for (let row = 0; row < height; row++) peak = Math.max(peak, data[(row * width + column) * 4 + 3]);
+          assert.ok(peak > 30, `level ${index + 1}: no visible crests across ${across}, U=${hit.uv.x}`);
+        }
+      }
+      // Triangle interiors exercise the actual GPU water plane, rather than
+      // assuming it equals the analytic height between its vertices.
+      const count = indices?.count ?? positions.count,
+        step = Math.max(1, Math.floor(count / (3 * 128))) * 3;
+      for (let i = 0; i < count; i += step) {
+        const p = new THREE.Vector3();
+        for (let j = 0; j < 3; j++)
+          p.add(new THREE.Vector3().fromBufferAttribute(positions, indices ? indices.getX(i + j) : i + j));
+        p.divideScalar(3);
+        ray.set(new THREE.Vector3(p.x, 100, p.z), new THREE.Vector3(0, -1, 0));
+        const base = ray.intersectObject(mesh)[0],
+          ripple = ray.intersectObject(overlay)[0];
+        assert.ok(ripple, `level ${index + 1}: no ripple surface at ${p.x}, ${p.z}`);
+        const clearance = ripple.point.y - base.point.y;
+        assert.ok(
+          clearance > 0.002 && clearance < 0.004,
+          `level ${index + 1}: ripple clearance ${clearance} at ${p.x}, ${p.z}`,
+        );
+      }
+    } finally {
+      effects.dispose();
+      geometry.dispose();
+      mesh.material.dispose();
+    }
+  }
+});
 
 test('rain accumulates wetness gradually, dries in sun, and ignores zero-dt and pause', () => {
   const scene = new THREE.Scene(),
