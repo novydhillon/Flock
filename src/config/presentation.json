@@ -417,6 +417,12 @@
       "min": 0,
       "max": 1
     },
+    "treeMaxSlopeDegrees": {
+      "value": 20,
+      "_comment": "Steepest ground an outside tree may stand on; steeper hillsides carry only rocks, bushes, flowers and grass.",
+      "min": 5,
+      "max": 45
+    },
     "cliffFenceClearance": {
       "value": 4.5,
       "_comment": "Metres between the fence and the nearest end of a cliff's centre line; leaves room for the bays of its foot and the loose blocks in front of it.",

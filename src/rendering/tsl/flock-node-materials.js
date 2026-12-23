@@ -61,22 +61,31 @@ const bumpFromHeight = (heightAt, scale) => {
   })();
 };
 
+// Turns the field's sandy soil into the medium-dark brown earth of the outer cliffs (linear RGB factors), and how
+// far its layers go lighter and darker than that.
+const CLIFF_EARTH_TINT = [0.44, 0.43, 0.55];
+const CLIFF_LAYER_CONTRAST = 0.14;
+
 // One builder per patch name (see the install functions in terrain-view.js,
 // surfaces.js and the other rendering modules). Each builder edits the
 // color/normal/opacity chain that a standard node material would otherwise
 // derive from its map and color.
 const BUILDERS = {
   // Grass above ~18 degrees of slope fades to soil inside the field. Outside the
-  // boundary (outerSoil.x -> 1), hills stay green except directly behind rolled cliff
-  // geometry (outerSoil.y -> 1), which keeps soil backing so no green gaps peek through.
+  // boundary (outerSoil.x -> 1) hills stay green at any slope, except on cliff faces,
+  // where outerSoil.y rises above zero. Cliff earth is darker than the field's soil,
+  // with faint layers at fixed heights.
   slopeSoil(chain, material, { soil, soilBump, cosFull, cosStart }) {
     const grassMap = texture(material.map),
       outer = attribute('outerSoil', 'vec2'),
       outerMask = smoothstep(0.0, 0.15, clamp(outer.x, 0, 1)),
-      cliffBack = clamp(outer.y, 0, 1),
+      cliffEarth = smoothstep(-0.02, 0.02, outer.y),
       innerWeight = float(1).sub(smoothstep(cosFull, cosStart, normalLocal.y)),
-      weight = mix(innerWeight, cliffBack, outerMask),
-      soilColor = texture(getShared(soil), grassMap.getTransformedUV(uv()));
+      weight = mix(innerWeight, cliffEarth, outerMask),
+      layers = sin(positionWorld.y.mul(3.1).add(sin(positionWorld.x.add(positionWorld.z).mul(0.35)).mul(0.7))),
+      cliffTint = vec3(...CLIFF_EARTH_TINT).mul(layers.mul(CLIFF_LAYER_CONTRAST).add(1)),
+      soilMap = texture(getShared(soil), grassMap.getTransformedUV(uv())),
+      soilColor = vec4(soilMap.rgb.mul(mix(vec3(1), cliffTint, outerMask)), soilMap.a);
     chain.color = vec4(
       mix(grassMap.rgb, soilColor.rgb, weight).mul(materialReference('color', 'color')),
       mix(grassMap.a, soilColor.a, weight),

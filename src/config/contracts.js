@@ -278,6 +278,7 @@ export const CONFIG_CONTRACTS = freeze({
       southSlopeLimit: 'number',
       bareLevelChance: 'number',
       bareSectionChance: 'number',
+      treeMaxSlopeDegrees: 'number',
       cliffFenceClearance: 'number',
       corridorShoulder: 'number',
       corridorBlend: 'number',

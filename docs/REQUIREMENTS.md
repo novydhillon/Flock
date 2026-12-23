@@ -994,3 +994,14 @@ FLOCK-138. Supersedes the Pause-menu Meadows tile and Reset game footer in FLOCK
 ## Outer ground landscape - 22 December 2026
 
 FLOCK-142 replaces detached round scenery meshes with seeded continuous visible ground outside the field, including flat meadows. Physical terrain, routes, collision, saved data and level layout remain unchanged. Exterior hills rise beyond a narrow fence verge with varied green spurs, bays, saddles and receding ridges up to 3x `maximumRelief` (27 m), shaded with sculptural foot/fold/crest contrast. Each level rolls once from its seed (`bareLevelChance: 0.15`): 85% of levels keep all exterior hills strictly green; on the remaining 15%, each exterior hill section rolls independently (`bareSectionChance: 0.33`) for a steep bare cliff (4–6.8 m high, 9–20 m long, positioned from about 4 m outside the fence, further out when the cliff is turned (`cliffFenceClearance`), with clear viewing corridors so foot, face and green hilltop fit on screen) built either from chunky instanced faceted rock blocks and foot rubble or as a low-poly layered warm-brown earth cliff with an overhanging turf lip, embedded stones and crumbled foot clods. South foreground gets soft, scattered green rolling mounds strictly below the camera sight line; river and road corridors keep natural valleys. Clustered decorations (trees in varied sizes, bushes, slope-aligned boulders embedded 1/3–1/2 into hillsides, flowers, grass tufts, pasture grass and river reeds) continue in the camera-visible outer band without collision and keep trees and bushes off cliff faces and out of cliff viewing corridors. Orthographic `camera.near` is negative so tall side hills never clip; baked static shadow coverage fits the play field plus the visible outer margin to preserve shadow sharpness. Phone appearance and frame time require device acceptance.
+
+## Cliffs and trees outside the field - 22 December 2026
+
+FLOCK-144, from the user's review of FLOCK-142. Where they disagree, this section wins.
+
+- A dirt cliff is part of the hill's own ground mesh, never a piece laid on top of it. Grass runs to its lip and starts again at its foot.
+- The mesh at the foot and the top of a dirt cliff is parallel to the cliff and aligned with it, so the change from grass to dirt is a smooth line.
+- Its face is medium-dark brown all over, with low-contrast layers.
+- No rocks stick out of dirt cliffs, and there is no loose dirt at their foot. Rock cliffs keep their blocks and rubble.
+- No tree stands on a steep hill (more than 20 degrees). Rocks, bushes, flowers and grass may.
+- The chances (15% of levels, 33% of hill sections) and everything inside the field are unchanged.
