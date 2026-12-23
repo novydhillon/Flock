@@ -39,8 +39,6 @@ export function installSlopeSoil(material, soilMap, soilBumpMap) {
     soilBump: 'meadowSoilBumpMap',
     cosFull: Math.cos((TERRAIN.soilFullDegrees * Math.PI) / 180),
     cosStart: Math.cos((TERRAIN.soilStartDegrees * Math.PI) / 180),
-    outerCosFull: Math.cos((OUTER.soilFullDegrees * Math.PI) / 180),
-    outerCosStart: Math.cos((OUTER.soilStartDegrees * Math.PI) / 180),
   });
   material.needsUpdate = true;
   return material;
@@ -847,16 +845,16 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
       Math.max(bounds.minX - x, x - bounds.maxX, 0),
       Math.max(bounds.minZ - z, z - bounds.maxZ, 0),
     );
-    const tOut = Math.max(0, Math.min(1, outDist / 1.2));
-    const outerMask = tOut * tOut * (3 - 2 * tOut);
+    const outerMask = outDist > 0 ? 1 : 0;
     const cliff = outDist > 0 ? outerCliffSurface(level, x, z) : { bare: 0, rock: 0 };
-    outerSoils.push(outerMask, cliff.bare, cliff.rock);
+    outerSoils.push(outerMask, cliff.bare);
     // Give outer hills clear 3D form via vertex color: darker feet/folds, brighter
     // convex crests and ridge lines, and stronger sun-side vs shade-side contrast.
+    // Skip form darkening on the low south foreground so no dark ditch parallels the south fence.
     if (outDist > 0) {
       const southOnly = z > bounds.maxZ && x >= bounds.minX && x <= bounds.maxX;
       const ft = Math.max(0, Math.min(1, outDist / 3.5));
-      const formBlend = ft * ft * (3 - 2 * ft) * (southOnly ? 0.35 : 1);
+      const formBlend = southOnly ? 0 : ft * ft * (3 - 2 * ft);
       const step = 3.0;
       const lap =
         (outerLift(level, x + step, z) +
@@ -954,7 +952,7 @@ export function meadowGeometry(level, width, depth, centerX, centerZ) {
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(grid.normals, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(grid.uvs, 2));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(grid.colors, 3));
-  geometry.setAttribute('outerSoil', new THREE.Float32BufferAttribute(grid.outerSoils, 3));
+  geometry.setAttribute('outerSoil', new THREE.Float32BufferAttribute(grid.outerSoils, 2));
   geometry.setIndex(grid.indices);
   return geometry;
 }

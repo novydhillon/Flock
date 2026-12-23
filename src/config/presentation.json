@@ -400,22 +400,10 @@
       "max": 20
     },
     "southSlopeLimit": {
-      "value": 0.16,
+      "value": 0.14,
       "_comment": "Maximum south mound elevation gain per metre from the south fence, well below the camera sight-line slope.",
       "min": 0,
       "max": 0.5
-    },
-    "soilStartDegrees": {
-      "value": 52,
-      "_comment": "Outer cliff face slope angle in degrees where bare dirt or rock begins with an irregular grass lip.",
-      "min": 20,
-      "max": 85
-    },
-    "soilFullDegrees": {
-      "value": 62,
-      "_comment": "Outer cliff face slope angle in degrees where bare dirt or rock reaches full coverage.",
-      "min": 25,
-      "max": 88
     },
     "bareLevelChance": {
       "value": 0.15,
@@ -428,6 +416,11 @@
       "_comment": "On a bare-sections level, independent probability per exterior hill section of having a steep bare dirt or rock cliff.",
       "min": 0,
       "max": 1
+    },
+    "cliffFenceClearance": {
+      "value": 4.5,
+      "_comment": "Metres between the fence and the nearest end of a cliff's centre line; leaves room for the bays of its foot and the loose blocks in front of it.",
+      "min": 0
     },
     "corridorShoulder": {
       "value": 3,

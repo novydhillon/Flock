@@ -492,8 +492,8 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
     return hash.digest('hex').slice(0, 16);
   };
   for (const [index, seed, expected] of [
-    [9, 5005, { meadow: '22d47aa2d7a5b014', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
-    [5, undefined, { meadow: '6ce40296403f25d3', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
+    [9, 5005, { meadow: '27cc31a74d251ff5', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
+    [5, undefined, { meadow: '9498628f4982136e', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
   ]) {
     const level = createLevel(index, seed);
     const b = level.bounds;
@@ -517,7 +517,7 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
     );
     const pos = meadow.attributes.position,
       outerSoil = meadow.attributes.outerSoil;
-    assert.ok(outerSoil && outerSoil.itemSize === 3, 'meadow geometry carries the vec3 outerSoil attribute');
+    assert.ok(outerSoil && outerSoil.itemSize === 2, 'meadow geometry carries the vec2 outerSoil attribute');
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         z = pos.getZ(i);

@@ -1,4 +1,5 @@
 import { visibleGroundHeight, outerScenerySites, OUTER } from '../src/world/outer-landscape.js';
+import { buildOuterCliffs, outerRockPose } from '../src/rendering/environment/outer-cliffs.js';
 import actorMotion from '../src/assets/actors/livestock-motion.json' with { type: 'json' };
 import feedback from '../src/assets/environment/feedback.json' with { type: 'json' };
 import meadowAsset from '../src/assets/environment/meadow.json' with { type: 'json' };
@@ -249,6 +250,8 @@ function setup({
     visibleGroundHeight,
     outerScenerySites,
     OUTER,
+    buildOuterCliffs,
+    outerRockPose,
     pastureClumpGeometry,
     pastureRockGeometry,
     alignGroundProp,

@@ -1,4 +1,5 @@
 import { visibleGroundHeight, outerScenerySites, OUTER } from '../world/outer-landscape.js';
+import { buildOuterCliffs, outerRockPose } from './environment/outer-cliffs.js';
 import sceneryAsset from '../assets/environment/scenery.json' with { type: 'json' };
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import feedback from '../assets/environment/feedback.json' with { type: 'json' };
@@ -433,7 +434,7 @@ export class MeadowRenderer {
           (positions.getX(i) - cx) / (w + OUTER.apronSize) + 0.5,
           0.5 - (positions.getZ(i) - cz) / (d + OUTER.apronSize),
         );
-      geometry.setAttribute('outerSoil', new THREE.Float32BufferAttribute(new Float32Array(positions.count * 3), 3));
+      geometry.setAttribute('outerSoil', new THREE.Float32BufferAttribute(new Float32Array(positions.count * 2), 2));
       const meadow = new THREE.Mesh(geometry, this.grass);
       meadow.name = 'playable-meadow';
       meadow.position.y = terrain.boundaryOffset;
@@ -834,14 +835,10 @@ export class MeadowRenderer {
       const batch = new THREE.InstancedMesh(geometry, material, outerRocks.length);
       const pose = new THREE.Object3D();
       outerRocks.forEach((site, i) => {
-        const rockHeight = site.scale * (0.78 + (i % 3) * 0.15);
-        // Anchor at center ground with a bounded embed so rocks keep chunky 3D volume on slopes
-        // instead of sinking into thin slivers.
-        const centerY = groundAt(site.x, site.z);
-        const sink = (0.16 + 0.14 * Math.min(1.2, site.grade || 0)) * rockHeight;
-        pose.position.set(site.x, centerY - sink, site.z);
-        pose.rotation.set(0, site.heading, 0);
-        pose.scale.set(site.scale, rockHeight, site.scale * (0.82 + (i % 4) * 0.07));
+        const rock = outerRockPose(groundAt, site.x, site.z, site.scale, site.heading, i);
+        pose.position.copy(rock.position);
+        pose.quaternion.copy(rock.quaternion);
+        pose.scale.copy(rock.scale);
         pose.updateMatrix();
         batch.setMatrixAt(i, pose.matrix);
       });
@@ -931,12 +928,17 @@ export class MeadowRenderer {
       this.terrain.add(batch);
       this.trackScenery(batch);
     }
+    const outerCliffs = buildOuterCliffs(level, groundAt);
+    for (const mesh of outerCliffs.meshes) {
+      this.terrain.add(mesh);
+      if (mesh.isInstancedMesh) this.trackScenery(mesh);
+    }
     this.bushPlacements = generateBushClusters(level);
     for (const b of this.bushPlacements) this.placeBush(createBush(b.variant), b.x, b.z, b.scale);
     this.nature.setLevel(level);
     this.waterEffects.setLevel(level, {
       grassMaterials: [this.grass],
-      pathMaterials: [this.path, roadCore],
+      pathMaterials: [this.path, roadCore, ...outerCliffs.wetMaterials],
       waterMaterial: this.water,
       terrain: this.terrain,
       rivers: riverViews,

@@ -6,7 +6,7 @@ import { groundHeight, TERRAIN } from './terrain.js';
 const config = resolveConfig(settings, 'presentation', CONFIG_CONTRACTS.presentation);
 export const OUTER = config.outerLandscape;
 
-const smooth = (v) => {
+export const smooth = (v) => {
   const t = Math.max(0, Math.min(1, v));
   return t * t * (3 - 2 * t);
 };
@@ -92,34 +92,42 @@ function buildSections(level, routeDistance) {
         continue;
       }
       const material = random() < 0.5 ? 'dirt' : 'rock';
-      const height = 4.5 + random() * 7.0;
-      const halfLength = 4.5 + random() * 7.5;
-      const setback = 5.0 + random() * 6.5;
-      // Steepness 72–84 degrees at mid-face: peak smoothstep slope = 1.5 * height / run.
-      const run = height / (2.6 + random() * 2.6);
+      // Sized so foot, vertical face and green hill above the lip all fit on 956x440 screens
+      // while keeping cliff blocks and rubble clear of the fence line.
+      const height = 4.0 + random() * 2.6;
+      const halfLength = 4.5 + random() * 5.5;
+      const nearest = 4.2 + random() * 1.8;
+      // Steepness 74–84 degrees at mid-face: peak smoothstep slope = 1.5 * height / run.
+      const run = height / (2.7 + random() * 2.4);
       const alongPos = segStart + (0.28 + random() * 0.44) * step;
       const phase = random() * Math.PI * 2;
 
-      let cx, cz, nx, nz;
+      // A turned cliff brings one of its ends closer to the fence, by its half length times the turn. Stand it far
+      // enough back that the bays of its foot and the loose blocks still clear the fence there.
+      const setbackFor = (turn) => Math.max(nearest, OUTER.cliffFenceClearance + halfLength * Math.abs(turn));
+      let cx, cz, nx, nz, setback;
       if (side === 'N') {
-        cx = alongPos;
-        cz = b.minZ - setback;
-        const yaw = (random() - 0.5) * 0.55;
+        const yaw = (random() - 0.5) * 0.45;
         nx = Math.sin(yaw);
         nz = Math.cos(yaw);
+        setback = setbackFor(nx);
+        cx = alongPos;
+        cz = b.minZ - setback;
       } else if (side === 'W') {
-        cx = b.minX - setback;
-        cz = alongPos;
-        // Turn east/west cliffs partly south so the north-looking camera sees the face.
-        const angle = 0.42 + random() * 0.45;
+        // Turn east/west cliffs strongly south-east/south-west so the camera sees the face clearly.
+        const angle = 0.65 + random() * 0.4;
         nx = Math.cos(angle);
         nz = Math.sin(angle);
-      } else {
-        cx = b.maxX + setback;
+        setback = setbackFor(nz);
+        cx = b.minX - setback;
         cz = alongPos;
-        const angle = 0.42 + random() * 0.45;
+      } else {
+        const angle = 0.65 + random() * 0.4;
         nx = -Math.cos(angle);
         nz = Math.sin(angle);
+        setback = setbackFor(nz);
+        cx = b.maxX + setback;
+        cz = alongPos;
       }
 
       // Skip cliff creation if its center falls directly inside a river/road corridor.
@@ -145,6 +153,7 @@ function buildSections(level, routeDistance) {
         tz,
         height,
         halfLength,
+        setback,
         run,
         phase,
         minX: cx - pad,
@@ -229,33 +238,40 @@ function evalCliff(c, x, z) {
   const step = smooth(-across / c.run);
   const backFade = 1 - smooth((-across - c.run - 3.5) / 14);
   const lift = c.height * endFade * step * backFade;
-  // Bare allowance covers the cliff face with a small margin so the per-pixel slope + edgeNoise
-  // draws the crisp irregular grass lip and foot without vertex-grid sawtooth.
-  const faceBand = smooth((2.0 - across) / 1.4) * (1 - smooth((-across - c.run - 1.0) / 1.4));
+  // Soil backing stays strictly inside the steep step behind rock cliffs (never on hilltops
+  // above the lip, and never behind dirt cliffs which have their own full face mesh).
+  const faceBand =
+    c.material === 'rock' ? smooth((0.4 - across) / 0.6) * (1 - smooth((-across - c.run * 0.72) / 0.45)) : 0;
   const bareMask = endFade * faceBand;
-  return { lift, bareMask, isRock: c.material === 'rock' ? 1 : 0 };
+  // Separate face occupancy mask for scenery exclusion (covers both dirt and rock cliff faces).
+  const cliffFace = endFade * smooth((1.4 - across) / 1.0) * (1 - smooth((-across - c.run - 0.6) / 1.0));
+  return { lift, bareMask, cliffFace, isRock: c.material === 'rock' ? 1 : 0 };
 }
 
-/** Returns { bare, rock } in [0, 1] for exterior cliff material shading at (x, z).
- * Strictly { bare: 0, rock: 0 } on all-green levels, on the south side, and outside bare sections.
+/** Returns { bare, face, rock } in [0, 1] for exterior cliff backing and scenery exclusion at (x, z).
+ * Strictly zeros on all-green levels, on the south side, and outside bare sections.
  */
 export function outerCliffSurface(level, x, z) {
-  if (!level) return { bare: 0, rock: 0 };
+  if (!level) return { bare: 0, face: 0, rock: 0 };
   const b = level.bounds;
-  if (z > b.maxZ && x >= b.minX && x <= b.maxX) return { bare: 0, rock: 0 };
+  if (z > b.maxZ && x >= b.minX && x <= b.maxX) return { bare: 0, face: 0, rock: 0 };
   const { bareSections } = descriptor(level).hillSections;
-  if (!bareSections.length) return { bare: 0, rock: 0 };
+  if (!bareSections.length) return { bare: 0, face: 0, rock: 0 };
   let bare = 0,
+    face = 0,
     rockSum = 0,
     weightSum = 0;
   for (const c of bareSections) {
     const res = evalCliff(c, x, z);
-    if (!res || res.bareMask <= 0) continue;
+    if (!res) continue;
     bare = Math.max(bare, res.bareMask);
-    rockSum += res.bareMask * res.isRock;
-    weightSum += res.bareMask;
+    face = Math.max(face, res.cliffFace);
+    if (res.cliffFace > 0) {
+      rockSum += res.cliffFace * res.isRock;
+      weightSum += res.cliffFace;
+    }
   }
-  return { bare, rock: weightSum > 0 ? rockSum / weightSum : 0 };
+  return { bare, face, rock: weightSum > 0 ? rockSum / weightSum : 0 };
 }
 
 /** True when a ground cell (centered at x, z with half-diagonal pad) overlaps a bare cliff face. */
@@ -355,7 +371,7 @@ export function outerLift(level, x, z, base) {
 
   let cliffLift = 0;
   if (desc.hillSections.bareSections.length && !(south > 0 && dx <= 0)) {
-    const fenceSafe = smooth((dist - 2.2) / 3.5);
+    const fenceSafe = smooth((dist - 1.4) / 1.8);
     if (fenceSafe > 0) {
       for (const c of desc.hillSections.bareSections) {
         const res = evalCliff(c, x, z);
@@ -367,12 +383,13 @@ export function outerLift(level, x, z, base) {
 
   const highLift = Math.min(room, nearLift + backLift - (nearLift * backLift) / maxHeight + cliffLift);
 
-  // South foreground gets low green rolling mounds strictly below the camera sight line.
+  // South foreground gets soft, scattered green mounds strictly below the camera sight line.
+  // An irregular mound mask and gradual setback keep wide flat bays so no ditch parallels the fence.
   if (south > 0) {
-    const southJoin = smooth((south - 1.8) / (OUTER.joinMetres * 1.5));
-    const moundWave = 0.6 * noise2D(wx * invLen * 0.95, wz * invLen * 0.95, seed ^ 0x8ace) + 0.4 * detailKnoll;
-    const rawSouth = southJoin * moundWave * OUTER.southMaxHeight;
-    const slopeCap = OUTER.southSlopeLimit * Math.max(0, south - 1.8);
+    const southJoin = smooth((south - 3.0) / 16);
+    const moundMask = smooth((noise2D(wx * invLen * 0.85 + 2.7, wz * invLen * 0.85 - 4.1, seed ^ 0x8ace) - 0.4) / 0.44);
+    const rawSouth = southJoin * moundMask * (0.65 + 0.35 * detailKnoll) * OUTER.southMaxHeight;
+    const slopeCap = OUTER.southSlopeLimit * Math.max(0, south - 3.0);
     const sightCap = Math.max(0, southSightCeiling(level, x, z) - support);
     const southLift = Math.min(rawSouth, slopeCap, sightCap);
     if (dx <= 0) return southLift * valley;
@@ -445,9 +462,19 @@ export function outerScenerySites(level) {
     if (outerCorridorDistance(level, x, z) < routeClearance) return false;
     const grade = surfaceGrade(level, x, z);
     if (grade > maxGrade) return false;
-    // Trees, bushes and flowers never stand on bare cliff faces.
+    // Trees, bushes and flowers never stand on bare cliff faces; trees and bushes
+    // also stay out of the viewing corridor between a cliff face and the fence.
     if (kind === 'tree' || kind === 'bush' || kind === 'flower') {
-      if (outerCliffSurface(level, x, z).bare > 0.15) return false;
+      if (outerCliffSurface(level, x, z).face > 0.1) return false;
+      if (kind === 'tree' || kind === 'bush') {
+        for (const c of outerHillSections(level).bareSections) {
+          const rx = x - c.cx,
+            rz = z - c.cz;
+          const along = Math.abs(rx * c.tx + rz * c.tz);
+          const across = rx * c.nx + rz * c.nz;
+          if (along <= c.halfLength + 1.8 && across >= -1.2 && across <= c.setback + 2.5) return false;
+        }
+      }
     }
     const height = visibleGroundHeight(level, x, z);
 
