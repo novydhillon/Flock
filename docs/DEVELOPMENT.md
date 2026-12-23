@@ -13,6 +13,8 @@ FLOCK-57. The generated HTML site (`docs/html/`, `npm run docs:build`) is retire
 
 FLOCK-144. On a phone, look at the dirt cliffs of levels 1, 7, 21 and 54. Each face belongs to the hill, with no gap, flap or saw teeth, in medium-dark brown with faint layers and no rocks in it. No tree outside the field stands on a steep hill. Frame rate and loading time are unchanged. Pending until observed on a device.
 
+FLOCK-146. Start with public level 7 (`createLevel(6)`), outside the east fence at the E-4 cliff near world `(x, z) = (111, 36)`. Inspect the lip near `(112.16, 32.60)`, then the foot and both ends: gentle ground stays grass, with a smooth transition onto the steep brown face. Repeat on levels 1, 21, 54, 77 and 98. Phone appearance remains pending; source slope measurements and geometry tests do not establish it. For this local fix the owner explicitly requested focused tests and formatting only, waiving the full gate and handoff steps: no commit, push, GitHub or Jira writes.
+
 ## Soft static shadows device check — 22 December 2026
 
 FLOCK-143. On a phone, play meadows 38 and 100. The shadows of trees, fences and barns have soft, even edges with no squares or steps, stay still while the camera moves, and stay joined to the foot of each object. Frame rate is unchanged. Pending until observed on a device.

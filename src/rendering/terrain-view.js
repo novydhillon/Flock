@@ -913,6 +913,8 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
   const reliefSpan = TERRAIN.valleyLift + TERRAIN.waveAmplitude + 2 * TERRAIN.downstreamDrop;
   const lowColor = terrainAsset.lowColor,
     riseColor = terrainAsset.riseColor;
+  const cliffCosStart = Math.cos((50 * Math.PI) / 180),
+    cliffCosFull = Math.cos((60 * Math.PI) / 180);
   const vertex = (x, z) => {
     x = Math.fround(x);
     z = Math.fround(z);
@@ -966,7 +968,11 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     );
     const outerMask = outDist > 0 ? 1 : 0;
     const cliff = outDist > 0 ? outerCliffSurface(level, x, z) : { bare: -1 };
-    outerSoils.push(outerMask, cliff.bare);
+    // The geometric band can cover gentle ground where a cliff tapers or hits the height cap.
+    // Keep its aligned edges, but fade earth in only over 50–60 degrees of actual support slope.
+    // The shader smooths this signed mask over [-0.02, 0.02].
+    const steepFace = ((cliffCosStart - ny) / (cliffCosStart - cliffCosFull)) * 0.04 - 0.02;
+    outerSoils.push(outerMask, Math.min(cliff.bare, steepFace));
     // Give outer hills clear 3D form via vertex color: darker feet/folds, brighter
     // convex crests and ridge lines, and stronger sun-side vs shade-side contrast.
     // Skip form darkening on the low south foreground so no dark ditch parallels the south fence.
