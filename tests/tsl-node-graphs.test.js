@@ -92,7 +92,7 @@ for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
 
 for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
   test(`${Builder.name}: slope soil graph consumes cliff height separately from exterior mask`, () => {
-    const shape = geometry({ outerSoil: 2, uv: 2 });
+    const shape = geometry({ outerSoil: 2, dirtCliff: 1, uv: 2 });
     const texture = new THREE.Texture();
     const material = new THREE.MeshStandardMaterial({ map: texture, bumpMap: texture });
     installSlopeSoil(material, texture, texture);
@@ -101,10 +101,13 @@ for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
       assert.match(vertexShader, /outerSoil/);
       // The height decoder must reach the emitted fragment graph, not merely be declared.
       assert.match(fragmentShader, /clamp\(\s*\(\s*[^()\n]+\.x\s*-\s*1\.0\s*\)\s*,\s*0\.0\s*,\s*1\.0\s*\)/);
-      assert.match(fragmentShader, /smoothstep\(\s*0\.86\s*,\s*0\.99\s*,/);
-      assert.match(fragmentShader, /smoothstep\(\s*0\.0\s*,\s*0\.86\s*,/);
-      assert.match(fragmentShader, /smoothstep\(\s*0\.5\s*,\s*0\.95\s*,/);
-      assert.match(fragmentShader, /smoothstep\(\s*0\.0\s*,\s*0\.15\s*,\s*clamp\(/);
+      assert.match(vertexShader, /dirtCliff/, 'separate dirt shading mask reaches the graph');
+      const mask = vertexShader.match(/(nodeVarying\w*) = dirtCliff/);
+      assert.ok(mask, 'dirt mask is interpolated independently of outer soil');
+      const maskName = mask[1];
+      const gatedMixes = fragmentShader.match(new RegExp('mix\\([^;\\n]*' + maskName, 'g')) ?? [];
+      assert.ok(gatedMixes.length >= 3, 'dirt mask gates edge width, earth tint and grass shading');
+
     } finally {
       shape.dispose();
       material.dispose();

@@ -9,6 +9,10 @@ FLOCK-57. The generated HTML site (`docs/html/`, `npm run docs:build`) is retire
 - Confluence shows Mermaid diagrams as source code blocks. `#anchor` links become Confluence heading anchors; an anchor whose heading text repeats on the page lands on the first match. Edits made in Confluence are overwritten by the next publish.
 - A real publish refuses unless the checkout is clean and on the `--ref` branch (default `dev`), so unmerged text never reaches Confluence; `--force` overrides this for a deliberate one-off.
 
+## Dirt cliff wall shading device check — 22 December 2026
+
+FLOCK-146. Pending until observed on a phone: inspect dirt cliffs on public levels 1 and 7 from the game camera in WebGPU and WebGL 2 (`?forceWebGL=1`). Check the crisp top lip, subtle under-lip shadow, dark foot, medium-dark brown with faint layers, and smooth tapered ends with no dark band extending onto the grass. Compare rock cliffs and plain exterior against FLOCK-67: their backing, layers, grass rims and colour must be unchanged. Check level-load time and phone frame rate in both backends. Headless graph and geometry tests do not establish appearance or device performance.
+
 ## Dirt cliffs in the ground device check — 22 December 2026
 
 FLOCK-144. On a phone, look at the dirt cliffs of levels 1, 7, 21 and 54. Each face belongs to the hill, with no gap, flap or saw teeth, in medium-dark brown with faint layers and no rocks in it. No tree outside the field stands on a steep hill. Frame rate and loading time are unchanged. Pending until observed on a device.

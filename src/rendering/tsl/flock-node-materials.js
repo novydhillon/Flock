@@ -75,13 +75,15 @@ const BUILDERS = {
   // boundary (outerSoil.x -> 1) hills stay green at any slope, except on cliff faces,
   // where outerSoil.y rises above zero. On dirt cliffs outerSoil.x rises from 1 at the
   // foot to 2 at the top lip so the shader can keep a crisp top edge, subtle under-lip
-  // overhang shadow, and vertical darkening toward the foot.
+  // overhang shadow, and vertical darkening toward the foot. dirtCliff independently
+  // fades these effects at tapered ends and leaves rock cliffs and plain exterior unchanged.
   slopeSoil(chain, material, { soil, soilBump, cosFull, cosStart }) {
     const grassMap = texture(material.map),
       outer = attribute('outerSoil', 'vec2'),
+      dirtMask = attribute('dirtCliff', 'float'),
       outerMask = smoothstep(0.0, 0.15, clamp(outer.x, 0, 1)),
       cliffUp = clamp(outer.x.sub(1), 0, 1),
-      edgeHalf = mix(float(0.012), float(0.004), smoothstep(0.5, 0.95, cliffUp)),
+      edgeHalf = mix(float(0.02), mix(float(0.012), float(0.004), smoothstep(0.5, 0.95, cliffUp)), dirtMask),
       cliffEarth = smoothstep(edgeHalf.negate(), edgeHalf, outer.y),
       innerWeight = float(1).sub(smoothstep(cosFull, cosStart, normalLocal.y)),
       weight = mix(innerWeight, cliffEarth, outerMask),
@@ -92,15 +94,19 @@ const BUILDERS = {
       lipShadow = float(1).sub(smoothstep(0.86, 0.99, cliffUp).mul(0.42)),
       footShade = mix(float(0.42), float(1.06), smoothstep(0.0, 0.86, cliffUp)),
       footCool = mix(vec3(0.9, 0.93, 1.03), vec3(1), smoothstep(0.0, 0.6, cliffUp)),
-      cliffTint = vec3(...CLIFF_EARTH_TINT)
+      dirtTint = vec3(...CLIFF_EARTH_TINT)
         .mul(layers.mul(CLIFF_LAYER_CONTRAST).add(1))
         .mul(footShade)
         .mul(lipShadow)
         .mul(footCool),
+      // Preserve the original backing of rock cliffs and every non-dirt exterior vertex.
+      originalLayers = sin(positionWorld.y.mul(3.1).add(sin(positionWorld.x.add(positionWorld.z).mul(0.35)).mul(0.7))),
+      originalTint = vec3(...CLIFF_EARTH_TINT).mul(originalLayers.mul(CLIFF_LAYER_CONTRAST).add(1)),
+      cliffTint = mix(originalTint, dirtTint, dirtMask),
       nearEdge = smoothstep(-0.28, 0.0, outer.y).mul(outerMask),
       browLift = nearEdge.mul(smoothstep(0.65, 0.95, cliffUp)).mul(0.14),
       footGrassAo = nearEdge.mul(float(1).sub(smoothstep(0.05, 0.35, cliffUp))).mul(0.18),
-      grassTint = float(1).add(browLift).sub(footGrassAo),
+      grassTint = mix(float(1), float(1).add(browLift).sub(footGrassAo), dirtMask),
       soilMap = texture(getShared(soil), grassMap.getTransformedUV(uv())),
       soilColor = vec4(soilMap.rgb.mul(mix(vec3(1), cliffTint, outerMask)), soilMap.a);
     chain.color = vec4(

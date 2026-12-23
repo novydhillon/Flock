@@ -501,6 +501,10 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
   const digest = (geometry) => {
     const hash = createHash('sha256');
     for (const [name, attr] of Object.entries(geometry.attributes)) {
+      if (name === 'dirtCliff') {
+        assert.ok(attr.array.every((value) => value === 0), 'non-dirt fixtures keep the new shading mask neutral');
+        continue;
+      }
       hash.update(`${name}:${attr.itemSize}:${attr.count}:`);
       hash.update(new Uint8Array(attr.array.buffer, attr.array.byteOffset, attr.array.byteLength));
     }

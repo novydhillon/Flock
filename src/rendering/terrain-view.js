@@ -10,6 +10,7 @@ import {
   cliffWobble,
   earthFacePoints,
   earthBand,
+  smooth,
   OUTER,
 } from '../world/outer-landscape.js';
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
@@ -879,6 +880,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     uvs = [],
     colors = [],
     outerSoils = [],
+    dirtCliffsMasks = [],
     indices = [];
   // Open-addressed (fround(x), fround(z)) -> vertex index table avoids string keys.
   let vMask = 4095,
@@ -941,7 +943,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
           foot,
           lip,
           run: c.run,
-          strength: Math.min(1, (lip - foot) / 0.45),
+          strength: smooth((lip - foot - 0.05) / 0.4),
         };
       }
     }
@@ -1003,6 +1005,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     const dirt = outDist > 0 && dirtCliffs.length ? dirtCliffAt(x, z) : null;
     const cliffUp = dirt ? Math.max(0, Math.min(1, dirt.share)) : 0;
     outerSoils.push(outerMask + cliffUp, cliff.bare);
+    dirtCliffsMasks.push(dirt?.strength ?? 0);
     // Give outer hills clear 3D form via vertex color: darker feet/folds, brighter
     // convex crests and ridge lines, and stronger sun-side vs shade-side contrast.
     // Skip form darkening on the low south foreground so no dark ditch parallels the south fence.
@@ -1106,6 +1109,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     uvs,
     colors,
     outerSoils: new Float32Array(outerSoils),
+    dirtCliffsMasks: new Float32Array(dirtCliffsMasks),
     indices,
   };
   cache.set(key, grid);
@@ -1120,6 +1124,7 @@ export function meadowGeometry(level, width, depth, centerX, centerZ) {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(grid.uvs, 2));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(grid.colors, 3));
   geometry.setAttribute('outerSoil', new THREE.Float32BufferAttribute(grid.outerSoils, 2));
+  geometry.setAttribute('dirtCliff', new THREE.Float32BufferAttribute(grid.dirtCliffsMasks, 1));
   geometry.setIndex(grid.indices);
   return geometry;
 }
