@@ -107,7 +107,6 @@ for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
       const maskName = mask[1];
       const gatedMixes = fragmentShader.match(new RegExp('mix\\([^;\\n]*' + maskName, 'g')) ?? [];
       assert.ok(gatedMixes.length >= 3, 'dirt mask gates edge width, earth tint and grass shading');
-
     } finally {
       shape.dispose();
       material.dispose();

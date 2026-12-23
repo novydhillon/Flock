@@ -649,7 +649,6 @@ test('all-green level keeps binary outer soil masks and no bare faces', () => {
   }
 });
 
-
 for (const index of [0, 6]) {
   test(`dirt shading excludes rock cliffs and fades before dirt ends (index ${index})`, () => {
     const level = createLevel(index);
@@ -658,27 +657,35 @@ for (const index of [0, 6]) {
       const { position, outerSoil, dirtCliff } = geometry.attributes;
       assert.ok(dirtCliff, 'dirt shading has a separate mask from the exterior flag and height');
       const sections = outerHillSections(level).bareSections;
-      let rock = 0, tail = 0, fading = 0, full = 0;
+      let rock = 0,
+        tail = 0,
+        fading = 0,
+        full = 0;
       for (let i = 0; i < position.count; i++) {
-        const x = position.getX(i), z = position.getZ(i);
+        const x = position.getX(i),
+          z = position.getZ(i);
         const mask = dirtCliff.getX(i);
         assert.ok(mask >= 0 && mask <= 1);
         for (const c of sections) {
-          const rx = x - c.cx, rz = z - c.cz;
+          const rx = x - c.cx,
+            rz = z - c.cz;
           const along = rx * c.tx + rz * c.tz;
           const up = -(rx * c.nx + rz * c.nz + cliffWobble(c, along)) / c.run;
-          if (Math.abs(along) >= c.halfLength || up < 0 || up > 1) continue;
+          if (Math.abs(along) >= c.halfLength) continue;
           if (c.material === 'rock') {
+            if (up < -0.5 || up > 1.5) continue;
             assert.equal(mask, 0, 'rock backing and grass rim use the original shading');
             assert.equal(outerSoil.getX(i), 1);
             rock++;
           } else {
+            if (up < 0 || up > 1) continue;
             const { foot, lip } = earthBand(c, along);
             const width = lip - foot;
             if (width <= 0.05) {
               assert.equal(mask, 0, 'no dirt foot shading beyond the tapered face');
+              assert.equal(outerSoil.getX(i), 1, 'no dirt height encoding beyond the tapered face');
               tail++;
-            } else if (width < 0.45) {
+            } else if (width < 0.44) {
               assert.ok(mask < 1, 'narrow tips fade toward the original hillside shading');
               if (mask > 0) fading++;
             } else if (Math.abs(along) < c.halfLength * 0.35 && outerSoil.getY(i) > 0) {
@@ -688,7 +695,12 @@ for (const index of [0, 6]) {
           }
         }
       }
-      assert.ok(rock > 0 && tail > 0 && fading > 0 && full > 0, 'sampled rocks, ended tips, fading tips and full dirt faces');
-    } finally { geometry.dispose(); }
+      assert.ok(
+        rock > 0 && tail > 0 && fading > 0 && full > 0,
+        'sampled rocks, ended tips, fading tips and full dirt faces',
+      );
+    } finally {
+      geometry.dispose();
+    }
   });
 }

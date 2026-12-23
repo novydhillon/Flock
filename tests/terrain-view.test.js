@@ -501,10 +501,6 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
   const digest = (geometry) => {
     const hash = createHash('sha256');
     for (const [name, attr] of Object.entries(geometry.attributes)) {
-      if (name === 'dirtCliff') {
-        assert.ok(attr.array.every((value) => value === 0), 'non-dirt fixtures keep the new shading mask neutral');
-        continue;
-      }
       hash.update(`${name}:${attr.itemSize}:${attr.count}:`);
       hash.update(new Uint8Array(attr.array.buffer, attr.array.byteOffset, attr.array.byteLength));
     }
@@ -515,8 +511,8 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
     return hash.digest('hex').slice(0, 16);
   };
   for (const [index, seed, expected] of [
-    [9, 5005, { meadow: '505ae84f998e8afd', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
-    [5, undefined, { meadow: '7c8d9f720d304b93', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
+    [9, 5005, { meadow: '736a69e1736eec04', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
+    [5, undefined, { meadow: '73806da7ff71b3eb', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
   ]) {
     const level = createLevel(index, seed);
     const b = level.bounds;
@@ -539,8 +535,14 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
       `public level ${index + 1} (seed ${level.seed}) geometry buffers match golden digests`,
     );
     const pos = meadow.attributes.position,
-      outerSoil = meadow.attributes.outerSoil;
+      outerSoil = meadow.attributes.outerSoil,
+      dirtCliff = meadow.attributes.dirtCliff;
     assert.ok(outerSoil && outerSoil.itemSize === 2, 'meadow geometry carries the vec2 outerSoil attribute');
+    assert.ok(dirtCliff && dirtCliff.itemSize === 1, 'meadow geometry carries the float dirtCliff attribute');
+    assert.ok(
+      dirtCliff.array.every((value) => value === 0),
+      'non-dirt fixtures keep the dirtCliff shading mask neutral',
+    );
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         z = pos.getZ(i);
