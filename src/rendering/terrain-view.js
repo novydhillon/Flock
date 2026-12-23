@@ -634,12 +634,24 @@ export function conformSurface(source, height, { spacing = SETTINGS.surfaceSpaci
 // cuts without cracks or the whole-axis growth of the original prototype.
 const meadowGrids = new WeakMap();
 const terrainAsset = meadowAsset.terrain;
+const signedArea = (p, q, r) => (q.z - p.z) * (r.x - p.x) - (q.x - p.x) * (r.z - p.z);
 /** The smaller (signed) area of the two triangles a ground square is cut into, from b to d or from a to c. Below zero,
  * one of them folds over.
  */
 function smallestHalves([a, b, c, d]) {
-  const area = (p, q, r) => (q.z - p.z) * (r.x - p.x) - (q.x - p.x) * (r.z - p.z);
-  return { bd: Math.min(area(a, b, d), area(b, c, d)), ac: Math.min(area(a, b, c), area(a, c, d)) };
+  return {
+    bd: Math.min(signedArea(a, b, d), signedArea(b, c, d)),
+    ac: Math.min(signedArea(a, b, c), signedArea(a, c, d)),
+  };
+}
+
+function cliffEdgePieces(piecesAt, i, j, pieces, u, v) {
+  return [
+    u === 0 ? piecesAt(i - 1, j) : pieces,
+    v === pieces - 1 ? piecesAt(i, j + 1) : pieces,
+    u === pieces - 1 ? piecesAt(i + 1, j) : pieces,
+    v === 0 ? piecesAt(i, j - 1) : pieces,
+  ].map((n) => Math.max(1, n / pieces));
 }
 
 // Three points of one curved line always turn over by a hair; twice this area (m2) is far too small to see.
@@ -649,9 +661,10 @@ const FOLD_LIMIT = 0.001;
  * square over, its corners go back towards their grid place, those on the cliff's two edges last. Returns the new
  * places by grid position, "x,z".
  */
-function alignCliffSquares(level, cells, xs, zs) {
+function alignCliffSquares(level, cells, xs, zs, piecesAt) {
   const places = new Map(),
-    squares = [];
+    squares = [],
+    triangles = [];
   const nx = xs.length - 1;
   const corner = (x, z) => {
     x = Math.fround(x);
@@ -669,15 +682,36 @@ function alignCliffSquares(level, cells, xs, zs) {
     if (!cliff) return;
     const i = index % nx,
       j = (index - i) / nx;
-    const at = (u, v) => corner(xs[i] + ((xs[i + 1] - xs[i]) * u) / pieces, zs[j] + ((zs[j + 1] - zs[j]) * v) / pieces);
+    const at = (u, v) => ({
+      x: xs[i] + ((xs[i + 1] - xs[i]) * u) / pieces,
+      z: zs[j] + ((zs[j + 1] - zs[j]) * v) / pieces,
+    });
     for (let v = 0; v < pieces; v++)
-      for (let u = 0; u < pieces; u++) squares.push([at(u, v), at(u, v + 1), at(u + 1, v + 1), at(u + 1, v)]);
+      for (let u = 0; u < pieces; u++) {
+        const square = [at(u, v), at(u, v + 1), at(u + 1, v + 1), at(u + 1, v)];
+        const edgePieces = cliffEdgePieces(piecesAt, i, j, pieces, u, v);
+        if (edgePieces.every((n) => n === 1)) squares.push(square.map(({ x, z }) => corner(x, z)));
+        else {
+          // Match the emitted fan's grid coordinates, including Float32 key rounding.
+          const rim = [];
+          for (let e = 0; e < 4; e++)
+            for (let k = 0; k < edgePieces[e]; k++) {
+              const a = square[e],
+                b = square[(e + 1) % 4],
+                t = k / edgePieces[e];
+              rim.push(corner(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t));
+            }
+          const center = corner((square[0].x + square[2].x) / 2, (square[0].z + square[2].z) / 2);
+          for (let k = 0; k < rim.length; k++) triangles.push([center, rim[k], rim[(k + 1) % rim.length]]);
+        }
+      }
   });
   for (let round = 0; round < 12; round++) {
     const folded = squares.filter((square) => {
       const { bd, ac } = smallestHalves(square);
       return Math.max(bd, ac) < -FOLD_LIMIT;
     });
+    folded.push(...triangles.filter(([a, b, c]) => signedArea(a, b, c) < -FOLD_LIMIT));
     if (!folded.length) break;
     const moving = new Set(folded.flat().filter((place) => !place.edge || round >= 6));
     for (const place of moving) {
@@ -826,12 +860,17 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
   for (const [x, z] of earthFacePoints(level)) {
     const i = xs.findIndex((value) => value > x) - 1,
       j = zs.findIndex((value) => value > z) - 1;
+    if (i < 0 || i >= nx || j < 0 || j >= nz) continue;
     const cell = cells[j * nx + i];
     if (cell.cliff) continue;
     cell.cliff = true;
-    cell.pieces = Math.min(maxSub, Math.max(4, cliffFacePieces(Math.max(xs[i + 1] - xs[i], zs[j + 1] - zs[j]))));
+    cell.pieces = Math.max(
+      cell.pieces,
+      Math.min(maxSub, Math.max(4, cliffFacePieces(Math.max(xs[i + 1] - xs[i], zs[j + 1] - zs[j])))),
+    );
   }
-  const aligned = alignCliffSquares(level, cells, xs, zs);
+  const piecesAt = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? 1 : cells[j * nx + i].pieces);
+  const aligned = alignCliffSquares(level, cells, xs, zs, piecesAt);
   const positions = [],
     normals = [],
     uvs = [],
@@ -962,7 +1001,6 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
     colors.push(cr, cg, cb);
     return index;
   };
-  const piecesAt = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? 1 : cells[j * nx + i].pieces);
   for (let j = 0; j < nz; j++)
     for (let i = 0; i < nx; i++) {
       const cell = cells[j * nx + i],
@@ -984,12 +1022,7 @@ function meadowGrid(level, width, depth, centerX, centerZ) {
             [x1, z1],
             [x1, z0],
           ];
-          const edgePieces = [
-            u === 0 ? piecesAt(i - 1, j) : pieces,
-            v === pieces - 1 ? piecesAt(i, j + 1) : pieces,
-            u === pieces - 1 ? piecesAt(i + 1, j) : pieces,
-            v === 0 ? piecesAt(i, j - 1) : pieces,
-          ].map((n) => Math.max(1, n / pieces));
+          const edgePieces = cliffEdgePieces(piecesAt, i, j, pieces, u, v);
           if (edgePieces.every((n) => n === 1)) {
             const [a, b, c, d] = corners.map(([x, z]) => vertex(x, z));
             if (cell.cliff && cutsAcross(positions, [a, b, c, d])) {

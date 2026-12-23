@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import * as THREE from 'three';
 import settings from '../src/config/presentation.json' with { type: 'json' };
 import { TERRAIN } from '../src/world/terrain.js';
@@ -316,6 +316,33 @@ const earthCliffLevels = Array.from({ length: 100 }, (_, index) => createLevel(i
   const cliffs = outerHillSections(level).bareSections.filter((c) => c.material === 'dirt');
   return cliffs.length ? [{ index, cliffs, geometry: groundMesh(level) }] : [];
 });
+
+after(() => {
+  for (const { geometry } of earthCliffLevels) geometry.dispose();
+});
+
+for (const [index, seed] of [
+  [18, 10074],
+  [4, 20004],
+])
+  test(`earth cliffs crossing spacing cuts do not fold (index ${index}, seed ${seed})`, () => {
+    const level = createLevel(index, seed);
+    assert.ok(outerHillSections(level).bareSections.some((c) => c.material === 'dirt'));
+    const geometry = groundMesh(level);
+    try {
+      const { position } = geometry.attributes;
+      const triangles = geometry.index.array;
+      for (let t = 0; t < triangles.length; t += 3) {
+        const [i, j, k] = [triangles[t], triangles[t + 1], triangles[t + 2]];
+        const facing =
+          (position.getZ(j) - position.getZ(i)) * (position.getX(k) - position.getX(i)) -
+          (position.getX(j) - position.getX(i)) * (position.getZ(k) - position.getZ(i));
+        assert.ok(facing > -0.0011, `triangle ${t / 3} folds over: signed area ${facing}`);
+      }
+    } finally {
+      geometry.dispose();
+    }
+  });
 
 test('an earth cliff is the ground mesh itself, bare on its steep face and grass above and below', () => {
   assert.ok(earthCliffLevels.length >= 10);

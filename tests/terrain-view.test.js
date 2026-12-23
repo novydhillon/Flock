@@ -29,6 +29,25 @@ function rollingLevel() {
   throw new Error('No seeded rolling fixture');
 }
 
+for (const extent of [20, 60])
+  test(`cropped earth-cliff ground covers its full ${extent} m extent`, () => {
+    const geometry = meadowGeometry(createLevel(0), extent, extent, 0, 0);
+    try {
+      const p = geometry.attributes.position,
+        indices = geometry.index.array;
+      assert.ok(p.array.every(Number.isFinite), 'all cropped vertices are finite');
+      let area = 0;
+      for (let t = 0; t < indices.length; t += 3) {
+        const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]];
+        area +=
+          ((p.getZ(b) - p.getZ(a)) * (p.getX(c) - p.getX(a)) - (p.getX(b) - p.getX(a)) * (p.getZ(c) - p.getZ(a))) / 2;
+      }
+      assert.ok(Math.abs(area - extent * extent) < 0.001, `covered ${area} m2 instead of ${extent * extent}`);
+    } finally {
+      geometry.dispose();
+    }
+  });
+
 test('rolling ground samples one smooth height field and smooth normals across all grid seams', () => {
   const level = rollingLevel();
   const geometry = meadowGeometry(level, 90, 70, 3, -8);
