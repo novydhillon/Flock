@@ -109,9 +109,9 @@ test('game recipes reject edits that exceed rendering budgets or lose a bound ma
       area: 'environment',
       asset: 'meadow',
       edit: (data) => {
-        data.terrain.exteriorSpacing = 0;
+        data.terrain.textureRepeatMetres = 0;
       },
-      error: /meadow\.json: terrain\.exteriorSpacing must be a number/,
+      error: /meadow\.json: terrain\.textureRepeatMetres must be positive/,
     },
     {
       area: 'environment',

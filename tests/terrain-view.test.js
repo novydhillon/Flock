@@ -1,5 +1,7 @@
+import { OUTER, visibleGroundHeight } from '../src/world/outer-landscape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import * as THREE from 'three';
 import { createLevel, groundHeight, terrainHeight, terrainNormal, GROUND_SURFACE_OFFSET } from '../src/world/world.js';
 import {
@@ -12,9 +14,12 @@ import {
   drapeGroundGuide,
   alignGroundProp,
 } from '../src/rendering/terrain-view.js';
-import { roadNetwork } from '../src/rendering/surfaces.js';
+import { roadNetwork, ribbon } from '../src/rendering/surfaces.js';
 import { createFlowerPatch, createBridge } from '../src/rendering/models.js';
 import { createGateView, createStoneWallView } from '../src/rendering/gate-view.js';
+import { WGSLNodeBuilder, GLSLNodeBuilder } from 'three/webgpu';
+import { addMaterialPatch, getShared, materialPatches } from '../src/rendering/tsl/patch-registry.js';
+import { buildNodeGraph } from './helpers/node-builder.js';
 
 function rollingLevel() {
   for (let seed = 200; seed < 220; seed++) {
@@ -23,6 +28,25 @@ function rollingLevel() {
   }
   throw new Error('No seeded rolling fixture');
 }
+
+for (const extent of [20, 60])
+  test(`cropped earth-cliff ground covers its full ${extent} m extent`, () => {
+    const geometry = meadowGeometry(createLevel(0), extent, extent, 0, 0);
+    try {
+      const p = geometry.attributes.position,
+        indices = geometry.index.array;
+      assert.ok(p.array.every(Number.isFinite), 'all cropped vertices are finite');
+      let area = 0;
+      for (let t = 0; t < indices.length; t += 3) {
+        const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]];
+        area +=
+          ((p.getZ(b) - p.getZ(a)) * (p.getX(c) - p.getX(a)) - (p.getX(b) - p.getX(a)) * (p.getZ(c) - p.getZ(a))) / 2;
+      }
+      assert.ok(Math.abs(area - extent * extent) < 0.001, `covered ${area} m2 instead of ${extent * extent}`);
+    } finally {
+      geometry.dispose();
+    }
+  });
 
 test('rolling ground samples one smooth height field and smooth normals across all grid seams', () => {
   const level = rollingLevel();
@@ -34,17 +58,20 @@ test('rolling ground samples one smooth height field and smooth normals across a
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       z = p.getZ(i),
+      inside = x >= level.bounds.minX && x <= level.bounds.maxX && z >= level.bounds.minZ && z <= level.bounds.maxZ,
       expected = terrainNormal(level, x, z);
     assert.equal(
       p.getY(i),
-      Math.fround(groundHeight(level, x, z) + GROUND_SURFACE_OFFSET),
+      Math.fround((inside ? groundHeight(level, x, z) : visibleGroundHeight(level, x, z)) + GROUND_SURFACE_OFFSET),
       'position stores the exact Float32 representation of shared support',
     );
     normal.fromBufferAttribute(n, i);
-    assert.ok(
-      normal.distanceTo(new THREE.Vector3(expected.x, expected.y, expected.z)) < 2e-6,
-      'normals follow the smooth gradient rather than individual triangle faces',
-    );
+    if (inside) {
+      assert.ok(
+        normal.distanceTo(new THREE.Vector3(expected.x, expected.y, expected.z)) < 2e-6,
+        'normals follow the smooth gradient rather than individual triangle faces',
+      );
+    }
   }
   geometry.dispose();
 });
@@ -88,8 +115,8 @@ test('large rolling surfaces share a bounded indexed geometry budget', (t) => {
     const b = level.bounds;
     const ground = meadowGeometry(
       level,
-      b.maxX - b.minX + 90,
-      b.maxZ - b.minZ + 90,
+      b.maxX - b.minX + OUTER.apronSize,
+      b.maxZ - b.minZ + OUTER.apronSize,
       (b.minX + b.maxX) / 2,
       (b.minZ + b.maxZ) / 2,
     );
@@ -265,8 +292,8 @@ test('pool support matches actual ground triangles at their vertices and interio
     if (!level.terrain.enabled) continue;
     const geometry = meadowGeometry(
       level,
-      b.maxX - b.minX + 90,
-      b.maxZ - b.minZ + 90,
+      b.maxX - b.minX + OUTER.apronSize,
+      b.maxZ - b.minZ + OUTER.apronSize,
       (b.minX + b.maxX) / 2,
       (b.minZ + b.maxZ) / 2,
     );
@@ -303,8 +330,8 @@ test('dense ground triangle interiors retain support clearance across hills and 
     if (!level.terrain.enabled) continue;
     const geometry = meadowGeometry(
       level,
-      b.maxX - b.minX + 90,
-      b.maxZ - b.minZ + 90,
+      b.maxX - b.minX + OUTER.apronSize,
+      b.maxZ - b.minZ + OUTER.apronSize,
       (b.minX + b.maxX) / 2,
       (b.minZ + b.maxZ) / 2,
     );
@@ -398,73 +425,52 @@ test('graded bridge planks keep their complete physical width, support and norma
     }
 });
 
-test('grass and road relief shading composes material hooks and shares a resettable rolling-level switch', () => {
+test('grass and road relief shading composes material patches and shares a resettable rolling-level switch', () => {
   const enabled = { value: 0 };
-  let calls = 0;
   const material = new THREE.MeshStandardMaterial();
-  material.onBeforeCompile = (shader) => {
-    calls++;
-    shader.uniforms.previousHook = { value: 7 };
-  };
+  addMaterialPatch(material, { name: 'roadFade' });
   installTerrainRelief(material, enabled);
-  const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>' };
-  material.onBeforeCompile(shader);
-  assert.equal(calls, 1);
-  assert.equal(shader.uniforms.previousHook.value, 7);
-  assert.equal(shader.uniforms.terrainReliefEnabled, enabled);
-  const low = shader.uniforms.terrainReliefLow.value,
-    high = shader.uniforms.terrainReliefHigh.value;
-  assert.ok(low < 1 && high > 1 && high / low < 1.5, 'bounded contrast darkens valleys and brightens crests');
-  assert.match(
-    shader.vertexShader,
-    /modelMatrix \* vec4\(position, 1.0\)/,
-    'road and meadow vertices use world elevation',
+  const patches = materialPatches(material);
+  assert.deepEqual(
+    patches.map((p) => p.name),
+    ['roadFade', 'terrainRelief'],
   );
-  assert.match(shader.fragmentShader, /#include <color_fragment>/, 'existing color input remains present');
+  const relief = patches[1];
+  assert.equal(getShared(relief.enabled), enabled, 'every relief material reads the one rolling-level switch');
+  assert.ok(
+    relief.low < 1 && relief.high > 1 && relief.high / relief.low < 1.5,
+    'bounded contrast darkens valleys and brightens crests',
+  );
+  assert.ok(relief.range > 0);
+  assert.match(material.customProgramCacheKey(), /:terrain-relief-v1$/);
+  const version = material.version;
   enabled.value = 1;
-  assert.equal(shader.uniforms.terrainReliefEnabled.value, 1);
   enabled.value = 0;
-  assert.equal(shader.uniforms.terrainReliefEnabled.value, 0, 'flat level disables contrast without recompiling');
+  assert.equal(material.version, version, 'flat level disables contrast without recompiling');
+  assert.doesNotThrow(() => JSON.stringify(relief));
   material.dispose();
 });
 
-test('slope soil blends granular albedo and bump while preserving existing material hooks', async () => {
+test('slope soil blends granular albedo and bump and composes with relief in both shader backends', async () => {
   const { installSlopeSoil } = await import('../src/rendering/terrain-view.js');
   const material = new THREE.MeshStandardMaterial({ map: new THREE.Texture(), bumpMap: new THREE.Texture() });
   const soil = new THREE.Texture(),
     bump = new THREE.Texture();
-  let previous = 0;
-  material.onBeforeCompile = (shader) => {
-    previous++;
-    shader.uniforms.existing = { value: 7 };
-  };
   installSlopeSoil(material, soil, bump);
   const enabled = { value: 1 };
   installTerrainRelief(material, enabled);
-  const shader = {
-    uniforms: {},
-    vertexShader: THREE.ShaderLib.standard.vertexShader,
-    fragmentShader: THREE.ShaderLib.standard.fragmentShader,
-  };
-  material.onBeforeCompile(shader);
-  assert.equal(previous, 1);
-  assert.equal(shader.uniforms.existing.value, 7);
-  assert.equal(shader.uniforms.terrainReliefEnabled, enabled, 'soil composes with the accepted hill shading');
-  assert.equal(shader.uniforms.meadowSoilMap.value, soil);
-  assert.equal(shader.uniforms.meadowSoilBumpMap.value, bump);
-  assert.match(shader.vertexShader, /meadowNormalY = normal.y/);
-  assert.match(shader.fragmentShader, /mix\(sampledDiffuseColor, texture2D\(meadowSoilMap, vMapUv\)/);
-  assert.equal(
-    (shader.fragmentShader.match(/texture2D\(meadowSoilBumpMap,/g) || []).length,
-    3,
-    'all three forward bump samples use the same continuous soil blend',
-  );
-  assert.match(
-    shader.fragmentShader,
-    /#include <color_fragment>/,
-    'weather and height tint stay in the standard material pipeline',
-  );
-  assert.match(material.customProgramCacheKey(), /slope-soil-v1:terrain-relief-v1/);
+  const [slope, relief] = materialPatches(material);
+  assert.equal(slope.name, 'slopeSoil');
+  assert.equal(relief.name, 'terrainRelief', 'soil composes with the accepted hill shading');
+  assert.equal(getShared(slope.soil), soil);
+  assert.equal(getShared(slope.soilBump), bump);
+  // Grass holds to ~18 degrees and steep banks are all soil from ~32.
+  assert.ok(slope.cosStart > slope.cosFull && slope.cosFull > 0);
+  assert.match(material.customProgramCacheKey(), /slope-soil-v1:terrain-relief-v1$/);
+  for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
+    const { fragmentShader } = buildNodeGraph(Builder, new THREE.Mesh(new THREE.PlaneGeometry(), material));
+    assert.match(fragmentShader, /dFdx|dpdx/, `${Builder.name} derives the blended bump from screen-space gradients`);
+  }
   material.dispose();
   soil.dispose();
   bump.dispose();
@@ -489,4 +495,70 @@ test('adaptive surface cuts retain discontinuous per-face attributes at shared e
     );
   }
   geometry.dispose();
+});
+
+test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digests across rolling levels', () => {
+  const digest = (geometry) => {
+    const hash = createHash('sha256');
+    for (const [name, attr] of Object.entries(geometry.attributes)) {
+      // Keep the pre-FLOCK-147 buffers bit-identical; the added cliff-only coordinates
+      // are checked numerically in outer-landscape.test.js rather than changing these goldens.
+      if (name === 'cliffLayer' || name === 'cliffRock') continue;
+      hash.update(`${name}:${attr.itemSize}:${attr.count}:`);
+      hash.update(new Uint8Array(attr.array.buffer, attr.array.byteOffset, attr.array.byteLength));
+    }
+    hash.update(`index:${geometry.index.array.constructor.name}:${geometry.index.count}:`);
+    hash.update(
+      new Uint8Array(geometry.index.array.buffer, geometry.index.array.byteOffset, geometry.index.array.byteLength),
+    );
+    return hash.digest('hex').slice(0, 16);
+  };
+  for (const [index, seed, expected] of [
+    [9, 5005, { meadow: '736a69e1736eec04', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
+    [5, undefined, { meadow: '73806da7ff71b3eb', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
+  ]) {
+    const level = createLevel(index, seed);
+    const b = level.bounds;
+    const groundAt = (x, z) => groundHeight(level, x, z);
+    const meadow = meadowGeometry(
+      level,
+      b.maxX - b.minX + OUTER.apronSize,
+      b.maxZ - b.minZ + OUTER.apronSize,
+      (b.minX + b.maxX) / 2,
+      (b.minZ + b.maxZ) / 2,
+    );
+    const roadCore = conformSurface(roadNetwork(level.roads, { ragged: true, y: 0.007, seed: level.seed }), groundAt);
+    const riverBank = conformSurface(
+      ribbon(level.rivers[0].points, level.rivers[0].width + 2.4, { y: 0.002 }),
+      groundAt,
+    );
+    assert.deepEqual(
+      { meadow: digest(meadow), roadCore: digest(roadCore), riverBank: digest(riverBank) },
+      expected,
+      `public level ${index + 1} (seed ${level.seed}) geometry buffers match golden digests`,
+    );
+    const pos = meadow.attributes.position,
+      outerSoil = meadow.attributes.outerSoil,
+      dirtCliff = meadow.attributes.dirtCliff;
+    assert.ok(outerSoil && outerSoil.itemSize === 2, 'meadow geometry carries the vec2 outerSoil attribute');
+    assert.ok(dirtCliff && dirtCliff.itemSize === 1, 'meadow geometry carries the float dirtCliff attribute');
+    assert.ok(
+      dirtCliff.array.every((value) => value === 0),
+      'non-dirt fixtures keep the dirtCliff shading mask neutral',
+    );
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        z = pos.getZ(i);
+      const inside = x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+      if (inside) {
+        assert.equal(outerSoil.getX(i), 0, 'interior vertices preserve exact play-field soil thresholds');
+        assert.ok(outerSoil.getY(i) < 0, 'interior vertices never take bare outer cliff shading');
+      } else if (Math.hypot(Math.max(b.minX - x, x - b.maxX, 0), Math.max(b.minZ - z, z - b.maxZ, 0)) > 2) {
+        assert.equal(outerSoil.getX(i), 1, 'outer vertices switch to the exterior hill shader path');
+      }
+    }
+    meadow.dispose();
+    roadCore.dispose();
+    riverBank.dispose();
+  }
 });

@@ -33,7 +33,10 @@ const bounds = (model) => {
 function silhouetteHash(model) {
   const hash = createHash('sha256');
   for (const part of meshes(model)) {
-    hash.update(Buffer.from(part.geometry.attributes.position.array.buffer));
+    // Quantised to 1e-5 so trig rounding noise between three.js releases (about 1e-17) cannot change the hash.
+    hash.update(
+      Buffer.from(Int32Array.from(part.geometry.attributes.position.array, (v) => Math.round(v * 1e5) + 0).buffer),
+    );
     hash.update(JSON.stringify(part.position.toArray()));
   }
   return hash.digest('hex');
@@ -46,7 +49,7 @@ test('cow redesign preserves the accepted sheep geometry and has a larger ground
   // updates buffer layout, while retaining the standing model and hip pivots.
   assert.equal(
     silhouetteHash(sheep),
-    '1ce80fd2c9fe2b36116b5408abf6a8c870c14499103f26bb99b63aa74858f524',
+    'ff495694ebccc5a9c8baa376232fdbfc490b6b9d559479b61934e9606c29dfed',
     'retain the articulated sheep geometry and hip transforms',
   );
   const sheepSize = bounds(sheep).getSize(new THREE.Vector3()),

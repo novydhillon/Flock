@@ -1,0 +1,19 @@
+/* The edge fades of a sideways card strip (scroll-strip.js sets the two classes where more cards are scrolled out of
+   view). The mask only changes opacity, so its colour is irrelevant; it uses the page ink. */
+.scroll-strip {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--pine) var(--fade-start),
+    var(--pine) calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+.scroll-strip.can-scroll-start {
+  --fade-start: 28px;
+}
+.scroll-strip.can-scroll-end {
+  --fade-end: 28px;
+}

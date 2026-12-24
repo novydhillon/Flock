@@ -8,6 +8,15 @@ const { scurry } = motion.squirrel.clips;
 const { walk } = motion.quadruped.clips;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// Same result as `distance(a, b) < r`: the hypotenuse is never shorter than
+// either leg, so most far-away threats are rejected without the square root.
+const closerThan = (a, b, r) => {
+  const dx = a.x - b.x,
+    dz = a.z - b.z;
+  return Math.abs(dx) < r && Math.abs(dz) < r && Math.hypot(dx, dz) < r;
+};
+const NO_THREATS = [];
+const probe = { x: 0, z: 0 };
 const seeded = (seed) => () => {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return seed / 4294967296;
@@ -110,7 +119,8 @@ export function wildlifePositionSafe(level, p, threats = [], margin = 0.45) {
 /** Landing checks include the full river footprint, even where gameplay permits
  * bridge traversal. Birds forage on dry ground, never on a water surface. */
 export function birdLandingPositionSafe(level, p, threats = [], occupancy = wildlifeGroundPositionSafe) {
-  if (!occupancy(level, p, 0) || threats.some((threat) => distance(p, threat) < 12)) return false;
+  if (!occupancy(level, p, 0)) return false;
+  for (const threat of threats) if (closerThan(p, threat, 12)) return false;
   for (const river of level.rivers || []) {
     for (let i = 1; i < river.points.length; i++) {
       const a = river.points[i - 1],
@@ -198,6 +208,37 @@ function birdLandingSite(level, bird, threats, occupancy) {
   }
   return null;
 }
+/** A foraging bird stands still between hops, so a position that already passed
+ * keeps passing until the level geometry or the bird moves. */
+function foragePositionSafe(level, bird, occupancy) {
+  const c = bird.forageCheck;
+  if (
+    c &&
+    c.x === bird.x &&
+    c.z === bird.z &&
+    c.level === level &&
+    c.occupancy === occupancy &&
+    c.rivers === level.rivers &&
+    c.obstacles === level.obstacles &&
+    c.obstacleCount === level.obstacles?.length &&
+    c.fenceSegments === level.fenceSegments &&
+    c.targetType === level.target?.type
+  )
+    return true;
+  if (!birdLandingPositionSafe(level, bird, NO_THREATS, occupancy)) return false;
+  bird.forageCheck = {
+    x: bird.x,
+    z: bird.z,
+    level,
+    occupancy,
+    rivers: level.rivers,
+    obstacles: level.obstacles,
+    obstacleCount: level.obstacles?.length,
+    fenceSegments: level.fenceSegments,
+    targetType: level.target?.type,
+  };
+  return true;
+}
 function stepBird(level, bird, dt, threats, weather, occupancy) {
   if (!bird.birdState) birdForage(level, bird);
   bird.altitude ??= bird.birdState === 'forage' ? 0 : 3;
@@ -211,8 +252,8 @@ function stepBird(level, bird, dt, threats, weather, occupancy) {
     dz = 0,
     flee = false;
   for (const threat of threats) {
+    if (!closerThan(bird, threat, 10)) continue;
     const d = distance(bird, threat);
-    if (d >= 10) continue;
     flee = true;
     dx += ((bird.x - threat.x) / Math.max(0.1, d)) * (10 - d);
     dz += ((bird.z - threat.z) / Math.max(0.1, d)) * (10 - d);
@@ -238,8 +279,7 @@ function stepBird(level, bird, dt, threats, weather, occupancy) {
   bird.alert = flee || bird.alertTimer > 0;
   bird.hidden = bird.shelter >= 0.995 && !flee;
   if (bird.birdState === 'forage') {
-    if (!birdLandingPositionSafe(level, bird, [], occupancy) || (bird.forageRemaining -= dt) <= 0)
-      birdTakeoff(level, bird);
+    if (!foragePositionSafe(level, bird, occupancy) || (bird.forageRemaining -= dt) <= 0) birdTakeoff(level, bird);
     else if (bird.hopElapsed !== undefined) {
       bird.hopElapsed += dt;
       const t = clamp(bird.hopElapsed / birdHop.duration, 0, 1);
@@ -411,8 +451,8 @@ export function stepWildlife(
     dx = 0,
     dz = 0;
   for (const threat of threats) {
-    const d = distance(animal, threat);
-    if (d < threatRadius) {
+    if (closerThan(animal, threat, threatRadius)) {
+      const d = distance(animal, threat);
       flee = true;
       dx += ((animal.x - threat.x) / Math.max(0.1, d)) * (threatRadius - d);
       dz += ((animal.z - threat.z) / Math.max(0.1, d)) * (threatRadius - d);
@@ -500,12 +540,16 @@ export function stepWildlife(
   if (travel) {
     const nx = animal.x + (dx / length) * travel,
       nz = animal.z + (dz / length) * travel;
-    const valid = (p) => (legacyOccupancy ? occupancy(level, p.x, p.z, 0.4) : occupancy(level, p, 0.45));
-    if (animal.kind === 'bird' || valid({ x: nx, z: nz })) {
+    const valid = (x, z) => {
+      probe.x = x;
+      probe.z = z;
+      return legacyOccupancy ? occupancy(level, x, z, 0.4) : occupancy(level, probe, 0.45);
+    };
+    if (animal.kind === 'bird' || valid(nx, nz)) {
       animal.x = nx;
       animal.z = nz;
-    } else if (valid({ x: nx, z: animal.z })) animal.x = nx;
-    else if (valid({ x: animal.x, z: nz })) animal.z = nz;
+    } else if (valid(nx, animal.z)) animal.x = nx;
+    else if (valid(animal.x, nz)) animal.z = nz;
   }
 
   animal.moving = Math.hypot(animal.x - oldX, animal.z - oldZ) > 0.001;

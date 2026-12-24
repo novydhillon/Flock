@@ -19,6 +19,9 @@ function seeded(seed) {
   return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 export { weatherForLevel, stepWildlife, wildlifePositionSafe as safeWildlifePosition };
+const pawParts = Object.fromEntries(
+  Object.entries(wildlifeParts).map(([kind, parts]) => [kind, parts.filter((part) => part.part === 'paw')]),
+);
 
 function mirroredWing(source) {
   const geometry = source.clone().scale(-1, 1, 1);
@@ -46,6 +49,8 @@ export class MeadowNature {
     this.time = 0;
     this.wildlife = [];
     this.batches = {};
+    this.batchList = [];
+    this.threats = [];
     this.transform = new THREE.Object3D();
     this.birdRoot = new THREE.Matrix4();
     this.birdFeetRoot = new THREE.Matrix4();
@@ -66,6 +71,7 @@ export class MeadowNature {
     this.rainView = null;
     this.wildlife = [];
     this.batches = {};
+    this.batchList = [];
     this.precipitation = null;
   }
   batch(name, geo, mat, count) {
@@ -75,6 +81,7 @@ export class MeadowNature {
     m.castShadow = m.receiveShadow = true;
     this.root.add(m);
     this.batches[name] = m;
+    this.batchList.push(m);
     return m;
   }
   setLevel(level) {
@@ -209,7 +216,7 @@ export class MeadowNature {
         `${kind}Paw`,
         sphere,
         this.own(new THREE.MeshStandardMaterial({ color: pawColor, roughness: rigs.roughness })),
-        count * wildlifeParts[kind].filter((part) => part.part === 'paw').length,
+        count * pawParts[kind].length,
       );
     }
     this.rainView = new RainView(this.root);
@@ -236,7 +243,7 @@ export class MeadowNature {
       }
     } else {
       this.pose(this.batches[`${a.kind}Body`], a.slot, 0, -100, 0, 0, 0, 0);
-      const stride = wildlifeParts[a.kind].filter((part) => part.part === 'paw').length;
+      const stride = pawParts[a.kind].length;
       for (let k = 0; k < stride; k++)
         this.pose(this.batches[`${a.kind}Paw`], a.slot * stride + k, 0, -100, 0, 0, 0, 0);
     }
@@ -315,13 +322,22 @@ export class MeadowNature {
       this.batches.birdWing.setMatrixAt(a.slot * 2 + j, this.partMatrix);
     }
   }
+  /** Refills one buffer each frame; stepWildlife only reads it. */
+  collectThreats(dog, animals) {
+    const threats = this.threats;
+    threats.length = 0;
+    if (dog) threats.push(dog);
+    for (const animal of animals) if (animal) threats.push(animal);
+    for (const helper of this.level.helpers || []) if (helper) threats.push(helper);
+    return threats;
+  }
   update(dt, { dog, animals = [], camera, paused = false } = {}) {
     if (!this.level) return;
     dt = paused ? 0 : clamp(Number(dt) || 0, 0, 0.1);
     this.time += dt;
     stepWeather(this.weather, dt);
     const now = this.time,
-      threats = [dog, ...animals, ...(this.level.helpers || [])].filter(Boolean);
+      threats = this.collectThreats(dog, animals);
     for (const a of this.wildlife) {
       stepWildlife(this.level, a, dt, threats, now, this.weather);
       if (!a.visible || a.hidden) {
@@ -344,9 +360,10 @@ export class MeadowNature {
               ? Math.abs(Math.sin(gaitPhase * Math.PI * 2)) * scurry.bounce
               : 0,
         visibility = Math.max(0.06, 1 - (a.shelter || 0) * 0.94),
+        groundY = terrainHeight(this.level, a.x, a.z),
         y =
           (squirrel ? scurry.baseHeight : rabbit ? hop.baseHeight : flying ? flutter.baseHeight : 1) +
-          terrainHeight(this.level, a.x, a.z) +
+          groundY +
           (flying ? Math.sin(now * flutter.bobFrequency + a.phase) * flutter.bobAmplitude : hopHeight) +
           (a.alert ? 0.08 : 0);
       if (squirrel || rabbit) {
@@ -366,7 +383,7 @@ export class MeadowNature {
           bodyRoll,
           hopPitch,
         );
-        const paws = wildlifeParts[a.kind].filter((part) => part.part === 'paw');
+        const paws = pawParts[a.kind];
         for (let j = 0; j < paws.length; j++) {
           const p = paws[j],
             gait = a.moving
@@ -382,7 +399,7 @@ export class MeadowNature {
             this.batches[`${a.kind}Paw`],
             a.slot * paws.length + j,
             x,
-            y + p.at[1] * visibility + gait + terrainHeight(this.level, x, z) - terrainHeight(this.level, a.x, a.z),
+            y + p.at[1] * visibility + gait + terrainHeight(this.level, x, z) - groundY,
             z,
             p.scale[0] * visibility,
             p.scale[1] * visibility,
@@ -440,7 +457,7 @@ export class MeadowNature {
         }
       }
     }
-    for (const m of Object.values(this.batches)) m.instanceMatrix.needsUpdate = true;
+    for (const m of this.batchList) m.instanceMatrix.needsUpdate = true;
     this.rainView?.update(dt, { weather: this.weather, camera, paused });
   }
   dispose() {

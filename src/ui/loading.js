@@ -7,6 +7,8 @@ export function createLoading({
   const overlay = doc.getElementById('loading'),
     status = doc.getElementById('loading-status'),
     detail = doc.getElementById('loading-detail'),
+    headline = doc.getElementById('loading-headline'),
+    recovery = doc.getElementById('loading-recovery'),
     retry = doc.getElementById('loading-retry');
   let state = 'loading',
     slowTimer,
@@ -27,9 +29,9 @@ export function createLoading({
     if (state === 'disposed') return;
     // Capture before controller handlers, including its global audio activation.
     event.stopImmediatePropagation();
-    // The loading card may scroll on short screens; never forward input to the game.
+    // Never forward input to the game, including clicks on the Retry icon.
     if (overlay.contains(event.target) && !['keydown', 'keyup'].includes(event.type)) {
-      if (event.target === retry && event.type === 'click') {
+      if (retry.contains(event.target) && event.type === 'click') {
         event.preventDefault();
         retryNow();
       }
@@ -38,7 +40,7 @@ export function createLoading({
     event.preventDefault();
     if (event.type === 'keydown' && event.key === 'Tab' && !retry.hidden) retry.focus();
     if (
-      event.target === retry &&
+      retry.contains(event.target) &&
       (event.type === 'click' || (event.type === 'keydown' && ['Enter', ' '].includes(event.key)))
     )
       retryNow();
@@ -53,12 +55,20 @@ export function createLoading({
     if (state !== 'loading') return;
     if (status.textContent !== message) status.textContent = message;
     detail.textContent = '';
+    headline.textContent = '';
+    recovery.hidden = true;
+    overlay.classList.remove('loading-slow');
     retry.hidden = true;
     clearSlow();
     slowTimer = win.setTimeout(() => {
       if (state === 'loading') {
-        detail.textContent = 'Still getting things ready. You can wait, or retry.';
+        overlay.classList.add('loading-slow');
+        recovery.hidden = false;
+        headline.textContent = 'Taking a little longer…';
+        detail.textContent = 'You can wait, or try again.';
+        status.textContent = `${headline.textContent} ${detail.textContent}`;
         retry.hidden = false;
+        retry.focus({ preventScroll: true });
       }
     }, 12000);
   }
@@ -96,26 +106,29 @@ export function createLoading({
     clearSlow();
     overlay.setAttribute('aria-busy', 'false');
     overlay.classList.add('loading-failed');
-    status.textContent =
-      error?.code === 'WEBGL_UNAVAILABLE'
-        ? 'This browser could not open the 3D meadow.'
-        : 'The meadow could not finish loading.';
-    detail.textContent =
-      error?.code === 'WEBGL_UNAVAILABLE'
-        ? 'WebGL 2 is unavailable. Enable graphics acceleration or try another browser.'
-        : 'Check your connection and try again. Your saved progress and upgrades are safe.';
-    retry.hidden = false;
-    retry.focus();
+    const graphics = error?.code === 'GRAPHICS_UNAVAILABLE';
+    recovery.hidden = false;
+    headline.textContent = graphics ? 'The meadow can’t open here' : 'Let’s try that again';
+    detail.textContent = graphics
+      ? 'Graphics acceleration is off. Turn it on in your browser settings, or try another browser.'
+      : 'Check your connection, then retry. Your progress is safe.';
+    status.textContent = `${headline.textContent}. ${detail.textContent}`;
+    retry.hidden = graphics;
+    if (!graphics) retry.focus({ preventScroll: true });
   }
   retry.addEventListener('click', retryNow);
   stage('Waking up the meadow…');
   return { stage, ready, fail, dispose };
 }
 
-export function requireWebGL2(canvas) {
+// WebGPURenderer creates its own context on the world canvas, so the WebGL 2 probe uses a scratch
+// canvas: a canvas keeps the first context type it opens. `forceWebGL` (QA only) skips WebGPU.
+export function requireGraphics(canvas, { forceWebGL = false, navigator = globalThis.navigator } = {}) {
+  if (!forceWebGL && navigator?.gpu) return { backend: 'webgpu' };
+  const target = canvas.ownerDocument.createElement('canvas');
   let context;
   try {
-    context = canvas.getContext('webgl2', {
+    context = target.getContext('webgl2', {
       antialias: true,
       powerPreference: 'high-performance',
       alpha: true,
@@ -127,10 +140,13 @@ export function requireWebGL2(canvas) {
   } catch {
     /* Context creation can be refused. */
   }
-  if (!context) {
-    const error = new Error('WebGL 2 context unavailable');
-    error.code = 'WEBGL_UNAVAILABLE';
-    throw error;
-  }
-  return context;
+  if (!context) throw graphicsUnavailable();
+  return { backend: 'webgl2', context };
+}
+
+/** The error the loading screen reports as unavailable graphics, keeping what caused it. */
+export function graphicsUnavailable(cause) {
+  const error = new Error('Graphics context unavailable', cause === undefined ? undefined : { cause });
+  error.code = 'GRAPHICS_UNAVAILABLE';
+  return error;
 }

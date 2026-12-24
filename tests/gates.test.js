@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JSDOM } from 'jsdom';
 import * as THREE from 'three';
 import {
   createLevel,
@@ -14,7 +13,6 @@ import {
 import {
   accessibleGate,
   openNearbyGate,
-  createGateControl,
   gateButtons,
   gateSwitchPanels,
   updateGateContacts,
@@ -84,36 +82,6 @@ test('a wall or tree between Pip and a nearby latch prevents interaction', () =>
   level.obstacles.push({ ...middle, radius: 0.35 });
   assert.equal(accessibleGate(level, dog), null);
   assert.equal(openNearbyGate(level, dog, gate.id), false);
-});
-
-test('real touch controller opens the selected gate with one action, hides during pause, and leaves bark independent', () => {
-  const dom = new JSDOM('<div id="controls"><button id="bark">Woof</button></div>'),
-    document = dom.window.document;
-  const level = gatedLevel(),
-    gate = level.gates[0],
-    dog = near(gate);
-  let playing = true,
-    opens = 0,
-    barks = 0;
-  document.getElementById('bark').onclick = () => barks++;
-  const control = createGateControl({ document, getState: () => ({ level, dog, playing }), onOpen: () => opens++ });
-  control.update();
-  assert.equal(control.button.disabled, false);
-  playing = false;
-  control.update();
-  assert.ok(control.button.classList.contains('hidden'));
-  assert.equal(control.activate(), false);
-  playing = true;
-  control.update();
-  control.button.dispatchEvent(new dom.window.Event('touchend', { bubbles: true, cancelable: true }));
-  assert.equal(gate.open, true);
-  assert.equal(opens, 1);
-  assert.equal(barks, 0);
-  assert.ok(control.button.classList.contains('hidden'));
-  document.getElementById('bark').click();
-  assert.equal(barks, 1);
-  control.button.click();
-  assert.equal(opens, 1, 'stale/double clicks cannot activate another gate');
 });
 
 test('stone variants preserve the same segment openings and block bodies and herding signals', () => {

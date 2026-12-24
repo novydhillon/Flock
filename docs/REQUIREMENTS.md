@@ -353,7 +353,7 @@ The current product is a standalone static development build with local browser 
 - Drag the meadow or movement control to steer; WASD/arrows support desktop. Tap Woof, double-tap the meadow or press Space to bark. Bark applies a short herding burst; the current controller uses a 650 ms burst and 2,100 ms cooldown. Preserve single-thumb access when adding interactions.
 - Pip's proximity pushes flock animals away; grouping behavior respects barriers. Gameplay bodies (Pip, the flock and ground helpers) cannot cross fences, stone walls, closed gates, bridge rails, rivers outside decks, trees or the map perimeter. Ambient wildlife can cross fence lines and briefly roam beyond/re-enter the playfield; water and trees still constrain it. Pip's herding signal may pass low wooden fences/rails, but stone walls, barns, water and trees shield it. Companion attendance, movement and delivery use clear ground paths.
 - Delivery requires Pip near the destination, an unheld animal fully inside the shared rotated rectangular enclosure footprint and clear ground attendance. Delivered animals remain saved and roam gently within the body-contracted goal footprint (F-028). First valid arrival starts a 30–60 second recovery countdown; all delivered ends early, otherwise timeout freezes a partial result. HUD and results show score / possible score. Pause, menus, workshop and QA editing do not advance simulation time or admissions.
-- Pause/menu/workshop suspend gameplay and audio. Workshop and results support replay/continuation. Restart meadow resets the current scenario; confirmed **Restart Game** clears campaign progress, bolts and purchases and starts level 1. Cancelling preserves progress.
+- Pause/menu/workshop suspend gameplay and audio. Workshop and results support replay/continuation. Restart meadow resets the current scenario; confirmed **Reset** clears campaign progress, bones and purchases and returns to the landing screen. Cancelling preserves progress.
 - Music begins after user interaction and shares a mute control with wildlife/weather ambience. Pending audio activation must not undo pause; delayed music scheduling must stay bounded.
 
 Code: [main.js](../src/app/main.js) (`begin`, `bark`, `menu`, `confirmRestart`, `complete`, `frame`), [simulation.js](../src/simulation/simulation.js) (`stepSimulation`), [audio.js](../src/audio/audio.js). Regressions: UI, simulation, audio and herding-journey tests under [tests/](../tests/).
@@ -371,7 +371,7 @@ stateDiagram-v2
     Workshop --> Playing: Back to active meadow
     Workshop --> Intro: Back to intro
     Workshop --> Complete: Return to results
-    Paused --> Playing: Confirm Restart Game
+    Paused --> Intro: Confirm Reset
 ```
 
 This diagram summarizes current player states. Workshop return follows its originating gameplay state: opening it through a paused gameplay menu and closing it resumes play; an intro visit returns to intro, and results return to results. The controller also opens the workshop directly from play. Restart confirmation/cancellation is omitted here. The recovery countdown starts only on the first valid attended arrival; travel beforehand has no deadline.
@@ -452,7 +452,7 @@ Status: the original P0/P1 batch and F-028 remain accepted for their deployed bu
 | F-023 | P1 | Fixed per-level atmosphere, clouds and lighting; lightning flashes paired with thunder where applicable. Historical dynamic-ramp criteria are superseded by F-040. | **Done**, user accepted 15 October 2026 at 16:34 Vancouver. | No weather ramps remain. Fixed storm levels pair deterministic bounded flashes and thunder; cloud/rain motion and lightning animate without changing weather type. |
 | F-024 | P1 | Fixed-type rain accumulates wetness; heavier rain forms puddles/splashes and rivers respond coherently. | **Done**, user accepted 15 October 2026 at 16:34 Vancouver. | All rainy levels seed no puddles or 1-3 small puddles, then grow area/opacity over estimated level duration; moving actors splash the actual growing footprint. Pause/restart restore the correct level baseline. |
 | F-028 | P2 | Delivered animals roam gently inside the rotated enclosure after arrival, including during results; full-body confinement, pause safety and immutable delivery results. | Done: user accepted deployed Pages `639a9b45608fa0ad6aaa8189dd91dd7ba24b082d` on 15 October 2026 at 00:28 America/Vancouver; F-012 escaping behavior still excludes delivered animals. |
-| F-026 | P3 | Pause-menu Quit returns to the landing page while preserving saved progress. | Open; distinct from Restart Game. In-progress-meadow resume policy unresolved. |
+| F-026 | P3 | Pause-menu Quit returns to the landing page while preserving saved progress. | Open; distinct from Reset game. In-progress-meadow resume policy unresolved. |
 | F-027 | P2 | Wildlife may cross fences and leave/reenter the game area. | Done: accepted 15 October 2026 at approximately 10:56 America/Vancouver for Pages `cc13865`, source `b1fdac3`. | `wildlife.js` uses a fence-permeable occupancy view and permits ambient fauna up to .45 units outside the bounds; water, trees, barn walls and stone walls remain solid. Gameplay actors (dogs and livestock) remain behind fences, stone walls, closed gates and map limits. |
 | F-030 | P3 | Lighter, more contrasting water waves. | Open | New request; F-004 acceptance does not include this enhancement. |
 | F-031 | P2 | Gates on some, not all, levels 20+; some gate levels have an ungated alternative. | Review | New request; retain accepted F-006 gate interaction. |
@@ -841,9 +841,181 @@ F-TERRAIN-BANK-001 preserves the requested compact raised bridge approaches, var
 
 F-VEG-001: modeled grass and reeds always form odd clumps of3–11 stems, with mixed heights within and between clumps. Applies to field, bank, rough pasture and water vegetation. Broaden water-grass bank distance variation while retaining edge preference. Eligible water bodies get denser grass/reed coverage (30-clump cap,22m² per target clump); retain independent seeded20% eligibility, shadow-free plants, curved downstream reeds, bridge/footprint safety and bounded resources.
 
+## Landscape phone viewports and no vertical scrolling — 21 December 2026
+
+FLOCK-136 records two requirements from the user: "The UI must work on a variety of landscape phone aspect ratios, resolutions, and dpi's." and "we need to ensure UI elements don't require vertical scrolling."
+
+- **Supported range.** Every screen (landing, meadow select, kennel, team picker, in-game HUD, pause menu, results) must lay out correctly in landscape from 16:9 to 21:9 and wider, at CSS sizes from 568 × 320 up to tablet and desktop, and at device pixel ratios from 2 to 3.5. Layout is in CSS pixels, so a higher ratio changes sharpness and never what fits.
+- **Safe areas and browser bars.** Controls and text stay inside the safe-area insets on a notch or camera cutout (left, right and bottom in landscape). Browser address and tool bars reduce the available height (a 390 px tall phone can offer 340 px); every screen must still fit.
+- **No vertical scrolling.** No screen, dialog, card or panel may need vertical scrolling or cut its content off vertically at any supported size. Content that does not fit is rearranged or condensed instead. A single strip may scroll horizontally, such as the kennel's dog portraits.
+- **Legibility and touch.** Visible text is at least 12 CSS px and every touch target at least 44 × 44 CSS px. Controls neither overlap nor extend past the screen.
+- **How it is checked.** `scripts/ui-viewport-check.mjs` ([runbook](../scripts/README.md#ui-viewport-check--21-december-2026)) opens each screen at the matrix of viewports in Chrome, saves screenshots and fails on breaches of the rules above. It runs on emulated devices: it neither replaces nor stands in for checks on real phones, which stay pending. The UI overhaul stories (FLOCK-67) own fixing what it reports.
+
+## HUD status pills — 21 December 2026
+
+Supersedes the bare top-left HUD text of the 18 October 2026 entry; the content and order are unchanged (weather, then delivered/total, with the delivery timer below). The weather icon and the livestock count sit in one light frosted cream pill, and the timer sits in its own compact pill with a clock icon. Text and icons stay at 4.5:1 and 3:1 even over the darkest tree. When 10 seconds or fewer remain the timer pill turns coral and pulses gently, and the pulse stops under reduced motion. The minimap has a light cream ring, Pause sits in the top-right corner with Help stacked directly under it, so hiding Help leaves no gap and moves nothing, and the level number has a soft light halo. Device checks are pending ([DEVELOPMENT](DEVELOPMENT.md#hud-status-pill-device-checks--21-december-2026)).
+
+## One modal shell, close pattern and bone balance — 21 December 2026
+
+FLOCK-71 (epic FLOCK-67).
+
+- **One header.** Meadows, Kennel, Team picker, Pause, the restart confirmation and Results share one compact header: an optional icon, a short title with no final period, an optional `[bone] N` balance and one top-right close or back icon button with a tooltip. A dialog that returns to the one before it (a kennel opened from Pause or Results, the team picker opened from Meadows, Pause or Results, the restart confirmation) shows a back arrow; the others show a cross. Results has no close button because the player must pick what happens next.
+- **No bottom Back or Cancel.** Where the header has the close or back button, the dialog has no Back or Cancel button at the bottom.
+- **Backdrop.** Tapping the backdrop closes Pause, Meadows, Kennel and the team picker, doing what the header button does. It needs a whole tap on the backdrop (a drag or selection from the card, or the tap that opened the dialog, does not count) and nothing behind the dialog receives the release. Results and the restart confirmation never close this way.
+- **Balance.** Bones show as `[bone icon] N` in the same style on the landing screen (inside the Kennel button that opens the kennel, with the spoken name "N bones. Visit the kennel") and on the Kennel, Team picker and Results dialogs (Pause shows it once, as the badge on its Kennel tile, below), and the numbers update as bones are spent. A balance such as 12,345 must not wrap a title or collide with the close button.
+- **Landing screen.** Escape no longer opens the pause menu there, and the FLOCK title is plain text (see "Icon-led landing screen" below). Escape still pauses a game in play and closes or goes back from every dialog (Results ignores it; the restart confirmation keeps progress).
+- The dialog fits the short landscape screen inside the safe area. A dialog whose content still needs scrolling is fixed by its own screen story, under the no-vertical-scrolling requirement above.
+
+## Pause menu icon grid — 21 December 2026
+
+FLOCK-82 (epic FLOCK-67). Supersedes the stacked text-bar Pause menu.
+
+- **Layout.** No eyebrow and no herding paragraph. A prominent **Resume** button (play icon, tooltip "Keep herding") sits above one row of icon tiles: **Kennel** (with the bone count as a badge), **Meadows**, **Restart** (restarts this meadow), **Home** (quits to the landing page) and **Sound on/off**. Every tile is at least 60 px tall with an icon, a one- or two-word label and a tooltip.
+- **Sound.** The tile is a toggle: its icon, label ("Sound on" or "Sound off"), `aria-pressed` and a leaf ring change together, in place; toggling does not rebuild the dialog, move focus or open a tooltip.
+- **Reset whole game.** It is no longer one of the main actions. It is a subtle button, a bin icon with the visible label "Reset game" (at least 44 px tall, tooltip "Start over and erase all progress"), centred in a footer under a hairline and away from Sound, so touch players can read what it does without a long-press. It keeps its confirmation dialog.
+- **No landing variant.** Superseded by FLOCK-74: the landing screen has no Pause, so Pause only opens during play.
+- **Balance.** The pause header no longer shows the bone pill: the Kennel tile's badge, which sits under its label and never over its icon, is the balance, so it appears once.
+- **Fit.** The whole menu fits every landscape viewport in `scripts/ui-viewport-check.mjs`, down to 568 × 320 and 844 × 340, with no vertical scrolling and no clipping.
+
+## Results screen — 21 December 2026
+
+FLOCK-83 (epic FLOCK-67). The end-of-level dialog is visual and fits a short landscape phone with no vertical scrolling.
+
+- **Stars.** The centrepiece is one to three filled stars out of three, read by assistive technology as one label ("2 of 3 stars"). Three stars only when every animal was delivered, at least one when any was, two when at least half were, otherwise one. When nothing was delivered it is a gentle paw instead, never a row of empty stars. Stars are presentation only: scores, rewards and the saved ledger are unchanged.
+- **Stat pills.** Animals delivered (`5/5`), time (`0:42`) and bones earned (`+120`). Whenever a result earns nothing on a meadow that already had a best (a replay that does not improve, including one that delivers nothing) the bone pill is a "Best" badge instead of `+0`, so a replay never reads as a failure. A first attempt has no best to stand on, so it keeps `+0`. The bone uses the same glyph as the balance pill. No `Score X / Y · Best X / Y` line, no eyebrow and no paragraph. Livestock are always "animals" (cows and sheep), never "robots".
+- **Action bar.** One row: a prominent **Next** (**Retry** when nothing was delivered) icon and label button, and icon tiles with tooltips for **Replay**, **Kennel** (its name speaks the bone balance) and **Home**. Replay and Retry still open team selection for the meadow. On the last meadow there is no Next, so Replay leads. Retry and Replay would be the same action, so Retry has no separate Replay tile. Home goes to the landing screen, as Pause's quit does. Kennel keeps its behaviour (the header back button returns to Results).
+- **Kennel dot.** A small honey dot marks the Kennel tile when something is affordable now that was not before this result: a dog adoption, a partner position or a training step, allowed by meadow gating and the balance. The button's spoken name says so as well. The set of offers is fixed when the result pays out; returning from the kennel shows the dot only while one of those offers is still available and affordable, so buying it removes the dot and buying something else never adds one.
+- **Choice and motion.** Results still needs an explicit choice: Escape and the backdrop never close it. The stars' pop-in is under half a second, off under reduced motion and never delays a button.
+- **Fit.** No vertical scrolling at any size in the viewport matrix (568 × 320 up to 1440 × 900); primary targets are 52–56 px with gaps of at least 8 px and text of at least 13 px.
+
+## Team picker fits a phone — 21 December 2026
+
+FLOCK-78 (epic FLOCK-67). Supersedes the layout of the team picker; selecting dogs, paying for positions and entering the meadow behave as before.
+
+- **Two columns on a short phone.** At 480 px tall or less the crew preview is on the left, and the three position cards, the dog strip and the footer are on the right. There is no sticky bar: the footer is its own row, so it never covers a card or clips anything, and the picker needs no vertical scrolling at any size in the viewport matrix. Taller screens stack the same parts in one column.
+- **Position cards.** A locked partner shows a lock and its meadow number (`20`, `40`), as in the kennel roster and the meadow selector. A position that can be bought shows a `[bone] price` button; one that cannot be bought yet (too few bones, or the position before it is still closed) shows the same price quietly. Locked and unaffordable cards are `aria-disabled` with a tooltip that gives the reason, and can never spend or select, by tap, Enter or Space. Each card has a spoken name that reads cleanly: "Player: Buddy", "Partner 1: empty", "Partner 1, locked until Meadow 20", "Open Partner 1 for 600 bones. Need 1 bone more".
+- **Dog strip.** Dogs sit in one sideways strip beside a visible edge fade that says which way more dogs are. A long name ends in an ellipsis on screen, in full in its spoken name; dogs that share a name are numbered as in the kennel ("Fern, dog 2"). A dog that cannot move (the Player into an empty partner position) is `aria-disabled` and says why.
+- **Footer.** The bone balance is the header's pill (the staged balance), there is no Cancel (the header closes), and a Kennel icon with a tooltip sits beside **Enter meadow**.
+- **Kennel shortcut.** It lets a player adopt or train before entering. It discards the unfinished draft, exactly as closing the picker does: nothing is charged or saved on the way (a position opened in the draft is only paid for on Enter meadow), and its tooltip says so when the draft has changes. The Kennel's back button returns to a new picker for the same meadow, built from the saved profile, so it shows the new balance and dogs and can never spend bones that are no longer there. That picker's own close or back button still leads where it did before (landing, meadows, pause or results).
+
+## Meadow selector — 21 December 2026
+
+FLOCK-75 (epic FLOCK-67). Choose a meadow is one compact dialog that fits a short landscape phone with no vertical scrolling at any size in the viewport matrix (568 × 320 up to 1440 × 900, notches included).
+
+- **Header.** The shared dialog header: a meadow icon, the title "Meadows", a range badge (`1–20`) and the close button. The old four-line heading, subtitle, range sentence and text legend are gone.
+- **Grid.** All twenty meadows of a page are tiles in a 10 × 2 grid, each at least 44 px with gaps of at least 8 px. The meadow number is always visible (three digits for 100). Public meadow numbers stay 1–100; saved indexes stay 0–99.
+- **States, never colour alone.** Completed: a green tile with a check. Current: a warm ring (and `aria-current="step"`). Locked: a recessed tile with a small lock. A locked tile can never start a meadow (tap, Enter or Space); its tooltip and label say which meadow to finish first. Every tile has a tooltip and an `aria-label` that name its number and state.
+- **Paging.** Two chevron buttons and five page dots ("Meadows 21–40" in the tooltip), each at least 44 px. The current dot is a wider filled pill and carries `aria-current="page"`. The range badge is a polite live region that says "Meadows 21 to 40 of 100" when the page changes. Changing the page keeps focus on the control the player used.
+- **Entry points.** Both the landing screen's Choose meadow button and Pause open it, on the page that holds the current meadow, and still lead to team selection, whose back button returns to the same page.
+
+## Icon-led landing screen — 21 December 2026
+
+FLOCK-74 (epic FLOCK-67). Supersedes the landing copy panel (headline, paragraph, meta line and note) and the landing Pause button. The 3D meadow is the star, so the screen is a few small, light controls around it.
+
+- **Removed.** The brand subtitle, the scene tag, the eyebrow, the "Home is where the flock is" paragraph (it still named Pip as the starter and Buddy as an unlock), the meta line and the "Take the scenic route" note.
+- **Title.** A compact "FLOCK" in the display font on a light frosted chip, top left. It is the page's one visible heading and plain text, not a link.
+- **Kennel and sound.** Top right: a **Kennel** button (a kennel icon beside the shared `[bone] N` pill; tooltip "Dog kennel · N bones"; spoken name "N bones. Visit the kennel") and a **sound** switch (speaker on or off icon, `aria-pressed`, tooltip "Turn sound on or off"). Both are 48 px high. The first-time sound rule is unchanged: a browser may block audio until the first tap, and the saved setting is kept.
+- **Play and Choose meadow.** Bottom right, on one light frosted capsule that keeps clear of the dogs near the middle of the scene: **Play** (a bold play icon, the label "Play" and, when continuing, a "Meadow N" badge; 56 px high on a phone, growing with the screen height to 80 px on a tall screen, about 65 px on a 1024 × 768 tablet and 76 px at 1440 × 900; tooltip "Start herding" on a fresh profile, "Continue · Meadow N" otherwise) and **Choose meadow** (a secondary button as high as Play with the meadow icon only; named and tooltipped "Choose meadow"). Play opens the team picker for the meadow it names. After a finished game the badge reads "Meadow 100".
+- **No Pause here.** There is nothing to pause on the landing screen, so Pause shows only during play, where the top bar keeps its Pause and Help cluster. The landing variant of the pause menu ("Hello, shepherd") is removed: Kennel, Meadows and Sound are buttons on the landing screen itself. **Reset game is no longer reachable from the landing screen**; it is only in Pause during play (Pause, then "Reset game"), and Home from Pause or Results returns to the landing screen first.
+- **Fit.** No findings at any of the 12 viewports of `scripts/ui-viewport-check.mjs` (568 × 320 up to 1440 × 900, notches included), for a fresh profile, a profile continuing at meadow 28 with 12,345 bones, and a finished game; no vertical scrolling.
+
 ## Dog roster requirement references
 
 - F-DOG-001 records the model and animation requirements for Pip and Buddy.
 - F-DOG-002 records ten additional breeds, including pug, Chihuahua and Newfoundland, with distinct speeds and capabilities, upgrades and boosts.
 
 See the [active issue tracker](ISSUES.md) for acceptance criteria.
+
+## Woof button and joystick — 21 December 2026
+
+FLOCK-81 (UI-14, epic FLOCK-67). Supersedes the "Woof!" label and the 220 px ring in the controls described above; the controls themselves, their timing and their feel do not change.
+
+- **Woof button.** An icon-only round button: a barking dog with sound waves, the radial cooldown ring and no word on it. When the equipped training gives more than one charge (`maxCharges > 1`, currently two) it shows one pip per charge under the dog, filled while that charge is ready and kept in step with the simulation. Every bark, by button, Space or double tap, plays a short bounce, which is off under reduced motion. The just-ready flash uses the shared honey token. On a mouse it has a tooltip, "Woof (Space)", on hover and keyboard focus; on touch the text is "Woof". A long press on touch never opens a tooltip: it barks or repeats exactly as before. The live accessible label still reports the state ("Woof · 2 barks ready", "Woof recharging").
+- **Joystick.** The ring is sized from the short side of the screen, `clamp(64px, 19vmin, 92px)` radius (about 148 px across on a 390 px tall phone, 184 px at most), and shows four chevrons around a dot on its thumb. It rests bottom-left in the safe area and floats to the active touch as before. The two-tone ring (cream inside, dark pine outside) is at least 3:1 on the mid meadow green. With only a mouse (no touch screen) it rests as a faint cue and lights up while dragging, and still works by drag.
+- **Steering is unchanged.** Speed still depends only on how far the finger travels, measured against `controls.json` `joystickRangePixels` (84 px), never on the ring's drawn size. A smaller ring only draws the thumb as the same fraction of its travel.
+- **Status pills.** A touch that starts on the weather, count or countdown pills never steers or moves the joystick, and a long press on the weather icon still opens its tooltip.
+
+## Kennel training states — 21 December 2026
+
+FLOCK-76 (UI-09, epic FLOCK-67). Prices, meadow gates and purchase behaviour are unchanged; only how the training buttons look and explain themselves changes.
+
+- **Three states, never colour alone.** A training button is **meadow-locked** (a lock icon and the meadow number, `[lock] 2`, muted with a dashed outline), **unaffordable** (a bone icon and the price, muted with a solid outline) or **ready** (a bright green button with a bone icon and the price). A skill that is both locked and unaffordable shows the lock, because the meadow is the first thing that has to change. A fully trained skill shows a calm check and "Max" in place of a button.
+- **Reasons on touch, mouse and keyboard.** Locked and unaffordable buttons stay focusable (`aria-disabled="true"`). Tapping, hovering or focusing one opens the shared tooltip with the reason: "Unlocks at Meadow 2" or "Need 80 more bones". After a purchase, focus stays on the skill just trained.
+- **Plain words.** Each skill's icon and info button say what it does for a child: "Faster running" (Speed), "Quicker turns" (Agility), "Wider herding" (Influence) and "Stronger woof" (Bark intensity), in the shared tooltip (a tap, hover, focus or long-press opens it), never "m/s" or "×1.9". Its accessible name carries the meaning and the level, such as "Speed, faster running, level 2 of 5".
+- **Readable at small sizes.** The four skill icons are drawn to read at 24 to 32 px, and the skill info buttons are at least 44 px tall.
+
+## Calm UI feedback — 22 December 2026
+
+Toasts use one frosted icon-and-label pill at the top centre, clear of the HUD, map, Pause, Help and tips from 568 × 320 landscape CSS pixels upwards with safe-area insets. Gate labels are “Gate open”, “Gate closed” and “Gate blocked”; unavailable browser storage shows “Session save only”. Polite announcements replace earlier messages with a fresh timer. Plain-string reset messages remain supported.
+
+Delivery increases briefly pop the whole livestock pill without moving neighbours; entry and reset do not. Dialog opening and button presses use light 150–200 ms surface motion. Closing stays immediate for focus and input safety. Reduced motion makes feedback instant. The tip panel is excluded.
+
+## Kennel fits a phone — 22 December 2026
+
+FLOCK-77 (UI-10, epic FLOCK-67). Prices, meadow gates, coats and purchase behaviour are unchanged; the kennel's layout and cues change. It extends the training states above and the [landscape rule](#landscape-phone-viewports-and-no-vertical-scrolling--21-december-2026): the whole kennel fits every supported viewport without vertical scrolling.
+
+- **Fit.** The header (with the bone balance), the 3D preview, the skills or the adoption controls and the roster strip are all on screen at once at 568 × 320 and above, in every state: an owned dog, a locked dog, an adoptable dog, an unaffordable one, several copies of a dog, a 40-character name and a balance of 12,345. The dog keeps most of the left half. The roster strip scrolls sideways, never up and down.
+- **Skills.** Four skills stack in a column on tall screens and sit two by two on a short landscape phone. The training buttons are at least 8 px apart, so a tap cannot buy the neighbouring skill.
+- **Adoption.** An adoptable dog shows its adoption controls where the skills are: an optional name field with a pencil, the coats and one `Adopt [bone] price` button, with the price on the button (the badge floating in the preview is gone). A short balance says "Need N more bones" under the button, which stays `aria-disabled` and can never spend. A dog you already own shows a `+` button on the preview, "Adopt another Daisy", for another copy.
+- **Locked dogs.** A locked dog shows a `[lock] Meadow N` badge in place of the bare text.
+- **Roster.** The strip fades at an edge where more dogs wait, and a mouse (a fine pointer) also gets left and right chevron buttons that page it. The chevrons are `aria-disabled` at the ends, stay out of the tab order and never take focus from the card in use, so the arrow keys keep walking the cards. Card names are at least 12 px; a long name ends in an ellipsis and is whole in the card's label and tooltip.
+- **Name field and keyboard.** With the on-screen keyboard open, the name field and the Adopt button stay in the top row of the controls and in view.
+
+## Safe reset and error recovery — 22 December 2026
+
+FLOCK-84: Keep progress is primary and gets immediate focus. Reset game? uses a short warning, trash icon, danger tokens, a loss tooltip and at least 16 px separation. Reset clears meadows, bones and dogs, including training, while preserving sound preference. It returns to landing with Play focused, no meadow badge, zero bones and no active meadow. Escape and header back return to Pause; backdrop taps do nothing. QA resets never write the campaign save. Main graphics device or context loss after startup stops play and audio and shows a named, described alert dialog with an inert background and Reload. Preview loss and intentional disposal do not open it. Startup failures continue to use the loading splash.
+
+## Text-light startup splash - 22 December 2026
+
+FLOCK-73: Keep FLOCK and the readable Little Dogs, Big Pastures name with the warm dog-and-sheep vignette. Gentle indeterminate dots accompany loading; real stage announcements use a screen-reader-only polite live region. Slow loads offer a focused icon-and-label Retry target at least 48 px high. Connection failures offer Retry; unavailable graphics explain browser/settings recovery without a reload button. Startup must fit safe areas from 568x320 landscape and in portrait without scrolling. Reduced motion stops animation before the game module loads. Input stays blocked through reveal; removal restores prior inert state.
+
+## Tips and the controls card — 22 December 2026
+
+FLOCK-80 (UI-13, epic FLOCK-67). Supersedes the numbered, touch-only tips, their 14-second cycle and the question-mark button that waited for the tips to finish (F-051 and its 18 October clarification above); where they disagree, this section wins.
+
+- **Cue.** One cue at a time: an action icon and two to five words, no step number. Move shows a hand dragging (touch) or WASD keys (keyboard), Herd arrows pushing a flock, Bark the barking dog, a split trail a fork in the road and a gate a barred gate. The words are "Drag to move Pip" or "WASD to move Pip" (the playing dog's name, "your dog" without one), "Get behind the flock", "Double-tap to woof" or "Space to woof", "Choose a trail" and "Touch a gate switch". A close button dismisses the cues for the rest of the meadow.
+- **Input aware.** The wording and icon follow the last real play input: a press on the meadow or joystick means touch, and a movement or Space key means keyboard. A click on a menu or Tab says nothing. Before any input, a device with a mouse starts on keyboard cues and a touch screen on touch cues.
+- **Meadow 1.** Move, Herd and Bark in that order. A cue advances when the player does it: steers the dog, pushes the flock (1.5 seconds of herding in total, so a brush against it does not count) and barks. A cue the player does not act on gives way after 10 seconds of play (`controls.json` `tips.dwellSeconds`, at least 10), and the last one ends the tutorial. Whatever was already done before a cue's turn skips that cue, so nothing flashes up late. Paused time and dialog time do not count.
+- **Later meadows.** A tip shows only on the first meadow where the mechanic appears, and only while that meadow is not completed. That meadow is derived from the generator (`src/progression/mechanics.js`), not listed by hand: today a split trail is introduced on meadow 6 and an operable gate on meadow 20. A split trail has no reliable action to detect, so its cue only times out; the gate cue ends when a gate is used. Bridges, wandering animals and the other mechanics get no tip.
+- **Controls card.** The Help button (`?`) is available throughout play and opens a small card with Move, Herd and Bark icons side by side, each with a word and how to do it with the current input. It does not pause the game: it is small, in the top slot, clear of the thumb areas and the centre lane. It closes with Help, Escape, a tap on the card, or a tap anywhere else. That closing press never steers or barks, but a button still does its own job: Pause pauses, and Help closes the card and does not reopen it. Escape closes the card before it opens Pause; opening Pause or any dialog closes it. After a mouse or touch press on Help, the tip's close button or Pause, focus goes to the meadow, so Space barks (a keyboard activation keeps focus on the button). It is announced to screen readers when it opens.
+- **Place.** The cue and the card share one slot at the top of the screen, level with the status pills, in the gap between them and the map beside the Pause and Help column. They are light cream surfaces without blur, so nothing new filters the live canvas, and they never cover the map, the column, the status pills, the joystick or Woof at any supported viewport. Text is 12 px or more and every target 44 px or more.
+- **Loss and reset.** Losing graphics removes the cue, the card and Help, and no cue runs or meadow scan starts behind the alert. A confirmed reset returns to the landing screen with no cue or card; the next meadow 1 starts from the new profile, so its cues show again.
+- **Checks.** `scripts/ui-viewport-check.mjs` checks the HUD with a cue and the open card (`--screens hud,controls`). The look and feel on a phone are pending ([DEVELOPMENT](DEVELOPMENT.md#tips-and-controls-card-device-checks--22-december-2026)).
+
+## QA on landing, QA-only reset and streamlined pause menu — 22 December 2026
+
+FLOCK-138. Supersedes the Pause-menu Meadows tile and Reset game footer in FLOCK-82 and the player-facing `Reset game?` confirmation modal in FLOCK-84; where they disagree, this section wins.
+
+- **Pause menu.** Shows Resume and one balanced row of four tiles: Kennel, Restart, Home and Sound. Meadows and Reset game are removed from Pause, leaving no empty footer. Players choose meadows from the landing screen; no player-facing route to erase saved progress exists.
+- **QA on landing.** Opening the development QA gear on the landing screen (including when a landing dialog such as Kennel or Meadows is open) shows the QA panel over the landing screen without starting a meadow or a test session, and hides/disables meadow-only tools (move animal, export). Closing QA (`x`, Resume or Escape) returns to a working landing screen with no gameplay controls.
+- **Lazy test session.** On the landing screen, the isolated test session begins on the first action that needs it (jump, add/remove bones, unlock kennel dogs, reset test session) and inherits the current sound setting so starting or resetting a test session never changes audio mute or the sound button. Jumping enters the meadow paused in QA; bone and kennel actions stay on landing and show the test balance there without writing the normal saved game. Opening QA during play or on results behaves as before, and going Home from a test meadow restores the normal profile.
+- **QA-only Reset game.** Lives in a separated section of the development QA panel behind `__FLOCK_QA__` (excluded from release builds) and requires a second confirming press inside the panel. It erases and saves the normal profile with defaults while keeping the normal game's sound setting, even while a test session is active, reports storage failure in the QA status line, and refreshes the landing wallet, Play badge and meadow list.
+
+## Outer ground landscape - 22 December 2026
+
+FLOCK-142 replaces detached round scenery meshes with seeded continuous visible ground outside the field, including flat meadows. Physical terrain, routes, collision, saved data and level layout remain unchanged. Exterior hills rise beyond a narrow fence verge with varied green spurs, bays, saddles and receding ridges up to 3x `maximumRelief` (27 m), shaded with sculptural foot/fold/crest contrast. Each level rolls once from its seed (`bareLevelChance: 0.15`): 85% of levels keep all exterior hills strictly green; on the remaining 15%, each exterior hill section rolls independently (`bareSectionChance: 0.33`) for a steep bare cliff (4–6.8 m high, 9–20 m long, positioned from about 4 m outside the fence, further out when the cliff is turned (`cliffFenceClearance`), with clear viewing corridors so foot, face and green hilltop fit on screen) built either from chunky instanced faceted rock blocks and foot rubble or as a low-poly layered warm-brown earth cliff with an overhanging turf lip, embedded stones and crumbled foot clods. South foreground gets soft, scattered green rolling mounds strictly below the camera sight line; river and road corridors keep natural valleys. Clustered decorations (trees in varied sizes, bushes, slope-aligned boulders embedded 1/3–1/2 into hillsides, flowers, grass tufts, pasture grass and river reeds) continue in the camera-visible outer band without collision and keep trees and bushes off cliff faces and out of cliff viewing corridors. Orthographic `camera.near` is negative so tall side hills never clip; baked static shadow coverage fits the play field plus the visible outer margin to preserve shadow sharpness. Phone appearance and frame time require device acceptance.
+
+## Cliffs and trees outside the field - 22 December 2026
+
+FLOCK-144, from the user's review of FLOCK-142. Where they disagree, this section wins.
+
+- A dirt cliff is part of the hill's own ground mesh, never a piece laid on top of it. Grass runs to its lip and starts again at its foot.
+- The mesh at the foot and the top of a dirt cliff is parallel to the cliff and aligned with it, so the change from grass to dirt is a smooth line.
+- Its face is medium-dark brown all over, with low-contrast layers.
+- No rocks stick out of dirt cliffs, and there is no loose dirt at their foot. Rock cliffs keep their blocks and rubble.
+- No tree stands on a steep hill (more than 20 degrees). Rocks, bushes, flowers and grass may.
+- The chances (15% of levels, 33% of hill sections) and everything inside the field are unchanged.
+
+### Dirt cliff shading - 22 December 2026
+
+FLOCK-146: keep the dirt cliff size, placement, chances, levels and interior unchanged, and shade dirt cliffs through colouring and shading only so they read as a wall from the game camera, with a crisp top edge and darker toward the foot, while keeping the face medium-dark brown with low-contrast layers and no rocks.
+
+### Dirt and rock cliff profiles - 23 December 2026
+
+FLOCK-147, from the owner's cliff reference photographs. This section supersedes FLOCK-146's crisp dirt top edge and restriction to shading-only changes, and the earlier description of rock cliffs as blocks and rubble.
+
+- Dirt layers follow nearly constant world elevation (`y`), with only slight natural waver, on every face regardless of its slope or turn. They must not follow the face's foot, lip or normalized up coordinate; level 7 must read as a cliff rather than a striped hillside.
+- Behind a dirt face, the hill has a broad, deep body with a flat or slightly rounded top rather than a thin ridge. Grass rolls softly over the lip. Keep the medium-dark brown earth, low-contrast layers and darker foot; no rocks protrude from dirt faces.
+- Sharp top edges belong to rock cliffs. The face itself is grey stone with a procedural pattern of cracks, fractured blocks and some vertical joints. Some loose rocks are allowed, but blocks must not hide the face or make it read only as a pile of rocks.
+- Keep the existing cliff chances and cliff-bearing levels, everything inside the fence, simulation and saved data unchanged. Faces have no mesh folds, and trees and bushes stay off them.
+- Both WebGPU (TSL node materials) and WebGL 2 show these features using procedural materials, with no new dependencies or texture files. Keep phone rendering costs bounded without a large triangle-count increase; compare levels 7 and 54 before and after. Geometry and material tests do not establish rendered appearance or phone frame time.

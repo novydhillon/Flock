@@ -13,7 +13,7 @@ import {
   riverSurfaceHeight,
   poolingSite,
 } from '../src/world/world.js';
-import { createTerrain, compactBankRegion, TERRAIN } from '../src/world/terrain.js';
+import { createTerrain, compactBankRegion, groundSample, TERRAIN } from '../src/world/terrain.js';
 import terrainSettings from '../src/config/terrain.json' with { type: 'json' };
 import { CONFIG_CONTRACTS } from '../src/config/contracts.js';
 import { resolveConfig } from '../src/config/resolve.js';
@@ -418,4 +418,26 @@ test('compact raised banks shorten spans while retaining steep soil-bearing slop
   }
   assert.ok(crossings > 10 && steep > 5, 'campaign retains elevated crossings and visibly steep soil-bearing banks');
   assert.deepEqual(createLevel(5).terrain, createLevel(5).terrain, 'seeded variation is repeatable');
+});
+
+test('groundHeight equals the height groundSample gives, to the bit, on every kind of hilly ground', () => {
+  // The two write the same formula out separately, and a different rounding in one would part the meshes from the
+  // physics. Raised crossing banks are where such a slip showed before, so the points crowd around them.
+  let onRaisedBanks = 0;
+  for (const index of [5, 9, 16, 37, 57, 99]) {
+    const level = createLevel(index);
+    assert.ok(level.terrain.enabled, `public level ${index + 1} is hilly`);
+    const { minX, maxX, minZ, maxZ } = level.bounds;
+    for (let i = 0; i < 12000; i++) {
+      const x = minX - 45 + (maxX - minX + 90) * ((i * 0.6180339887) % 1);
+      const z = minZ - 45 + (maxZ - minZ + 90) * ((i * 0.7548776662) % 1);
+      if (compactBankRegion(level, x, z)) onRaisedBanks++;
+      const height = groundHeight(level, x, z);
+      if (!Object.is(height, groundSample(level, x, z).height))
+        assert.fail(`public level ${index + 1} differs at ${x}, ${z}`);
+    }
+  }
+  assert.ok(onRaisedBanks > 1000, `${onRaisedBanks} points on raised banks`);
+  assert.equal(groundHeight({ terrain: { enabled: false } }, 3, 4), 0);
+  assert.equal(groundHeight(undefined, 3, 4), 0);
 });

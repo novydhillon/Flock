@@ -7,6 +7,11 @@ export const TERRAIN = resolveConfig(settings, 'terrain', CONFIG_CONTRACTS.terra
 export const GROUND_SURFACE_OFFSET = -0.035;
 const radians = (degrees) => (degrees * Math.PI) / 180;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const TANH_1 = Math.tanh(1);
+const [WAVE_LEN_0, WAVE_LEN_1, WAVE_LEN_2] = TERRAIN.waveLengths;
+const [WAVE_W_0, WAVE_W_1, WAVE_W_2] = TERRAIN.waveWeights;
+const SHELF_RANGE = TERRAIN.bridgeShelfWidth - TERRAIN.bankShelfWidth;
+const ELEVATED_SPAN = TERRAIN.elevatedBridgeBankSetback - 0.5;
 
 function randomStream(seed) {
   let state = seed >>> 0;
@@ -155,7 +160,7 @@ export function compactBankRegion(level, x, z) {
 }
 
 /** C2 pasture/valley height and exact derivatives, without sample seams. */
-function groundSample(level, x, z) {
+export function groundSample(level, x, z) {
   const terrain = level?.terrain;
   if (!terrain?.enabled) return { height: 0, dx: 0, dz: 0 };
   const { u, v } = coordinates(terrain, x, z),
@@ -238,9 +243,77 @@ function groundSample(level, x, z) {
   };
 }
 
-/** Bare ground, including the submerged bed. All meshes read this same field. */
+/**
+ * Bare ground, including the submerged bed. All meshes read this same field.
+ * The height half of groundSample without its derivatives or allocations, because building a hilly meadow reads
+ * it many thousands of times. Keep every expression in groundSample's exact form: the results must match to the bit.
+ */
 export function groundHeight(level, x, z) {
-  return groundSample(level, x, z).height;
+  const terrain = level?.terrain;
+  if (!terrain?.enabled) return 0;
+  const u = x * terrain.cosine + z * terrain.sine,
+    v = -x * terrain.sine + z * terrain.cosine;
+  const phases = terrain.phases;
+  const lift =
+    TERRAIN.valleyLift +
+    TERRAIN.waveAmplitude *
+      (WAVE_W_0 * Math.sin(u / WAVE_LEN_0 + phases[0]) +
+        WAVE_W_1 * Math.sin(v / WAVE_LEN_1 + phases[1]) +
+        WAVE_W_2 * Math.sin((u + v) / WAVE_LEN_2 + phases[2]));
+  let mask = 1;
+  const channels = terrain.channels;
+  const blend = TERRAIN.lowlandBlendWidth;
+  const bankRiseBlend = TERRAIN.bankRiseScale * blend;
+  const waterDepth = TERRAIN.waterDepth;
+  const bridgeBlend = TERRAIN.bridgeBlendLength;
+  const bankVar = TERRAIN.bankVariation;
+  const bankVarLen = TERRAIN.bankVariationLength;
+  const bankShelfW = TERRAIN.bankShelfWidth;
+  for (let ci = 0; ci < channels.length; ci++) {
+    const channel = channels[ci];
+    const ca = v / channel.primaryScale + channel.phase,
+      cb = v / channel.secondaryScale + channel.phase;
+    const center = channel.base + Math.sin(ca) * channel.primaryAmplitude + Math.sin(cb) * channel.secondaryAmplitude;
+    let remaining = 1;
+    const bridges = channel.bridgeCoordinates;
+    for (let bi = 0; bi < bridges.length; bi++) {
+      const delta = (v - bridges[bi]) / bridgeBlend;
+      remaining *= 1 - Math.exp((-delta * delta) / 2);
+    }
+    const variation = bankVar * Math.sin(v / bankVarLen + channel.bankPhase);
+    const shelf = bankShelfW + variation * remaining + SHELF_RANGE * (1 - remaining);
+    const radius = channel.wetRadius;
+    const edge = radius + shelf;
+    const amplitude = radius / TANH_1;
+    const signedDistance = u - center;
+    const a1 = (signedDistance - edge) / blend,
+      b1 = (-signedDistance - edge) / blend;
+    const spA1 = (a1 > 0 ? a1 : 0) + Math.log1p(Math.exp(a1 < 0 ? a1 : -a1));
+    const spB1 = (b1 > 0 ? b1 : 0) + Math.log1p(Math.exp(b1 < 0 ? b1 : -b1));
+    const distance = amplitude * Math.tanh(signedDistance / radius) + bankRiseBlend * (spA1 - spB1);
+    const a2 = (radius - edge) / blend,
+      b2 = (-radius - edge) / blend;
+    const spA2 = (a2 > 0 ? a2 : 0) + Math.log1p(Math.exp(a2 < 0 ? a2 : -a2));
+    const spB2 = (b2 > 0 ? b2 : 0) + Math.log1p(Math.exp(b2 < 0 ? b2 : -b2));
+    const edgeValue = amplitude * TANH_1 + bankRiseBlend * (spA2 - spB2);
+    const radiusSquared = edgeValue ** 2;
+    const exponent = -Math.log1p(-waterDepth / lift) / radiusSquared;
+    const gaussian = Math.exp(-distance * distance * exponent);
+    let nextMask = 1 - gaussian;
+    const elevated = channel.elevatedBanks;
+    if (elevated.length) {
+      const tr = clamp((Math.abs(signedDistance) - radius - 0.25) / ELEVATED_SPAN, 0, 1);
+      const riseValue = tr ** 3 * (10 - 15 * tr + 6 * tr * tr);
+      for (let ei = 0; ei < elevated.length; ei++) {
+        const bank = elevated[ei];
+        const tf = clamp((Math.abs(v - bank.coordinate) - bank.halfWidth) / bridgeBlend, 0, 1);
+        const fadeValue = tf ** 3 * (10 - 15 * tf + 6 * tf * tf);
+        nextMask += (1 - nextMask) * (riseValue * (1 - fadeValue) * TERRAIN.compactBankLiftFraction);
+      }
+    }
+    mask *= nextMask;
+  }
+  return TERRAIN.downstreamDrop * Math.tanh(v / terrain.downstreamExtent) - TERRAIN.channelDepth + lift * mask;
 }
 
 export function terrainNormal(level, x, z) {

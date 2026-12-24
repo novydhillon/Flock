@@ -9,6 +9,26 @@ function distance(a, b) {
   return Math.hypot(a.x - b.x, a.z - b.z);
 }
 
+/** About one tree in three gets a ring of root bushes. The choice hashes the
+ * tree's position and the level seed, so it never consumes the decoration
+ * random stream that places everything after it. */
+export function hasRootHedge(level, obstacle) {
+  const h =
+    Math.imul(Math.round(obstacle.x * 8) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(Math.round(obstacle.z * 8), 0xc2b2ae35);
+  return (Math.imul(h ^ (level.seed || 0), 0x27d4eb2f) >>> 0) % 3 === 0;
+}
+
+/** Lowest ground under a round footprint, so a prop on a slope or dip sits on
+ * its lowest side and its base never hangs above the surface. */
+export function footprintGround(groundAt, x, z, radius) {
+  let lowest = groundAt(x, z);
+  for (let i = 0; i < 8; i++) {
+    const angle = (i * Math.PI) / 4;
+    lowest = Math.min(lowest, groundAt(x + Math.cos(angle) * radius, z + Math.sin(angle) * radius));
+  }
+  return lowest;
+}
+
 function segmentDistance(point, a, b) {
   const dx = b.x - a.x,
     dz = b.z - a.z;

@@ -1,4 +1,5 @@
-import { requireWebGL2 } from '../ui/loading.js';
+import { showErrorDialog } from '../ui/error-dialog.js';
+import { graphicsUnavailable, requireGraphics } from '../ui/loading.js';
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import settings from '../config/controls.json' with { type: 'json' };
 import presentationSettings from '../config/presentation.json' with { type: 'json' };
@@ -6,15 +7,40 @@ import { resolveConfig } from '../config/resolve.js';
 const CONTROLS = resolveConfig(settings, 'controls', CONFIG_CONTRACTS.controls);
 const PRESENTATION = resolveConfig(presentationSettings, 'presentation', CONFIG_CONTRACTS.presentation);
 
+import '../ui/tokens.css';
 import '../ui/style.css';
 import '../ui/landing-ui.css';
 import '../ui/kennel-ui.css';
 import '../ui/dog-preview.css';
+import '../ui/scroll-strip.css';
 import '../ui/meadow-party.css';
+import '../ui/meadow-select.css';
+import '../ui/tooltip.css';
+import '../ui/modal-shell.css';
+import '../ui/pause-menu.css';
+import '../ui/results.css';
+import '../ui/tips.css';
+import { hydrateIcons, setIcon, weatherFace } from '../ui/icons.js';
+import { mountTooltips } from '../ui/tooltip.js';
+import { createModalAccessibility, PAGE_BACKGROUND } from '../ui/modal-accessibility.js';
+import {
+  balanceLabel,
+  boneCount,
+  createBackdropDismiss,
+  formatBones,
+  modalMarkup,
+  setModalBalance,
+} from '../ui/modal-shell.js';
+import { pauseMenuMarkup, syncPauseSound } from '../ui/pause-menu.js';
 import { mountMeadowParty } from '../ui/meadow-party.js';
 import { prepareMeadowLineup } from '../progression/meadow-lineup.js';
+import { mechanicsToTeach, scanNextMeadow } from '../progression/mechanics.js';
+import { createTipGuide, cuesFor } from '../ui/tip-guide.js';
+import { controlsCardMarkup, cueContent, initialInputKind, inputKindOf } from '../ui/tips.js';
 import { mountKennel } from '../ui/kennel-ui.js';
-import { continuation, meadowSelectorHTML, createShowcase, stepShowcase } from '../ui/landing-ui.js';
+import { newlyAffordable, resultsMarkup, resultsTitle, stillAffordable } from '../ui/results.js';
+import { continuation, createShowcase, stepShowcase } from '../ui/landing-ui.js';
+import { meadowSelectMarkup, mountMeadowSelect } from '../ui/meadow-select.js';
 import '@fontsource/outfit/latin-600.css';
 import '@fontsource/outfit/latin-700.css';
 import '@fontsource/outfit/latin-900.css';
@@ -22,41 +48,78 @@ import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-600.css';
 import '@fontsource/dm-sans/latin-700.css';
 import { MeadowRenderer } from '../rendering/render.js';
+import { weatherForLevel } from '../rendering/weather/weather.js';
+import { createGameRenderer } from '../rendering/game-renderer.js';
 import { loadDogModels } from '../rendering/border-collie.js';
 import { FarmAudio } from '../audio/audio.js';
 import { createLevel, stepSimulation, stepSavedRoaming } from '../simulation/simulation.js';
+import { maximumLevelReward, savedFromDeliveryScore } from '../simulation/delivery.js';
 import { defaultProfile, loadProfile, saveProfile, applyLevelReward } from '../progression/profile.js';
-import { canOccupy } from '../world/world.js';
+import { canOccupy, defaultLevelSeed, levelAnimalCount } from '../world/world.js';
 import { createBarkState, stepBark, triggerBark, BARK_COOLDOWN } from '../simulation/bark.js';
 
 const $ = (id) => document.getElementById(id);
+hydrateIcons(document);
+const tooltips = mountTooltips(document, window);
+const modalAccess = createModalAccessibility({
+  document,
+  window,
+  modal: $('modal'),
+  card: $('modal-card'),
+  background: PAGE_BACKGROUND,
+});
+const backdrop = createBackdropDismiss($('modal'));
 let renderer,
   level,
   dog,
   profile = loadProfile(),
   mode = 'intro',
   previousMode = 'playing',
+  inMeadow = false,
   last = performance.now(),
   elapsed = 0,
   barkState = createBarkState(),
   lastTouchBark = -Infinity,
-  tipStep = 0,
-  tipDismissed = false,
-  tipChangedAt = 0,
-  tipManual = false,
+  tipGuide = null,
+  controlsCardOpen = false,
+  swallowGesture = false,
   toastTimer,
+  deliveryPop,
+  lastSavedCount = 0,
   modalFocus = null;
 let disposeModalContent;
 const audio = new FarmAudio(),
   input = { x: 0, z: 0 },
   keys = new Set();
 const portraitViewport = window.matchMedia('(orientation: portrait)');
+// A mouse can hover and Space is a key, so only then does the Woof tooltip name the shortcut.
+const hoverInput = window.matchMedia('(hover: hover) and (pointer: fine)');
+// Tips name the input in use: it starts from what the device has and follows the last real play input.
+let inputKind = initialInputKind(hoverInput.matches);
+const syncBarkTooltip = () => $('bark').setAttribute('data-tooltip', hoverInput.matches ? 'Woof (Space)' : 'Woof');
+syncBarkTooltip();
+hoverInput.addEventListener('change', syncBarkTooltip);
 let pageFocused = true,
   pageWasHidden = document.hidden;
 audio.setMuted(!profile.music);
 audio.setGameplayPaused(true);
+let graphicsFailed = false;
+function handleGraphicsLoss() {
+  if (graphicsFailed) return;
+  graphicsFailed = true;
+  closeModal(false);
+  mode = 'error';
+  resetInput();
+  audio.setGameplayPaused(true);
+  audio.pause({ stopEffects: true });
+  for (const id of ['controls', 'tip', 'toggle-tip']) visible(id, false);
+  // No cue or card may outlive the meadow, and nothing may be scanned for a game that cannot continue.
+  tipGuide = null;
+  setControlsCard(false);
+  showErrorDialog();
+}
 function activateMusic(gesture = false) {
-  return profile.music && !portraitViewport.matches && !document.hidden && pageFocused
+  return !graphicsFailed && profile.music && !portraitViewport.matches && !document.hidden && pageFocused
     ? audio.start({ gesture })
     : Promise.resolve(false);
 }
@@ -70,27 +133,29 @@ let qaSession = false,
   campaignProfile = null;
 const persist = () => {
   if (qaSession) return;
-  if (!saveProfile(profile)) toast('Progress is kept for this session; browser storage is unavailable.');
+  if (!saveProfile(profile))
+    toast('Session save only', 'alert', 'Progress is kept for this session; browser storage is unavailable.');
 };
-function toast(message) {
-  $('toast').textContent = message;
+function toast(message, icon = 'paw', explanation = '') {
+  $('toast-label').textContent = message;
+  $('toast-detail').textContent = explanation;
+  setIcon($('toast-icon'), icon);
   visible('toast', true);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => visible('toast', false), CONTROLS.feedback.toastMs);
 }
-const boneUnit = (amount) => (amount === 1 ? 'bone' : 'bones');
 function updateWallet() {
-  $('play').textContent = continuation(profile).label;
-  $('points').textContent = profile.points;
-  $('currency-label').textContent = ` ${boneUnit(profile.points)}`;
-  $('wallet').setAttribute('aria-label', `Open dog kennel · ${profile.points} ${boneUnit(profile.points)}`);
-  $('sound').textContent = profile.music ? '♫' : '♪';
-  $('sound').setAttribute('aria-label', profile.music ? 'Mute sound' : 'Enable sound');
-  $('sound').style.opacity = profile.music ? '1' : '.55';
-  if ($('menu-sound')) {
-    $('menu-sound').textContent = `Sound: ${profile.music ? 'On' : 'Off'}`;
-    $('menu-sound').setAttribute('aria-pressed', String(profile.music));
-  }
+  // Only the label and badge change; the Play button's icon is never rewritten.
+  const next = continuation(profile);
+  $('play').setAttribute('data-tooltip', next.label);
+  $('play-badge').textContent = next.badge;
+  visible('play-badge', Boolean(next.badge));
+  $('points').textContent = formatBones(profile.points);
+  $('wallet').setAttribute('aria-label', balanceLabel(profile.points, 'Visit the kennel'));
+  $('wallet').setAttribute('data-tooltip', `Dog kennel · ${boneCount(profile.points)}`);
+  setIcon($('sound'), profile.music ? 'sound-on' : 'sound-off');
+  $('sound').setAttribute('aria-pressed', String(profile.music));
+  if ($('menu-sound')) syncPauseSound($('menu-sound'), profile.music);
 }
 async function toggleSound() {
   profile.music = !profile.music;
@@ -124,16 +189,30 @@ function updateBark() {
     cooldown ? 'Woof recharging' : `Woof · ${barkState.charges} ${barkState.charges === 1 ? 'bark' : 'barks'} ready`,
   );
   $('bark').dataset.charges = String(barkState.charges);
+  $('bark').dataset.capacity = String(barkState.capacity);
 }
+// A short bounce confirms each bark, whatever started it. Reading offsetWidth restarts the animation on a quick repeat.
+function bounceBark() {
+  $('bark').classList.toggle('bounce', false);
+  void $('bark').offsetWidth;
+  $('bark').classList.toggle('bounce', true);
+}
+$('bark').addEventListener('animationend', () => $('bark').classList.toggle('bounce', false));
 function updateCountdown(started = false, remaining = 0) {
   visible('countdown', started);
-  $('countdown').textContent = started ? `${Math.ceil(remaining)}s` : '';
+  $('countdown-text').textContent = started ? `${Math.ceil(remaining)}s` : '';
   $('countdown').setAttribute(
     'aria-label',
     started ? `${Math.ceil(remaining)} seconds remaining to deliver the flock` : 'Delivery countdown has not started',
   );
   $('countdown').classList.toggle('running', started);
   $('countdown').classList.toggle('urgent', started && remaining <= CONTROLS.feedback.urgentCountdownSeconds);
+}
+// The thumb is placed as a fraction of the control's drag range (0 to 1 each way). The stylesheet turns that into
+// pixels inside whatever size the ring has, so a smaller ring changes how far the thumb is drawn and never the speed.
+function moveStick(x, z) {
+  $('stick').style.setProperty('--stick-x', String(x));
+  $('stick').style.setProperty('--stick-z', String(z));
 }
 function resetInput() {
   input.x = input.z = 0;
@@ -144,11 +223,13 @@ function resetInput() {
   keys.clear();
   lastTap = -Infinity;
   lastTapPosition = null;
-  $('stick').style.transform = 'translate(0,0)';
+  moveStick(0, 0);
+  $('joystick').classList.toggle('active', false);
   $('joystick').style.left = '';
   $('joystick').style.top = '';
   barkReadyUntil = 0;
   $('bark').classList.toggle('ready-accent', false);
+  $('bark').classList.toggle('bounce', false);
   if ($('bark-ready')) $('bark-ready').textContent = '';
 }
 function updateLevelIntroduction() {
@@ -179,71 +260,95 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
   prepareMeadowLineup(nextLevel, nextDog, draft ?? profile);
   const pending = loadDogModels([nextDog, ...nextLevel.helpers]);
   if (pending) await pending;
-  if (!isCurrent()) return;
+  if (graphicsFailed || !isCurrent()) return;
   if (draft) saveKennel(draft);
   closeModal(false);
   level = nextLevel;
   dog = nextDog;
   elapsed = 0;
-  tipStep = 0;
-  tipDismissed = false;
   barkState = createBarkState(dog.trainingEffects.barkCharges);
   barkWasCooling = false;
   lastTouchBark = -Infinity;
   audio.resetLivestock?.(level);
   resetInput();
   renderer.setLevel(level);
+  inMeadow = true;
   mode = 'playing';
   document.body.classList.toggle('in-game', true);
   updateBark(performance.now());
-  for (const id of ['intro', 'scene-tag']) visible(id, false);
+  visible('intro', false);
   for (const id of ['mission', 'controls', 'map-box']) visible(id, true);
   $('level-number').textContent = `Level ${index + 1}`;
   updateLevelIntroduction();
   $('mission').setAttribute('aria-label', `Level ${index + 1} · Livestock delivery status`);
   $('total').textContent = level.animals.length;
+  deliveryPop?.cancel();
+  deliveryPop = null;
+  lastSavedCount = 0;
   $('saved').textContent = 0;
   updateCountdown();
-  tipManual = false;
-  visible('toggle-tip', false);
-  $('toggle-tip').setAttribute('aria-expanded', 'false');
-  visible('tip', true);
-  setTip(tipsFor(index)[0]);
+  startTips();
   audio.setGameplayPaused(false);
   audio.setMuted(!profile.music);
   afterStart?.();
   await activateMusic();
   updateWallet();
 }
-const TIP_CYCLE = CONTROLS.tips.cycleSeconds;
-function tipsFor(index) {
-  return index === 0
-    ? [`Drag to move ${dog.name || 'your dog'}.`, 'Move behind the flock to guide it.', 'Double-tap to woof.']
-    : [level.routes.length > 1 ? 'Choose a trail on the map.' : 'Gather stragglers before crossing.'];
-}
-function hideTip() {
-  tipDismissed = true;
-  tipManual = false;
-  visible('tip', false);
-  visible('toggle-tip', true);
-  $('toggle-tip').setAttribute('aria-expanded', 'false');
-  $('toggle-tip').setAttribute('aria-label', 'Show tips');
-}
-function setTip(text) {
-  tipChangedAt = elapsed;
+// Tips. A cue (one icon and a few words) teaches a mechanic where it first appears, and the Help button opens the
+// controls card at any time. The card does not pause play: it is a small panel in the top slot, clear of the thumb
+// areas and the centre lane, so a player can keep herding with it open. A tap elsewhere, Escape, Help or a tap on
+// the card closes it. That closing press never steers or barks, but Pause and Help still do their own job.
+function showCue() {
+  const cue = controlsCardOpen ? null : tipGuide?.current();
+  visible('tip', Boolean(cue));
+  if (!cue) return;
+  const { icon, text } = cueContent(cue, inputKind, dog.name);
+  setIcon($('tip-icon'), icon);
   $('tip-text').textContent = text;
-  $('tip').querySelector('.tip-number').textContent = `0${tipStep + 1}`;
+}
+function setControlsCard(open) {
+  controlsCardOpen = open;
+  $('toggle-tip').setAttribute('aria-expanded', String(open));
+  $('toggle-tip').setAttribute('aria-label', open ? 'Hide controls' : 'Show controls');
+  // Reveal the card before filling it, so a screen reader announces the new content.
+  visible('controls-card', open);
+  $('controls-card').innerHTML = open ? controlsCardMarkup(inputKind) : '';
+  showCue();
+}
+function startTips() {
+  tipGuide = createTipGuide(cuesFor(mechanicsToTeach(level, profile)), CONTROLS.tips.dwellSeconds);
+  visible('toggle-tip', true);
+  setControlsCard(false);
+}
+// A button pressed with a pointer keeps focus, and then Space would press it again instead of barking (Space on a
+// focused button is left to the button). Hand focus to the meadow after a pointer press; a keyboard activation
+// (`detail` 0) keeps focus where it is, so keyboard users do not lose their place.
+function releasePointerFocus(event) {
+  if (event?.detail > 0) tooltips.focusQuietly($('world'));
+}
+// Only input that plays the game counts, so a click on a menu never switches the cue from keys to touch.
+function noteInput(event) {
+  const kind = inputKindOf(event);
+  if (!kind || kind === inputKind) return;
+  inputKind = kind;
+  if (controlsCardOpen) setControlsCard(true);
+  else showCue();
 }
 function bark() {
   if (portraitViewport.matches || mode !== 'playing' || !triggerBark(barkState, dog.trainingEffects.barkCharges))
     return;
   updateBark();
+  bounceBark();
   audio.play('bark', dog.model);
   renderer.bark();
   if (navigator.vibrate) navigator.vibrate(CONTROLS.feedback.barkVibrationMs);
 }
-function openModal(html, newMode = 'paused') {
+// `onClose` is what the header button, Escape and (with `backdropDismiss`) a tap on the backdrop all do, so the
+// three can never disagree. A dialog that needs an explicit choice passes neither a close handler nor the backdrop.
+function openModal(html, newMode = 'paused', { onClose, backdropDismiss = false } = {}) {
+  tooltips.hide();
   clearModalContent();
+  if (controlsCardOpen) setControlsCard(false);
   previousMode = mode === 'playing' ? 'playing' : mode === 'complete' ? 'complete' : 'intro';
   mode = newMode;
   updateLevelIntroduction();
@@ -251,12 +356,15 @@ function openModal(html, newMode = 'paused') {
   audio.setGameplayPaused(true);
   if ($('modal').classList.contains('hidden')) modalFocus = document.activeElement;
   $('modal-card').innerHTML = html;
+  if (onClose) $('close').onclick = onClose;
+  backdrop.arm(backdropDismiss ? onClose : null);
   visible('modal', true);
   visible('controls', false);
+  modalAccess.open();
   setTimeout(() => {
     const card = $('modal-card');
     if (!$('modal').classList.contains('hidden') && !card.contains(document.activeElement)) {
-      card.querySelector('button')?.focus();
+      tooltips.focusQuietly(modalAccess.focusable()[0] ?? card);
     }
   }, CONTROLS.feedback.modalFocusDelayMs);
 }
@@ -266,14 +374,18 @@ function clearModalContent() {
 }
 
 function closeModal(resume = true) {
+  tooltips.hide();
   clearModalContent();
   visible('modal', false);
+  backdrop.disarm();
+  // The page must be live again before focus returns to the control that opened the dialog.
+  modalAccess.close();
   if (resume) {
     mode = previousMode;
     visible('controls', mode === 'playing');
     audio.setGameplayPaused(mode !== 'playing');
     void activateMusic();
-    modalFocus?.focus();
+    tooltips.focusQuietly(modalFocus);
   }
   updateLevelIntroduction();
   resetInput();
@@ -292,16 +404,25 @@ function saveKennel(changed) {
   updateWallet();
 }
 
-function chooseParty(index, onCancel) {
+// `close` says where the header button leads: `back` (with a label) returns to the dialog that opened the picker.
+function chooseParty(index, onCancel, close = { label: 'Cancel party selection' }) {
+  const partyProfile = kennelProfile(index);
   openModal(
-    `<button class="close-modal" id="close" aria-label="Cancel party selection">×</button><div class="eyebrow">MEADOW ${index + 1}</div><h2>Choose your team</h2><div id="party-content"></div>`,
+    modalMarkup({
+      icon: 'flock',
+      title: `Meadow ${index + 1} team`,
+      balance: partyProfile.points,
+      close,
+      body: '<div id="party-content"></div>',
+    }),
     'party',
+    { onClose: onCancel, backdropDismiss: true },
   );
-  $('close').onclick = onCancel;
   const content = $('party-content');
   disposeModalContent = mountMeadowParty(content, {
-    profile: kennelProfile(index),
-    onCancel,
+    profile: partyProfile,
+    onBalance: (points) => setModalBalance($('modal-card'), points),
+    onKennel: () => kennel({ party: { index, onCancel, close } }),
     onConfirm: (draft) =>
       begin(index, {
         draft,
@@ -314,82 +435,68 @@ function startFromLanding() {
   chooseParty(continuation(profile).index, () => {
     previousMode = 'intro';
     closeModal();
-    $('play').focus();
+    tooltips.focusQuietly($('play'));
   });
 }
-let meadowBrowsePage;
 function chooseMeadow() {
-  const returnMode = mode === 'paused' ? previousMode : mode;
-  if (meadowBrowsePage === undefined) meadowBrowsePage = Math.floor(continuation(profile).index / 20);
-  const draw = (focusId) => {
+  const meadowFacts = (index) => {
+    const total = levelAnimalCount(index);
+    const weather = weatherForLevel({ index, seed: defaultLevelSeed(index) }).kind;
+    const best = profile.bestEarnedBolts[index] || 0;
+    const saved = best > 0 ? savedFromDeliveryScore(best, maximumLevelReward(index), total) : null;
+    return { weather, saved, total };
+  };
+  const draw = (focusIndex = continuation(profile).index) => {
     openModal(
-      `<button class="close-modal" id="close" aria-label="Close meadow selector">×</button><div class="eyebrow">YOUR MEADOWS</div><h2>Choose a meadow.</h2><p>Replay a completed meadow, or explore your current one.</p>${meadowSelectorHTML(profile, meadowBrowsePage)}<button class="secondary" id="meadows-back">Back</button>`,
+      modalMarkup({
+        icon: 'meadow',
+        title: 'Meadows',
+        close: { label: 'Close meadow selector' },
+        body: meadowSelectMarkup(profile, meadowFacts),
+      }),
       'meadows',
+      { onClose: () => closeModal(), backdropDismiss: true },
     );
-    previousMode = returnMode;
-    const back = () => {
-      closeModal();
-    };
-    $('close').onclick = back;
-    $('meadows-back').onclick = back;
-    const change = (delta, id) => {
-      meadowBrowsePage += delta;
-      draw(id);
-    };
-    $('meadows-prev').onclick = () => change(-1, 'meadows-prev');
-    $('meadows-next').onclick = () => change(1, 'meadows-next');
-    $('modal-card')
-      .querySelectorAll('[data-level]:not([disabled])')
-      .forEach((button) => {
-        button.onclick = () =>
-          chooseParty(Number(button.dataset.level), () => {
-            draw();
-            $('modal-card').querySelector(`[data-level="${button.dataset.level}"]`)?.focus();
-          });
-      });
-    if (focusId)
-      setTimeout(() => {
-        const candidate = $(focusId);
-        if (!candidate) return;
-        (candidate.disabled ? $('meadows-back') : candidate).focus();
-      }, CONTROLS.feedback.modalFocusDelayMs);
+    disposeModalContent = mountMeadowSelect($('modal-card'), {
+      focusIndex,
+      onPick: (index) => chooseParty(index, () => draw(index), { label: 'Back to meadows', back: true }),
+    });
+    const target = $('modal-card').querySelector(`[data-level="${focusIndex}"]`);
+    if (target) tooltips.focusQuietly(target, { preventScroll: true });
   };
   draw();
 }
 function menu() {
-  if (mode === 'reset-confirm') {
-    $('cancel-reset').onclick();
-    return;
-  }
-  if (mode === 'party' || mode === 'kennel') {
+  // Every dialog but the results screen has a header button that closes it or goes back; Escape does the same.
+  if (['party', 'kennel', 'meadows', 'paused'].includes(mode)) {
     $('close').onclick();
     return;
   }
-  if (mode === 'meadows') {
-    $('meadows-back').onclick();
-    return;
-  }
-  if (mode === 'paused') {
-    closeModal();
-    return;
-  }
-  if (mode === 'complete') return;
+  if (mode === 'complete' || mode === 'intro') return;
   openModal(
-    `<button class="close-modal" id="close" aria-label="Close menu">×</button><div class="eyebrow">A BREATHER IN THE MEADOW</div><h2>${mode === 'intro' ? 'Hello, shepherd.' : 'Paws for a moment.'}</h2><p>Move behind the flock to push it forward. Circle around stragglers. A woof gives a gentle burst of encouragement.</p><button class="primary" id="resume">${mode === 'intro' ? 'Back to the meadow' : 'Keep herding'} <span>→</span></button><button class="secondary" id="kennel-menu">Visit the kennel · ${profile.points} ${boneUnit(profile.points)}</button><button class="secondary" id="choose-meadow-menu">Choose meadow</button>${mode === 'playing' ? '<button class="secondary" id="restart">Restart this meadow</button><button class="secondary" id="quit">Quit to landing page</button>' : ''}<button class="secondary" id="menu-sound" aria-pressed="${profile.music}">Sound: ${profile.music ? 'On' : 'Off'}</button><button class="secondary danger" id="restart-game-menu">Restart whole game</button>`,
+    modalMarkup({
+      icon: 'pause',
+      title: 'Paws for a moment',
+      close: { label: 'Close menu' },
+      body: pauseMenuMarkup({ points: profile.points, music: profile.music }),
+    }),
+    'paused',
+    { onClose: () => closeModal(), backdropDismiss: true },
   );
-  $('close').onclick = () => closeModal();
   $('resume').onclick = () => closeModal();
   $('menu-sound').onclick = toggleSound;
-  $('kennel-menu').onclick = kennel;
-  $('restart-game-menu').onclick = confirmRestart;
-  $('choose-meadow-menu').onclick = chooseMeadow;
+  $('kennel-menu').onclick = () => kennel();
   if ($('restart'))
     $('restart').onclick = () =>
-      chooseParty(level.index, () => {
-        mode = 'playing';
-        menu();
-        $('restart').focus();
-      });
+      chooseParty(
+        level.index,
+        () => {
+          mode = 'playing';
+          menu();
+          tooltips.focusQuietly($('restart'));
+        },
+        { label: 'Back to pause menu', back: true },
+      );
   if ($('quit')) $('quit').onclick = quitToLanding;
 }
 function setupShowcase() {
@@ -406,90 +513,88 @@ function quitToLanding() {
 }
 function showLanding() {
   closeModal(false);
+  inMeadow = false;
   mode = previousMode = 'intro';
   resetInput();
   barkState = createBarkState();
   lastTouchBark = -Infinity;
   audio.resetLivestock?.(null);
   elapsed = 0;
-  tipStep = 0;
-  tipDismissed = false;
-  tipManual = false;
+  $('countdown-text').textContent = '';
+  tipGuide = null;
+  setControlsCard(false);
   lastReward = 0;
+  resultContext = { newlyAffordable: [], hadBest: false };
   audio.setGameplayPaused(true);
   setupShowcase();
   document.body.classList.toggle('in-game', false);
   for (const id of ['mission', 'controls', 'map-box', 'tip', 'toggle-tip', 'countdown', 'level-introduction'])
     visible(id, false);
-  for (const id of ['intro', 'scene-tag']) visible(id, true);
+  visible('intro', true);
   updateWallet();
   audio.setMuted(!profile.music);
   void activateMusic();
-  $('play').focus();
+  tooltips.focusQuietly($('play'));
 }
-function confirmRestart() {
-  const returnMode = mode,
-    returnPrevious = previousMode;
-  const cancel = () => {
-    mode = returnMode;
-    previousMode = returnPrevious;
-    if (returnMode === 'paused') {
-      mode = returnPrevious;
-      menu();
-      $('restart-game-menu').focus();
-    } else {
-      closeModal(false);
-      modalFocus?.focus();
-    }
-  };
-  openModal(
-    `<button class="close-modal" id="close" aria-label="Cancel restart">×</button><div class="eyebrow">A FRESH START</div><h2>Restart the whole game?</h2><p>This clears your meadow progress, bones, adopted dogs, partner positions and training. You’ll start again at level 1. This cannot be undone.</p><button class="secondary" id="cancel-reset">Keep my progress</button><button class="primary" id="confirm-reset">Restart Game <span>↻</span></button>`,
-    'reset-confirm',
-  );
-  $('close').onclick = cancel;
-  $('cancel-reset').onclick = cancel;
-  $('confirm-reset').onclick = () => {
-    profile = { ...defaultProfile(), music: profile.music };
-    meadowBrowsePage = undefined;
-    persist();
-    showLanding();
-    startFromLanding();
-  };
-}
-function kennel() {
+// `party` is the team picker whose Kennel shortcut opened this: coming back mounts it again from the saved
+// profile, so the unfinished draft is discarded as closing discards it and the balance and dogs are the new ones.
+function kennel({ party } = {}) {
   const origin = mode;
   const meadowMode = previousMode;
-  openModal(
-    '<button class="close-modal" id="close" aria-label="Close kennel">×</button><h2>Dog kennel</h2><div id="kennel-content"></div><button class="secondary" id="kennel-back">Back</button>',
-    'kennel',
-  );
+  const kennelWallet = kennelProfile(party ? party.index : level.index);
+  // The header button goes back when another dialog opened the kennel, and closes it when the wallet did.
+  const returnsTo = party ? 'Back to team' : { complete: 'Back to results', paused: 'Back to pause menu' }[origin];
   const back = () => {
+    if (party) {
+      chooseParty(party.index, party.onCancel, party.close);
+      tooltips.focusQuietly($('party-kennel'));
+      return;
+    }
     if (origin === 'complete') {
       complete(false);
-      $('reward-kennel').focus();
+      tooltips.focusQuietly($('reward-kennel'));
       return;
     }
     if (origin === 'paused') {
       mode = meadowMode;
       menu();
-      $('kennel-menu').focus();
+      tooltips.focusQuietly($('kennel-menu'));
     } else {
       previousMode = origin;
       closeModal();
-      $('wallet').focus();
+      tooltips.focusQuietly($('wallet'));
     }
   };
-  $('close').onclick = back;
-  $('kennel-back').onclick = back;
+  openModal(
+    modalMarkup({
+      icon: 'kennel',
+      title: 'Dog kennel',
+      balance: kennelWallet.points,
+      close: returnsTo ? { label: returnsTo, back: true } : { label: 'Close kennel' },
+      body: '<div id="kennel-content"></div>',
+    }),
+    'kennel',
+    { onClose: back, backdropDismiss: true },
+  );
   disposeModalContent = mountKennel($('kennel-content'), {
-    profile: kennelProfile(level.index),
-    onChange: saveKennel,
+    profile: kennelWallet,
+    onChange: (changed) => {
+      saveKennel(changed);
+      setModalBalance($('modal-card'), changed.points);
+    },
   });
 }
 let lastReward = 0;
+// What this result changed, kept with it so returning from the kennel never recomputes it from a spent wallet: the
+// kennel offers it made affordable, and whether the meadow already had a best before it.
+let resultContext = { newlyAffordable: [], hadBest: false };
+const walletSnapshot = (wallet) => JSON.parse(JSON.stringify(wallet));
 function complete(award = true) {
   if (award) {
+    const walletBefore = walletSnapshot(kennelProfile(level.index));
+    const hadBest = (profile.bestEarnedBolts?.[level.index] || 0) > 0;
     lastReward = applyLevelReward(profile, level);
+    resultContext = { newlyAffordable: newlyAffordable(walletBefore, kennelProfile(level.index)), hadBest };
     persist();
     updateWallet();
     audio.play('completed');
@@ -497,20 +602,40 @@ function complete(award = true) {
   }
   mode = 'complete';
   const saved = level.result?.saved ?? level.animals.filter((a) => a.saved).length,
-    total = level.animals.length,
-    score = level.result?.score ?? 0;
+    total = level.animals.length;
+  // No close button and no backdrop dismissal: the player picks what happens next.
   openModal(
-    `<div class="complete-seal">✦</div><div class="eyebrow">${saved === total ? 'A GOOD DAY’S HERDING' : 'DELIVERY TIME IS UP'}</div><h2>${saved === total ? 'Everyone’s home.' : saved > 0 ? 'A flock brought home.' : 'Try this meadow again.'}</h2><p>${saved} / ${total} animals delivered.<br>Score ${score} / ${level.reward} · Best ${profile.bestScores[level.index] || 0} / ${level.reward}<br>${Math.floor(elapsed / 60)}m ${Math.floor(elapsed % 60)}s in the countryside.</p><div class="reward">+${lastReward} <span class="currency-bone" aria-hidden="true"></span></div><p>${lastReward ? 'Bones earned from your improved delivery score.' : 'No extra bones this time. Bring more animals home to improve your best score.'}${saved > 0 && saved < total ? ' The next meadow is open.' : ''}</p><button class="primary" id="next">${saved === 0 ? 'Try again' : level.index >= 99 ? 'Return to the first meadow' : 'Next meadow'} <span>➜</span></button><button class="secondary" id="reward-kennel">Visit the kennel</button><button class="secondary" id="replay">Roam this meadow again</button>`,
+    modalMarkup({
+      icon: 'star',
+      title: resultsTitle(saved, total),
+      balance: profile.points,
+      body: resultsMarkup({
+        saved,
+        total,
+        seconds: elapsed,
+        reward: lastReward,
+        hadBest: resultContext.hadBest,
+        hasNext: level.index < 99,
+        bones: profile.points,
+        kennelDot: stillAffordable(resultContext.newlyAffordable, kennelProfile(level.index)),
+      }),
+    }),
     'complete',
   );
   const selectParty = (index, trigger) =>
-    chooseParty(index, () => {
-      complete(false);
-      $(trigger).focus();
-    });
-  $('next').onclick = () => selectParty(saved === 0 ? level.index : level.index >= 99 ? 0 : level.index + 1, 'next');
-  $('reward-kennel').onclick = kennel;
-  $('replay').onclick = () => selectParty(level.index, 'replay');
+    chooseParty(
+      index,
+      () => {
+        complete(false);
+        tooltips.focusQuietly($(trigger));
+      },
+      { label: 'Back to results', back: true },
+    );
+  // The lead button is Retry or Next, except on the last meadow, where it is Replay.
+  if ($('next')) $('next').onclick = () => selectParty(saved === 0 ? level.index : level.index + 1, 'next');
+  $('reward-kennel').onclick = () => kennel();
+  $('reward-home').onclick = quitToLanding;
+  if ($('replay')) $('replay').onclick = () => selectParty(level.index, 'replay');
 }
 
 // Pointer capture means a single thumb can roam without lifting off the glass.
@@ -529,21 +654,37 @@ let pointer = null,
   moved = false;
 function pointerStart(e) {
   activateFromGesture(e);
+  swallowGesture = false;
+  // A press anywhere but the card or Help closes the card and neither steers nor barks. Buttons still act on their
+  // own click (Pause pauses), and Help closes it itself.
+  if (
+    controlsCardOpen &&
+    mode === 'playing' &&
+    !portraitViewport.matches &&
+    e.isPrimary !== false &&
+    !e.target.closest('#controls-card, #toggle-tip')
+  ) {
+    setControlsCard(false);
+    swallowGesture = true;
+    return;
+  }
   if (
     portraitViewport.matches ||
     mode !== 'playing' ||
     pointer !== null ||
     e.isPrimary === false ||
     (e.button !== undefined && e.button !== 0) ||
-    e.target.closest('button,header,.map-box,.tip')
+    e.target.closest('button,header,.map-box,.tip,.hud-status')
   )
     return;
   if (e.target !== $('world') && !e.target.closest('#joystick')) return;
   e.preventDefault();
+  noteInput(e);
   pointer = e.pointerId;
   origin = { x: e.clientX, y: e.clientY };
   moved = false;
   pointerSurface = e.target;
+  $('joystick').classList.toggle('active', true);
   $('joystick').style.left = `${e.clientX}px`;
   $('joystick').style.top = `${e.clientY}px`;
   e.target.setPointerCapture?.(pointer);
@@ -564,8 +705,8 @@ function pointerMove(e) {
   const directionZ = distance > 0 ? dy / distance : 0;
   input.x = directionX * speed;
   input.z = directionZ * speed;
-  const thumbDistance = Math.min(radius, distance);
-  $('stick').style.transform = `translate(${directionX * thumbDistance}px,${directionZ * thumbDistance}px)`;
+  const thumbTravel = Math.min(1, distance / radius);
+  moveStick(directionX * thumbTravel, directionZ * thumbTravel);
 }
 function pointerEnd(e) {
   if (e.type === 'pointerup') activateFromGesture(e);
@@ -594,7 +735,8 @@ function pointerEnd(e) {
   releaseMovementCapture(capture);
   pointerSurface = null;
   input.x = input.z = 0;
-  $('stick').style.transform = 'translate(0,0)';
+  moveStick(0, 0);
+  $('joystick').classList.toggle('active', false);
   $('joystick').style.left = '';
   $('joystick').style.top = '';
 }
@@ -621,7 +763,7 @@ document.addEventListener(
       e.preventDefault();
       if (e.target.closest('#bark')) {
         lastTouchBark = performance.now();
-        bark();
+        if (!swallowGesture) bark();
       }
     }
   },
@@ -651,6 +793,7 @@ document.addEventListener(
 document.addEventListener('keydown', (e) => {
   if (portraitViewport.matches) return;
   activateFromGesture(e);
+  swallowGesture = false;
   if (
     mode === 'playing' &&
     ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'].includes(e.key) &&
@@ -658,6 +801,7 @@ document.addEventListener('keydown', (e) => {
     !(e.key === ' ' && e.target.closest('button'))
   ) {
     e.preventDefault();
+    noteInput(e);
     if (!e.repeat) {
       keys.add(e.key.toLowerCase());
       if (e.key === ' ') bark();
@@ -665,22 +809,12 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     e.preventDefault();
-    menu();
+    // The controls card closes first; on the landing screen there is nothing to pause, and a dialog or the meadow
+    // still answers Escape.
+    if (controlsCardOpen) setControlsCard(false);
+    else if (mode !== 'intro') menu();
   }
-  if (e.key === 'Tab' && !$('modal').classList.contains('hidden')) {
-    const focusable = [
-      ...$('modal-card').querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled])'),
-    ];
-    const first = focusable[0],
-      last = focusable.at(-1);
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  }
+  if (e.key === 'Tab') modalAccess.trapTab(e);
 });
 document.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 document.addEventListener('click', activateFromGesture, { capture: true });
@@ -735,35 +869,31 @@ window.addEventListener('resize', () => {
 $('play').onclick = startFromLanding;
 $('choose-meadow').onclick = chooseMeadow;
 $('bark').onclick = () => {
-  if (performance.now() - lastTouchBark > CONTROLS.pointer.compatibilityClickMs) bark();
+  if (!swallowGesture && performance.now() - lastTouchBark > CONTROLS.pointer.compatibilityClickMs) bark();
 };
-$('pause').onclick = menu;
-$('home').onclick = (e) => {
-  e.preventDefault();
+$('pause').onclick = (e) => {
+  releasePointerFocus(e);
   menu();
 };
-$('wallet').onclick = kennel;
+$('wallet').onclick = () => kennel();
 $('sound').onclick = toggleSound;
-$('dismiss-tip').onclick = hideTip;
-$('toggle-tip').onclick = () => {
-  if (mode !== 'playing') return;
-  if (!$('tip').classList.contains('hidden')) {
-    hideTip();
-    return;
-  }
-  tipDismissed = false;
-  tipManual = true;
-  tipStep = 0;
-  tipChangedAt = elapsed;
-  setTip(tipsFor(level.index)[0]);
-  visible('tip', true);
-  $('toggle-tip').setAttribute('aria-expanded', 'true');
-  $('toggle-tip').setAttribute('aria-label', 'Hide tips');
+$('dismiss-tip').onclick = (e) => {
+  releasePointerFocus(e);
+  tipGuide?.dismiss();
+  showCue();
 };
+$('toggle-tip').onclick = (e) => {
+  releasePointerFocus(e);
+  if (mode === 'playing') setControlsCard(!controlsCardOpen);
+};
+$('controls-card').onclick = () => setControlsCard(false);
 
 let mapTick = 0,
   qaFrame;
 function frame(now) {
+  if (graphicsFailed) return;
+  let frameStart, simEnd;
+  if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) frameStart = performance.now();
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, CONTROLS.frame.maxDeltaSeconds);
   last = now;
@@ -785,6 +915,15 @@ function frame(now) {
       dt,
       profile.upgrades,
     );
+    if (result.saved > lastSavedCount) {
+      deliveryPop?.cancel();
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        deliveryPop = $('mission').animate?.(
+          [{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }],
+          { duration: 180, easing: 'ease-out' },
+        );
+    }
+    lastSavedCount = result.saved;
     $('saved').textContent = result.saved;
     updateCountdown(result.countdownStarted, result.remaining);
     for (const event of result.events) {
@@ -793,26 +932,26 @@ function frame(now) {
         audio.play('bark', event.model ?? 'buddy');
         renderer.bark(event);
       } else if (event.type === 'gateToggled')
-        toast(event.open ? 'Gate open — guide the flock through.' : 'Gate closed.');
-      else if (event.type === 'gateBlocked') toast('Gate is occupied — let everyone clear it first.');
+        toast(
+          event.open ? 'Gate open' : 'Gate closed',
+          'gate',
+          event.open ? 'Guide the flock through.' : 'Touch a switch to open it again.',
+        );
+      else if (event.type === 'gateBlocked') toast('Gate blocked', 'alert', 'Let everyone clear the gate first.');
     }
     updateBark(now);
-    if (!tipDismissed) {
-      const dwell = tipManual || level.index !== 0 || tipStep > 0 ? TIP_CYCLE : CONTROLS.tips.initialSeconds;
-      if (elapsed - tipChangedAt >= dwell) {
-        const tips = tipsFor(level.index);
-        if (tipManual) {
-          tipStep = (tipStep + 1) % tips.length;
-          setTip(tips[tipStep]);
-        } else if (tipStep + 1 < tips.length) {
-          tipStep++;
-          setTip(tips[tipStep]);
-        } else hideTip();
-      }
+    if (tipGuide?.current()) {
+      const actions = [];
+      if (Math.hypot(ix, iz) > 0.2 && Math.hypot(dog.vx, dog.vz) > 0.1) actions.push('move');
+      if (level.animals.some((animal) => animal.pushed && !animal.saved)) actions.push('pushing');
+      if (barkState.burstRemaining > 0) actions.push('bark');
+      if (result.events.some((event) => event.type === 'gateToggled')) actions.push('gate');
+      if (tipGuide.step(dt, actions)) showCue();
     }
     if (result.justCompleted) complete();
   } else if (mode === 'complete' && !document.hidden) stepSavedRoaming(level, dt);
   if (mode === 'intro' && !document.hidden && pageFocused) stepShowcase(level, dog, dt);
+  if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) simEnd = performance.now();
   updateLevelIntroduction();
   renderer.update(
     level,
@@ -820,18 +959,13 @@ function frame(now) {
     !document.hidden && (mode === 'playing' || (mode === 'intro' && pageFocused) || mode === 'complete') ? dt : 0,
     mode === 'intro',
   );
-  if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) qaFrame?.();
+  if (graphicsFailed) return;
+  if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__)
+    qaFrame?.({ start: frameStart, simEnd, updateEnd: performance.now() });
   const weather = renderer.nature?.weather || level.weather;
   if (weather) {
-    const [icon, label] = {
-      sun: ['☀', 'Clear skies'],
-      wind: ['↝', 'Breezy'],
-      rain: ['☂', 'Light rain'],
-      'heavy-rain': ['☂', 'Heavy rain'],
-      storm: ['ϟ', 'Thunderstorm'],
-    }[weather.kind || weather.type || weather] || ['☀', 'Clear skies'];
-    $('weather-status').textContent = icon;
-    $('weather-status').setAttribute('title', label);
+    const { icon, label } = weatherFace(weather);
+    setIcon($('weather-status'), icon);
     $('weather-status').setAttribute('aria-label', label);
   }
   if (mode === 'playing') audio.updateLivestock?.(dt, { animals: level.animals, listener: dog, level });
@@ -849,27 +983,65 @@ function frame(now) {
     renderer.drawMap($('map'), level, dog);
   }
 }
+// Which meadow first uses each tip mechanic comes from generating meadows (a few ms each). Do it a meadow per timer
+// tick. It starts when the landing screen first shows and runs to completion in these short steps (a meadow that
+// starts first does not stop it), so starting meadow 6 or 20 never has to scan; a meadow started sooner finishes only
+// the part of the scan it needs. A graphics loss stops the chain.
+function warmTipMechanics() {
+  if (!graphicsFailed && scanNextMeadow()) setTimeout(warmTipMechanics, 0);
+}
 export async function initializeMeadow(loading) {
   const paint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   loading.stage('Opening the 3D meadow...');
   await paint();
-  requireWebGL2($('world'));
-  renderer = new MeadowRenderer($('world'));
+  const forceWebGL = await developmentForceWebGL();
+  requireGraphics($('world'), { forceWebGL });
+  // navigator.gpu can exist without a usable adapter; if neither backend starts, say so.
+  let started = false,
+    startupLoss;
+  const created = await createGameRenderer($('world'), {
+    forceWebGL,
+    onDeviceLost: (info) => {
+      if (started) handleGraphicsLoss();
+      else startupLoss = info;
+    },
+  }).catch((cause) => {
+    throw graphicsUnavailable(cause);
+  });
+  renderer = new MeadowRenderer(created);
   loading.stage('Preparing the dogs and flock...');
   await paint();
   setupShowcase();
   updateWallet();
   loading.stage('Drawing the first meadow view...');
   await paint();
+  if (startupLoss) throw graphicsUnavailable();
   renderer.update(level, dog, 0, true);
   renderer.drawMap($('map'), level, dog);
   // Keep input blocked until the first usable frame has painted and reveal finishes.
   await paint();
   await initializeDevelopmentQA();
+  if (startupLoss) throw graphicsUnavailable();
   await loading.ready();
+  started = true;
+  if (startupLoss) {
+    handleGraphicsLoss();
+    return;
+  }
   last = performance.now();
   requestAnimationFrame(frame);
   void activateMusic();
+  warmTipMechanics();
+}
+
+// Vite removes this entire branch and its module from production builds, so players always get
+// WebGPURenderer's automatic backend choice. QA can pin the WebGL 2 backend from the page address.
+async function developmentForceWebGL() {
+  if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__) {
+    const { parseRendererFlags } = await import('../qa/renderer-switch.js');
+    return parseRendererFlags(globalThis.location?.search).forceWebGL;
+  }
+  return false;
 }
 
 // Vite removes this entire branch and its module from production builds.
@@ -883,26 +1055,45 @@ async function initializeDevelopmentQA() {
         closeModal(false);
         visible('controls', false);
       };
+      // Start the isolated test profile on demand so opening QA on landing leaves the normal game untouched.
+      const ensureSession = () => {
+        if (qaSession) return false;
+        campaignProfile = profile;
+        qaSession = true;
+        profile = { ...defaultProfile(), music: campaignProfile.music };
+        lastReward = 0;
+        updateWallet();
+        return true;
+      };
       const jump = async (index) => {
+        ensureSession();
         pause();
         await begin(index, { isCurrent: () => mode === 'qa', afterStart: pause });
       };
       const qa = installQA({
         getRenderer: () => renderer,
         getMode: () => mode,
+        inMeadow: () => inMeadow,
+        inSession: () => qaSession,
         isPortrait: () => portraitViewport.matches,
         getState: () => ({ level, dog, profile, elapsed }),
+        ensureSession,
         enterSession: async () => {
-          if (!qaSession) {
-            campaignProfile = profile;
-            qaSession = true;
-            profile = defaultProfile();
-            await jump(0);
-          }
+          if (!inMeadow) return;
+          if (ensureSession()) await jump(0);
         },
         pause,
         isPaused: () => mode === 'qa',
         resume: () => {
+          if (!inMeadow) {
+            mode = previousMode = 'intro';
+            resetInput();
+            visible('controls', false);
+            visible('intro', true);
+            audio.setGameplayPaused(true);
+            void activateMusic();
+            return;
+          }
           if (level.completed) {
             complete(false);
             return;
@@ -915,14 +1106,33 @@ async function initializeDevelopmentQA() {
         },
         jump,
         resetSession: async () => {
-          profile = defaultProfile();
+          ensureSession();
+          profile = { ...defaultProfile(), music: profile.music };
           lastReward = 0;
-          await jump(0);
+          if (inMeadow) await jump(0);
+          else {
+            setupShowcase();
+            updateWallet();
+          }
+        },
+        resetGame: () => {
+          const music = (qaSession && campaignProfile ? campaignProfile : profile).music;
+          const fresh = { ...defaultProfile(), music };
+          const saved = saveProfile(fresh);
+          if (qaSession) {
+            campaignProfile = fresh;
+          } else {
+            // Opening QA in a meadow always starts a test session, so this is the landing screen.
+            profile = fresh;
+            setupShowcase();
+            updateWallet();
+          }
+          return { saved, qaSession };
         },
         canOccupy,
         updateWallet,
       });
-      qaFrame = () => qa.update();
+      qaFrame = (marks) => qa.update(marks);
     });
   }
 }

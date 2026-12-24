@@ -9,36 +9,15 @@ const escape = (value) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
-export const MEADOW_PAGE_SIZE = 20;
 export function continuation(profile) {
   const index = Math.max(0, Math.min(99, Math.floor(Number(profile.highestLevel) || 0)));
   const returning = index > 0 || (profile.completedLevels || []).length > 0;
-  return { index, label: returning ? `Continue · Level ${index + 1}` : 'Start herding' };
-}
-export function meadowPage(profile, page = 0) {
-  const current = continuation(profile).index,
-    completed = new Set(profile.completedLevels || []);
-  page = Math.max(0, Math.min(4, Math.floor(Number(page) || 0)));
+  // `label` is the Play tooltip; `badge` is the short meadow chip shown on the button while continuing.
   return {
-    page,
-    start: page * MEADOW_PAGE_SIZE + 1,
-    end: (page + 1) * MEADOW_PAGE_SIZE,
-    levels: Array.from({ length: MEADOW_PAGE_SIZE }, (_, offset) => {
-      const index = page * MEADOW_PAGE_SIZE + offset,
-        locked = index > current;
-      return {
-        index,
-        locked,
-        completed: completed.has(index),
-        current: index === current,
-        label: `Level ${index + 1}, ${locked ? 'locked' : completed.has(index) ? 'completed' : 'unlocked'}${index === current ? ', campaign continuation' : ''}`,
-      };
-    }),
+    index,
+    label: returning ? `Continue · Meadow ${index + 1}` : 'Start herding',
+    badge: returning ? `Meadow ${index + 1}` : '',
   };
-}
-export function meadowSelectorHTML(profile, page) {
-  const data = meadowPage(profile, page);
-  return `<p id="meadow-range" role="status" aria-live="polite">Levels ${data.start}–${data.end} of 100</p><div class="meadow-key"><span>✓ Completed</span><span>● Current</span><span>🔒 Locked</span></div><div class="meadow-grid">${data.levels.map((item) => `<button data-level="${item.index}" class="${item.current ? 'current ' : ''}${item.completed ? 'completed' : ''}" aria-label="${item.label}" ${item.current ? 'aria-current="step"' : ''} ${item.locked ? 'disabled' : ''}>${item.index + 1}<small aria-hidden="true">${item.locked ? '🔒' : item.completed ? '✓' : item.current ? '●' : '·'}</small></button>`).join('')}</div><nav class="meadow-pagination" aria-label="Meadow pages"><button id="meadows-prev" ${data.page === 0 ? 'disabled' : ''}>Previous</button><span>${data.page + 1} / 5</span><button id="meadows-next" ${data.page === 4 ? 'disabled' : ''}>Next</button></nav>`;
 }
 const baseBenefits = {
   speed: 'Standard running speed',

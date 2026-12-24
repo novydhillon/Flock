@@ -2990,20 +2990,12 @@
   "meadow": {
     "shape": {
       "terrain": {
-        "apronSize": "number",
         "textureRepeatMetres": "number",
-        "verge": "number",
-        "exteriorSpacing": "number",
         "maxCellSubdivisions": "number",
         "errorMetres": "number",
         "boundaryOffset": "number",
         "lowColor": ["number", "number", "number"],
         "riseColor": ["number", "number", "number"],
-        "hill": {
-          "geometry": ["number", "number", "number"],
-          "palette": ["string", "string", "string"],
-          "groundInset": "number"
-        },
         "surfaceUvLength": "number"
       },
       "groundMaterials": {
@@ -3202,7 +3194,6 @@
       ],
       "positive": [
         ["terrain", "textureRepeatMetres"],
-        ["terrain", "exteriorSpacing"],
         ["terrain", "maxCellSubdivisions"]
       ],
       "limits": [
@@ -3231,18 +3222,6 @@
           "integer": true
         },
         {
-          "path": ["terrain", "hill", "geometry", 1],
-          "min": 3,
-          "max": 20,
-          "integer": true
-        },
-        {
-          "path": ["terrain", "hill", "geometry", 2],
-          "min": 2,
-          "max": 12,
-          "integer": true
-        },
-        {
           "path": ["road", "capSegments"],
           "min": 4,
           "max": 24,
@@ -3259,16 +3238,6 @@
           "min": 3,
           "max": 64,
           "integer": true
-        },
-        {
-          "path": ["terrain", "apronSize"],
-          "min": 1,
-          "max": 90
-        },
-        {
-          "path": ["terrain", "exteriorSpacing"],
-          "min": 2.4,
-          "max": 6
         },
         {
           "path": ["destination", "barn", "wallSpan"],

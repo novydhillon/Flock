@@ -18,29 +18,20 @@ const barkEffects = [
   })),
 ];
 
-function attribute(id, name, policy, describe) {
+function attribute(id, name, policy) {
   return Object.freeze({
     id,
     name,
     costs: Object.freeze([...policy.costs, ...tuning.advanced.costs]),
     unlockLevels: Object.freeze([...policy.unlockLevels, ...tuning.advanced.unlockLevels]),
-    describe,
   });
 }
 
 export const DOG_TRAINING_CATALOG = Object.freeze([
-  attribute('speed', 'Speed', policies.get('speed'), (tier) => `Up to ${tuning.maxSpeed[tier]} m/s`),
-  attribute(
-    'agility',
-    'Agility',
-    tuning.agility,
-    (tier) => `Turns ${Math.round((tuning.turnMultiplier[tier] - 1) * 100)}% faster while moving`,
-  ),
-  attribute('influence', 'Influence', policies.get('flock'), (tier) => `+${signalBoosts[tier]} m herding range`),
-  attribute('bark', 'Bark intensity', policies.get('bark'), (tier) => {
-    const { barkMultiplier, barkCharges } = barkEffects[tier];
-    return `×${Number(barkMultiplier.toFixed(2))} bark strength · ${barkCharges} ${barkCharges === 1 ? 'charge' : 'charges'}`;
-  }),
+  attribute('speed', 'Speed', policies.get('speed')),
+  attribute('agility', 'Agility', tuning.agility),
+  attribute('influence', 'Influence', policies.get('flock')),
+  attribute('bark', 'Bark intensity', policies.get('bark')),
 ]);
 
 const statRanges = new Map(

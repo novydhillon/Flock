@@ -1,30 +1,737 @@
-:root{font-family:'DM Sans',sans-serif;color:#294939;background:#779c4d;font-synthesis:none;--cream:#faf6e9;--green:#355c46;--orange:#e89b50;--muted:#798270;--hud-top:max(12px,env(safe-area-inset-top));--hud-left:max(20px,env(safe-area-inset-left));--hud-right:max(20px,env(safe-area-inset-right));--control-bottom:max(24px,env(safe-area-inset-bottom));--tip-bottom:calc(var(--control-bottom) + 124px)}
-*{box-sizing:border-box}html,body{background:#779c4d;margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:auto;-webkit-text-size-adjust:100%}button,a{-webkit-tap-highlight-color:transparent}button{font:inherit;cursor:pointer;color:inherit;border:0;touch-action:manipulation}button:focus-visible,a:focus-visible{outline:3px solid #e28b43;outline-offset:4px}button:disabled{opacity:.5;cursor:default}canvas#world{display:block;width:100%;height:100%}.hidden{display:none!important}#world,#controls,#joystick,.bark{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.brand{font:900 32px/1 'Outfit',sans-serif;letter-spacing:-1.6px;color:var(--green);text-decoration:none}.brand span{display:block;font:600 8px/1.6 'DM Sans',sans-serif;letter-spacing:2.1px;margin-top:5px}.topbar{position:absolute;top:max(25px,env(safe-area-inset-top));left:34px;right:34px;display:flex;align-items:center;justify-content:space-between;z-index:3;pointer-events:none;touch-action:manipulation}.topbar>*{pointer-events:auto}.top-actions{display:flex;align-items:center;gap:8px}.top-actions button{background:rgba(250,246,233,.96);height:44px;padding:0 16px;border-radius:14px;box-shadow:0 3px 0 #55765217}.top-actions .icon-button{width:44px;padding:0;font:700 22px 'Outfit'}.coin{color:#cf9145;font-size:21px}.desktop-label{font-size:12px;color:#7a826f}
+:root {
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--meadow);
+  font-synthesis: none;
+  --hud-top: max(12px, env(safe-area-inset-top));
+  --hud-left: max(20px, env(safe-area-inset-left));
+  --hud-right: max(20px, env(safe-area-inset-right));
+  /* Pause sits in the top-right corner and Help stacks under it, so the map beside the column never moves when Help hides. */
+  --hud-cluster-width: 44px;
+  --control-bottom: max(24px, env(safe-area-inset-bottom));
+  --tip-bottom: calc(var(--control-bottom) + 124px);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  background: var(--meadow);
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: auto;
+  -webkit-text-size-adjust: 100%;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  border: 0;
+  touch-action: manipulation;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+canvas#world {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hidden {
+  display: none !important;
+}
+#world,
+#controls,
+#joystick,
+.bark {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.brand {
+  font: 900 32px/1 var(--font-display);
+  letter-spacing: -1.6px;
+  color: var(--text);
+}
+.brand span {
+  display: block;
+  font: 600 8px/1.6 var(--font-body);
+  letter-spacing: 2.1px;
+  margin-top: 5px;
+}
+/* Floating chrome sits on frosted cream so its text never depends on the 3D scene behind it. */
+.topbar .brand {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-frost);
+  backdrop-filter: var(--surface-frost-blur);
+  box-shadow: var(--shadow-chip);
+}
+.topbar {
+  position: absolute;
+  top: var(--hud-top);
+  left: var(--hud-left);
+  right: var(--hud-right);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: var(--z-topbar);
+  pointer-events: none;
+  touch-action: manipulation;
+}
+.topbar > * {
+  pointer-events: auto;
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.top-actions button {
+  background: var(--surface-frost);
+  backdrop-filter: var(--surface-frost-blur);
+  height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-chip);
+}
+.top-actions .icon-button {
+  width: 44px;
+  padding: 0;
+  font: 700 22px var(--font-display);
+}
+/* Landing chrome: the kennel and the sound switch are primary touch targets. There is nothing to pause on the
+   landing screen, so Pause only shows during play, where it stacks with Help. */
+.top-actions .landing-chip {
+  height: 48px;
+}
+.top-actions .kennel-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+.kennel-button-icon {
+  display: grid;
+  font-size: 26px;
+  color: var(--text);
+}
+.top-actions .icon-button.landing-chip {
+  width: 48px;
+  font-size: 26px;
+  color: var(--text);
+}
+/* Pause, Help and the tips belong to play: the landing screen shows none of them, whatever state they were left in. */
+body:not(.in-game) #pause,
+body:not(.in-game) #toggle-tip,
+body:not(.in-game) #tip,
+body:not(.in-game) #controls-card {
+  display: none;
+}
 /* Play shares one safe-area top edge; the landing page keeps its own header. */
-.in-game .topbar{top:var(--hud-top);left:auto;right:var(--hud-right)}.in-game .topbar .brand,.in-game #wallet,.in-game #sound{display:none}.in-game .top-actions{gap:4px}.in-game .scene-tag{display:none}
-.mission{position:absolute;left:var(--hud-left);top:var(--hud-top);z-index:2;width:fit-content;padding:0;background:transparent;border:0;box-shadow:none}.eyebrow{font-size:10px;letter-spacing:1.9px;font-weight:800;color:#7b8c70}.mission-heading{display:flex;align-items:center;gap:8px}.weather-status{flex:none;color:#9a783e;font-size:24px;line-height:1}.counter{font:600 28px/1.1 'Outfit',sans-serif;white-space:nowrap;color:#294939}#countdown{display:block;font:700 26px/1.1 'Outfit',sans-serif;color:#805e2e;white-space:nowrap;margin-top:6px}#countdown.urgent{color:#ad432a}
-.level-introduction{position:absolute;z-index:4;top:50%;left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));transform:translateY(-50%) scale(var(--level-scale,.72));padding:0;text-align:center;pointer-events:none}
-.level-introduction h1{margin:0;color:#294939;font:700 36px/1.18 'Outfit',sans-serif;white-space:nowrap}
-@media(prefers-reduced-motion:reduce){.level-introduction{transform:translateY(-50%)}}
-.map-box{position:absolute;top:var(--hud-top);left:50%;right:auto;transform:translateX(-50%);border-radius:11px;z-index:2;width:166px;padding:3px;background:#faf6e9;border:1px solid #29483a;box-shadow:0 2px 9px #17362626}.map-box canvas{display:block;border-radius:8px;width:158px;height:auto;aspect-ratio:3 / 2;background:#29483a}.scene-tag{position:absolute;top:110px;right:36px;color:#5b725b;font-size:11px;display:flex;align-items:center;gap:7px}.live-dot{width:6px;height:6px;border-radius:50%;background:#769f6c}
-.intro{position:absolute;bottom:54px;left:55px;right:45px;display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}.intro-copy{pointer-events:auto;max-width:420px}.intro h1{font:600 clamp(42px,5.2vw,74px)/1.03 'Outfit';letter-spacing:-3px;margin:16px 0 19px;text-shadow:0 1px 5px #eef3d97a}.intro em{font-style:normal;color:#be7549}.intro p{font-size:14px;line-height:1.7;color:#577154;margin:0 0 25px}.primary{background:var(--green);color:var(--cream);border-radius:17px;padding:16px 24px;font-weight:600;min-height:52px;box-shadow:0 4px 0 #24493622;display:flex;justify-content:space-between;gap:45px;align-items:center;transition:background .2s,transform .2s}.primary:hover{background:#467458;transform:translateY(-1px)}.primary span{font-size:23px;font-weight:400}.intro-meta{display:flex;gap:15px;font-size:9px;color:#6f8165;margin-top:18px}.intro-meta span+span:before{content:'·';margin-right:15px}.intro-note{display:flex;align-items:center;gap:12px;font-size:13px;background:#faf6e9b8;border-radius:18px;padding:15px 20px;color:#5d7357}.intro-note small{display:block;font-size:10px;margin-top:5px;color:#829276}.note-icon{font-size:29px;color:#d89b4e}.intro-actions{width:240px;max-width:100%}.intro-actions .primary{width:100%}
-.tip{position:absolute;bottom:var(--tip-bottom);left:50%;transform:translateX(-50%);width:min(370px,calc(100% - 32px));display:flex;align-items:center;gap:8px;background:#faf6e9f2;border-radius:14px;padding:4px 4px 4px 8px;z-index:2;box-shadow:0 3px 12px #4267390b}.tip-number{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:#e8dfbe;color:#796331;font:700 14px/1 'Outfit',sans-serif}.tip p{font-size:12px;line-height:1.4;margin:0;flex:1;min-width:0}.tip button{font-size:24px;background:none;color:#667b5d;width:44px;height:44px;flex:none;border-radius:10px}
-.controls{position:absolute;bottom:var(--control-bottom);left:max(30px,env(safe-area-inset-left));right:max(30px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-end;z-index:2;pointer-events:none}.controls>*{pointer-events:auto}#joystick{--joystick-radius:110px}.joystick-ring{width:calc(2 * var(--joystick-radius));height:calc(2 * var(--joystick-radius));border:1.5px solid #fff8e9a3;border-radius:50%;background:#fff8e928;position:relative;display:grid;place-items:center;touch-action:none}.joystick-ring i{display:block;width:51px;height:51px;border-radius:50%;background:#faf6e9eb;box-shadow:0 4px 9px #315a3425;position:relative}.joystick-ring i:after{content:'✥';position:absolute;inset:0;display:grid;place-items:center;font-size:23px;color:#849578}.control-right{margin-left:auto;display:flex;align-items:center;flex-direction:column;padding-bottom:5px}.bark{--bark-progress:1;width:80px;height:80px;border-radius:50%;position:relative;isolation:isolate;background:conic-gradient(#74915c calc(var(--bark-progress)*1turn),#dce1ce 0);box-shadow:0 3px 0 #73845830;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.bark:before{content:'';position:absolute;inset:4px;border-radius:50%;background:#faf3e0;z-index:-1}.bark span{font-size:28px;line-height:1;color:#a06b40}.bark strong{font-size:12px;color:#705c36}.bark:disabled{opacity:1;cursor:default}.bark.cooldown:before{background:#ececdb}.bark.cooldown strong{color:#63734e}
-.toast{position:absolute;bottom:calc(var(--tip-bottom) + 72px);left:50%;transform:translateX(-50%);padding:10px 16px;border-radius:20px;background:var(--green);color:var(--cream);font-size:12px;line-height:1.4;text-align:center;max-width:calc(100% - 32px);width:max-content;z-index:4;box-shadow:0 6px 20px #233c3033;pointer-events:none}
-.modal{position:absolute;inset:0;background:#2b46385e;backdrop-filter:blur(8px);z-index:5;display:grid;place-items:center;padding:20px;touch-action:pan-y}.modal-card{background:var(--cream);border-radius:29px;padding:30px;width:min(450px,100%);max-height:calc(100dvh - 40px);overflow:auto;box-shadow:0 25px 75px #253e3930;position:relative;touch-action:pan-y}.modal-card h2{font:600 34px/1.1 'Outfit';letter-spacing:-.9px;margin:12px 0}.modal-card p{font-size:13px;line-height:1.7;color:#75856a}.modal-card .primary{width:100%;margin-top:15px}.secondary{background:#e9eddc;padding:14px 19px;border-radius:14px;min-height:44px;font-size:12px;font-weight:600;width:100%;margin-top:10px}.secondary.danger{color:#985440;background:#efe2d5}.close-modal{position:absolute;right:12px;top:10px;width:44px;height:44px;border-radius:50%;background:#eaeedc;font-size:24px;color:#708565}.upgrade-grid{display:grid;gap:10px;margin-top:22px}.upgrade{display:grid;grid-template-columns:44px 1fr 80px;align-items:center;gap:10px;padding:14px 10px;background:#eef0e1;border-radius:17px}.upgrade-icon{display:grid;place-items:center;background:#dfe6ce;width:41px;height:41px;border-radius:13px;font-size:22px;color:#9a865a}.upgrade h3{font:600 15px 'Outfit';margin:0 0 4px}.upgrade p{font-size:10px;line-height:1.4;margin:0}.upgrade button{padding:10px 8px;background:#42674e;color:#fff8e9;border-radius:12px;font-size:10px}.inactive-upgrade{display:block;font-size:8px;line-height:1.4;color:#8a8c76;margin-top:4px}.upgrade.locked .upgrade-icon{background:#e8e6d9;color:#979984}.upgrade.locked button{background:#d9decc;color:#6b7e65}.level-picker{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.level-picker button{width:42px;height:42px;border-radius:12px;background:#e7ebd8;font-weight:700;font-size:12px}.level-picker button.current{background:var(--green);color:var(--cream)}.reward{font:700 50px 'Outfit';color:#b78649;padding:16px 0 5px}.complete-seal{font-size:50px;color:#9caf78;margin-bottom:8px}#loading{position:absolute;inset:0;background:var(--cream);z-index:10;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity .4s}#loading .brand{font-size:50px}#loading p{font-size:12px;color:#849073;margin-top:25px}
-@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.topbar{top:max(17px,env(safe-area-inset-top));left:20px;right:20px}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.desktop-label{display:none!important}.scene-tag{top:82px;left:22px;right:auto;font-size:9px}.intro{left:26px;right:26px;bottom:max(32px,env(safe-area-inset-bottom))}.intro h1{font-size:47px;letter-spacing:-1.7px;margin:13px 0}.intro p{font-size:12px;line-height:1.6;margin-bottom:19px}.intro .primary{padding:13px 22px;min-height:49px}.intro .eyebrow{font-size:9px}.intro-meta{font-size:8px;margin-top:14px}.intro-note{display:none}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.tip p{font-size:11px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}#joystick{--joystick-radius:106px}.bark{width:76px;height:76px}.toast{font-size:11px}.modal-card{padding:26px 22px;border-radius:24px}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
-@media(max-width:360px){.bark{width:72px;height:72px}}
-@media(max-height:650px){.intro h1{font-size:35px}.intro p{font-size:11px}.intro-meta{display:none}.intro{bottom:24px}.scene-tag{display:none}}
+.in-game .topbar {
+  top: var(--hud-top);
+  left: auto;
+  right: var(--hud-right);
+}
+.in-game .topbar .brand,
+.in-game #wallet,
+.in-game #sound {
+  display: none;
+}
+.in-game .top-actions {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.hud-status {
+  position: absolute;
+  left: var(--hud-left);
+  top: var(--hud-top);
+  z-index: var(--z-hud);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.hud-status > * {
+  pointer-events: auto;
+}
+/* The status pills are cream and nearly opaque, so the text stays legible even over dark trees. Only the mission
+   pill blurs the canvas behind it; the countdown, which comes and goes, adds no second blurred layer. */
+.mission,
+#countdown {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  border: 1px solid var(--border-sage);
+  border-radius: var(--radius-lg);
+  background: var(--surface-frost);
+  box-shadow: var(--shadow-chip);
+  font-variant-numeric: tabular-nums;
+}
+.mission {
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  backdrop-filter: var(--surface-frost-blur);
+}
+
+.weather-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--icon-honey);
+  font-size: 26px;
+  line-height: 1;
+}
+.counter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: 600 24px/1.1 var(--font-display);
+  white-space: nowrap;
+  color: var(--text);
+}
+.counter-icon {
+  display: inline-flex;
+  color: var(--text-soft);
+  font-size: 24px;
+}
+#countdown {
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  color: var(--text-honey);
+  font: 700 20px/1.1 var(--font-display);
+  white-space: nowrap;
+  transform-origin: left center;
+}
+.countdown-icon {
+  display: inline-flex;
+  font-size: 20px;
+}
+#countdown.urgent {
+  border-color: var(--danger);
+  background: var(--surface-danger);
+  color: var(--text-danger);
+  animation: countdown-pulse 1s ease-in-out infinite;
+}
+@keyframes countdown-pulse {
+  50% {
+    transform: scale(1.06);
+  }
+}
+.level-introduction {
+  position: absolute;
+  z-index: var(--z-toast);
+  top: 50%;
+  left: max(20px, env(safe-area-inset-left));
+  right: max(20px, env(safe-area-inset-right));
+  transform: translateY(-50%) scale(var(--level-scale, 0.72));
+  padding: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.level-introduction h1 {
+  display: inline-block;
+  margin: 0;
+  padding: var(--space-1) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface-frost);
+  /* A soft light halo keeps the number crisp over any terrain. */
+  box-shadow:
+    0 0 0 var(--space-2) var(--overlay-line),
+    0 0 var(--space-6) var(--space-3) var(--overlay-line),
+    var(--shadow-float);
+  text-shadow: 0 0 var(--space-3) var(--overlay-line);
+  color: var(--text);
+  font: 700 36px/1.18 var(--font-display);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .level-introduction {
+    transform: translateY(-50%);
+  }
+}
+.map-box {
+  position: absolute;
+  top: var(--hud-top);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  border-radius: var(--radius-round);
+  z-index: var(--z-hud);
+  width: 166px;
+  padding: 3px;
+}
+.map-box canvas {
+  display: block;
+  border-radius: var(--radius-xs);
+  width: 158px;
+  height: auto;
+  aspect-ratio: 3 / 2;
+}
+.primary {
+  background: var(--cta);
+  color: var(--on-cta);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
+  font-weight: 600;
+  min-height: 52px;
+  box-shadow: var(--shadow-raised);
+  display: flex;
+  justify-content: space-between;
+  gap: 45px;
+  align-items: center;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.primary:hover {
+  background: var(--cta-hover);
+  transform: translateY(-1px);
+}
+.primary span {
+  font-size: 23px;
+  font-weight: 400;
+}
+/* The landing screen leaves the meadow open: one frosted capsule in the bottom-right corner (the QA toggle owns
+   the bottom-left), clear of the dogs, which stand near the middle of the scene. */
+.intro {
+  position: absolute;
+  right: var(--hud-right);
+  bottom: var(--control-bottom);
+  pointer-events: none;
+}
+/* Play is the main action, so on a tall screen the capsule grows with the viewport; a phone (480px or less high) keeps
+   the sizes below, and every size is derived from --play-size. */
+.intro-actions {
+  --play-size: 56px;
+  --play-icon: 30px;
+  --play-label: 20px;
+  --play-badge: 13px;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--surface-frost);
+  backdrop-filter: var(--surface-frost-blur);
+  box-shadow: var(--shadow-float);
+}
+.intro-actions .play-button {
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--play-size);
+  padding: 0 var(--space-5) 0 var(--space-4);
+  font: 700 var(--play-label) / 1 var(--font-display);
+}
+.play-button .play-icon {
+  display: grid;
+  font-size: var(--play-icon);
+}
+/* A solid triangle: the shared play icon's tone fill is only a soft wash. */
+.play-icon path:first-child {
+  fill-opacity: 1;
+}
+.play-button .play-label {
+  font-size: var(--play-label);
+  font-weight: 700;
+}
+.play-button .play-badge {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--surface-honey);
+  color: var(--text-honey);
+  font: 700 var(--play-badge) / 1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.intro-actions .meadow-button {
+  display: grid;
+  place-items: center;
+  width: var(--play-size);
+  height: var(--play-size);
+  min-height: var(--play-size);
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--play-icon);
+  color: var(--text);
+}
+@media (min-height: 481px) and (min-width: 560px) {
+  .intro-actions {
+    --play-size: clamp(56px, 8.5vh, 80px);
+    --play-icon: calc(var(--play-size) * 0.54);
+    --play-label: calc(var(--play-size) * 0.36);
+    --play-badge: max(13px, calc(var(--play-size) * 0.2));
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+}
+.controls {
+  position: absolute;
+  bottom: var(--control-bottom);
+  left: max(30px, env(safe-area-inset-left));
+  right: max(30px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  z-index: var(--z-hud);
+  pointer-events: none;
+}
+.controls > * {
+  pointer-events: auto;
+}
+/* The ring is sized from the short side of the screen: about 38% of a 390 px phone, never over 184 px. Only the
+   drawn size changes. Steering reads the drag distance against controls.json joystickRangePixels, so a finger
+   moving a given distance gives the same speed at every ring size; the thumb is drawn as that fraction of the ring. */
+#joystick {
+  --joystick-radius: clamp(64px, 19vmin, 92px);
+  --joystick-knob: 48px;
+  --joystick-travel: calc(var(--joystick-radius) - var(--joystick-knob) / 2 - 6px);
+}
+/* Two tones, cream inside and pine outside, so the ring reads on light and dark grass alike: pine alone is 3.01:1
+   on the mid meadow green and cream alone 2.94:1 (tests/ui-tokens.test.js). */
+.joystick-ring {
+  width: calc(2 * var(--joystick-radius));
+  height: calc(2 * var(--joystick-radius));
+  border: 2px solid var(--cream);
+  border-radius: var(--radius-round);
+  background: var(--overlay-fill);
+  box-shadow: 0 0 0 1.5px var(--pine);
+  position: relative;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    box-shadow 200ms ease;
+}
+.joystick-ring i {
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  color: var(--text-soft);
+  width: var(--joystick-knob);
+  height: var(--joystick-knob);
+  border-radius: var(--radius-round);
+  background: var(--overlay-knob);
+  box-shadow: var(--shadow-chip);
+  position: relative;
+  transform: translate(
+    calc(var(--stick-x, 0) * var(--joystick-travel)),
+    calc(var(--stick-z, 0) * var(--joystick-travel))
+  );
+  transition: opacity 200ms ease;
+}
+/* With only a mouse the joystick is a quiet cue until a drag starts: a faint ring and no knob. Drag still works from
+   it. Any touch screen (a touch laptop, a tablet with a mouse) keeps the full ring, which is the one held at 3:1. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  #joystick:not(.active) .joystick-ring {
+    border-color: var(--overlay-line);
+    background: transparent;
+    box-shadow: none;
+  }
+  #joystick:not(.active) .joystick-ring i {
+    opacity: 0;
+  }
+}
+.control-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding-bottom: 5px;
+}
+.bark {
+  --bark-progress: 1;
+  --bark-size: clamp(64px, 20vmin, 80px);
+  width: var(--bark-size);
+  height: var(--bark-size);
+  border-radius: var(--radius-round);
+  position: relative;
+  isolation: isolate;
+  background: conic-gradient(var(--done) calc(var(--bark-progress) * 1turn), var(--surface-sage-200) 0);
+  box-shadow: var(--shadow-raised);
+  display: grid;
+  place-items: center;
+}
+.bark:before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: var(--radius-round);
+  background: var(--cream);
+  z-index: -1;
+}
+.bark-icon {
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--bark-size) * 0.6);
+  line-height: 1;
+  color: var(--icon-honey);
+}
+/* A second charge shows as two pips under the dog: filled while the charge is ready. The tiers cap at two
+   (simulation/bark.js), and the pips exist in the markup so the controller only sets data-charges. */
+.bark-pips {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bark-size) * 0.13);
+  justify-content: center;
+  gap: 5px;
+}
+.bark[data-capacity='2'] .bark-pips {
+  display: flex;
+}
+.bark[data-capacity='2'] .bark-icon {
+  transform: translateY(-9%);
+}
+.bark-pips i {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--icon-honey);
+  border-radius: var(--radius-round);
+}
+.bark[data-charges='1'] .bark-pips i:first-child,
+.bark[data-charges='2'] .bark-pips i {
+  background: var(--icon-honey);
+}
+.bark:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.bark.cooldown:before {
+  background: var(--surface-sage-100);
+}
+.bark.cooldown .bark-icon {
+  color: var(--text-soft);
+}
+@keyframes bark-bounce {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(0.88);
+  }
+  70% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.bark.bounce {
+  animation: bark-bounce 240ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bark.bounce {
+    animation: none;
+  }
+}
+/* Toasts share the tip's horizontal slot, just below its tallest surface. */
+.toast {
+  box-sizing: border-box;
+  position: absolute;
+  top: calc(var(--hud-top) + var(--tip-slot-height) + var(--space-2));
+  left: var(--tip-slot-left);
+  right: var(--tip-slot-right);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface-frost);
+  backdrop-filter: var(--surface-frost-blur);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  max-width: calc(100% - var(--tip-slot-left) - var(--tip-slot-right));
+  width: max-content;
+  z-index: var(--z-tooltip);
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+}
+#toast-icon { flex: none; display: grid; place-items: center; font-size: 18px; }
+/* Landing has no tip slot. A modal toast sits above its scrim, away from its header. */
+body:not(.in-game) .toast,
+body:has(.modal:not(.hidden)) .toast {
+  top: auto;
+  bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  left: max(var(--space-3), env(safe-area-inset-left));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  max-width: calc(100% - 2 * max(var(--space-3), env(safe-area-inset-left), env(safe-area-inset-right)));
+}
+
+.modal {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  backdrop-filter: blur(10px);
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  touch-action: pan-y;
+}
+.modal-card {
+  background: var(--surface-frost);
+  backdrop-filter: var(--surface-frost-blur);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  width: min(450px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  /* The hairline is a shadow ring, so the border adds no height to panels that are already tight. */
+  box-shadow:
+    0 0 0 1px var(--border-sage),
+    var(--shadow-card);
+  position: relative;
+  touch-action: pan-y;
+}
+.modal-card h2 {
+  font: 600 34px/1.1 var(--font-display);
+  letter-spacing: -0.9px;
+  margin: var(--space-3) 0;
+}
+.modal-card p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-soft);
+}
+.modal-card .primary {
+  width: 100%;
+  margin-top: 15px;
+}
+.secondary {
+  background: var(--surface-sage-100);
+  padding: 14px 19px;
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 600;
+  width: 100%;
+  margin-top: 10px;
+}
+.secondary.danger {
+  color: var(--text-danger);
+  background: var(--surface-danger);
+}
+.close-modal {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-round);
+  background: var(--surface-sage-100);
+  font-size: 24px;
+  color: var(--text-soft);
+}
+.upgrade-grid {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+.upgrade {
+  display: grid;
+  grid-template-columns: 44px 1fr 80px;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 10px;
+  background: var(--surface-sage-50);
+  border-radius: var(--radius-md);
+}
+.upgrade-icon {
+  display: grid;
+  place-items: center;
+  background: var(--surface-sage-100);
+  width: 41px;
+  height: 41px;
+  border-radius: var(--radius-sm);
+  font-size: 22px;
+  color: var(--icon-honey);
+}
+.upgrade h3 {
+  font: 600 15px var(--font-display);
+  margin: 0 0 4px;
+}
+.upgrade p {
+  font-size: 10px;
+  line-height: 1.4;
+  margin: 0;
+}
+.upgrade button {
+  padding: 10px var(--space-2);
+  background: var(--cta);
+  color: var(--on-cta);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+}
+.inactive-upgrade {
+  display: block;
+  font-size: 8px;
+  line-height: 1.4;
+  color: var(--text-soft);
+  margin-top: 4px;
+}
+.upgrade.locked .upgrade-icon {
+  background: var(--surface-sage-100);
+  color: var(--text-soft);
+}
+.upgrade.locked button {
+  background: var(--surface-sage-200);
+  color: var(--text-soft);
+}
+.level-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.level-picker button {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sage-100);
+  font-weight: 700;
+  font-size: 12px;
+}
+.level-picker button.current {
+  background: var(--cta);
+  color: var(--on-cta);
+}
+#loading .brand{font-size:50px}
+@media(max-width:700px){:root{--hud-left:max(12px,env(safe-area-inset-left));--hud-right:max(12px,env(safe-area-inset-right));--control-bottom:max(20px,env(safe-area-inset-bottom))}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
 /* Short landscape keeps guidance between, rather than above, the thumb areas. */
-@media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,env(safe-area-inset-top));--control-bottom:max(12px,env(safe-area-inset-bottom));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}#joystick{--joystick-radius:96px}.bark{width:74px;height:74px}.tip{width:min(340px,calc(100% - 300px));padding-left:11px}.toast{bottom:calc(var(--control-bottom) + 120px);max-width:calc(100% - 320px)}}
+@media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,env(safe-area-inset-top));--control-bottom:max(12px,env(safe-area-inset-bottom));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right))}}
 @media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}}
 
 /* P2 controls: top guidance, circular map and a floating movement origin. */
-:root{--map-diameter:158px;--tip-top:calc(var(--hud-top) + var(--map-diameter) + 12px)}
-.map-box{width:var(--map-diameter);height:var(--map-diameter);padding:0;border:0;border-radius:50%;background:transparent;box-shadow:0 4px 14px #142e3a55}
+:root{--map-diameter:158px}
+.map-box{width:var(--map-diameter);height:var(--map-diameter);padding:0;border:0;border-radius:50%;background:transparent}
 .map-box canvas{width:100%;height:100%;aspect-ratio:1;border-radius:50%}
-.tip{top:var(--tip-top);bottom:auto}
 #joystick {
   position: fixed;
   left: calc(var(--hud-left) + var(--joystick-radius) + var(--joystick-left-gap, 0px));
@@ -34,27 +741,36 @@
   touch-action: none;
 }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.bark.ready-accent{box-shadow:0 0 0 5px #f0c777b3,0 3px 12px #29493955}.bark.ready-accent strong{color:#294939}
+.bark.ready-accent{box-shadow:0 0 0 5px var(--honey),var(--shadow-float)}
 @media(max-width:700px){:root{--map-diameter:124px}}
-@media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}:root{--tip-top:calc(var(--hud-top) + 76px + var(--map-diameter) + 10px)}}
-@media(max-height:480px) and (min-width:480px){:root{--map-diameter:104px;--tip-top:var(--hud-top)}.tip{left:var(--hud-left);transform:none;width:calc(50% - var(--hud-left) - 64px);top:calc(var(--hud-top) + 62px);padding-left:6px}.tip-number{width:26px;height:26px;font-size:12px}.tip p{font-size:10px}.toast{bottom:calc(var(--control-bottom) + 105px)}}
+@media(max-width:383.98px){.map-box{top:calc(var(--hud-top) + 76px)}}
+@media(max-height:480px) and (min-width:480px){:root{--map-diameter:104px;}}
 @media(prefers-reduced-motion:reduce){.bark.ready-accent{transition:none}}
-
-/* Keep guidance below the map without moving the rest of the HUD. */
-.tip { top: var(--tip-top); bottom: auto; width: min(370px, calc(100% - 32px)); left: 50%; transform: translateX(-50%); }
-@media(max-height:480px) and (min-width:480px) {
-  :root { --tip-top: calc(var(--hud-top) + var(--map-diameter) + 10px); }
-  .tip { top: var(--tip-top); left: 50%; width: min(340px, calc(100% - 32px)); transform: translateX(-50%); }
-}
 
 /* Transparent marker gutter lets the goal arrow orbit outside the round map. */
 :root{--map-orbit-gap:10px}
-.map-box{margin-top:var(--map-orbit-gap);box-shadow:none;filter:drop-shadow(0 4px 7px #142e3a55)}
+.map-box{margin-top:var(--map-orbit-gap);filter:drop-shadow(0 4px 7px var(--shadow-color))}
 .map-box canvas{position:absolute;left:-7.692308%;top:-7.692308%;width:115.384616%;height:115.384616%;border-radius:0;background:transparent}
+/* A light cream ring frames the dark map. It sits under the canvas, so the goal arrow orbits over it. */
+.map-box::before{content:'';position:absolute;inset:calc(-1 * var(--space-1));border:var(--space-1) solid var(--cream);border-radius:var(--radius-round);box-shadow:var(--shadow-chip)}
 
-.tip{margin-top:var(--map-orbit-gap)}
 
 
+
+/* Icons (icons.js) are 1em wide and take the host's colour; an icon-only host centres its icon. */
+.icon {
+  flex: none;
+  vertical-align: -0.15em;
+}
+button[data-icon],
+.close-modal {
+  display: inline-grid;
+  place-items: center;
+}
+[data-icon] > .icon,
+.close-modal > .icon {
+  display: block;
+}
 
 .currency-bone {
   display: inline-block;
@@ -65,39 +781,19 @@
   background: currentColor;
   mask: url('/icons/bone.svg') center / contain no-repeat;
 }
-.reward .currency-bone {
-  width: .64em;
-  height: .64em;
-}
-
-@media (orientation: landscape) and (max-height: 480px) {
-  body:not(.in-game) .topbar {
-    left: var(--hud-left);
-    right: var(--hud-right);
-  }
-  .intro {
-    left: max(26px, env(safe-area-inset-left));
-    right: max(26px, env(safe-area-inset-right));
-    bottom: max(24px, env(safe-area-inset-bottom));
-  }
-}
 
 @media (orientation: landscape) and (max-height: 360px) {
   :root {
     --map-diameter: 88px;
   }
-  #joystick {
-    --joystick-radius: 72px;
-  }
 }
 
-/* Keep the landscape guidance above the bark button, clear of the driving area. */
+/* The landscape map sits beside the Pause and Help column. */
 @media (orientation: landscape) {
   :root {
     --landscape-map-diameter: clamp(64px, calc(50vw - var(--hud-right) - 122px), var(--map-diameter));
   }
-  .map-box,
-  .tip {
+  .map-box {
     left: auto;
     transform: none;
   }
@@ -105,11 +801,49 @@
     width: var(--landscape-map-diameter);
     height: var(--landscape-map-diameter);
     top: var(--hud-top);
-    right: calc(var(--hud-right) + 104px);
-  }
-  .tip {
-    top: calc(var(--hud-top) + var(--landscape-map-diameter) + 10px);
-    right: var(--hud-right);
-    width: min(220px, calc(50vw - var(--hud-right) - 40px));
+    right: calc(var(--hud-right) + var(--hud-cluster-width) + var(--space-3));
   }
 }
+
+/* Short landscape phones: tighter modal rhythm, so panels that already scroll never get taller. */
+@media (max-height: 480px) {
+  .modal-card {
+    padding: var(--space-4);
+  }
+  .modal-card h2 {
+    margin: var(--space-2) 0;
+  }
+  .modal-card p {
+    line-height: 1.45;
+  }
+  .modal-card .primary,
+  .secondary {
+    margin-top: var(--space-2);
+  }
+  .topbar .brand {
+    padding: var(--space-1) var(--space-2);
+    font-size: 26px;
+  }
+}
+
+/* One switch for every UI transition and animation, in any stylesheet, so a new screen cannot forget it.
+   State changes still happen; only the movement between them is removed. The per-rule overrides above and in
+   the other screen files stay for the cases that need a different end state (the level title, the Woof accent). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Whole controls move without changing their layout boxes. */
+/* Woof owns its bounce; pointer-held controls never shrink. Disabled paging stays still. */
+/* :where keeps this below any rule a screen sets for its own buttons. */
+button:where(:not(#bark):not([aria-disabled='true']):not(:disabled)) { transition: transform 180ms ease-out; }
+button:active:where(:not(#bark):not([aria-disabled='true']):not(:disabled)) { transform: scale(.97); }

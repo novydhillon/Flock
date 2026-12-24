@@ -6,6 +6,7 @@ import { createLevel } from '../src/simulation/simulation.js';
 import { createBridge } from '../src/rendering/models.js';
 import { MeadowRenderer } from '../src/rendering/render.js';
 import { terrainHeight, groundHeight, bridgeSurfaceHeight } from '../src/world/world.js';
+import { addMaterialPatch, materialPatches } from '../src/rendering/tsl/patch-registry.js';
 
 const cross = (a, b, c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 test('road terminals are rounded with gradual bounded coverage; water keeps square ends', () => {
@@ -56,22 +57,24 @@ test('road terminals are rounded with gradual bounded coverage; water keeps squa
 });
 test('road fade composes existing shading and keeps depth without changing shared materials', () => {
   const source = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.36, depthWrite: false });
-  source.onBeforeCompile = (shader) => {
-    shader.uniforms.existing = { value: 2 };
-  };
+  addMaterialPatch(source, { name: 'terrainRelief' });
   source.customProgramCacheKey = () => 'existing';
-  const road = createRoadMaterial(source),
-    shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <alphahash_fragment>' };
-  road.onBeforeCompile(shader);
-  assert.equal(shader.uniforms.existing.value, 2);
-  assert.match(shader.vertexShader, /vRoadOpacity = roadOpacity/);
-  assert.match(shader.fragmentShader, /diffuseColor.a \*=/);
+  const road = createRoadMaterial(source);
+  assert.deepEqual(
+    materialPatches(road).map((p) => p.name),
+    ['terrainRelief', 'roadFade'],
+    'the road keeps the source shading and fades its ends',
+  );
+  assert.deepEqual(
+    materialPatches(source).map((p) => p.name),
+    ['terrainRelief'],
+  );
   assert.equal(road.alphaHash, true);
   assert.equal(road.depthWrite, true);
   assert.equal(road.transparent, false);
   assert.equal(source.transparent, true);
   assert.equal(source.depthWrite, false);
-  assert.match(road.customProgramCacheKey(), /existing/);
+  assert.equal(road.customProgramCacheKey(), 'existing|road-terminal-fade-v1');
   road.dispose();
   source.dispose();
 });

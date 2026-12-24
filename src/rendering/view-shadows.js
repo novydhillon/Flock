@@ -8,6 +8,7 @@ export class ViewShadows {
     this.ray = new THREE.Vector3();
     this.lightPoint = new THREE.Vector3();
     this.bounds = new THREE.Box3();
+    // The tallest live caster: an animal on top of a play-area hill. Trees and outer hills are in the static bake.
     this.maxHeight = 12;
     this.minHeight = -1;
     this.reach = 0;
@@ -84,19 +85,4 @@ export class ViewShadows {
       return Math.max(original, projected) < 0;
     });
   }
-}
-
-// The depth pass must use the same per-instance trunk width as its visible
-// material. A normal MeshDepthMaterial would cast the undeformed wide trunk.
-export function treeDepthMaterial() {
-  const material = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = 'attribute vec3 treeCenter;\nattribute float treeInstanceWidth;\n' + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      'vec3 transformed = treeCenter + treeInstanceWidth * (position - treeCenter);',
-    );
-  };
-  material.customProgramCacheKey = () => 'tree-depth-width-v1';
-  return material;
 }

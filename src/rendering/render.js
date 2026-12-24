@@ -1,8 +1,11 @@
+import { visibleGroundHeight, outerScenerySites, outerHillSections, OUTER } from '../world/outer-landscape.js';
+import { buildOuterCliffs, outerRockPose } from './environment/outer-cliffs.js';
 import sceneryAsset from '../assets/environment/scenery.json' with { type: 'json' };
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import feedback from '../assets/environment/feedback.json' with { type: 'json' };
 import actorMotion from '../assets/actors/livestock-motion.json' with { type: 'json' };
 import { pastureGrassSites } from '../world/pasture.js';
+import { TERRAIN } from '../world/terrain.js';
 import { pastureClumpGeometry, pastureRockGeometry } from './pasture-view.js';
 import { plantClumpGeometry, bankClumpSites } from './environment/plant-clumps.js';
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
@@ -18,12 +21,13 @@ import { updateAnimalTurn, animalGaitSpeed } from './animation/animal-turn.js';
 import { updateGrazing, grazingAngle } from './animation/grazing.js';
 import * as THREE from 'three';
 import { animalScale } from '../simulation/animal-size.js';
-import { generateBushClusters } from './environment/vegetation.js';
+import { generateBushClusters, hasRootHedge, footprintGround } from './environment/vegetation.js';
 import { WaterEffects } from './water/water-effects.js';
 import { MeadowNature } from './environment/nature.js';
 import { createGateView, createStoneWallView } from './gate-view.js';
 import { StructureCutaway } from './cutaway.js';
-import { ViewShadows, treeDepthMaterial } from './view-shadows.js';
+import { ViewShadows } from './view-shadows.js';
+import { addMaterialPatch } from './tsl/patch-registry.js';
 import { StaticShadows } from './static-shadows.js';
 import {
   groundHeight,
@@ -56,7 +60,6 @@ import {
 } from './minimap-markers.js';
 import { ribbon, roadNetwork, createRoadMaterial, barkSurface } from './surfaces.js';
 import {
-  createAnimalGestureDepthMaterial,
   createAnimalGestureGeometry,
   createDogModel,
   updatePipPose,
@@ -81,6 +84,11 @@ const { hover, rotor } = actorMotion.drone.clips;
 const DOG_MODEL_SCALE = 1.35 * 0.75;
 const DOG_BODY_LENGTH = 1.8;
 const DOG_BODY_CENTER_HEIGHT = 0.65;
+// Ground radius, per unit of scale, that a tree trunk base or a bush must sit on.
+const TREE_FOOTPRINT = 0.75;
+const BUSH_FOOTPRINT = 0.6;
+// A bush is a rounded mound; burying its lower part keeps the rim on the ground instead of hovering.
+const BUSH_SINK = 0.3;
 const cameraDepth = PRESENTATION.camera.positionOffsetZ - PRESENTATION.camera.lookOffsetZ;
 const screenUpY = cameraDepth / Math.hypot(PRESENTATION.camera.positionY, cameraDepth);
 function assignedDogMesh(actor, fallbackModel) {
@@ -166,7 +174,6 @@ function lineDistance(x, z, points) {
 // Install once on environment-only materials. Saturation is applied after surface
 // lighting, so textures, instance colors and wet-weather colors share the gain.
 function boostEnvironmentVibrancy(terrain, actors, saturation = PRESENTATION.renderer.environmentSaturation) {
-  const shaderGain = Number.isInteger(saturation) ? saturation.toFixed(1) : String(saturation);
   const actorMaterials = new Set();
   actors.traverse((object) => {
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
@@ -180,7 +187,6 @@ function boostEnvironmentVibrancy(terrain, actors, saturation = PRESENTATION.ren
       if (!source || !actorMaterials.has(source)) return source;
       if (!environmentClones.has(source)) {
         const clone = source.clone();
-        clone.onBeforeCompile = source.onBeforeCompile;
         const sourceKey = source.customProgramCacheKey();
         clone.customProgramCacheKey = () => sourceKey;
         environmentClones.set(source, clone);
@@ -191,20 +197,9 @@ function boostEnvironmentVibrancy(terrain, actors, saturation = PRESENTATION.ren
     if (object.material) object.material = Array.isArray(object.material) ? materials : materials[0];
     for (const material of materials) {
       if (!material || material.userData.environmentVibrancy !== undefined) continue;
-      const originalCompile = material.onBeforeCompile;
       const originalKey = material.customProgramCacheKey();
-      material.onBeforeCompile = function (shader, renderer) {
-        originalCompile.call(this, shader, renderer);
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <tonemapping_fragment>',
-          'float environmentLuma = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n' +
-            'gl_FragColor.rgb = max(vec3(0.0), mix(vec3(environmentLuma), gl_FragColor.rgb, ' +
-            shaderGain +
-            '));\n' +
-            '#include <tonemapping_fragment>',
-        );
-      };
       material.customProgramCacheKey = () => originalKey + ':environment-vibrancy-' + saturation;
+      addMaterialPatch(material, { name: 'environmentVibrancy', gain: saturation });
       material.userData.environmentVibrancy = saturation;
       material.needsUpdate = true;
     }
@@ -232,11 +227,15 @@ function label(text, color = '#45684d') {
 }
 
 export class MeadowRenderer {
-  constructor(canvas) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // `renderer` is an initialized WebGPURenderer and `backend` the backend it chose (createGameRenderer, ADR 0003).
+  constructor({ renderer, backend } = {}) {
+    if (!renderer) throw new TypeError('MeadowRenderer needs an initialized renderer from createGameRenderer');
+    this.frameProbe = null;
+    this.backend = backend;
+    this.renderer = renderer;
     this.renderer.setPixelRatio(devicePixelRatio * PRESENTATION.renderer.renderScale);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = PRESENTATION.renderer.exposure;
@@ -282,7 +281,8 @@ export class MeadowRenderer {
       ...groundMaterials.shoulder,
       side: THREE.DoubleSide,
     });
-    installSlopeSoil(this.grass, this.path.map, this.path.bumpMap);
+    this.cliffShadingEnabled = { value: 0 };
+    installSlopeSoil(this.grass, this.path.map, this.path.bumpMap, this.cliffShadingEnabled);
     this.terrainReliefEnabled = { value: 0 };
     for (const material of [this.grass, this.path, this.pathShoulder])
       installTerrainRelief(material, this.terrainReliefEnabled);
@@ -324,8 +324,14 @@ export class MeadowRenderer {
     this.renderer.setSize(this.width, this.height, false);
     this.aspect = this.width / this.height;
   }
-  place(group, x, z, scale = 1, owned = false) {
-    group.position.set(x, groundHeight(this.level, x, z), z);
+  placeBush(bush, x, z, scale) {
+    this.place(bush, x, z, scale, false, BUSH_FOOTPRINT);
+    bush.position.y -= BUSH_SINK * scale;
+    return bush;
+  }
+  place(group, x, z, scale = 1, owned = false, footprint = 0) {
+    const groundAt = (px, pz) => visibleGroundHeight(this.level, px, pz);
+    group.position.set(x, footprint ? footprintGround(groundAt, x, z, footprint * scale) : groundAt(x, z), z);
     group.scale.multiplyScalar(scale);
     group.traverse((o) => {
       if (o.userData.treeWidth !== undefined) {
@@ -351,13 +357,13 @@ export class MeadowRenderer {
   setLevel(level) {
     this.staticShadows?.dispose();
     this.staticShadows = new StaticShadows({
-      mapSize: PRESENTATION.renderer.staticShadowMapSize,
       depthBias: PRESENTATION.renderer.staticShadowDepthBias,
       normalBias: PRESENTATION.lighting.shadowNormalBias,
     });
     this.level = level;
     this.barkEffects = [];
     this.terrainReliefEnabled.value = level.terrain?.enabled ? 1 : 0;
+    this.cliffShadingEnabled.value = outerHillSections(level).bareSections.length ? 1 : 0;
     this.waterEffects.restoreMaterials();
     this.cutaway?.dispose();
     this.cutaway = null;
@@ -375,7 +381,6 @@ export class MeadowRenderer {
         if (o.userData.ownedGeometry) geometries.add(o.geometry);
         if (o.userData.ownedMaterial)
           for (const material of Array.isArray(o.material) ? o.material : [o.material]) materials.add(material);
-        if (o.userData.ownedDepthMaterial) materials.add(o.customDepthMaterial);
         if (o.userData.ownedLabel) {
           o.material.map.dispose();
           materials.add(o.material);
@@ -402,17 +407,14 @@ export class MeadowRenderer {
       cz = (b.maxZ + b.minZ) / 2;
     const { terrain, road, river: riverAsset, destination, grass: grassAsset, bankReed } = meadowAsset;
     const { barn: barnAsset } = destination;
-    const ground = new THREE.Mesh(
-      meadowGeometry(level, w + terrain.apronSize, d + terrain.apronSize, cx, cz),
-      this.grass,
-    );
+    const ground = new THREE.Mesh(meadowGeometry(level, w + OUTER.apronSize, d + OUTER.apronSize, cx, cz), this.grass);
     ground.name = 'Meadow ground';
     ground.receiveShadow = true;
     ground.userData.ownedGeometry = true;
     this.terrain.add(ground);
     this.grass.map.repeat.set(
-      (w + terrain.apronSize) / terrain.textureRepeatMetres,
-      (d + terrain.apronSize) / terrain.textureRepeatMetres,
+      (w + OUTER.apronSize) / terrain.textureRepeatMetres,
+      (d + OUTER.apronSize) / terrain.textureRepeatMetres,
     );
     this.grass.bumpMap.repeat.copy(this.grass.map.repeat);
     if (level.boundary?.length > 4 && !level.terrain?.enabled) {
@@ -432,9 +434,15 @@ export class MeadowRenderer {
       for (let i = 0; i < positions.count; i++)
         uv.setXY(
           i,
-          (positions.getX(i) - cx) / (w + terrain.apronSize) + 0.5,
-          0.5 - (positions.getZ(i) - cz) / (d + terrain.apronSize),
+          (positions.getX(i) - cx) / (w + OUTER.apronSize) + 0.5,
+          0.5 - (positions.getZ(i) - cz) / (d + OUTER.apronSize),
         );
+      geometry.setAttribute('outerSoil', new THREE.Float32BufferAttribute(new Float32Array(positions.count * 2), 2));
+      geometry.setAttribute('dirtCliff', new THREE.Float32BufferAttribute(new Float32Array(positions.count), 1));
+      geometry.setAttribute('cliffLayer', new THREE.Float32BufferAttribute(new Float32Array(positions.count), 1));
+      const cliffRock = new Int16Array(positions.count * 2);
+      for (let i = 0; i < positions.count; i++) cliffRock[i * 2 + 1] = -32767;
+      geometry.setAttribute('cliffRock', new THREE.Int16BufferAttribute(cliffRock, 2, true));
       const meadow = new THREE.Mesh(geometry, this.grass);
       meadow.name = 'playable-meadow';
       meadow.position.y = terrain.boundaryOffset;
@@ -442,21 +450,9 @@ export class MeadowRenderer {
       meadow.userData.ownedGeometry = true;
       this.terrain.add(meadow);
     }
-    for (const spec of level.sceneryHills || []) {
-      const hill = new THREE.Mesh(
-        new THREE.SphereGeometry(...terrain.hill.geometry),
-        new THREE.MeshStandardMaterial({
-          color: terrain.hill.palette[Math.floor(r() * terrain.hill.palette.length)],
-          roughness: 1,
-        }),
-      );
-      hill.position.set(spec.x, groundHeight(level, spec.x, spec.z) - terrain.hill.groundInset, spec.z);
-      hill.scale.set(spec.radius, spec.height, spec.radius);
-      hill.castShadow = hill.receiveShadow = true;
-      hill.userData.ownedGeometry = hill.userData.ownedMaterial = true;
-      this.terrain.add(hill);
-    }
-    const groundAt = (x, z) => groundHeight(level, x, z);
+    // Preserve the retired hills' palette draws in the interior decoration stream.
+    for (let i = 0; i < 14; i++) r();
+    const groundAt = (x, z) => visibleGroundHeight(level, x, z);
     const surface = (g, m, height = groundAt, spacing) => {
       if (level.terrain?.enabled) g = conformSurface(g, height, { spacing });
       const mesh = new THREE.Mesh(g, m);
@@ -693,11 +689,11 @@ export class MeadowRenderer {
       const treeScale = obstacle.radius * 1.45;
       const tree = createTree(Math.floor(r() * 3), treeScale < 1.7 ? 0 : treeScale < 2.4 ? 1 : 2);
       tree.rotation.y = treeRotation() * Math.PI * 2;
-      this.place(tree, obstacle.x, obstacle.z, treeScale);
-      // A rounded root hedge shows the otherwise invisible tree collision disk.
-      for (let i = 0; i < 4; i++) {
+      this.place(tree, obstacle.x, obstacle.z, treeScale, false, TREE_FOOTPRINT);
+      // A rounded root hedge marks the invisible collision disk on some trees.
+      for (let i = 0; i < (hasRootHedge(level, obstacle) ? 4 : 0); i++) {
         const angle = (i * Math.PI) / 2;
-        this.place(
+        this.placeBush(
           createBush(i),
           obstacle.x + Math.cos(angle) * obstacle.radius * 0.48,
           obstacle.z + Math.sin(angle) * obstacle.radius * 0.48,
@@ -816,25 +812,136 @@ export class MeadowRenderer {
       this.terrain.add(batch);
       this.trackScenery(batch);
     }
-    const sceneryCount = Math.min(62, 28 + Math.floor(level.index / 3));
-    for (let i = 0; i < sceneryCount; i++) {
-      let x, z;
-      const side = i % 4;
-      if (side < 2) {
-        x = b.minX - 12 + r() * (w + 24);
-        z = side === 0 ? b.minZ - 4 - r() * 17 : b.maxZ + 4 + r() * 17;
-      } else {
-        x = side === 2 ? b.minX - 5 - r() * 18 : b.maxX + 5 + r() * 18;
-        z = b.minZ + r() * d;
+    this.outerScenery = outerScenerySites(level);
+    const outerRocks = [];
+    for (const [i, site] of this.outerScenery.entries()) {
+      const { x, z, kind, scale, heading } = site;
+      if (kind === 'rock') {
+        outerRocks.push(site);
+        continue;
       }
-      if (level.rivers.some((v) => lineDistance(x, z, v.points) < v.width / 2 + 3)) continue;
-      const treeScale = 1.3 + r() * 1.8;
-      const tree = createTree(i % 3, treeScale < 1.7 ? 0 : treeScale < 2.4 ? 1 : 2);
-      tree.rotation.y = treeRotation() * Math.PI * 2;
-      this.place(tree, x, z, treeScale);
+      if (kind === 'tree') {
+        const tier = scale < 1.35 ? 0 : scale < 2.0 ? 1 : 2;
+        const tree = createTree(i % 3, tier);
+        tree.rotation.y = heading;
+        this.place(tree, x, z, scale, false, TREE_FOOTPRINT);
+        tree.position.y -= 0.25 * scale;
+      } else if (kind === 'bush') {
+        const bush = createBush(i % 4);
+        bush.rotation.y = heading;
+        this.placeBush(bush, x, z, scale);
+      } else if (kind === 'flower') {
+        const patch = createFlowerPatch(i % 4, 2);
+        patch.rotation.y = heading;
+        this.place(patch, x, z, scale);
+        alignGroundProp(patch, groundAt, x, z);
+      }
+    }
+    if (outerRocks.length) {
+      const geometry = pastureRockGeometry();
+      const material = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1 });
+      const batch = new THREE.InstancedMesh(geometry, material, outerRocks.length);
+      const pose = new THREE.Object3D();
+      outerRocks.forEach((site, i) => {
+        const rock = outerRockPose(groundAt, site.x, site.z, site.scale, site.heading, i);
+        pose.position.copy(rock.position);
+        pose.quaternion.copy(rock.quaternion);
+        pose.scale.copy(rock.scale);
+        pose.updateMatrix();
+        batch.setMatrixAt(i, pose.matrix);
+      });
+      batch.castShadow = batch.receiveShadow = true;
+      batch.userData.ownedGeometry = batch.userData.ownedMaterial = true;
+      this.terrain.add(batch);
+      this.trackScenery(batch);
+    }
+    const outerGrass = this.outerScenery.filter((site) => site.kind === 'grass');
+    if (outerGrass.length) {
+      const geometry = plantClumpGeometry(...grassAsset.geometry, 5);
+      const material = new THREE.MeshStandardMaterial(grassAsset.material);
+      const batch = new THREE.InstancedMesh(geometry, material, outerGrass.length);
+      const pose = new THREE.Object3D();
+      outerGrass.forEach((site, i) => {
+        pose.position.set(site.x, site.height, site.z);
+        pose.rotation.set(0, site.heading, 0);
+        pose.scale.set(site.scale * 0.9, site.scale * 0.85, site.scale * 0.9);
+        pose.updateMatrix();
+        batch.setMatrixAt(i, pose.matrix);
+        batch.setColorAt(i, new THREE.Color(grassAsset.color));
+      });
+      batch.castShadow = batch.receiveShadow = false;
+      batch.userData.ownedGeometry = batch.userData.ownedMaterial = true;
+      this.terrain.add(batch);
+      this.trackScenery(batch);
+    }
+    if (this.roughPasture && outerGrass.length) {
+      const pastureSites = outerGrass.filter((_, i) => i % 3 === 0);
+      const geometry = pastureClumpGeometry(5);
+      // Pasture clump geometry carries vertex colors; do not multiply by instance color.
+      const material = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 1,
+        side: THREE.DoubleSide,
+      });
+      const batch = new THREE.InstancedMesh(geometry, material, pastureSites.length);
+      const pose = new THREE.Object3D();
+      pastureSites.forEach((site, i) => {
+        const px = site.x + Math.cos(site.heading) * 0.35;
+        const pz = site.z + Math.sin(site.heading) * 0.35;
+        pose.position.set(px, groundAt(px, pz) - 0.018, pz);
+        pose.rotation.set(0, site.heading + 1.1, 0);
+        pose.scale.setScalar(site.scale * 0.9);
+        pose.updateMatrix();
+        batch.setMatrixAt(i, pose.matrix);
+      });
+      batch.castShadow = batch.receiveShadow = false;
+      batch.userData.ownedGeometry = batch.userData.ownedMaterial = true;
+      this.terrain.add(batch);
+      this.trackScenery(batch);
+    }
+    const outerRandom = rng(level.seed ^ 0x6f726565);
+    const expanded = {
+      minX: b.minX - OUTER.sceneryReach,
+      maxX: b.maxX + OUTER.sceneryReach,
+      minZ: b.minZ - OUTER.sceneryReach,
+      maxZ: b.maxZ + OUTER.sceneryReach,
+    };
+    const outerReeds = level.rivers
+      .flatMap((river) => bankClumpSites(river, outerRandom, expanded))
+      .filter((site) => site.z < b.minZ - 2 || site.z > b.maxZ + 2 || site.x < b.minX - 2 || site.x > b.maxX + 2)
+      .filter((site) => !level.roads.some((road) => lineDistance(site.x, site.z, road.points) < road.width / 2 + 1.5))
+      .filter(
+        (site) =>
+          Math.hypot(
+            groundAt(site.x + 0.1, site.z) - groundAt(site.x - 0.1, site.z),
+            groundAt(site.x, site.z + 0.1) - groundAt(site.x, site.z - 0.1),
+          ) /
+            0.2 <
+          0.65,
+      );
+    if (outerReeds.length) {
+      const geometry = plantClumpGeometry(...bankReed.geometry, 5);
+      const material = new THREE.MeshStandardMaterial(bankReed.material);
+      const batch = new THREE.InstancedMesh(geometry, material, outerReeds.length);
+      const pose = new THREE.Object3D();
+      outerReeds.forEach((site, i) => {
+        pose.position.set(site.x, groundAt(site.x, site.z), site.z);
+        alignGroundProp(pose, groundAt, site.x, site.z);
+        pose.updateMatrix();
+        batch.setMatrixAt(i, pose.matrix);
+      });
+      batch.castShadow = batch.receiveShadow = false;
+      batch.userData.ownedGeometry = batch.userData.ownedMaterial = true;
+      this.terrain.add(batch);
+      this.trackScenery(batch);
+    }
+    for (const mesh of buildOuterCliffs(level, groundAt)) {
+      this.terrain.add(mesh);
+      if (mesh.isInstancedMesh) this.trackScenery(mesh);
     }
     this.bushPlacements = generateBushClusters(level);
-    for (const b of this.bushPlacements) this.place(createBush(b.variant), b.x, b.z, b.scale);
+    for (const b of this.bushPlacements) this.placeBush(createBush(b.variant), b.x, b.z, b.scale);
     this.nature.setLevel(level);
     this.waterEffects.setLevel(level, {
       grassMaterials: [this.grass],
@@ -845,7 +952,6 @@ export class MeadowRenderer {
       weather: this.nature.weather,
     });
     this.terrain.updateMatrixWorld(true);
-    this.viewShadows.maxHeight = Math.max(12, new THREE.Box3().setFromObject(this.terrain).max.y + 1);
     this.batchScenery();
     this.dog = assignedDogMesh(level.dog, 'pip');
     this.dogGuides = new THREE.Group();
@@ -936,15 +1042,17 @@ export class MeadowRenderer {
         ...coats.map((batch) => ({ ...batch, radius })),
       );
     }
-    let animalDepth = null;
-    for (const batch of this.animalBatches)
-      for (const mesh of batch.meshes)
-        if (mesh.geometry.attributes.animalGesture) {
-          mesh.customDepthMaterial = animalDepth ||= createAnimalGestureDepthMaterial();
-          mesh.userData.ownedDepthMaterial = true;
-        }
     boostEnvironmentVibrancy(this.terrain, this.actors);
-    this.staticShadows.bake(this.renderer, this.scene, this.camera, this.sun, this.terrain);
+    const shadowReach = OUTER.shadowReach;
+    const shadowCoverage = new THREE.Box3(
+      new THREE.Vector3(b.minX - shadowReach, -8, b.minZ - shadowReach),
+      new THREE.Vector3(
+        b.maxX + shadowReach,
+        OUTER.heightMultiplier * TERRAIN.maximumRelief + 10,
+        b.maxZ + shadowReach,
+      ),
+    );
+    this.staticShadows.bake(this.renderer, this.scene, this.sun, this.terrain, shadowCoverage);
     this.center.set(
       level.spawn.x +
         (this.aspect <= 1 ? PRESENTATION.camera.previewPortraitOffsetX : PRESENTATION.camera.previewLandscapeOffsetX),
@@ -1117,8 +1225,6 @@ export class MeadowRenderer {
       if (wood) {
         batch.userData.ownedGeometry = true;
         batch.userData.treeWood = true;
-        batch.customDepthMaterial = treeDepthMaterial();
-        batch.userData.ownedDepthMaterial = true;
       }
       pieces.forEach((piece, i) => {
         batch.setMatrixAt(i, piece.matrixWorld);
@@ -1252,6 +1358,9 @@ export class MeadowRenderer {
         if (visible.length) mesh.instanceMatrix.addUpdateRange(0, visible.length * 16);
       }
     }
+  }
+  setFrameProbe(probe) {
+    this.frameProbe = probe;
   }
   update(level, dog, dt, preview = false) {
     this.time += dt;
@@ -1477,7 +1586,12 @@ export class MeadowRenderer {
     this.particles = this.particles.filter((p) => p.life > 0);
     this.cullScenery();
     this.updateAnimalBatches(level, poseTime);
-    this.renderer.render(this.scene, this.camera);
+    const probe = this.frameProbe;
+    if (probe) {
+      probe.beforeRender?.();
+      this.renderer.render(this.scene, this.camera);
+      probe.afterRender?.(this.renderer.info);
+    } else this.renderer.render(this.scene, this.camera);
   }
   celebrate(x, z) {
     const confetti = feedback.confetti;

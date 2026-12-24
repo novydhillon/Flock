@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createTree, createBush, createMaterials } from '../src/rendering/models.js';
-import { generateBushClusters } from '../src/rendering/environment/vegetation.js';
+import { generateBushClusters, hasRootHedge, footprintGround } from '../src/rendering/environment/vegetation.js';
 import { createLevel, canOccupy } from '../src/world/world.js';
 
 function installCanvasStub() {
@@ -91,4 +91,33 @@ test('bush clusters are deterministic, bounded decorations that preserve safe ro
     assert.ok(placements.length > 0, `at least some safe habitat exists at index ${index}`);
   }
   assert.equal(generateBushClusters(createLevel(99, 203), { maxClusters: 0 }).length, 0);
+});
+
+// FLOCK-119: base bushes on only some trees, and props that sit on the lowest ground.
+test('root bushes go to about one tree in three, decided without the decoration random stream', () => {
+  let trees = 0,
+    hedged = 0;
+  for (const index of [0, 9, 24, 49, 74, 99]) {
+    const level = createLevel(index);
+    for (const obstacle of level.obstacles) {
+      if (obstacle.kind === 'rock') continue;
+      trees++;
+      const first = hasRootHedge(level, obstacle);
+      assert.equal(hasRootHedge(level, { ...obstacle }), first, 'same tree, same answer');
+      if (first) hedged++;
+    }
+  }
+  assert.ok(trees > 60, 'enough trees to measure');
+  assert.ok(hedged / trees > 0.2 && hedged / trees < 0.47, `hedged share ${hedged}/${trees}`);
+});
+
+test('footprintGround returns the lowest ground under the footprint and the exact height on flat ground', () => {
+  assert.equal(
+    footprintGround(() => 2, 5, 5, 1),
+    2,
+  );
+  const slope = (x) => x * 0.5;
+  assert.ok(Math.abs(footprintGround(slope, 10, 0, 2) - 4) < 1e-9, 'sits on the downhill edge');
+  const dip = (x, z) => (Math.hypot(x - 10, z) < 0.5 ? 0 : 3);
+  assert.equal(footprintGround(dip, 10, 0, 2), 0, 'a dip under the centre lowers the base');
 });
