@@ -1,16 +1,17 @@
 {
   "environment": "production",
   "branch": "main",
-  "sourceSha": "5312e557972a1f35a242e636c7755e9c9db21c2a",
+  "sourceSha": "7ca2b91291799e532e009f72e2690d5f6e0bf4e6",
+  "prefix": "",
   "url": "https://novydhillon.github.io/Flock/",
   "files": [
     {
-      "path": "assets/BufferGeometryUtils-_QKvXe00.js",
-      "sha256": "1660c7fd4a838396e6b5b62a98f29b711e3e55669cdac3350f63929462541bf6"
+      "path": "assets/GLTFLoader-EjiLR91-.js",
+      "sha256": "2d9b1b68bef5804405be413f866cb3f7101c5094c7018b635dc0e2d4ca27dd7b"
     },
     {
-      "path": "assets/GLTFLoader-lR_VBJmq.js",
-      "sha256": "6c7013ee31127ad069ccf8151cc6e14545a084cb66df8fd643564568ad8ce2aa"
+      "path": "assets/SkeletonUtils-CQjMHSWE.js",
+      "sha256": "32212ae4247774f1dd6e5c659ae277c200270c04ba2747e0382910415ee6c9c2"
     },
     {
       "path": "assets/_virtual_flock-model-assets-DuBQAszO.js",
@@ -126,35 +127,35 @@
     },
     {
       "path": "assets/flock-3d-manifest.json",
-      "sha256": "6cdf5d58900a4aac0804f597b235c15bed3f10088ecda70f6e50935dca106195"
+      "sha256": "7f8b221d17ffb7ff8c250160fc5e1e7820b2db7dfd68fee401764d015453c525"
     },
     {
       "path": "assets/flock-model-manifest.json",
       "sha256": "2ed2e2e52d403da549cc86b004e48f8eb2113575c246a2eda0a44551e817c1a9"
     },
     {
-      "path": "assets/index-2H_xG-I6.css",
-      "sha256": "8ef959ed6ac5a3af1dcb24106ac0335cc0d56e0aee3ac797dff9f3a2370a0882"
+      "path": "assets/index-CSUXS_o9.css",
+      "sha256": "21ede0f599c7f88a0b2c37a5151645d7284b85e1cd5cbae32fc4af9add896301"
     },
     {
-      "path": "assets/index-B6HasJWN.js",
-      "sha256": "6e3c73984720f9d77808f424f22060d4e0caf1cbafa22d9cf117372a9b6a306e"
+      "path": "assets/index-D4dURonX.js",
+      "sha256": "52a5a8f023671f37239da994bd72d6773653440106fbd6c60191ee8d796578ec"
     },
     {
-      "path": "assets/main-4JmfCuvb.js",
-      "sha256": "1660a383d7aa8325d384f36e2aa011252060fd24200c9d109cfde17c1a2236d8"
+      "path": "assets/main-CchRhB6c.css",
+      "sha256": "e90df97df804a6037bcb3d6a72bf83c11f7b3fc24edb22a6450f76f409ffabeb"
     },
     {
-      "path": "assets/main-BR5YK7i6.css",
-      "sha256": "f6de4a21a862aa148a23c961520862f6a1d7a5d1cdc877fdf3139aa094122c44"
+      "path": "assets/main-D-6GRn-K.js",
+      "sha256": "ea5f890eb072ea5c56e6ab175c40fc11eb71caa75e927cda6ba50d33079e8586"
     },
     {
       "path": "assets/meadow-bush-a2eb29122591.glb",
       "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4"
     },
     {
-      "path": "assets/model-assets-DJEleB4y.js",
-      "sha256": "c6a9581438ff51f183741483dc6e622f8e904bdb15e413d8522b1bbc404cce55"
+      "path": "assets/model-assets-BTlA-X9K.js",
+      "sha256": "c8a4c0858e938873a315b8ecb8065e3d25c628935cf6b1417f1eb828a63823dd"
     },
     {
       "path": "assets/outfit-latin-600-normal-B7SfZ07L.woff2",
@@ -250,11 +251,11 @@
     },
     {
       "path": "index.html",
-      "sha256": "add8833113699f11bb5507eb631a0b066f8d459614cd3666bd6a28de79be51e8"
+      "sha256": "28a4ee936c5f6cf5551a3daa6a318a2467f81541c4d1aad5b486972ef26dc3e2"
     },
     {
       "path": "site.webmanifest",
-      "sha256": "da279bb5cbf1e79797d6d2c0cc5bc08d8d8326d32a4c2ae673dff489bcd84a2f"
+      "sha256": "bc6d590ba2a05e73d02ac6e144d60c832aa0ed2f1de413c6d067649a13a0ef1b"
     }
   ]
 }
