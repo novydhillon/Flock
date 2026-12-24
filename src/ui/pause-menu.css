@@ -1,0 +1,24 @@
+/*
+ * The pause menu (pause-menu.js): Resume and one balanced row of four icon tiles. Everything is sized so the
+ * whole dialog fits a 568x320 landscape phone without scrolling. The tile style itself is the shared `.icon-tile`
+ * in modal-shell.css. Colours come only from tokens.css.
+ */
+.modal-card .pause-menu .pause-resume {
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: 0;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-5);
+  font-size: 16px;
+}
+.pause-resume .pause-resume-icon {
+  display: grid;
+  font-size: 24px;
+}
+/* Four tiles share one even row from a 450px card up and wrap into 2x2 on narrower cards. */
+.pause-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}

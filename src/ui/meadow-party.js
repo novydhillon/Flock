@@ -6,15 +6,21 @@ import {
   slotAvailability,
   validateKennel,
 } from '../progression/kennel.js';
-import { kennelIcon } from './kennel-icons.js';
+import { createIcon, kennelIcon } from './icons.js';
 import { coatNames, kennelPortrait } from './kennel-ui.js';
+import { boneCount, formatBones } from './modal-shell.js';
+import { watchScrollStrip } from './scroll-strip.js';
 
 const roleName = (position) => (position === 1 ? 'Player' : `Partner ${position - 1}`);
-const bones = (amount) => `${amount.toLocaleString()} ${amount === 1 ? 'bone' : 'bones'}`;
 
-export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPreview = mountDogPreview }) {
+// Leaving the picker is the dialog header's close or back button, so this component has no Cancel of its own.
+// `onBalance` receives the bones the draft would leave the player with, for the header's balance pill.
+// `onKennel` is the Kennel shortcut: the controller opens the kennel and, coming back, mounts a fresh picker from
+// the saved profile, so the unfinished draft (and the bones it staged) is discarded exactly as closing discards it.
+export function mountMeadowParty(root, { profile, onConfirm, onBalance, onKennel, mountPreview = mountDogPreview }) {
   const draft = structuredClone(profile);
   draft.kennel = validateKennel(draft.kennel);
+  const startingKennel = JSON.stringify(draft.kennel);
   const doc = root.ownerDocument;
   const element = (tag, className, text = '') => {
     const item = doc.createElement(tag);
@@ -28,18 +34,39 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
     button.addEventListener('click', handler);
     return button;
   };
+  // A card that cannot be used right now stays focusable and tappable (aria-disabled, not disabled) so its tooltip can
+  // say why. Every handler checks it first, so it can never spend bones or change the draft.
+  const unavailable = (button) => button.getAttribute('aria-disabled') === 'true';
+  const setAvailable = (button, available) => {
+    if (available) button.removeAttribute('aria-disabled');
+    else button.setAttribute('aria-disabled', 'true');
+  };
+  const describe = (button, label) => {
+    button.setAttribute('aria-label', label);
+    button.setAttribute('data-tooltip', '');
+  };
+
   const panel = element('section', 'meadow-party');
+  const crew = element('div', 'party-crew');
   const stage = element('div', 'dog-preview dog-preview-crew');
+  const entryCost = element('div', 'party-entry-cost');
+  const notice = element('div', 'party-notice');
+  notice.setAttribute('role', 'status');
+  crew.append(stage, entryCost, notice);
+  const side = element('div', 'party-side');
   const positions = element('div', 'party-positions');
   positions.setAttribute('role', 'group');
   positions.setAttribute('aria-label', 'Party positions');
-  const wallet = element('div', 'party-balance');
   const picker = element('section', 'party-picker');
-  const notice = element('div', 'party-notice');
-  notice.setAttribute('role', 'status');
   const actions = element('div', 'party-actions');
-  const start = action('primary', 'Enter meadow', async () => {
-    start.disabled = positions.inert = picker.inert = true;
+  const kennelButton = onKennel && action('party-kennel', '', () => !kennelButton.disabled && onKennel());
+  if (kennelButton) {
+    kennelButton.id = 'party-kennel';
+    kennelButton.append(createIcon(doc, 'kennel'));
+    actions.append(kennelButton);
+  }
+  const start = action('primary party-enter', 'Enter meadow', async () => {
+    busy(true);
     notice.textContent = 'Loading your dogs…';
     try {
       await onConfirm(structuredClone(draft));
@@ -47,19 +74,43 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
     } catch {
       notice.textContent = 'Could not load your team. Try entering the meadow again.';
     } finally {
-      start.disabled = positions.inert = picker.inert = false;
+      busy(false);
     }
   });
-  actions.append(action('secondary', 'Cancel', onCancel), start);
-  panel.append(stage, positions, wallet, picker, notice, actions);
+  start.append(createIcon(doc, 'arrow-right'));
+  actions.append(start);
+  side.append(positions, picker, actions);
+  panel.append(crew, side);
   root.replaceChildren(panel);
   const preview = mountPreview(stage);
   let selected = null;
 
-  function dogName(dog) {
-    const dogs = draft.kennel.dogs;
-    const copies = dogs.filter((other) => other.name === dog.name);
-    return copies.length > 1 ? `${dog.name} · Dog ${dogs.indexOf(dog) + 1}` : dog.name;
+  function busy(on) {
+    start.disabled = positions.inert = picker.inert = on;
+    if (kennelButton) kennelButton.disabled = on;
+  }
+
+  // The dog strip scrolls sideways when it has more dogs than fit; the faded edge says which way there is more.
+  let strip = null;
+
+  function dogParts(dog) {
+    // The same numbering as the kennel roster: "Fern, dog 2" is the second dog called Fern.
+    const sameName = draft.kennel.dogs.filter((other) => other.name === dog.name);
+    return { name: dog.name, copy: sameName.length > 1 ? sameName.indexOf(dog) + 1 : null };
+  }
+  const spokenName = (dog) => {
+    const { name, copy } = dogParts(dog);
+    return copy === null ? name : `${name}, dog ${copy}`;
+  };
+
+  // The dog's name, with its number beside it when another dog shares the name. A long name ends in an ellipsis; the
+  // full name is in the card's label and tooltip.
+  function nameNode(dog, className) {
+    const { name, copy } = dogParts(dog);
+    const label = element('span', className);
+    label.append(element('span', 'party-name-text', name));
+    if (copy !== null) label.append(element('span', 'party-name-copy', String(copy)));
+    return label;
   }
 
   function portrait(dog) {
@@ -72,7 +123,7 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
     notice.textContent = '';
     render();
     const current = picker.querySelector('[aria-pressed="true"]');
-    (current ?? picker.querySelector('button:not(:disabled)'))?.focus();
+    (current ?? picker.querySelector('button:not([aria-disabled="true"])'))?.focus();
   }
 
   function assignDog(id) {
@@ -89,60 +140,73 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
     const role = roleName(position);
     const open = position <= draft.kennel.openedSlots;
     const card = action('party-position', '', () => {
-      if (!open) {
-        const result = buyKennelSlot(draft, position);
-        if (!result.ok) return;
-        pickPosition(position);
-        notice.textContent = result.grantedBuddy ? 'Buddy joined your party.' : `${role} opened.`;
-      } else pickPosition(position);
+      if (unavailable(card)) return;
+      if (open) return pickPosition(position);
+      const result = buyKennelSlot(draft, position);
+      if (!result.ok) return;
+      pickPosition(position);
+      notice.textContent = result.grantedBuddy ? 'Buddy joined your party.' : `${role} opened.`;
     });
     card.dataset.partyPosition = String(position);
-    card.append(element('strong', '', role));
+    const body = element('span', 'party-slot');
+    card.append(element('span', 'party-role', role), body);
     if (open) {
       const dog = draft.kennel.dogs.find((other) => other.id === id);
       card.setAttribute('aria-pressed', String(selected === position));
-      if (dog) card.append(portrait(dog));
-      card.append(element('span', '', dog ? dogName(dog) : 'Empty'));
-    } else {
-      const state = slotAvailability(draft, position);
-      card.disabled = !state.available;
-      if (state.reason === 'locked') {
-        card.append(element('span', '', `Meadow ${state.meadow}`));
-        return card;
-      }
-      const reason = {
-        'previous-slot': `Open ${roleName(position - 1)} first`,
-        points: `Need ${bones(Math.max(0, state.cost - draft.points))} more`,
-      }[state.reason];
-      const price = element('span', 'party-position-price');
-      price.append(kennelIcon(doc, 'bone'), element('span', '', state.cost.toLocaleString()));
-      card.append(price);
-      card.setAttribute(
-        'aria-label',
-        [`Open ${role} for ${bones(state.cost)}`, reason, state.grantsBuddy && 'Includes Buddy']
-          .filter(Boolean)
-          .join('. '),
-      );
-      if (reason) card.append(element('small', '', reason));
-      if (state.grantsBuddy) card.append(element('small', '', 'Includes Buddy'));
+      if (dog) body.append(portrait(dog), nameNode(dog, 'party-slot-name'));
+      else body.append(kennelIcon(doc, 'add', 'party-empty-icon'), element('span', 'party-slot-name', 'Empty'));
+      describe(card, `${role}: ${dog ? spokenName(dog) : 'empty'}`);
+      return card;
     }
+    const state = slotAvailability(draft, position);
+    setAvailable(card, state.available);
+    if (state.reason === 'locked') {
+      card.classList.add('is-locked');
+      const badge = element('span', 'party-lock-badge');
+      badge.append(kennelIcon(doc, 'lock', 'party-lock-icon'), element('span', '', String(state.meadow)));
+      body.append(badge);
+      describe(card, `${role}, locked until Meadow ${state.meadow}`);
+      return card;
+    }
+    const reason = {
+      'previous-slot': `Open ${roleName(position - 1)} first`,
+      points: `Need ${boneCount(Math.max(0, state.cost - draft.points))} more`,
+    }[state.reason];
+    const price = element('span', 'party-price');
+    price.append(kennelIcon(doc, 'bone'), element('span', '', formatBones(state.cost)));
+    body.append(price);
+    describe(
+      card,
+      [`Open ${role} for ${boneCount(state.cost)}`, reason, state.grantsBuddy && 'Includes Buddy']
+        .filter(Boolean)
+        .join('. '),
+    );
     return card;
   }
 
   function dogCard(dog) {
     const current = draft.kennel.lineup.indexOf(dog.id) + 1;
-    const button = action('party-dog', '', () => assignDog(dog.id));
+    const button = action('party-dog', '', () => {
+      if (!unavailable(button)) assignDog(dog.id);
+    });
     button.dataset.partyDog = dog.id;
+    // The Player cannot move into an empty partner position, which would leave the team with no Player.
     const blocked = current === 1 && selected > 1 && !draft.kennel.lineup[selected - 1];
-    button.disabled = blocked;
+    setAvailable(button, !blocked);
     button.setAttribute('aria-pressed', String(current === selected));
-    button.append(
-      portrait(dog),
-      element('strong', '', dogName(dog)),
-      element('small', '', coatNames.get(dog.coat)),
-      element('small', '', blocked ? 'Choose a new Player first' : current ? roleName(current) : 'Available'),
+    const status = current ? roleName(current) : 'Free';
+    button.append(portrait(dog), nameNode(dog, 'party-dog-name'), element('span', 'party-dog-status', status));
+    describe(
+      button,
+      [spokenName(dog), coatNames.get(dog.coat), status, blocked && 'Choose a new Player first']
+        .filter(Boolean)
+        .join('. '),
     );
     return button;
+  }
+
+  function dirty() {
+    return JSON.stringify(draft.kennel) !== startingKennel || draft.points !== profile.points;
   }
 
   function render() {
@@ -155,18 +219,33 @@ export function mountMeadowParty(root, { profile, onConfirm, onCancel, mountPrev
     preview.show(assigned);
     positions.replaceChildren(...kennel.lineup.map(positionCard));
     const cost = profile.points - draft.points;
-    wallet.textContent =
-      cost > 0 ? `Spend ${bones(cost)} on entry · ${bones(draft.points)} left` : `Balance · ${bones(draft.points)}`;
+    entryCost.textContent = cost > 0 ? `Opening positions costs ${boneCount(cost)}` : '';
+    entryCost.hidden = cost <= 0;
+    onBalance?.(draft.points);
+    if (kennelButton)
+      describe(kennelButton, dirty() ? 'Visit the kennel. Unsaved team changes are discarded' : 'Visit the kennel');
+    strip?.stop();
+    strip = null;
     picker.replaceChildren();
     picker.hidden = selected === null;
     if (selected === null) return;
+    const role = roleName(selected);
+    picker.setAttribute('aria-label', `Choose a dog for ${role}`);
     const dogs = element('div', 'party-dogs');
     dogs.append(...kennel.dogs.map(dogCard));
-    picker.append(element('h3', '', `Choose a dog for ${roleName(selected)}`), dogs);
-    if (selected > 1 && kennel.lineup[selected - 1])
-      picker.append(action('party-clear', `Clear ${roleName(selected)}`, () => assignDog(null)));
+    if (selected > 1 && kennel.lineup[selected - 1]) {
+      const clear = action('party-clear', '', () => assignDog(null));
+      clear.append(createIcon(doc, 'close', 'party-clear-icon'), element('span', '', 'Clear'));
+      describe(clear, `Clear ${role}`);
+      dogs.append(clear);
+    }
+    picker.append(element('h3', '', `Choose a dog for ${role}`), dogs);
+    strip = watchScrollStrip(dogs);
   }
 
   render();
-  return preview.dispose;
+  return () => {
+    strip?.stop();
+    preview.dispose();
+  };
 }

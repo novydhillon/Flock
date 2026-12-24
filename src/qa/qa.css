@@ -5,3 +5,10 @@
 
 /* Keep the bottom-left gear beside the resting joystick in development. */
 body:has(> .qa-toggle) { --joystick-left-gap: 60px; }
+
+#qa-frame-timing-output{position:fixed;top:12px;left:12px;z-index:1000;white-space:pre;font:12px/1.5 monospace;color:white;background:#14251ee8;padding:10px;pointer-events:none}
+#qa-frame-timing-output[hidden]{display:none}
+.qa-danger-zone{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--border-sage);display:grid;gap:var(--space-2)}
+.qa-danger-label{margin:0;color:var(--text-danger);font-weight:700}
+.qa-panel .qa-danger{background:var(--surface-danger);color:var(--text-danger);border:2px solid var(--danger)}
+.qa-panel .qa-danger.is-armed{background:var(--danger);color:var(--on-danger)}

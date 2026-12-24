@@ -12,7 +12,7 @@
 | Rendering | Ground glow is updated twice before drawing | Update once after Pip/Buddy poses are current |
 | Rain | A storm allocates 515 temporary vectors per update | Reuse five instance-owned scratch vectors with identical arithmetic/random sequence |
 | Pointer | Goal rotation allocates a quaternion and axis each update | Reuse renderer-owned objects |
-| Lifetime | Owned level resources are disposed; shared robot resources are retained | Preserve disposal and cached-resource ownership |
+| Lifetime | Owned level resources are disposed; shared character resources are retained | Preserve disposal and cached-resource ownership |
 | Delivery | Game validation also runs unrelated tracker tests | Separate test selectors, checked builds, output directories and workflows |
 | Module size | Renderer/controller remain large; grazing and gates mix some responsibilities | Defer broad extraction until a focused change can validate those contracts |
 

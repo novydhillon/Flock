@@ -2,8 +2,9 @@
 // Inspect real compiled artifacts; development tooling must not ship in release.
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { BUILD_MODES } from './deployment-targets.cjs';
 const [mode, directory = 'dist'] = process.argv.slice(2);
-if (!['release', 'development'].includes(mode))
+if (!BUILD_MODES.includes(mode))
   throw Error('Usage: node scripts/check-build-mode.mjs release|development [build-directory]');
 const root = resolve(directory),
   files = [];
@@ -28,8 +29,19 @@ const signatures = [
   'qa-wander-debug',
   'qa-wander-countdown',
   'qa-unlock-kennel',
+  'qa-reset-game',
+  'flockFrameProfile',
+  'qa-frame-timing',
+  // The QA backend switch. WebGPURenderer itself ships in every build since FLOCK-105.
+  'renderer-switch',
 ];
-if (mode === 'release' && (qaFiles.length || signatures.some((s) => text.includes(s))))
+if (
+  mode === 'release' &&
+  (qaFiles.length ||
+    files.some((p) => /frame-profile|renderer-switch/.test(p)) ||
+    text.includes('frame-profile') ||
+    signatures.some((s) => text.includes(s)))
+)
   throw Error('Release artifact contains development QA code or assets.');
 if (
   mode === 'development' &&

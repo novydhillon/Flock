@@ -464,7 +464,17 @@ function angularFields(index, seed, minU, endU, halfV) {
     f = unit(b.x - a.x, b.z - a.z);
   return { kind, side, corners, boundary: fieldOutline(rectangles), heading: Math.atan2(f.x, f.z), target: b, width };
 }
-export function createLevel(index = 0, seed = index * 7919 + 42) {
+export function defaultLevelSeed(index = 0) {
+  const levelIndex = clamp(Math.floor(Number(index) || 0), 0, MAX_LEVEL_INDEX);
+  return (levelIndex * 7919 + 42) >>> 0;
+}
+
+export function levelAnimalCount(index = 0) {
+  const levelIndex = clamp(Math.floor(Number(index) || 0), 0, MAX_LEVEL_INDEX);
+  return Math.min(5 + levelIndex * 3, 65);
+}
+
+export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
   index = clamp(Math.floor(Number(index) || 0), 0, MAX_LEVEL_INDEX);
   seed = Number(seed) >>> 0;
   // A broad first crossing accepts the starter flock before later lessons
@@ -473,7 +483,7 @@ export function createLevel(index = 0, seed = index * 7919 + 42) {
     layoutRandom = rng(seed ^ 0x4d415053);
   const random = rng(seed),
     early = index < 5,
-    count = Math.min(5 + index * 3, 65),
+    count = levelAnimalCount(index),
     roadWidth = index === 1 ? 9.4 : early ? 4.1 : 4.8;
   // Early lessons preserve their intimate footprint; level six opens into a
   // meadow 3.5 times deeper, then later chapters expand further.
@@ -799,7 +809,7 @@ export function createLevel(index = 0, seed = index * 7919 + 42) {
     description:
       index === 0
         ? 'Move behind the sheep and gently guide all five into the sunny pen.'
-        : `Bring ${count} robots to the ${target.type}. ${routeCount > 1 ? 'Choose a crossing and lead your flock through the meadow.' : 'Follow the winding trail and use the crossings.'}`,
+        : `Bring ${count} animals to the ${target.type}. ${routeCount > 1 ? 'Choose a crossing and lead your flock through the meadow.' : 'Follow the winding trail and use the crossings.'}`,
     bounds,
     boundary,
     spawn,
@@ -817,7 +827,6 @@ export function createLevel(index = 0, seed = index * 7919 + 42) {
     routes,
     roads,
     reward: maximumLevelReward(index),
-    sceneryHills: [],
   };
   level.terrain = createTerrain(level, { angle, halfV, channels: riverFunctions });
   // A later river's low crossing corridor can lower an earlier candidate's
@@ -952,20 +961,6 @@ export function createLevel(index = 0, seed = index * 7919 + 42) {
     }
   }
   addPastureRocks(level, (x, z, radius) => canOccupy(level, x, z, radius));
-  for (let i = 0; i < 14; i++) {
-    const radius = 7 + random() * 8,
-      height = 3 + random() * 5;
-    const side = i % 4,
-      p =
-        side === 0
-          ? { x: bounds.minX - radius - 3, z: bounds.minZ + random() * (bounds.maxZ - bounds.minZ) }
-          : side === 1
-            ? { x: bounds.maxX + radius + 3, z: bounds.minZ + random() * (bounds.maxZ - bounds.minZ) }
-            : side === 2
-              ? { x: bounds.minX + random() * (bounds.maxX - bounds.minX), z: bounds.minZ - radius - 3 }
-              : { x: bounds.minX + random() * (bounds.maxX - bounds.minX), z: bounds.maxZ + radius + 3 };
-    level.sceneryHills.push({ ...p, radius, height });
-  }
   return level;
 }
 

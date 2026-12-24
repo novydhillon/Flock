@@ -1,5 +1,64 @@
 # Development, QA and release context
 
+## Documentation on Confluence — 7 December 2026
+
+FLOCK-57. The generated HTML site (`docs/html/`, `npm run docs:build`) is retired. The Markdown in `docs/` and the root README stays the source; readable copies are published under the *Flock documentation* page in the [Confluence Flock space](https://novyd.atlassian.net/wiki/spaces/Flock).
+
+- `npm run docs:check` checks the Markdown: local links and heading anchors, Mermaid syntax, and that every page converts to well-formed Confluence storage format.
+- `npm run docs:publish` creates or updates one Confluence page per Markdown file listed in `scripts/docs/pages.mjs`, skipping pages whose content hasn't changed. It needs `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` (an Atlassian API token) in the environment; `npm run docs:publish -- --dry-run` writes the converted pages to `dist/confluence/` without publishing. Publish from an up-to-date `dev` checkout after a docs change merges.
+- Confluence shows Mermaid diagrams as source code blocks. `#anchor` links become Confluence heading anchors; an anchor whose heading text repeats on the page lands on the first match. Edits made in Confluence are overwritten by the next publish.
+- A real publish refuses unless the checkout is clean and on the `--ref` branch (default `dev`), so unmerged text never reaches Confluence; `--force` overrides this for a deliberate one-off.
+
+## Dirt and rock cliff device check — 23 December 2026
+
+FLOCK-147. These checks supersede FLOCK-146's crisp dirt lip and unchanged rock-face appearance below. Pending until observed on a phone in WebGPU and WebGL 2 (development URL with `?forceWebGL=1` for WebGL 2). Headless geometry and material checks do not establish appearance, touch feel or phone frame rate.
+
+1. Inspect public levels 1, 7, 21, 26, 28, 33, 44, 48, 54, 63, 77, 98 and 99 from the game camera. On dirt faces, follow a faint layer across slopes and turns: it stays close to horizontal world elevation, especially on level 7, rather than rising with the hill or following the foot or lip.
+2. Check dirt hills from several camera positions. The body extends broadly behind the face with a flat or slightly rounded top, grass rolls softly over the lip, and the foot stays darker. No sharp dirt ridge, exposed rocks, folds, flaps, gaps or saw teeth should appear.
+3. Inspect rock cliffs: the face itself reads as grey stone, with cracks, fractured blocks and some vertical jointing beneath a sharp top edge. Loose rocks remain secondary rather than covering the wall as a pile.
+4. Check trees and bushes stay off faces, the fence verge stays clear, and the field interior is unchanged. Repeat across level switches in both backends, watching for shader errors or missing material attributes.
+5. Compare level-load time and phone frame rate, especially levels 7 and 54, and record the backend, device and source version. Source triangle counts before and after bound geometry growth but do not establish device performance.
+
+## Dirt cliff wall shading device check — 22 December 2026
+
+FLOCK-146. Pending until observed on a phone: inspect dirt cliffs on public levels 1 and 7 from the game camera in WebGPU and WebGL 2 (`?forceWebGL=1`). Check the crisp top lip, subtle under-lip shadow, dark foot, medium-dark brown with faint layers, and smooth tapered ends with no dark band extending onto the grass. Compare rock cliffs and plain exterior against FLOCK-67: their backing, layers, grass rims and colour must be unchanged. Check level-load time and phone frame rate in both backends. Headless graph and geometry tests do not establish appearance or device performance.
+
+## Dirt cliffs in the ground device check — 22 December 2026
+
+FLOCK-144. On a phone, look at the dirt cliffs of levels 1, 7, 21 and 54. Each face belongs to the hill, with no gap, flap or saw teeth, in medium-dark brown with faint layers and no rocks in it. No tree outside the field stands on a steep hill. Frame rate and loading time are unchanged. Pending until observed on a device.
+
+## Soft static shadows device check — 22 December 2026
+
+FLOCK-143. On a phone, play meadows 38 and 100. The shadows of trees, fences and barns have soft, even edges with no squares or steps, stay still while the camera moves, and stay joined to the foot of each object. Frame rate is unchanged. Pending until observed on a device.
+
+## Agent process, Jira and git — 7 December 2026
+
+This section supersedes the GitHub-connector-only rule (18 October 2026), the Markdown tracker workflow, the connector-only gh-pages fallback and the `QUALITY.md`/`REVIEW.md` review records described further down. Proposed in [ADR 0002](adr/0002-jira-tracking-and-agent-process.md).
+
+- Active work is in Jira project **FLOCK**, grouped into epics. `ISSUES.md`, `ISSUES_CLOSED.md`, `QUALITY.md` and `REVIEW.md` are frozen history; migrated items carry `legacy-<ID>` labels.
+- Agents use shell `git` and `gh`, worktrees under `.worktrees/`, and the issue → epic → `dev` → `main` branch flow in the root `AGENTS.md`.
+- The coordinator process, sub-agent roles, review tiers and Definition of Done are in `docs/agents/coordinator.md`; the sub-agents are `.claude/agents/worker.md`, `reviewer.md` and `bookkeeper.md`, replacing `flock-blind-critic`. Review rounds are logged as PR comments with a `SIGN-OFF` verdict instead of a score out of 10.
+- Deploy only through the Deploy Flock workflow (`gh workflow run deploy-pages.yml`); workflow details are in `docs/ci.md`.
+- `CLAUDE.md` and `GEMINI.md` are now one-line `@AGENTS.md` import stubs instead of symlinks, so Windows checkouts without `core.symlinks` load the rules.
+
+## Hilly meadow transition smoke check — 22 December 2026
+
+FLOCK-141. Pending until observed on an iPhone (WebGPU) and an Android phone.
+
+1. Launch the app, wait for the landing screen, enter Meadow 6 (rolling terrain), then go Home repeatedly (at least 4 returns, hitting both hilly and flat landing meadows) and enter Meadow 38.
+2. Confirm returning Home to a hilly landing meadow and entering Meadow 6 / Meadow 38 feel markedly snappier than before, with no visible stall or missing static shadows after rapid level switches.
+3. Inspect roads, riverbanks, bridges, pools and ground shading on Meadow 6 and Meadow 38 for seams, z-fighting, or shadow popping; output geometry is unchanged.
+
+## Light-and-airy UI tokens smoke check — 21 December 2026
+
+FLOCK-68. Pending until observed on a landscape phone (and one desktop browser). Headless checks cannot show the look, the blur or the hairline weight.
+
+1. Open the landing page, meadow selector, kennel, party picker, the HUD during play and the pause menu. Surfaces should be frosted warm cream over the meadow with soft sage borders, not opaque slabs or a dark backdrop. The 3D meadow stays the visual focus.
+2. Read every label, including the small ones (the Play badge, upgrade captions, kennel stat tips, the `0/5` counter and countdown) in direct sun or at high brightness. Nothing should look faint or washed out.
+3. Tab through (or use a keyboard on a tablet) the landing, a modal and the kennel. Every button shows the same two-tone ring (honey inside, dark green outside); the ring is not clipped inside the kennel catalog, the coat row or the party dog row.
+4. Check on phones of different shapes and densities (for example 568 x 320, 740 x 360, 844 x 390 and 915 x 412, at device pixel ratios 2, 2.625, 3 and 3.5): borders stay hairline-thin, the blur does not shimmer or cost frames, and no text is clipped or overlapped.
+5. Panels that scroll vertically today (meadow selector, kennel, party picker and pause menu on every landscape phone viewport) must be no taller than before; the screen stories remove that scrolling.
+
 ## Dog asset smoke check — 5 December 2026
 
 Start with Buddy, then select Pip and late catalog dogs from the kennel. Turn through different headings and wait through standing, play bow, scratching and rollover. Inspect the tail silhouette, iris, fur and paw undersides at head-height framing. Check a saved nondefault adoption coat, rapid selections, reduced motion and closing during a pending preview. Start a meadow with a late-catalog lead and two different helpers, then bark, turn at a gallop, release to idle and replay. Compare startup, frame pacing and resource use to the accepted build on iOS and Android in landscape. The browser can verify asset requests and renders. Native-device comparison and approval remain pending.
@@ -40,13 +99,15 @@ Check both dogs at normal camera zoom on flat ground, a slope and a bridge. Comp
 
 F-ARCH-002 is based on the accepted performance branch, not main. Entry: `src/app/bootstrap.js`; controller: `src/app/main.js`; QA lazy entry: `src/qa/qa.js`. Use the current architecture folder map when locating modules. Tests remain under `tests/` to preserve existing runner commands; all source imports, measurement/icon tools, file-reading fixtures and documentation source links follow their modules. `tests/source-layout.test.js` validates recursive module/asset resolution, HTML startup and absence of loose root JavaScript.
 
-Validate with `npm run build:checked:dev`, `npm run build:checked:tracker` and the release artifact guard. A one-time migration comparison normalizes only module specifiers and AST locations, verifying executable module structure and exact stylesheet bytes against the parent snapshot. It does not establish GPU/pixel or phone FPS results. No deployment is part of this source organization request.
+Validate with `npm run build:checked:dev` and the release artifact guard. A one-time migration comparison normalizes only module specifiers and AST locations, verifying executable module structure and exact stylesheet bytes against the parent snapshot. It does not establish GPU/pixel or phone FPS results. No deployment is part of this source organization request.
 
 ## Independent delivery and performance staging - 10 November 2026
 
-F-PERF-002 adds `npm run test:game`, `npm run test:tracker`, `npm run build:tracker`, `npm run build:checked:tracker`, and `npm run build:checked:dev_performance`. `npm test` remains the aggregate suite. Game artifacts use `dist/`; tracker artifacts use `dist-tracker/`. Tracker CI and Deploy Tracker are separate workflows; tracker publication writes only `tracker/` and requires main plus explicit confirmation. Shared publication tools retain parent checks, protected destinations, byte hashes and old assets.
+F-PERF-002 adds `npm run test:game` and `npm run build:checked:dev_performance`. `npm test` remains the aggregate suite. Game artifacts use `dist/`. The tracker scripts, `dist-tracker/` output and the Tracker CI and Deploy Tracker workflows were removed in FLOCK-40. Shared publication tools retain parent checks, protected destinations, byte hashes and old assets.
 
-Use `npm run format` before committing JavaScript; `npm run format:check` verifies it. Checked builds apply the relevant game/tracker scope. Prettier 3.6.2 is pinned; the precise Node floor is 22.12.0, matching Vite. Generated documentation assets remain owned by their generator. Vite QA/Dev output is readable; release output stays minified and QA-free.
+Use `npm run format` before committing JavaScript; `npm run format:check` verifies it. Checked builds apply the game scope. Prettier 3.6.2 is pinned; the precise Node floor is 22.12.0, matching Vite. Generated documentation assets remain owned by their generator. Vite QA/Dev output is readable; release output stays minified and QA-free.
+
+Superseded 9 December 2026 (FLOCK-62): `npm run test:game` and the `game|all` scope arguments of `scripts/test-suite.mjs` and `scripts/format.mjs` are gone; `npm test` and `npm run format:check` always cover everything. Deployment targets no longer carry an `application` field, and every target needs a build mode, so `scripts/publish-pages.cjs` always runs the QA-exclusion check.
 
 Novy explicitly requested `/dev_performance/` for this task. Deploy Flock now supports this named non-main target in addition to normal dev; it uses QA builds and cannot write the production root. Other feature work continues to use `/dev/`. This is a scoped user-authorized exception, not production permission.
 
@@ -172,6 +233,8 @@ Use these checked-in entry points for future builds and deployments; do not crea
 | Deploy dev | Connector `actions_run_trigger` (`run_workflow`, workflow `deploy-pages.yml`, ref = feature branch, input `environment: dev`), or Actions → **Deploy Flock** → Run workflow | Publishes only build paths under `/Flock/dev/` |
 | Deploy production | After user approval and merge: select `main`, environment `production`, confirmation `deploy-production` | Publishes production root |
 
+**Superseded 7 December 2026 (FLOCK-55):** the secret is now named `PAGES_DEPLOY_TOKEN`, with the same requirements below; `PAGES_PUBLISH_TOKEN` lacked Contents write and was removed.
+
 One-time maintainer setup: create repository secret `PAGES_PUBLISH_TOKEN`, a fine-grained token restricted to this repository with Contents read/write and Pages read access. Keep the existing Pages configuration serving `gh-pages` root. The default GITHUB_TOKEN cannot trigger the native Pages build when it pushes; the workflow fails early if the publish secret is missing. Never paste a token into chat or source. Protect workflow editing and production execution with repository permissions/environment rules as appropriate. This request creates tooling; it does not authorize a production run or merge.
 
 The existing checks workflow now covers every source branch except `gh-pages` and calls the same checked build script. Artifact upload alone remains distinct from deployment. The deployment workflow is manual only: its checked-build step is source CI for the selected immutable revision and satisfies the source-validation gate; it runs the checks, calls `scripts/publish-pages.cjs` through actions/github-script, writes only built file paths plus the environment manifest and a missing `.nojekyll`, and rejects a changed Pages parent/non-fast-forward update. It keeps old hashed assets for cached clients and preserves all other files, including dev2, legacy flock, tracker and the other environment. Cleanup is separate work.
@@ -226,7 +289,7 @@ Headless smoke checks are possible in this cloud container: Playwright Chromium 
 
 ## Agent instruction files — 19 October 2026
 
-[AGENTS.md](../AGENTS.md) is the single instruction file for every coding agent and for people. `CLAUDE.md` (Claude Code) and `GEMINI.md` (Gemini CLI) are symlinks to it at the root and beside the folder guides `src/AGENTS.md`, `tests/AGENTS.md` and `docs/AGENTS.md`. Edit only the `AGENTS.md` files. AGENTS.md also maps the connector rule, the model tiers and the blind review procedure onto each tool. The Claude Code critic definition is [.claude/agents/flock-blind-critic.md](../.claude/agents/flock-blind-critic.md). This replaces the separate Claude guide added earlier the same day. A harness default to `git push` does not override the connector-only rule. Shell git needs an explicit user waiver for a named branch and task, recorded in the tracker item.
+Superseded 7 December 2026: the links are now `@AGENTS.md` import stubs (see the top section). [AGENTS.md](../AGENTS.md) is the single instruction file for every coding agent and for people. `CLAUDE.md` (Claude Code) and `GEMINI.md` (Gemini CLI) are symlinks to it at the root and beside the folder guides `src/AGENTS.md`, `tests/AGENTS.md` and `docs/AGENTS.md`. Edit only the `AGENTS.md` files. AGENTS.md also maps the connector rule, the model tiers and the blind review procedure onto each tool. The Claude Code critic definition is `.claude/agents/flock-blind-critic.md` (since replaced by `reviewer.md`). This replaces the separate Claude guide added earlier the same day. A harness default to `git push` does not override the connector-only rule. Shell git needs an explicit user waiver for a named branch and task, recorded in the tracker item.
 
 
 ## Buddy behaviour review — 19 October 2026
@@ -237,6 +300,8 @@ With no valid work, watch Buddy return near Pip, route around a large tree and s
 
 
 ## Standalone tracker publication
+
+**Retired 8 December 2026 (FLOCK-40).** The `tracker/` source, its tests, build scripts and both workflows were removed from the repository. The already published page at `/Flock/tracker/` on `gh-pages` was not touched, and `scripts/deploy-pages.mjs` still preserves that path. The text below is historical.
 
 The explicit 18 October request authorizes the standalone `tracker/` site at `https://novydhillon.github.io/Flock/tracker/`. This is a scoped tool publication, not a game build destination change. Novy accepted the deployed tracker on 18 October 2026 at 22:45 America/Creston and authorized merging `feature/work-tracker` through PR #11 to main. Copy only the four `tracker/` files to the same paths on the latest `gh-pages` tree through the GitHub connector and update its ref with the expected parent. Preserve all other Pages paths. Run `node --test tests/tracker-*.test.js`, generated-doc checks and independent review; inspect native Pages workflow success. The board always reads public main tracker files, including future updates without redeployment. Use `**Branch:** ` followed by a backtick-quoted branch name in each ticket detail to make ownership explicit; missing historical branches remain unrecorded. Verify source CI and record native/rendered verification limits.
 
@@ -285,24 +350,17 @@ Vite writes `dist/`; `npm run preview -- --host 0.0.0.0` serves that build when 
 
 ## Agent cost and review policy
 
-Use the least expensive available model and reasoning effort appropriate to the change for implementation and blind review. Escalate only when complexity, failed checks or review findings justify it. Keep blind reviewers independent of implementation reasoning and earlier scores; follow the current AGENTS.md 9/10 gauntlet threshold; older weather-loop thresholds describe historical work only. Before committing, update requirements, system context, tracker, validation records and other affected documents, then regenerate/check HTML.
+Use the least expensive available model and reasoning effort appropriate to the change for implementation and blind review. Escalate only when complexity, failed checks or review findings justify it. Keep blind reviewers independent of implementation reasoning and earlier scores; follow the current AGENTS.md 9/10 gauntlet threshold; older weather-loop thresholds describe historical work only. Before committing, update requirements, system context, tracker, validation records and other affected documents, then run `npm run docs:check`.
 
 ## Documentation maintenance
 
-Markdown in `docs/` and the root README is the editable source. Generated HTML is checked in under `docs/html/`, including local CSS, navigation/search JavaScript and Mermaid. To refresh and validate:
-
-```sh
-npm run docs:build
-npm run docs:check
-# Open docs/html/index.html directly in a browser.
-```
-
-The generator resolves links among the documented pages, creates heading anchors and a page table of contents, and emits an offline search index. Documentation checks also parse all Mermaid diagrams and exercise search, focus, copy cleanup and theme rerendering using jsdom; these DOM substitutes do not verify native browser rendering. Edit Markdown, not generated HTML. Regeneration must be deterministic. Keep third-party diagram code and license notices together. Adding a page requires adding it to the generator's explicit document list, then rebuilding and checking links.
+Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026" at the top of this guide. The generated `docs/html/` site and `npm run docs:build` are retired.
 
 ## Test map
 
 | Tests | What they support |
 |---|---|
+| `tests/protected-branch-hook.test.js` | Protected-branch rules, bypass variable, installer safety and the real hooks in throwaway git repositories |
 | `tests/simulation.test.js` | Herd delivery, body collision, reward/profile behavior |
 | `tests/companions.test.js` | Drone largest connected herd, holds, attendance, barriers |
 | `tests/flock-flow.test.js` | Leading movement, weaker cohesion, rear/side pressure flow, split isolation and direct steering |
@@ -313,11 +371,18 @@ The generator resolves links among the documented pages, creates heading anchors
 | `tests/herding-journey.test.js` | Entire flocks delivered with ordinary simulated dog inputs in selected levels |
 | `tests/progression.test.js` | Tier cost/unlock/activation and legacy data validation |
 | `tests/ui.test.js` | Production controller navigation, rewards, restart, input and continuous soundtrack using real FarmAudio with WebAudio substitutes |
-| `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases and cancel |
+| `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases, report the staged balance and confirm; locked and unaffordable cards, spoken names, the dog strip and its scroll cue, the Kennel shortcut |
 | `tests/asset-pipeline.test.js` | Catalog, source contracts, dependency failures and packaged asset manifest |
 | `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |
+| `tests/modal-accessibility.test.js` | Inert page behind a dialog, dialog labels, Tab trap edge cases (empty, single, hidden, aria-disabled, strays) in jsdom |
+| `tests/modal-shell.test.js` | Dialog header markup (icon, title, balance pill, close or back button, escaping) and the backdrop-tap rule (whole tap, drags, lone click, cancel, touch capture, blocking, re-arming) in jsdom |
+| `tests/meadow-select.test.js` | Meadow selector 100-tile sideways strip, weather icons, best delivered/total, centering, keyboard arrows, mouse-only chevrons and CSS rules in jsdom |
+| `tests/mechanics.test.js` | The first meadow each tip mechanic appears on, derived from the generator, and which mechanics a meadow teaches |
+| `tests/tip-guide.test.js` | The tip cue state machine: action advance, dwell, skipped and already-done cues, summed pushing, pause-safe time and dismissal |
+| `tests/tips.test.js` | Cue icons and words per input, input detection and the controls card markup and announcement |
+| `tests/ui-tokens.test.js` | Design tokens: no raw colours or focus restyling in the screen stylesheets, every `var()` defined, WCAG AA contrast of text, icon, fill and focus-ring pairs over cream, sage, frost and the meadow |
 | `tests/delivery.test.js` | First-arrival timer, partial score, lifetime earned ledger and legacy migration |
 | `tests/goal-view.test.js` | Shared target highlight/border/floor and projected minimap corners |
 | `tests/world-geometry.test.js` | Perpendicular crossings, deck/path ratio and shared full-body target footprint |
@@ -327,7 +392,13 @@ The generator resolves links among the documented pages, creates heading anchors
 | `tests/cutaway.test.js` | Camera-ray section fading, pause, hysteresis and material restoration |
 | `tests/chokepoints.test.js` | Mixed-crowd deck crossing without surging, lanes, open gate and entrance queues, opposing groups, early commit rules, player turn-back inside and outside the commit zone, bounded yielding, state cleanup and large-herd spacing |
 | `tests/qa.test.js` | QA mapping, edit constraints, isolated controller state and build gating |
+| `tests/frame-profile.test.js` | Frame aggregation, dropped samples, percentiles and asynchronous GPU queries |
+| `tests/frame-baseline-script.test.js` | Capture arguments, Markdown reporting and the in-page renderer probe on both backends; the in-page readiness check that waits out the loading overlay; importing never launches Chrome |
+| `tests/ui-viewport-check.test.js` | Viewport matrix and arguments, every layout rule (including the safe-area insets) with deliberate failures, the exit codes, the in-page collector's visibility, clipping, modal, scroller and fixed-element handling through a substitute layout engine, and report grouping |
+| `tests/renderer-switch.test.js` | Game renderer creation and initialization, backend naming and the development `?forceWebGL=1` switch |
+| `tests/webgpu-only.test.js` | No `WebGLRenderer`, `ShaderMaterial`, `onBeforeCompile`, GLSL string or custom depth material in `src/` |
 | `tests/deploy-pages.test.js` | Validated relative assets, destination guards, byte-preserving plans and concurrent-publication rejection |
+| `tests/review-packet.test.js` | Review tier boundaries, `--min-tier` raising only, packet contents, delta rounds and excluded files, against throwaway git repositories |
 | `tests/deployment-workflow.test.js` | Preflight authorization inputs, exact Pages commit selection, native errors, bounded polling and CDN verification retries |
 | `tests/render.test.js` | Geometry, camera matrices, culling, batches, fitted sun shadows, animated shadow-depth poses and disposal |
 | `tests/nature.test.js` | Wildlife, weather, resource budgets and cleanup |
@@ -373,7 +444,7 @@ flowchart TD
 4. For the workflow route, require its native Pages and live-hash steps to succeed. For fallback, require the native Pages run for the exact Pages SHA plus the local live-hash verifier to succeed. A source artifact upload is insufficient.
 5. For the workflow route, download its evidence artifact and record the workflow URL/result. For fallback, retain the local deployment plan/file hashes and native Pages run URL/result instead; do not claim a workflow evidence artifact. Both routes record source SHA, Pages SHA, destination and verification limits. Perform applicable device smoke checks; preserve sign-off separation.
 
-Documentation HTML is a repository deliverable in `docs/html/`; it is not automatically copied into the game build or published as another Pages site. A future hosted docs URL needs an explicit publishing location and preserved-content review.
+Superseded 7 December 2026: documentation is published to Confluence, not to Pages or `docs/html/`.
 
 ## Agent handoff
 
@@ -565,7 +636,7 @@ To add a setting, give it a documented descriptor in the owning area, add its ex
 
 ### Rebuild and verify
 
-Install dependencies with `npm ci` in a fresh checkout using Node.js 22 or newer. Run focused tests for the changed owner and configuration validation, then `npm run build:checked:dev`. That shared command checks documentation, the full test suite, release QA exclusion and development QA inclusion. After editing this guide or another generated-page Markdown file, run `npm run docs:build` before the checked build; commit the regenerated HTML and search index with the Markdown.
+Install dependencies with `npm ci` in a fresh checkout using Node.js 22 or newer. Run focused tests for the changed owner and configuration validation, then `npm run build:checked:dev`. That shared command checks documentation, the full test suite, release QA exclusion and development QA inclusion. After editing this guide or another published page, run `npm run docs:check`, and republish with `npm run docs:publish` once the change is merged into `dev`.
 
 Reload the rebuilt application to use the new immutable values. A startup error names the invalid area and path; repair that descriptor or its intentionally changed contract before proceeding. Preserve pause, resume, restart, persisted progress and seeded behavior when extracting or moving configuration. Record actual browser, phone, rendering and listening checks separately from automated results. F-AUDIO-003 remains Open; this refactor does not establish audio launch recovery.
 
@@ -623,6 +694,16 @@ Some in-water reeds now have a gentle quadratic bend in the local downstream dir
 
 `tests/pasture.test.js` owns shared rough-selection, physical rock bounds/blocking, route/spawn/goal/water clearance and dimensional grass/rock geometry budgets. `tests/render.test.js` verifies the public-level-6 scene has overgrowth instances without flat discs, single tint, grounded rock geometry and replacement cleanup. `tests/terrain-view.test.js` verifies the exact rendered-grid height sampler used by shallow pools. Full-world/cow journey tests remain integration gates.
 
+## Dirt and rock cliff test map — 23 December 2026
+
+FLOCK-147. `tests/cliff-contours.test.js` projects actual W-4 mesh contour tangents through the configured camera against lip and foot. `tests/cliff-profile.test.js` covers broad dirt tops, soft dirt and sharp rock lips, rendered rock-rim alignment, loose-rock size, exterior height continuity across all 13 cliff levels (1, 7, 21, 26, 28, 33, 44, 48, 54, 63, 77, 98, 99), and rock flank rounding past the stone taper. `tests/outer-landscape.test.js` covers elevation-based layer coordinates, separate rock masks and fold/clearance coverage across every campaign cliff level. `tests/tsl-node-graphs.test.js` builds both WGSL and GLSL material graphs, checks branched cliff shading, and validates `meadowGeometry` vertex attribute formats and the 8-vertex-buffer limit against Three's `WebGPUBackend.attributeUtils`.
+
+Meadow geometry triangle counts before and after FLOCK-147:
+- Level 7: `72,254` → `74,312` (`+2.8%`).
+- Level 54: `53,310` → `58,398` (`+9.5%` across 6 rock cliffs, capped at `pieces <= 8` on rock edges).
+
+These are source-level checks, not visual or phone performance evidence.
+
 ## Expanded rolling-terrain limits — 29 October 2026
 
 Novy explicitly authorizes up to30-degree slopes and4.5m total height difference in the playable area, superseding the earlier12-degree/1.5-unit limits. This changes the actual generated terrain as well as its supported bounds; it is not approval to claim a larger hill from configuration alone. Retain smooth slope transitions/no visible triangulation, grounded livestock and correct hover clearance, terrain-following fences/gates/structures, safe routes and coherent downhill rivers/level lowland pools. Large standing pools still require grades below3degrees. Keep firstfivelevels flat unless separately requested. Blackflatground vertex-color regression is part of this same candidate. Previous source reviews/builds of the lowerrelief terrain do not validate the expanded scope; rerun focused/full checks and freshmediumreview, with high implementation. New visual/phoneacceptance remains pending.
@@ -653,3 +734,229 @@ Novy accepted F-OPS-005 by requesting main merge. The complete task and evidence
 ## Odd vegetation smoke checks — 9 November 2026
 
 F-VEG-001: inspect field/bank/rough pasture and in-water clumps at QA camera close view and normal phone zoom, in portrait/landscape. Count odd3–11 stems and compare mixed heights; no standalone modeled blades. On public6/12/14 compare varied grass bank distances, denser eligible water, full wet footprints, bridge gaps, downstream curved reed heads and shadow absence. Restart/jump/pause and verify resources remain stable. Rendered appearance and phone FPS pending; headless geometry tests are separate evidence.
+
+## Frame-time baseline — 19 December 2026
+
+In a development build, open QA and enable **Frame timing**, then resume play. The fixed readout refreshes at most twice a second and shows the latest 600 frames: mean and p95 milliseconds for simulation, scene update, render submission and their CPU sum, mean draw calls/triangles, and GPU timing where WebGL 2 exposes disjoint timer queries. GPU timing is `n/a` when unavailable. Render submission is subtracted from the scene span. Paused frames still measure rendering; resume before comparing gameplay performance.
+
+For a repeatable capture, run `node scripts/frame-baseline.mjs --url http://localhost:4173 --levels 1,24,38 --seconds 20` against `npm run build:dev` plus `npm run preview`. Omit `--url` to start local development Vite. Level 38 is the largest generated boundary area. See the [capture tool runbook](../scripts/README.md#frame-time-baseline--19-december-2026) for inputs, output locations, workload and limits. QA exposes `window.flockFrameProfile.start()`, `stop()`, `reset()` and `summary()`; start records without showing the overlay. The checkbox also records while visible; stop removes the probe only when the checkbox is off.
+
+Windows Chrome hardware baselines on FLOCK-99 and Android/iOS performance checks are pending. Headless tests establish aggregation and release isolation, not rendered appearance or phone FPS.
+
+## WebGPU default device smoke checks — 21 December 2026
+
+FLOCK-105 makes `WebGPURenderer` the default in every build ([architecture](ARCHITECTURE.md#webgpurenderer-by-default--21-december-2026)). Headless tests only build the node graphs; everything below is pending until someone observes it on the device. Record the device, browser, build SHA, the backend shown in QA (**Renderer** row) and the frame-time numbers on FLOCK-105 or FLOCK-106.
+
+On each platform in ADR 0003's matrix (Chrome and Edge on Windows, Chrome on Android 12+, Safari on iOS 26+, and an older browser without WebGPU), open the `/Flock/dev/` build:
+
+1. **Backend.** Open QA and read the backend: WebGPU where the platform has it, WebGL 2 elsewhere. Switch the QA renderer to **WebGL 2 backend (forced)**; the page reloads with `?forceWebGL=1` and shows WebGL 2. Switch back to **Automatic**.
+2. **Look, on both backends.** Play public levels 1, 6, 12, 24 and 38 in portrait and landscape. Compare with the pre-flip build: grass-to-soil on steep banks with its bump, valley and hill shading on rolling levels, road ends fading out, the environment saturation, baked static shadows under trees, fences, bridges and barns with live shadows on animals and gate panels, river wakes moving with the current and weather, tree trunks and branches the right width with matching shadows, sheep and cows moving ears, tails, eyes and jaws (shadows too), and each kennel dog's coat colours, with two different coats in one meadow.
+3. **Previews.** Open the kennel and the meadow party picker: dogs appear and animate, switch selections, then leave and return. With reduced motion, poses stay still.
+4. **QA contours.** Turn on **Terrain contours** on a rolling level: thin lines every 0.5 m, bold every 2 m, none on flat levels; turning them off restores the meadow.
+5. **Frame time.** Enable **Frame timing** or run `node scripts/frame-baseline.mjs` (add `?forceWebGL=1` to `--url` for the WebGL 2 backend) on levels 1, 24 and 38, and compare with the FLOCK-99 baseline on the same machine. ADR 0003 holds the flip if any device is slower or renders wrongly.
+6. **Failure screens.** In a browser with neither WebGPU nor WebGL 2, the loading screen reports that graphics are unavailable and offers a retry; no console errors on a normal start.
+
+## Landscape viewport checks — 21 December 2026
+
+Requirements: [landscape phone viewports and no vertical scrolling](REQUIREMENTS.md#landscape-phone-viewports-and-no-vertical-scrolling--21-december-2026). Run `node scripts/ui-viewport-check.mjs` (add `--out <folder>` to keep the screenshots; see the [runbook](../scripts/README.md#ui-viewport-check--21-december-2026)) after any change to a screen's layout or CSS, and read the screenshots as well as the findings. A clean run is required for the UI overhaul stories that own each screen once they land. It runs in Chrome with device emulation, so it neither shows real notch or browser-bar behaviour nor replaces the phone checks below, which are pending until someone observes them.
+
+On at least one small phone (about 568 to 667 px wide), one tall-notch phone and one 21:9 phone, in landscape and with the browser bars showing:
+
+1. **Fit.** Open the landing page, meadow selector, kennel, team picker, an in-game level, the pause menu and the results screen. None needs a vertical swipe to reach any button or text, and nothing is cut off.
+2. **Safe areas.** With a notch or cutout on either side, no control or text sits under it; the joystick, Woof button, minimap and pause button stay clear of the rounded corners and the home indicator.
+3. **Touch.** Every button can be hit with a thumb without hitting a neighbour; text is readable at arm's length.
+4. **Rotation and bars.** Rotate away and back, and show and hide the browser bars: layout settles without overlaps.
+
+## Icon and tooltip device checks — 21 December 2026
+
+FLOCK-69. Headless tests cover the modules in jsdom; touch feel and appearance are pending until someone observes them on a phone. Record the device and result on the Jira issue. After drawing or changing an icon, also run `node scripts/icon-bounds-check.mjs`; exit 0 means no icon's stroke leaves its viewBox.
+
+1. **Long-press.** On a phone in landscape, long-press the sound and kennel buttons on the landing page and the pause button in play: a tooltip appears above (or below at the top edge) after about half a second, is fully inside the screen and clear of any notch or cutout, and the control does not act when the finger lifts. A later normal tap still works. The system text-selection or context menu does not appear.
+2. **Play is untouched.** During a level, hold and drag the joystick, double-tap to woof, steer on the canvas and hold the Woof button: no tooltip appears and steering, barking and the cooldown behave as before.
+3. **Dismiss.** Tap elsewhere, scroll the kennel and open a menu: the tooltip closes each time. With a hardware keyboard, Tab to a button (tooltip shows), press Escape (tooltip closes and the pause menu does not open), press Escape again (menu opens).
+4. **Icons.** Check every screen at arm's length: sound on and off, pause, tips, weather (sun, breeze, light rain, heavy rain, storm on the levels that use them), the Woof dog, the joystick arrows, close buttons, the meadow lock and check marks and the results star each read as what they stand for at 20 to 32 px.
+5. **Reduced motion.** With reduced motion on, tooltips appear and disappear without sliding or fading.
+
+## HUD status pill device checks — 21 December 2026
+
+FLOCK-79. Headless tests cover the markup, the CSS rules and the contrast pairs; appearance is pending until someone observes it on a phone. Record the device and result on the Jira issue. Run `node scripts/ui-viewport-check.mjs --screens hud` first and read the screenshots.
+
+1. **Status pills.** In play on a small phone (about 568 px wide) and a tall-notch phone, the top-left weather and flock count pill is readable at arm's length over dark trees and bright grass, clear of the notch, and the count never wraps on a long flock such as 100/100.
+2. **Countdown.** Deliver one animal: a small clock pill appears under the count and counts down. At 10 s it turns coral and pulses gently; with reduced motion on it stays coral and does not pulse.
+3. **Weather.** On levels with each weather, the icon changes (sun, breeze, light rain, heavy rain, storm). Long-press the icon: its tooltip names the weather. Steering with a finger that starts elsewhere never opens a tooltip.
+4. **Minimap and cluster.** The map has a cream ring and the goal arrow shows over it. Pause sits in the top-right corner beside the map and Help stacks under it with 8 px between them. Nothing moves when `?` appears or hides, Help never touches the tip panel or the map, and the corner is clear of any notch.
+5. **Level number.** Over dark trees, bright sand and water the level number stays crisp.
+6. **Frame time.** The HUD adds no visible hitch on a mid-range phone at 60 FPS.
+
+## Modal accessibility device checks — 21 December 2026
+
+FLOCK-70. Headless tests and a Chrome run over the DevTools protocol cover the behaviour on desktop; screen readers, a hardware keyboard on a tablet and phone feel are pending until someone observes them. Record the device and result on the Jira issue.
+
+1. **Background is unreachable.** Open the pause menu, kennel, meadow list and team picker. With TalkBack or VoiceOver, swipe through the screen: only the dialog is announced, with its own heading as the name ("Paws for a moment", "Dog kennel", "Choose a meadow", "Meadow 1 team"), and none of the wallet, sound, pause, play or choose-meadow buttons behind it.
+2. **Keyboard.** With a hardware keyboard, Tab and Shift+Tab cycle through each dialog without leaving it, including the aria-disabled kennel buttons and the meadow strip. Open the restart confirmation from the pause menu: the name changes and the page stays unreachable. Close it and the opener has focus again.
+3. **Reduced motion.** Turn on reduce motion in the system settings: the level title, buttons, loading screen, tooltips and the upgrade preview show no movement.
+4. **Contrast outdoors.** In bright light, read the counter, tips, labels and Woof button on the HUD, and the joystick against light and dark grass.
+
+## Woof and joystick device checks — 21 December 2026
+
+FLOCK-81. Headless tests cover the markup, CSS rules, contrast and controller wiring; the look and the feel are pending until someone plays on a phone. Record the device and result on the Jira issue. Run `node scripts/ui-viewport-check.mjs --screens hud` first and read the HUD screenshots.
+
+1. **Woof icon.** At arm's length the Woof button reads as a barking dog with sound waves, with no text, at 568 x 320, 844 x 390 and 960 x 412. The cooldown ring fills clockwise and the button greys while it recharges.
+2. **Charge pips.** With a bark-tier-3 dog two pips show under the dog. After one bark one is filled; after the second both are empty and the ring recharges; both fill when it is ready. A one-charge dog shows no pips.
+3. **Bounce and flash.** Each bark, by button, Space or double tap, gives one short bounce. With reduced motion on there is none. The honey ring flashes when Woof becomes ready.
+4. **Held press.** Hold Woof for a second: it barks once (as before), nothing opens, and it repeats only as it always did. On a desktop, hover shows "Woof (Space)" and Tab focus shows it too.
+5. **Joystick size and steering.** On a 390 px tall phone the ring is about 150 px across, rests bottom-left clear of the notch, and floats to wherever the thumb lands. Drag it slowly and fully: the speed for a given drag feels the same as before the change, and the thumb never leaves the ring.
+6. **Ring visibility.** In bright light the ring is easy to see on light and dark grass.
+7. **Two thumbs.** Steer with one thumb and bark with the other: neither interrupts the other.
+8. **Status pills.** Touch the weather, count and timer pills: the joystick does not jump there and steering does not start. A long press on the weather icon shows its tooltip.
+9. **Desktop.** On a desktop with no touch screen the joystick is a faint ring until you press and drag on the canvas or the ring, then it lights up and follows. A touch laptop or a tablet with a mouse keeps the full ring.
+
+## Modal shell device checks — 21 December 2026
+
+FLOCK-71. Headless tests and a Chrome run over the DevTools protocol cover the layout and the event rules; touch feel and real screens are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Header on a short phone.** In landscape, open Choose meadow, the kennel (the Kennel button on the landing screen), the team picker (Play), the pause menu and the restart confirmation (Pause in a meadow, then the small reset icon in the footer). Each shows one row: icon, short title, bone balance where it applies, and one top-right button at least a thumb wide. Nothing clips under the notch or the bottom edge, and the card nearly fills the screen height with a thin margin.
+2. **Close or back.** The kennel and team picker opened from another dialog show a back arrow and return to it; the ones opened from the landing screen show a cross. The Results dialog has no close button.
+3. **Backdrop tap.** Tap the dim area beside Pause, Choose meadow, the kennel and the team picker: each closes like its button, and the joystick, Woof button and the HUD behind it do not react. Drag from inside the card to outside, and press the backdrop and slide onto the card: nothing closes. Tap beside the restart confirmation and the Results dialog: nothing happens.
+4. **Bones.** The bone count looks the same on the landing screen (tap it: the kennel opens), in the kennel, team picker and results, and as the badge on the pause menu's Kennel tile, also with a five-digit balance, and drops as you train a dog or open a partner position.
+5. **Landing screen.** With a hardware keyboard, Escape on the landing screen opens nothing; the FLOCK title is plain text. Escape during play opens Pause, and in a dialog closes it or goes back.
+
+## Team picker device checks — 21 December 2026
+
+FLOCK-78. Tests and a Chrome run at 12 viewports cover the markup, the rules and the fit; the look, touch feel and preview are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Fit.** Open the team picker in landscape on the smallest phone you have, with and without browser bars and on a notched phone. The crew, three position cards, the Kennel icon and Enter meadow are all visible with no vertical swipe, and the bone balance is not clipped. Choose a position: the dog strip appears without pushing Enter meadow off the screen.
+2. **Cards.** A locked partner shows a lock and 20 or 40. A partner you can afford shows a bone price; tapping it opens it, selects it and lowers the header balance. With too few bones, the price is quiet and a tap (or long-press) explains why and spends nothing.
+3. **Dog strip.** With many dogs, the strip swipes sideways, the faded edge shows where more are, and the focus ring is not cut off. Long names end in an ellipsis; same-name dogs show a number.
+4. **Preview.** The dogs on the left are whole, not clipped, with one, two and three on the team, and keep animating after you swap a dog.
+5. **Kennel shortcut.** Open a partner in the picker, then tap the Kennel icon (its tooltip says unsaved changes are discarded). Nothing is charged. Adopt or train, then go back: the picker is for the same meadow, shows the new balance and dogs, and the partner you opened is closed again. Try it from the landing page, Meadows, Pause (Restart this meadow) and Results (Replay and Next); the header back button in the picker still goes where it did.
+6. **Leaving.** Close with the header button, Escape and the backdrop: nothing is charged and the game does not start.
+
+## Pause menu device checks — 21 December 2026
+
+FLOCK-82. The layout was checked in Chrome at all twelve viewports of `scripts/ui-viewport-check.mjs`; touch feel and real screens are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Fits.** In landscape in a meadow, tap Pause. Resume, five icon tiles (Kennel, Meadows, Restart, Home, Sound) and the small "Reset game" button are all visible with no scrolling and nothing clipped, on the shortest phone you have and on a tablet. Rotate while it is open: it still fits.
+2. **Taps.** Each tile is easy to hit with a thumb without touching its neighbour. Resume returns to the meadow; Kennel, Meadows and Restart open their dialogs and come back to Pause; Home goes to the landing screen. A long-press on a tile shows its tooltip without activating it.
+3. **Sound.** Tap Sound: the icon, the label ("Sound on" or "Sound off") and the green ring change together, the dialog does not flicker, and no tooltip opens. Music starts and stops.
+4. **Reset.** The "Reset game" button (bin icon and label) sits under a line, away from Sound; long-press shows "Start over and erase all progress". Tapping it opens the confirmation; "Keep progress" returns to Pause.
+5. **Landing.** The landing screen has no Pause button: Kennel, Choose meadow and the sound switch are its own buttons, and Reset game exists only here, in Pause during play.
+6. **Bones.** The Kennel tile's badge shows the balance (try five digits) and sits under the "Kennel" label and covers neither the icon, the label nor the next tile.
+
+## Meadow selector device checks — 21 December 2026
+
+FLOCK-75. Headless tests and a Chrome run over the DevTools protocol (`node scripts/ui-viewport-check.mjs --screens meadows`) cover the markup, the rules and the layout at 12 viewports with zero findings; the look, touch feel and screen-reader output are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Fit.** Open Choose meadow from the landing page and from Pause, in landscape with browser bars showing and on a notched phone. All twenty tiles and the pager are visible with no vertical swipe and nothing is cut off.
+2. **Touch.** Every tile, both chevrons, each page dot and the close button are easy to hit with a thumb without touching a neighbour.
+3. **States.** On a mixed profile, completed meadows are green with a check, the current meadow has the warm ring, locked meadows are recessed with a lock. Meadow 100 shows all three digits. Long-press a locked tile: its tooltip says which meadow to finish first, and tapping it never opens the team picker.
+4. **Paging.** The opening page holds the current meadow. The chevrons and dots change the page and the range badge; the chevrons stop at 1–20 and 81–100. Long-press a dot for "Meadows 21–40".
+5. **Screen reader.** With TalkBack or VoiceOver, the dialog is "Meadows"; each tile says its number and state; changing the page announces "Meadows 41 to 60 of 100" and focus stays on the control you used.
+6. **Flow.** Choosing a meadow opens team selection, and its back button returns to the same page with that tile focused.
+
+## Results screen device checks — 21 December 2026
+
+FLOCK-83. Headless tests and a Chrome run over the DevTools protocol cover the markup, the rules and the layout at 12 viewports; the look, touch feel and motion are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Fit.** Finish a meadow in landscape (and once with a sheep short, so time runs out). The stars, three pills and the button row are all visible with no vertical swipe, with browser bars showing and on a notched phone.
+2. **Stars.** Every animal home shows three filled stars, at least half shows two, fewer shows one, none shows a paw. The stars pop in briefly and the buttons work at once. With reduce motion on, they just appear.
+3. **Replay that earns nothing.** Replay a finished meadow and bring fewer animals (or none) home: the bone pill says Best, not +0. A first attempt that delivers nothing shows +0.
+4. **Buttons.** Next (or Retry) and the three icon tiles are easy to hit with a thumb. Long-press each tile for its tooltip: Replay, the kennel with your bone balance, Home. Replay and Retry open the team picker; Home goes to the landing screen; the last meadow has Replay, not Next.
+5. **Kennel dot.** After a first meadow the kennel tile shows a honey dot. Open the kennel and go back: it is still there. After a replay that earns nothing it is gone, and adopting a dog or training in the kennel never makes it appear; buying the offered item removes it.
+6. **Choice.** Escape and a tap beside the card do not close the results.
+
+## Landing screen device checks — 21 December 2026
+
+FLOCK-74. The layout was checked in Chrome at all twelve viewports of `scripts/ui-viewport-check.mjs` for a fresh profile, a profile continuing at meadow 28 with 12,345 bones and a finished game; touch feel, tooltips and real screens are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Open meadow.** In landscape on a small phone (568 to 667 px wide) and a tall-notch phone, the landing screen shows only the FLOCK title, the Kennel and sound buttons at the top, and Play with Choose meadow at the bottom right. The dogs and flock are not covered, and nothing overlaps the title. On a tablet or desktop browser the Play capsule is visibly larger (about 65 px high on a 1024 × 768 tablet, up to 80 px) and still in the bottom-right corner.
+2. **Play.** Play shows a solid triangle and "Play", plus a "Meadow N" badge once you have played. Tap it: the team picker opens for that meadow. After Home from Pause or Results, Play shows the next meadow and a keyboard (Tab) starts on it.
+3. **Kennel.** The Kennel button shows a kennel icon and the bone pill (try a five-digit balance). Tap it: the kennel opens. Long-press: "Dog kennel · N bones".
+4. **Sound.** The speaker icon flips with the setting and a long-press shows "Turn sound on or off". With sound on, the first tap anywhere starts the music if the browser blocked it.
+5. **Choose meadow.** The icon-only button opens the meadow selector; a long-press shows "Choose meadow".
+6. **No Pause or Reset.** The landing screen has no Pause button. Start a meadow: Pause and Help are in the top-right corner as before, and Pause has "Reset game".
+7. **Legibility.** The title chip and both button groups read clearly over bright and dark grass at arm's length.
+
+## Kennel training device checks — 21 December 2026
+
+FLOCK-76. Headless tests and a Chrome run over the DevTools protocol (`node scripts/ui-viewport-check.mjs --screens kennel`, no touch-target findings) cover the markup, the rules and the layout; the look, touch feel and tooltips are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **Three states.** On a profile at about meadow 7 with a few hundred bones, open the kennel. A skill you can train is a bright green button with a bone and a price; one you cannot yet afford is grey with a bone and a price; one that needs a later meadow is grey with a dashed outline, a lock and a number. Tell them apart at arm's length, and with the colour turned down.
+2. **Tap for the reason.** Tap a locked button: "Unlocks at Meadow N" appears fully on screen and nothing is spent. Tap an unaffordable one: "Need N more bones". Tapping or long-pressing a skill icon says "Faster running", "Quicker turns", "Wider herding" or "Stronger woof". Tap elsewhere and it closes.
+3. **Icons.** The four skill icons read as speed, turning, herding reach and barking at their drawn size.
+4. **Buying.** Train a skill: the bones drop, a paw fills, and the next price or lock appears in the same place. With a keyboard or switch the focus stays on that skill. A fully trained skill shows a check and "Max".
+5. **Fit.** At the smallest phone and with browser bars showing, check every skill button is easy to hit and the tooltip does not stay behind the header or off the edge. The kennel may still need a short scroll until FLOCK-77 lands.
+
+## Toast and motion smoke check — 22 December 2026
+
+Pending coordinator Chrome checks and real-device observation:
+
+- At 568 × 320, 667 × 375, 812 × 375 and taller landscape sizes, DPR 1–3.5 and notch insets, trigger each gate toast and storage failure. Confirm the pill clears status, map, Pause, Help and tips, with no vertical scrolling and text at least 12 px.
+- Trigger rapid messages and plain-string reset feedback. Confirm the leading icon, replacement, fresh timer and polite screen-reader guidance.
+- Deliver animals separately and rapidly. Confirm the pop restarts without moving neighbours; entry and reset stay still.
+- Open and close each dialog, including previews. Confirm gentle opening, immediate close and focus return, no retained preview and no swallowed next tap. Repeat backdrop taps and drags.
+- Repeat button presses and dialogs with reduced motion. Confirm instant feedback and no tip-panel changes.
+
+## Kennel fit device checks — 22 December 2026
+
+FLOCK-77. Headless tests and Chrome runs over the DevTools protocol (`node scripts/ui-viewport-check.mjs --screens kennel`, clean at all 12 viewports) cover the markup and the layout rules. The look, touch feel, the on-screen keyboard and the dog's size are pending until someone observes them on a phone. Record the device and result on the Jira issue.
+
+1. **No scrolling.** On the smallest phone you have (568 to 667 px wide) and a tall notch phone, open the kennel from Landing, Pause, Results and the team picker. Header, dog, skills (or adoption controls) and the dog strip are all on screen; nothing needs a swipe up or down. Check an owned dog, a locked dog, an adoptable dog and a dog you own several of.
+2. **The dog strip.** It fades at the edge where more dogs wait. Swipe it sideways and Rusty and Rosie come into view. On a laptop with a mouse the two chevrons page it, grey out at the ends and do not stop the arrow keys moving between dogs.
+3. **Adopting.** The price is on the Adopt button and nowhere else. A locked dog shows `[lock] Meadow N`. The name field has a pencil. The `+` on a dog you own says "Adopt another Daisy" on a long-press.
+4. **Keyboard.** Tap the name field on a phone: the field and Adopt stay in view and typing works; Adopt still adopts.
+5. **Spacing.** On a dog with trainable skills, tap the gap between two price buttons: nothing is bought.
+
+## Safe reset and error recovery — 22 December 2026
+
+Pending FLOCK-84 device smoke checks: inspect reset and error dialogs at 568 x 320 and larger landscape sizes, varied DPI and notch insets. Verify no vertical scrolling, readable text, 44 px targets and at least 16 px between reset actions. Press Enter immediately after opening reset; progress must stay. Test backdrop, Escape, header back and a double tap on Reset. Confirm landing Play focus, no badge, zero bones, no dialog and no meadow sounds. Repeat with denied storage and in QA. Trigger main WebGPU device loss and fallback WebGL context loss during play, landing and an open dialog: play and all audio must stop, later frames must stay quiet, and the alert must offer Reload with a screen reader name/description and trapped Tab focus. Repeated loss shows it once; preview loss and intentional disposal do not show it. Block main.js or model loading and verify the separate loading splash offers Retry for a connection failure, while unavailable graphics shows its own headline with no Retry. Lose graphics during play with a cue or the controls card open: both disappear and no cue returns behind the alert. The coordinator runs the full gate and Chrome layout checks; actual phone touch, listening and screen reader checks remain pending.
+
+## Loading splash device smoke checks - 22 December 2026
+
+FLOCK-73 device checks and the coordinator Chrome layout check remain pending. Throttle startup at 568x320 and wider landscape ratios, portrait, high device pixel ratios and notch insets. Check that branding, vignette, dots, slow/error messages and the 48 px Retry fit without scrolling. Enable reduced motion before navigation and delay main.js: both vignette and dots must stay still. Block main.js to check connection recovery and focused Retry; force GRAPHICS_UNAVAILABLE to check distinct guidance without Retry. Check polite stage announcements with a screen reader. Click both Retry icon and label. Taps during reveal must not start play; after reveal, #loading must be removed. DOM tests do not establish these visual, touch or assistive-technology outcomes.
+
+## Tips and controls card device checks — 22 December 2026
+
+FLOCK-80. Headless tests cover the cue logic, the markup and the controller; a Chrome run over the DevTools protocol covers layout at 12 viewports. Touch feel, how the cue reads in play and screen readers are pending until someone observes them on a device. Run `node scripts/ui-viewport-check.mjs --screens hud,controls` first and read the screenshots. Record the device and result on the Jira issue.
+
+1. **First cue.** On a fresh profile, start meadow 1 on a phone. A hand-and-arrows cue with "Drag to move" sits at the top, level with the weather pill, between it and the map. It does not cover the map, Pause, Help or the trail ahead of the flock, and it stays until you drag (at least 10 seconds).
+2. **Follows you.** Drag: the cue becomes "Get behind the flock" (arrows icon), then "Double-tap to woof" once you have pushed the flock for a moment, and goes away when you bark. Wait without acting: each cue lasts about 10 seconds. Bark first: the bark cue never appears.
+3. **Keyboard.** With a hardware keyboard (or a desktop browser), the cue says "WASD to move" with key caps, then "Space to woof". Touch the screen and it switches back to "Drag". The cue names the dog you are playing.
+4. **Later meadows.** Meadow 6 shows "Choose a trail" once; meadow 7 shows nothing. Meadow 20 shows "Touch a gate switch" once. After completing a meadow, replaying it shows no cue. Play with the game paused or a dialog open: the cue does not run out in the background.
+5. **Help card.** Tap `?` below Pause: a small card shows Move, Herd and Bark icons with a word each, in the same place as the cue, and the game keeps running. Pause does not move. Tap `?` again, tap the card, press Escape, or tap the playfield: it closes, and the playfield tap does not steer. Tap Woof while it is open: it closes and does not bark; the next tap barks.
+6. **Escape order.** With the card open, Escape closes the card; a second Escape opens Pause. Opening Pause with the card open closes it.
+7. **Screen reader.** With TalkBack or VoiceOver, opening the card announces "Controls. Move: ...", and a new cue is announced once.
+8. **Every phone.** On the smallest landscape phone, a tall notch phone and a browser-bar phone, the cue and card never touch the weather pill (with a long flock count), the map, Pause and Help, the joystick or Woof, and the text is easy to read at arm's length.
+
+## QA on landing and streamlined pause menu device checks — 22 December 2026
+
+FLOCK-138. Headless tests and Chrome runs over the DevTools protocol (`node scripts/ui-viewport-check.mjs`) cover the controller, QA panel and pause layout; touch feel, real-phone rendering and audio continuity remain pending until observed on a device.
+
+1. **QA on landing.** On a phone or desktop dev build, tap the bottom-left QA gear on the landing screen (and again with Kennel or Meadows open). The panel opens over the landing screen without starting a meadow; Export is hidden. Close with `x`, Resume or Escape: the landing screen returns with no gameplay controls and working buttons.
+2. **Lazy test session.** Open QA on landing, add bones or unlock dogs, and close QA: the landing wallet shows the test balance and reloading restores the normal saved game. Jump to a meadow, then pause and tap Home: the normal profile returns.
+3. **QA Reset game.** Open QA, tap Reset game once (button arms, nothing erased), close and reopen (disarmed). Tap twice: the normal saved game resets while keeping the sound setting, and the landing wallet, Play badge and meadow list show a fresh game. Repeat while a test session is active and confirm going Home shows the fresh game.
+4. **Pause menu.** Start a meadow and open Pause at 568 × 320 and larger landscape viewports. Confirm Resume sits above one balanced row of four tiles (Kennel, Restart, Home, Sound) with no Meadows tile, no Reset game button and no empty footer or vertical scrolling.
+
+## Meadow strip and kennel touch device checks — 22 December 2026
+
+FLOCK-139 and FLOCK-140. Headless tests, Chrome viewport checks across all 12 viewports and WebKit touch/desktop runs cover the layout, centering, score inverse and roster width. Real-device Safari touch feel, swipe inertia and screen-reader announcements remain pending until observed on a phone.
+
+1. **Kennel roster in Safari on iPhone.** Open the kennel on a touch device in landscape. The dog strip spans the full inner width of the dialog with no empty gap on the right or sides, and its right edge fades where more dogs wait. Swiping reaches the end of the roster smoothly.
+2. **Meadow strip on phones and desktop.** Open the meadow selector at `568 × 320` and larger landscape phones: all 100 meadows sit in two rows (`1` above `2`, `3` above `4`, ...) with no vertical scrolling, no page numbers, and no chevrons on touch. On desktop with a mouse, left/right chevrons appear and page the strip.
+3. **Opening focus and centering.** With progress at a mid-campaign meadow (such as Meadow 28), opening the selector centres that meadow immediately without animation and focuses it. Going into a meadow's team picker and pressing Back returns to the selector with focus on the picked meadow.
+4. **Weather and best results.** Every tile (including locked ones) shows a weather icon that matches the weather when entering that meadow. Completed meadows show `delivered/total` (including `65/65` on Meadow 100) with no overlap or clipping, and VoiceOver/TalkBack reads the meadow state, delivered count and weather.
+5. **Keyboard focus.** Tab and arrow keys move through the two rows and columns; focused tiles scroll into view with their focus ring uncut.
+
+## Outer landscape phone checks - 22 December 2026
+
+FLOCK-142: check flat and rolling levels, box and concave boundaries, levels 1 and 100. At 568 x 320, desktop and 21:9, walk Pip to every fence edge and corner; inspect landing and showcase scans too. Confirm no foreground tree/hill hides livestock or fences, no near-plane cuts, ground edges, holes or stitching seams. Inspect steep soil, grass lighting, valley roads and water, river reeds and grounded plants. Compare live animal shadow sharpness and mobile frame time with the parent. These checks remain pending until observed on devices.
+
+`tests/outer-landscape.test.js` covers campaign data identity, physical support preservation, boundary joins, route clearance, cap/steep relief, deterministic placement and foreground safety. Renderer lifecycle tests cover level replacement and owned-resource disposal.
+
+## FLOCK-145 river coverage smoke check - 22 December 2026
+
+Public level **7** is `createLevel(6)` (`level.index === 6`, 23 animals). On the west bank near dog position **(x=10, z=0)**, look east at the channel centre **(x=13.76, z=0)**, away from the bridge near z=-15.73. Inspect the middle as well as both bank strips; follow the river through bends and inspect its end caps with QA camera access. Moving broken wave crests should cover every interior strip with only the normal bank fade. Repeat on Automatic/WebGPU and `?forceWebGL=1` (WebGL 2), in landscape and portrait, sun and rain. Pause freezes the current; resume and restart restore it. Check obstacle wakes, rocks and water plants, then rainy pools and actor splashes on public level 24, including level replacement.
+
+The campaign regression in `tests/river-contrast.test.js` intersects every overlapping water/strip triangle pair, including edge crossings between vertices, over all 184 rivers in levels 1–100. The maximum water height above the unlifted strip is 12.667 mm (level 89); a 16 mm total lift on rolling levels leaves 3.000–28.050 mm campaign clearance (3.333 mm at least on rolling levels; flat levels keep the original 3 mm lift). Geometry stays at four triangles per segment (600 maximum per river, 91,296 over the campaign), equal to the original. Ordinary depth testing remains enabled and depth writing disabled; there is no polygon offset. Conservative strips retain the original bank fade and do not extend to rounded source end caps.
+
+On both WebGPU and WebGL 2, inspect grazing views through bends for visibly floating crests, and confirm bridges, rocks and animals occlude the overlay. Compare phone frame time with the original strip. Actual phone appearance, occlusion and FPS checks remain **pending**; geometry tests cannot establish them.

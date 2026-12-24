@@ -1,0 +1,2 @@
+# Hooks run under /bin/sh, which rejects a CRLF shebang, so always check them out with LF.
+* text eol=lf

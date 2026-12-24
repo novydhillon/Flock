@@ -2,6 +2,7 @@ import sceneryAsset from '../assets/environment/scenery.json' with { type: 'json
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
 import * as THREE from 'three';
 import { terrainHeight, groundHeight, bridgeSurfaceHeight } from '../world/world.js';
+import { addMaterialPatch } from './tsl/patch-registry.js';
 
 const { road: roadAsset, river: riverAsset, terrain: terrainAsset } = meadowAsset;
 const EPS = 1e-9;
@@ -449,24 +450,12 @@ export function roadRibbon(points, width, options = {}) {
 // where independent roads meet. Shared floor/river materials remain untouched.
 export function createRoadMaterial(source) {
   const material = source.clone(),
-    compile = source.onBeforeCompile,
     key = source.customProgramCacheKey();
   material.transparent = false;
   material.alphaHash = true;
   material.depthWrite = true;
-  material.onBeforeCompile = (shader, renderer) => {
-    compile.call(material, shader, renderer);
-    shader.vertexShader =
-      'attribute float roadOpacity;\nvarying float vRoadOpacity;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadOpacity = roadOpacity;');
-    shader.fragmentShader =
-      'varying float vRoadOpacity;\n' +
-      shader.fragmentShader.replace(
-        '#include <alphahash_fragment>',
-        'diffuseColor.a *= clamp(vRoadOpacity, 0.0, 1.0);\n#include <alphahash_fragment>',
-      );
-  };
   material.customProgramCacheKey = () => key + '|road-terminal-fade-v1';
+  addMaterialPatch(material, { name: 'roadFade' });
   return material;
 }
 

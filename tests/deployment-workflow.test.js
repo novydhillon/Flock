@@ -121,12 +121,16 @@ test('invalid polling input and API failure cannot report deployment success', a
   await assert.rejects(waitForPages(apiFailure.options), /API unavailable/);
 });
 
-test('preflight allows performance and separately confirmed main-only tracker deployment', () => {
+test('preflight allows performance deployment and rejects the retired tracker destination', () => {
   assert.doesNotThrow(() => checkDeployTarget({ ...valid, environment: 'dev_performance' }));
   assert.throws(() => checkDeployTarget({ ...valid, environment: 'dev_performance', ref: 'refs/heads/main' }));
-  assert.throws(() => checkDeployTarget({ ...valid, environment: 'tracker', confirmation: 'deploy-tracker' }));
-  assert.throws(() => checkDeployTarget({ ...valid, environment: 'tracker', ref: 'refs/heads/main' }));
-  assert.doesNotThrow(() =>
-    checkDeployTarget({ ...valid, environment: 'tracker', ref: 'refs/heads/main', confirmation: 'deploy-tracker' }),
+  assert.throws(
+    () => checkDeployTarget({ ...valid, environment: 'tracker', confirmation: 'deploy-tracker' }),
+    /Unknown deployment environment/,
+  );
+  assert.throws(
+    () =>
+      checkDeployTarget({ ...valid, environment: 'tracker', ref: 'refs/heads/main', confirmation: 'deploy-tracker' }),
+    /Unknown deployment environment/,
   );
 });

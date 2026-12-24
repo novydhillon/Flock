@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
 import {
   createTreeWood,
   deformTreeGeometry,
   configureTreeMaterial,
 } from '../src/rendering/environment/tree-geometry.js';
+import { materialPatches } from '../src/rendering/tsl/patch-registry.js';
 
 const point = (attribute, id) => new THREE.Vector3().fromBufferAttribute(attribute, id);
 
@@ -138,19 +140,16 @@ test('forks begin at mid-trunk, share trunk indices, curve and taper progressive
   }
 });
 
-test('shader deformation uses exact smooth normals of the deformed connected mesh', () => {
+test('tree width deformation uses exact smooth normals of the deformed connected mesh', () => {
   const material = new THREE.MeshStandardMaterial();
   configureTreeMaterial(material);
-  const shader = {
-    vertexShader: THREE.ShaderLib.standard.vertexShader,
-    fragmentShader: THREE.ShaderLib.standard.fragmentShader,
-    uniforms: {},
-  };
-  material.onBeforeCompile(shader);
-  assert.equal(shader.uniforms.treeWidth, material.userData.treeWidth);
-  assert.match(shader.vertexShader, /woodWidth = treeInstanceWidth;/);
-  assert.match(shader.vertexShader, /transformed = treeCenter \+ woodWidth \* \(position - treeCenter\)/);
-  assert.doesNotMatch(shader.vertexShader, /#include <beginnormal_vertex>|#include <begin_vertex>/);
+  // The treeWidth vertex deformer (tsl/vertex-deformers.js) applies this same width-about-center scaling.
+  assert.deepEqual(
+    materialPatches(material).map((p) => p.name),
+    ['treeWidth'],
+  );
+  assert.equal(material.userData.treeWidth.value, 1);
+  assert.equal(material.customProgramCacheKey(), 'continuous-tree-v1');
   for (let variant = 0; variant < 3; variant++)
     for (const width of [0.7, 0.743, 0.8, 0.9, 1]) {
       const geometry = createTreeWood(variant),
@@ -198,4 +197,15 @@ test('exposed wood and fork transitions have no opposing smooth corner normals',
       }
       geometry.dispose();
     }
+});
+
+test('the trunk continues below the soil line so uneven ground never shows its underside', () => {
+  const asset = JSON.parse(readFileSync(new URL('../src/assets/environment/tree-wood.json', import.meta.url)));
+  const baseY = asset.trunk.baseProfile[0].y;
+  for (const variant of [0, 1, 2]) {
+    const position = createTreeWood(variant).attributes.position;
+    let lowest = Infinity;
+    for (let i = 0; i < position.count; i++) lowest = Math.min(lowest, position.getY(i));
+    assert.ok(lowest <= baseY - 0.4, `variant ${variant} lowest vertex ${lowest}`);
+  }
 });

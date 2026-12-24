@@ -1,0 +1,158 @@
+/*
+ * The meadow selector (meadow-select.js): all 100 meadows in one two-row sideways-scrolling strip (1 above 2,
+ * 3 above 4, ...), sized to fit a 568 x 320 landscape phone with no vertical scrolling. Edge fades come from
+ * scroll-strip.css; a mouse also gets two paging chevrons, while touch swipes directly. Each tile's state is
+ * more than a colour: a lock, a check or a ring. Colours come only from tokens.css.
+ */
+.modal .modal-card:has(.meadow-select) {
+  --modal-width: 720px;
+  --meadow-tile: clamp(72px, 22dvh, 80px);
+  --meadow-tile-width: 84px;
+  --meadow-ring-pad: 6px;
+}
+
+/* Outer tracks and gap collapse on touch so the strip fills the card without auto-placing into a collapsed auto
+   track in WebKit (same pattern as .kennel-roster). */
+.meadow-select {
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+  align-items: center;
+  gap: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--space-1);
+}
+
+.meadow-strip-page {
+  display: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-round);
+  background: var(--surface-sage-100);
+  color: var(--text);
+  font-size: 22px;
+}
+
+@media (pointer: fine) {
+  .meadow-select {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-1);
+  }
+
+  .meadow-strip-page {
+    display: grid;
+  }
+}
+
+.meadow-strip-page[aria-disabled='true'] {
+  background: transparent;
+  color: var(--text-soft);
+  cursor: default;
+}
+
+.meadow-select:not(:has(.can-scroll-start, .can-scroll-end)) .meadow-strip-page {
+  visibility: hidden;
+}
+
+.meadow-grid {
+  position: relative;
+  grid-column: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, var(--meadow-tile));
+  grid-auto-columns: var(--meadow-tile-width);
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+  /* Room for the focus ring (4px) and current meadow ring (4px) inside the scroller. */
+  padding: var(--meadow-ring-pad);
+  margin: calc(-1 * var(--meadow-ring-pad));
+  scroll-padding-inline: 28px;
+}
+
+.meadow-tile {
+  position: relative;
+  display: grid;
+  grid-template-rows: 19px 1fr 12px;
+  align-items: center;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: var(--meadow-tile);
+  padding: 5px 6px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sage-100);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.meadow-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.meadow-tile-glyph {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  font-size: 19px;
+}
+
+.meadow-tile-weather {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+.meadow-tile-number {
+  font: 700 18px / 1 var(--font-display);
+}
+
+.meadow-tile-score {
+  min-height: 12px;
+  font: 600 12px / 1 var(--font-body);
+}
+
+.meadow-tile.is-completed {
+  background: var(--done);
+  color: var(--on-cta);
+}
+
+.meadow-tile.is-current:not(.is-completed) {
+  background: var(--surface-honey);
+}
+
+/* The current meadow's ring sits just outside the tile, so it stays whatever the tile is filled with. */
+.meadow-tile.is-current::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 3px solid var(--icon-honey);
+  border-radius: calc(var(--radius-sm) + 4px);
+  pointer-events: none;
+}
+
+/* A locked tile is pressed in, not greyed out, so its number stays readable. */
+.meadow-tile.is-locked {
+  background: var(--surface-sage-50);
+  color: var(--text-soft);
+  box-shadow: inset 0 2px 4px var(--shadow-color-soft);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .meadow-tile:not(.is-locked):hover {
+    filter: brightness(0.95);
+  }
+}

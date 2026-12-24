@@ -1,5 +1,6 @@
 import asset from '../../assets/environment/water.json' with { type: 'json' };
 import * as THREE from 'three';
+import { FlockWakeNodeMaterial } from '../tsl/flock-node-materials.js';
 
 const { riverRock: rock, wake } = asset;
 const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -282,7 +283,7 @@ export class RiverDetails {
       ...vegetationSites.map((site) => ({ ...site, kind: 'vegetation', direction: tangent(river, site) })),
     );
     const geometry = wakeGeometry(this.sites, tris, y + wake.verticalOffset, river.heightAt),
-      material = new THREE.ShaderMaterial({
+      material = new FlockWakeNodeMaterial({
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -295,10 +296,6 @@ export class RiverDetails {
           wave: { value: new THREE.Vector4(wake.phaseAlong, wake.phaseAcross, wake.phaseSpeed, wake.crestShape) },
           fade: { value: new THREE.Vector2(wake.edgeFade, wake.startFade) },
         },
-        vertexShader:
-          'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-        fragmentShader:
-          'varying vec2 vUv; uniform float time; uniform float strength; uniform float speed; uniform vec3 wakeColor; uniform vec4 wave; uniform vec2 fade; void main(){float edge=abs(vUv.x-.5)*2.; float phase=vUv.y*wave.x-edge*wave.y-time*speed*wave.z; float crest=pow(max(0.,sin(phase)),wave.w); float alpha=crest*(1.-vUv.y)*(1.-smoothstep(fade.x,1.,edge))*smoothstep(0.,fade.y,vUv.y)*strength; gl_FragColor=vec4(wakeColor,alpha); }',
       });
     this.wakes = new THREE.Mesh(geometry, material);
     this.wakes.name = 'Rock and footing wakes';

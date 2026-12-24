@@ -1,0 +1,19 @@
+# Normalise text to LF in the repository and in every checkout, so Prettier
+# (endOfLine: lf) passes on Windows even with core.autocrlf=true.
+* text=auto eol=lf
+
+# Binary assets are never converted.
+*.glb binary
+*.bin binary
+*.blend binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.woff binary
+*.woff2 binary

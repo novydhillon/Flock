@@ -1,0 +1,30 @@
+# Continuous integration and deployment workflows
+
+Read by: anyone changing `.github/workflows/`, debugging a red check, or deploying. Rules for when to deploy are in the root [`AGENTS.md`](../AGENTS.md) ("Deployment"); this page says what each workflow does.
+
+## Workflows
+
+| Workflow file | Name in GitHub | Trigger | What it does |
+| --- | --- | --- | --- |
+| `deploy-dev2.yml` | Flock 3D — checks and standalone build | Push to any branch except `gh-pages`, manual | `npm ci`, then `scripts/build-checked.mjs` with `production` on `main` and `dev` elsewhere (docs check, tests, builds and mode checks). Uploads the built game as an artifact. **This is the game's CI check**; the name is historical |
+| `deploy-pages.yml` | Deploy Flock | Manual only (`environment`: `dev`, `dev_performance` or `production`) | Validates the destination against the branch and that the `PAGES_DEPLOY_TOKEN` secret (a fine-grained token with Contents read/write on this repo) is set (`scripts/check-deploy-target.cjs`), runs the checked build, publishes to `gh-pages` and verifies the live hashes. Production needs `main` and `confirm_production=deploy-production` |
+
+## Using them from the command line
+
+```sh
+gh run list --branch <branch> --limit 5          # did CI run on my push?
+gh pr checks <n>                                  # checks on a PR's head commit
+gh run view <run-id> --log-failed                 # the failing step's log
+gh workflow run deploy-pages.yml --ref <branch> -f environment=dev
+gh run watch <run-id>                             # follow a deployment
+```
+
+CI runs on **push**, not on `pull_request`, so a PR shows the checks of its head commit's push. Push before asking for checks.
+
+## Reproducing CI locally
+
+Run the same entry points CI uses: `npm run build:checked:dev` (or `:production` on `main`) for the game. Broken Markdown links or anchors fail it (`npm run docs:check`).
+
+## Changing a workflow
+
+Workflow changes are review tier **T2** (`docs/agents/coordinator.md`). Keep Actions YAML as orchestration over scripts in `scripts/`, keep `permissions` minimal, and never weaken the destination or production guards in `deploy-pages.yml`.

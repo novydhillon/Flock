@@ -13,7 +13,15 @@ import {
   loadProfile,
   canOccupy,
 } from '../src/simulation/simulation.js';
-import { targetFootprint, targetWorldPoint, containsTarget } from '../src/world/world.js';
+import {
+  targetFootprint,
+  targetWorldPoint,
+  containsTarget,
+  defaultLevelSeed,
+  levelAnimalCount,
+} from '../src/world/world.js';
+import { maximumLevelReward, savedFromDeliveryScore } from '../src/simulation/delivery.js';
+import { weatherForLevel } from '../src/rendering/weather/weather.js';
 
 function arrive(level, count = 1) {
   Object.assign(level.dog, { x: level.target.x, z: level.target.z });
@@ -261,4 +269,40 @@ test('v2 ledger is canonical; stale completion and score caches cannot inflate o
   assert.equal(profile.bestEarnedBolts[0], 32);
   assert.deepEqual(defaultProfile().bestScores, {});
   assert.deepEqual(defaultProfile().bestEarnedBolts, {});
+});
+
+test('savedFromDeliveryScore is the exact inverse of deliveryScore for every saved count of all 100 meadows', () => {
+  for (let index = 0; index < 100; index++) {
+    const reward = maximumLevelReward(index);
+    const total = levelAnimalCount(index);
+    const fakeLevel = { reward, animals: Array(total) };
+    for (let saved = 0; saved <= total; saved++) {
+      const score = deliveryScore(fakeLevel, saved);
+      assert.equal(
+        savedFromDeliveryScore(score, reward, total),
+        saved,
+        `meadow ${index + 1}: saved=${saved}/${total} (score=${score})`,
+      );
+    }
+  }
+  // Unhappy and degenerate inputs clamp cleanly.
+  assert.equal(savedFromDeliveryScore(0, 80, 5), 0);
+  assert.equal(savedFromDeliveryScore(-10, 80, 5), 0);
+  assert.equal(savedFromDeliveryScore(Number.NaN, 80, 5), 0);
+  assert.equal(savedFromDeliveryScore(99999, 80, 5), 5);
+  assert.equal(savedFromDeliveryScore(40, 0, 5), 0);
+  assert.equal(savedFromDeliveryScore(40, 80, 0), 0);
+});
+
+test('defaultLevelSeed and levelAnimalCount match createLevel and weatherForLevel across all 100 meadows', () => {
+  for (let index = 0; index < 100; index++) {
+    const level = createLevel(index);
+    assert.equal(defaultLevelSeed(index), level.seed, `seed for meadow ${index + 1}`);
+    assert.equal(levelAnimalCount(index), level.animals.length, `animal count for meadow ${index + 1}`);
+    assert.equal(
+      weatherForLevel({ index, seed: defaultLevelSeed(index) }).kind,
+      weatherForLevel(level).kind,
+      `weather for meadow ${index + 1}`,
+    );
+  }
 });

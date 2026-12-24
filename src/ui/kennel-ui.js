@@ -1,5 +1,6 @@
-import { kennelIcon } from './kennel-icons.js';
+import { createIcon, kennelIcon } from './icons.js';
 import { mountDogPreview } from '../rendering/dog-preview.js';
+import { watchScrollStrip } from './scroll-strip.js';
 import { KENNEL_CATALOG, adoptKennelDog, adoptionAvailability, validateKennel } from '../progression/kennel.js';
 
 import {
@@ -26,6 +27,14 @@ const boneLabel = (amount) => (amount === 1 ? 'bone' : 'bones');
 const bonePrice = (amount) => `${amount.toLocaleString()} ${boneLabel(amount)}`;
 const boneShortfall = (amount) => `Need ${amount.toLocaleString()} more ${boneLabel(amount)}`;
 
+// What each skill does, in words a child knows, and its icon.
+const SKILL_FACE = {
+  speed: { icon: 'speed', hint: 'Faster running' },
+  agility: { icon: 'agility', hint: 'Quicker turns' },
+  influence: { icon: 'influence', hint: 'Wider herding' },
+  bark: { icon: 'woof', hint: 'Stronger woof' },
+};
+
 function createNode(doc, tag, className = '', text = '') {
   const element = doc.createElement(tag);
   element.className = className;
@@ -48,6 +57,13 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
   const doc = root.ownerDocument;
   const node = (tag, className, text) => createNode(doc, tag, className, text);
   const icon = (id, classes) => kennelIcon(doc, id, classes);
+  // An unavailable action stays focusable and tappable (aria-disabled, not disabled) so its tooltip can say why;
+  // every handler checks unavailable() first, so it can never spend bones or change the profile.
+  const unavailable = (element) => element.getAttribute('aria-disabled') === 'true';
+  function setAvailable(element, available) {
+    if (available) element.removeAttribute('aria-disabled');
+    else element.setAttribute('aria-disabled', 'true');
+  }
   function button(className, label) {
     const element = node('button', className);
     element.type = 'button';
@@ -61,10 +77,6 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
   let chosenCoat = selection.dog.coat;
 
   const panel = node('div', 'kennel-management');
-  const wallet = node('div', 'kennel-wallet');
-  wallet.setAttribute('role', 'img');
-  const balance = node('span');
-  wallet.append(icon('bone'), balance);
   const notice = node('div', 'kennel-sr-only');
   notice.setAttribute('role', 'status');
   const content = node('div', 'kennel-content');
@@ -74,43 +86,65 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
   const selectedTitle = node('h3', 'kennel-heading');
   heading.append(selectedArt, selectedTitle);
   const stage = node('div', 'dog-preview dog-preview-solo');
-  const priceBadge = node('div', 'kennel-adoption-price');
-  priceBadge.setAttribute('role', 'img');
-  const priceAmount = node('span');
-  priceBadge.append(icon('bone'), priceAmount);
-  stage.append(priceBadge);
-  detail.append(heading, stage);
+  // An icon-only button: its tooltip is its label, "Adopt another Daisy".
+  const adoptAnother = button('kennel-adopt-another', 'Adopt another dog');
+  adoptAnother.setAttribute('data-tooltip', '');
+  adoptAnother.append(icon('add'));
+  adoptAnother.addEventListener('click', () => {
+    choose(selection.entry, null);
+    // The button hides itself, so keyboard and switch focus would fall to the page. The Adopt button is the next
+    // step; the name field is not, because focusing it would open a phone keyboard.
+    adopt.focus({ preventScroll: true });
+  });
+  detail.append(heading, stage, adoptAnother);
 
   const actions = node('div', 'kennel-actions');
   const adoptionState = node('p', 'kennel-adoption-state');
-  const adoptAnother = button('kennel-action kennel-adopt-another', 'Adopt another dog');
-  adoptAnother.append(icon('add'), node('span', '', 'Adopt another'));
-  adoptAnother.addEventListener('click', () => choose(selection.entry, null));
   const adoption = node('form', 'kennel-adoption');
+  const nameField = node('label', 'kennel-name-field');
   const name = node('input');
   name.type = 'text';
   name.name = 'dog-name';
   name.maxLength = 40;
   name.autocomplete = 'off';
   name.setAttribute('aria-label', 'Name (optional)');
+  // A pencil says the field can be written in; it is decoration, so the field's own label stays its name.
+  nameField.append(createIcon(doc, 'edit', 'kennel-name-icon'), name);
   const coats = node('div', 'kennel-coats');
   coats.setAttribute('role', 'group');
   coats.setAttribute('aria-label', 'Adoption coat');
   const adopt = button('kennel-action kennel-adopt', 'Adopt');
   adopt.type = 'submit';
-  adopt.append(icon('add'), node('span', '', 'Adopt'));
-  adoption.append(name, coats, adopt);
+  const adoptPrice = node('span', 'kennel-price');
+  const adoptCost = node('span');
+  adoptPrice.append(icon('bone'), adoptCost);
+  adopt.append(node('span', '', 'Adopt'), adoptPrice);
+  adoption.append(nameField, adopt, coats);
   const training = node('section', 'kennel-training');
   training.setAttribute('aria-label', 'Training');
-  actions.append(adoptionState, adoptAnother, adoption, training);
+  actions.append(adoption, adoptionState, training);
   content.append(detail, actions);
 
+  // The roster scrolls sideways, so its edges fade where more dogs are out of view, and a mouse gets two chevrons
+  // (scroll-strip.js; the stylesheet shows them only for a fine pointer) that page it.
+  const roster = node('div', 'kennel-roster');
   const catalog = node('div', 'kennel-catalog');
   catalog.setAttribute('role', 'group');
   catalog.setAttribute('aria-label', 'Dog roster');
-  panel.append(wallet, notice, content, catalog);
+  const pageButton = (direction) => {
+    const element = button(`kennel-roster-page is-${direction}`, direction === 'prev' ? 'Earlier dogs' : 'More dogs');
+    element.setAttribute('data-tooltip', '');
+    element.append(createIcon(doc, direction === 'prev' ? 'chevron-left' : 'chevron-right'));
+    return element;
+  };
+  const pagePrev = pageButton('prev');
+  const pageNext = pageButton('next');
+  roster.append(pagePrev, catalog, pageNext);
+  panel.append(notice, content, roster);
   root.replaceChildren(panel);
   const preview = mountPreview(stage, { solo: true });
+  const strip = watchScrollStrip(catalog, { prev: pagePrev, next: pageNext });
+  const coatStrip = watchScrollStrip(coats);
 
   function currentCard() {
     return catalog.querySelector('[aria-pressed="true"]');
@@ -145,6 +179,8 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
         const copy = dog && matches.length > 1 ? matches.indexOf(dog.id) + 1 : null;
         const ownedLabel = copy === null ? label : `${label}, dog ${copy}`;
         const card = button('kennel-catalog-card', dog ? ownedLabel : locked ? `${label}, locked` : `Adopt ${label}`);
+        // The visible name can end in an ellipsis; hover and long-press give the whole of it.
+        card.setAttribute('data-tooltip', '');
         card.dataset.kennelCatalog = entry.id;
         if (dog) card.dataset.kennelDog = dog.id;
         else card.dataset.kennelOffer = entry.id;
@@ -162,6 +198,7 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
         catalog.append(card);
       }
     }
+    strip.update();
   }
 
   function showDog() {
@@ -175,31 +212,41 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
     const { entry, dog } = selection;
     selectedTitle.textContent = dog?.name ?? entry.name;
     showDog();
-    priceBadge.hidden = Boolean(dog) || entry.cost === null;
-    if (!priceBadge.hidden) {
-      priceAmount.textContent = entry.cost.toLocaleString();
-      priceBadge.setAttribute('aria-label', `Adoption price: ${bonePrice(entry.cost)}`);
-    }
     adoptionState.hidden = true;
+    adoptionState.classList.remove('is-locked');
     adoption.hidden = true;
     const canAdoptAnother =
       dog && entry.cost !== null && !entry.once && adoptionAvailability(profile, entry.id).reason !== 'locked';
     adoptAnother.hidden = !canAdoptAnother;
-    renderTraining();
+    adoptAnother.setAttribute('aria-label', `Adopt another ${entry.name}`);
+    const state = dog ? null : adoptionAvailability(profile, entry.id);
+    const adoptable = Boolean(state) && entry.id !== 'buddy' && state.reason !== 'locked';
+    // The skills of a dog still to be adopted give way to the adoption controls: the two never fit together on a phone.
+    training.hidden = adoptable;
+    if (adoptable) training.replaceChildren();
+    else renderTraining();
     if (dog) return;
-    const state = adoptionAvailability(profile, entry.id);
-    if (entry.id === 'buddy' || state.reason === 'locked') {
+    if (!adoptable) {
       adoptionState.hidden = false;
-      adoptionState.textContent =
-        entry.id === 'buddy' ? 'Joins with the second crew position · Meadow 20' : `Meadow ${state.meadow}`;
+      adoptionState.classList.toggle('is-locked', entry.id !== 'buddy');
+      adoptionState.replaceChildren(
+        ...(entry.id === 'buddy'
+          ? ['Joins with the second crew position · Meadow 20']
+          : [createIcon(doc, 'lock'), `Meadow ${state.meadow}`]),
+      );
       return;
     }
 
     adoption.hidden = false;
     name.placeholder = entry.name;
-    adopt.disabled = !state.available;
-    adopt.setAttribute('aria-label', `Adopt ${entry.name} for ${bonePrice(state.cost)}`);
-    adopt.title = adopt.getAttribute('aria-label');
+    adoptCost.textContent = state.cost.toLocaleString();
+    setAvailable(adopt, state.available);
+    const adoptLabel = `Adopt ${entry.name} for ${bonePrice(state.cost)}`;
+    adopt.setAttribute('aria-label', adoptLabel);
+    adopt.setAttribute(
+      'data-tooltip',
+      state.reason === 'points' ? `${adoptLabel}. ${boneShortfall(state.cost - profile.points)}` : adoptLabel,
+    );
     if (state.reason === 'points') {
       adoptionState.textContent = boneShortfall(state.cost - profile.points);
       adoptionState.hidden = false;
@@ -216,82 +263,87 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
       });
       coats.append(swatch);
     }
+    coatStrip.update();
+  }
+
+  // A training button is in one of three states, told apart by its icon and fill as well as its colour: meadow-locked
+  // (lock and the meadow number), unaffordable (bone, price, muted) and ready (bone, price, bright green).
+  function trainButton(dog, skill, state) {
+    const price = bonePrice(state.cost);
+    const reason =
+      state.reason === 'locked'
+        ? `Unlocks at Meadow ${state.meadow}`
+        : state.reason === 'points'
+          ? boneShortfall(state.cost - profile.points)
+          : '';
+    const action = button(
+      'kennel-action',
+      [`Train ${dog.name} in ${skill.name} for ${price}`, reason].filter(Boolean).join('. '),
+    );
+    action.dataset.kennelTrain = skill.id;
+    action.dataset.trainState = state.reason === 'locked' ? 'locked' : state.reason === 'points' ? 'short' : 'ready';
+    action.setAttribute('data-tooltip', reason);
+    setAvailable(action, state.available);
+    if (state.reason === 'locked') action.append(icon('lock'), node('span', '', String(state.meadow)));
+    else action.append(icon('bone'), node('span', '', state.cost.toLocaleString()));
+    return action;
+  }
+
+  function maxedBadge() {
+    const badge = node('span', 'kennel-training-max');
+    badge.append(createIcon(doc, 'check'), node('span', '', 'Max'));
+    return badge;
   }
 
   function renderTraining() {
     const { dog, entry } = selection;
     training.replaceChildren();
-    const tip = node('p', 'kennel-stat-tip');
-    tip.setAttribute('role', 'status');
-    tip.id = 'kennel-stat-tip';
-    tip.hidden = true;
-    let activeHelp;
     for (const skill of DOG_TRAINING_CATALOG) {
       const state = dog
         ? trainingAvailability(profile, dog.id, skill.id)
         : { ...dogStatRange(entry.id, skill.id), level: 0, cost: null };
       const row = node('div', 'kennel-training-row');
-      const progress = `${skill.name}, ${state.base} base paws, ${state.level} of ${state.upgrades} upgrades`;
-      const currentTier = skill.describe(state.base - 1 + state.level);
-      const nextTier = state.cost === null ? null : skill.describe(state.base + state.level);
-      const reason =
-        state.reason === 'locked'
-          ? `Reach meadow ${state.meadow}`
-          : state.reason === 'points'
-            ? boneShortfall(state.cost - profile.points)
-            : '';
-      const info = button('kennel-training-info', progress);
-      info.setAttribute('aria-controls', tip.id);
-      info.setAttribute('aria-expanded', 'false');
-      info.title = skill.name;
-      info.addEventListener('click', () => {
-        const willShow = activeHelp !== info;
-        activeHelp?.setAttribute('aria-expanded', 'false');
-        activeHelp = willShow ? info : null;
-        info.setAttribute('aria-expanded', String(willShow));
-        tip.hidden = !willShow;
-        tip.textContent = `${skill.name} · ${dog ? reason || nextTier || 'Fully trained' : currentTier}`;
-      });
-      info.append(icon(skill.id, 'kennel-stat-icon'));
+      row.dataset.kennelSkill = skill.id;
+      const info = button(
+        'kennel-training-info',
+        `${skill.name}, ${SKILL_FACE[skill.id].hint.toLowerCase()}, level ${state.base + state.level} of ${state.base + state.upgrades}`,
+      );
+      info.setAttribute('data-tooltip', SKILL_FACE[skill.id].hint);
+      // A tap on the skill explains it, as a tap on an unavailable button explains that.
+      info.setAttribute('data-tooltip-tap', '');
+      info.append(createIcon(doc, SKILL_FACE[skill.id].icon, 'kennel-stat-icon'));
       const meter = node('span', 'kennel-paw-meter');
       for (let tier = 0; tier < state.base; tier++) meter.append(icon('paw', 'kennel-paw is-base'));
       for (let tier = 0; tier < state.upgrades; tier++)
         meter.append(icon('paw', tier < state.level ? 'kennel-paw is-trained' : 'kennel-paw'));
       info.append(meter);
       row.append(info);
-      if (dog && state.cost !== null) {
-        const label = [`Train ${dog.name} in ${skill.name} for ${bonePrice(state.cost)}`, nextTier, reason]
-          .filter(Boolean)
-          .join('. ');
-        const action = button('kennel-action', label);
-        action.title = label;
-        action.dataset.kennelTrain = skill.id;
-        action.disabled = !state.available;
-        action.append(icon('bone'), node('span', '', state.cost.toLocaleString()));
+      if (dog && state.reason === 'max') row.append(maxedBadge());
+      else if (dog && state.cost !== null) {
+        const action = trainButton(dog, skill, state);
         action.addEventListener('click', () => {
-          if (!buyDogTraining(profile, dog.id, skill.id, state.level).ok) return;
-          save(`${skill.name}, ${state.level + 1} upgrades`);
+          if (unavailable(action) || !buyDogTraining(profile, dog.id, skill.id, state.level).ok) return;
+          save(`${skill.name} trained to level ${state.base + state.level + 1} of ${state.base + state.upgrades}`);
           renderTraining();
-          const next = training.querySelector(`[data-kennel-train="${skill.id}"]:not(:disabled)`);
-          (next ?? currentCard())?.focus({ preventScroll: true });
+          // Stay on the skill just trained, whatever its next price now says; a fully trained skill keeps its row.
+          const skillRow = training.querySelector(`[data-kennel-skill="${skill.id}"]`);
+          const same = skillRow.querySelector('.kennel-action') ?? skillRow.querySelector('.kennel-training-info');
+          (same ?? currentCard())?.focus({ preventScroll: true });
         });
         row.append(action);
       }
       training.append(row);
     }
-    training.append(tip);
   }
 
   function save(message) {
-    balance.textContent = profile.points.toLocaleString();
-    wallet.setAttribute('aria-label', bonePrice(profile.points));
     notice.textContent = message;
     onChange?.(profile);
   }
 
   adoption.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (selection.dog) return;
+    if (selection.dog || unavailable(adopt)) return;
     const { entry } = selection;
     const result = adoptKennelDog(profile, entry.id, name.value, chosenCoat);
     if (!result.ok) return;
@@ -315,9 +367,11 @@ export function mountKennel(root, { profile, onChange, mountPreview = mountDogPr
     card.focus();
   });
 
-  balance.textContent = profile.points.toLocaleString();
-  wallet.setAttribute('aria-label', bonePrice(profile.points));
   renderCatalog();
   renderSelection();
-  return preview.dispose;
+  return () => {
+    strip.stop();
+    coatStrip.stop();
+    preview.dispose();
+  };
 }

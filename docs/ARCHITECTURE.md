@@ -1,5 +1,17 @@
 # Architecture and system contracts
 
+## WebGPURenderer by default — 21 December 2026
+
+FLOCK-105 completes [ADR 0003](adr/0003-webgpu-renderer-and-tsl.md). This section supersedes "Three.js renders WebGL 2" in the overview below.
+
+- **One renderer.** Every build, release and development, draws with three's `WebGPURenderer` (`three/webgpu`). It uses WebGPU where the browser has it and its own WebGL 2 backend otherwise; Flock keeps no fallback of its own. `src/rendering/game-renderer.js` creates it, maps Flock's node materials onto it (`installFlockNodeMaterials`) and awaits `renderer.init()`. `MeadowRenderer` receives that initialized renderer and the backend it chose (`'WebGPU'` or `'WebGL 2'`); it never constructs one itself.
+- **Startup.** `initializeMeadow` calls `requireGraphics` first. A browser with `navigator.gpu` passes; otherwise a WebGL 2 context is probed on a scratch canvas, so the world canvas stays free for the renderer. Neither one, or a renderer that then fails to start on both backends (for example `navigator.gpu` without a usable adapter), shows the graphics-unavailable screen, whose text now names both.
+- **Dog previews** (`dog-preview.js`) each own a `WebGPURenderer` from the same factory. three creates each preview's canvas, so disposing a preview on the WebGL 2 backend also releases its context. They draw nothing until `init()` resolves, and dispose themselves, falling back to the portrait, if it fails or the device is lost (`renderer.onDeviceLost`).
+- **Shaders are TSL only.** No `WebGLRenderer`, `ShaderMaterial`, `RawShaderMaterial`, `onBeforeCompile`, GLSL string or custom depth material is left in `src/`; `tests/webgpu-only.test.js` fails if one comes back. Install functions in the rendering modules record plain-data patches and a distinct program cache key per patch set; `FlockStandardNodeMaterial` turns the patches into node graphs, the river wake is a `FlockWakeNodeMaterial`, and vertex deformers also drive the shadow pass, so trees and animals cast their deformed shape without depth materials. See [Presentation](systems/PRESENTATION.md#webgpurenderer-is-the-default--21-december-2026).
+- **Development only.** `?forceWebGL=1` pins the WebGL 2 backend. Only the lazy QA module (`src/qa/renderer-switch.js`) reads it, so release builds always choose automatically. The QA terrain contours are a TSL patch that the QA module registers through `registerPatchBuilder`; release builds contain neither.
+- **Unchanged.** Simulation, world generation, delivery, rewards and the saved profile (`flock-foundry-v1`) do not read the renderer, as before.
+- **Reversal.** Reverting the FLOCK-105 commit restores the flag and the GLSL paths from history.
+
 ## Dog asset loading — 5 December 2026
 
 Each kennel catalog ID maps to an independent gameplay and preview GLB. The startup manifest preloads Buddy and Pip's gameplay models. Meadow entry requests any other assigned dogs' gameplay models before committing the staged party. The kennel and meadow crew picker request preview models as needed. Completed loads reuse cached source buffers and textures, while each actor owns cloned bones and its pose state. The preview handles stale selections and keeps the standing-to-exit sequence.
@@ -17,7 +29,7 @@ F-ARCH-002 relocates modules with direct explicit imports; there are no compatib
 | Folder | Responsibility |
 |---|---|
 | `src/app/` | Browser startup, controller and frame-loop orchestration |
-| `src/ui/` | Loading/landing helpers and application styles |
+| `src/ui/` | Loading/landing helpers, the icon set (`icons.js`), the shared tooltip (`tooltip.js`), the dialog accessibility helper (`modal-accessibility.js`), the shared dialog shell (`modal-shell.js`: header, close and back button, balance pill and backdrop dismissal), the pause menu body (`pause-menu.js`), the meadow selector (`meadow-select.js`), the shared sideways card strip (`scroll-strip.js`), the tip cues and controls card (`tips.js`, `tip-guide.js`, `tips.css`) and application styles |
 | `src/simulation/` | Herd/gameplay rules, bark, gates, delivery and transient roaming |
 | `src/simulation/companions/` | Buddy decisions and companion herd assistance |
 | `src/simulation/navigation/` | Physical navigation, bridge commitment and chokepoint yielding |
@@ -28,13 +40,13 @@ F-ARCH-002 relocates modules with direct explicit imports; there are no compatib
 | `src/rendering/water/` | Water effects, plants, river detail and pool geometry |
 | `src/rendering/weather/` | Weather state and rain/cloud presentation |
 | `src/audio/` | Audio activation, transport, effects and music |
-| `src/progression/` | Profiles, upgrade catalog and progression rules |
+| `src/progression/` | Profiles, upgrade catalog and progression rules, and which meadow introduces each tip mechanic (`mechanics.js`) |
 | `src/qa/` | Development-only QA editor and styles |
 | `src/config/` | Documented settings, contracts and immutable resolution |
 
 ## Engineering audit and delivery separation - 10 November 2026
 
-The F-PERF-002 review retained simulation/presentation ownership, seeded generation, validated JSON configuration and explicit resource disposal. Shared delivery policy now resides in `scripts/deployment-targets.cjs`; game and tracker have separate test selectors, checked builds, output directories and deployment workflows. Formatting is enforced by pinned Prettier rather than hand-compacted source. Larger controller/renderer modules and mixed gate/grazing responsibilities remain follow-up candidates; no speculative gameplay restructuring was introduced. See the [audit record](experiments/performance-review.md).
+The F-PERF-002 review retained simulation/presentation ownership, seeded generation, validated JSON configuration and explicit resource disposal. Shared delivery policy now resides in `scripts/deployment-targets.cjs`; the game had separate test selectors, checked builds, output directories and deployment workflows from the since-retired tracker (FLOCK-40). Formatting is enforced by pinned Prettier rather than hand-compacted source. Larger controller/renderer modules and mixed gate/grazing responsibilities remain follow-up candidates; no speculative gameplay restructuring was introduced. See the [audit record](experiments/performance-review.md).
 
 ## Gesture and foreground audio recovery — 26 October 2026
 
@@ -80,9 +92,9 @@ The renderer builds one road network mesh for each of core and shoulder using `r
 
 F-038 follow-up keeps generated corner routes, bridges, fences, tree groves and final-arm destination geometry in the simulation/world layer. F-UI-013 removes flock-centroid camera attraction: gameplay framing follows Pip on both axes with bounded lag, independent of destination direction. The renderer still consumes world boundary and target descriptors for turf, minimap and goal arrow; camera changes do not move actors, alter collision or save state. Source completion, dev publication and user acceptance remain separate.
 
-## Read-only tracker
+## Read-only tracker (retired)
 
-`tracker/index.html`, `styles.css`, `app.js` and `parser.js` form a standalone buildless site. It has no dependency on game initialization or saved profiles. A refresh resolves public main to a commit SHA, validates and parses both Markdown overview tables from that SHA, then atomically replaces the view. Only authoritative overview rows create tickets; matching detail headings and scoped execution records add details and branch evidence. Deferred/Blocked remain labelled under Open. Repository Markdown is rendered as text, with branch URLs safely encoded. There are no write requests or drag handlers. Refresh failures preserve the prior snapshot with a visible warning.
+The standalone `tracker/` site, which read the Markdown tracker from public main, was removed in FLOCK-40 along with its tests, build scripts and workflows. Work is tracked in Jira; `docs/ISSUES.md` and `docs/ISSUES_CLOSED.md` are frozen history. The published page on `gh-pages` was left in place and is preserved by the Pages publisher.
 
 ### Grazing presentation
 
@@ -121,11 +133,11 @@ The current game is a static browser application: Vite bundles JavaScript, CSS a
 | `src/progression/progression.js` | Upgrade catalog, gates, costs, validation and effects | Ownership is separate from activation in the selected level |
 | `src/simulation/wandering.js` | Seeded straggler opportunity cohort and conditional bolt selection | Simulation-time cadence; normal world collision remains authoritative |
 | `src/simulation/gates.js`, `src/rendering/gate-view.js` | Nearby gate action/state and owned gate/stone-wall meshes | Gate panel state follows `level.gates`; collision/map read the same geometry |
-| `src/rendering/models.js` | Robot/scenery model construction and shared model resources | Shared material changes may affect many objects |
+| `src/rendering/models.js` | Dog, livestock and scenery model construction and shared model resources | Shared material changes may affect many objects |
 | `src/rendering/animation/tail-light.js` | Pip's bark-state tail-light color/emission | Mutates only the dedicated light material; restore after the bark window |
 | `src/rendering/goal-view.js` | Shared-footprint highlight, border, barn floor and minimap polygon | Consumes world corners; does not define admission |
 | `src/rendering/environment/vegetation.js` | Seeded, route-aware decorative bush clusters | Decorative only; avoids collision and play-critical areas |
-| `src/rendering/environment/wildlife.js`, `src/rendering/environment/wildlife-models.js` | Area-scaled ambient populations, movement, fence permeability and weather shelter | Fauna do not move robotic herd bodies or award progress; water/tree occupancy remains shared |
+| `src/rendering/environment/wildlife.js`, `src/rendering/environment/wildlife-models.js` | Area-scaled ambient populations, movement, fence permeability and weather shelter | Fauna do not move herd bodies or award progress; water/tree occupancy remains shared |
 | `src/rendering/weather/weather.js` | Fixed seeded level weather and deterministic paired storm events | `MeadowNature` is the single advancing owner; other systems read the same object |
 | `src/rendering/water/water-effects.js` | Directional river flow, surface wetness, puddles and splashes | Per-level resources are bounded and disposed; zero dt/pause freezes effects |
 | `src/rendering/weather/atmosphere.js` | Dormant cloud/shadow implementation, deferred by user | Not instantiated or updated by the game renderer |
@@ -168,7 +180,7 @@ console.log({ publicLevel: level.index + 1, saved: result.saved, total: result.t
 
 ## State ownership
 
-`level` contains mutable runtime animals, helper state, time and completion. `dog` is updated by the simulation. A version-2 profile contains points, paid upgrade tiers, positive-delivery completion indexes, highest unlocked index, music preference, and per-level `bestEarnedBolts`/`bestScores` ledgers. Creating/replaying a level replaces transient state; a completed run pays only its lifetime best-score improvement. `bestEarnedBolts` is authoritative across spending and reloading; `bestScores` and completion indexes are rebuilt from it when loading. Full Restart Game replaces profile progress with defaults, keeps music preference, persists the reset and begins the tutorial.
+`level` contains mutable runtime animals, helper state, time and completion. `dog` is updated by the simulation. A version-2 profile contains points, paid upgrade tiers, positive-delivery completion indexes, highest unlocked index, music preference, and per-level `bestEarnedBolts`/`bestScores` ledgers. Creating/replaying a level replaces transient state; a completed run pays only its lifetime best-score improvement. `bestEarnedBolts` is authoritative across spending and reloading; `bestScores` and completion indexes are rebuilt from it when loading. Whole-game reset is development QA only (`#qa-reset-game`, behind `__FLOCK_QA__`): after a second confirming press it replaces the normal saved profile with defaults while keeping its music preference, persists it, and reports the result in the QA status line.
 
 Rendering consumes the same level and dog, adding mesh/cache/resource state of its own. Collision belongs in world/simulation queries. Minimap, target highlight, enclosure and full-body admission use `targetFootprint`, `targetWorldPoint`, `targetLocalPoint` and `containsTarget` from `world.js`. The target radius remains a sizing/attendance input, not a circular admission test.
 
@@ -186,7 +198,7 @@ Gates/walls, wildlife, vegetation, tail feedback and fixed weather/wetness have 
 
 ## Resource and async invariants
 
-Level replacement must dispose owned geometries/materials/nature resources without destroying shared cached robot geometry. Culling must retain visible limbs and shadows as well as bodies. Temporary bark/celebration effects must finish and release resources.
+Level replacement must dispose owned geometries/materials/nature resources without destroying shared cached character geometry. Culling must retain visible limbs and shadows as well as bodies. Temporary bark/celebration effects must finish and release resources.
 
 Audio start/resume may complete after a pause, newer activation or disposal. Generation guards invalidate stale requests. Never follow an awaited start with an unconditional resume. Music catch-up skips overdue steps arithmetically and bounds scheduling work rather than replaying a backlog.
 

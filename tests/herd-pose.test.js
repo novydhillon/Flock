@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { updateHerdPose } from '../src/rendering/animation/herd-pose.js';
 import { updateGrazing } from '../src/rendering/animation/grazing.js';
 import { createAnimal, createAnimalGestureGeometry } from '../src/rendering/models.js';
+import { materialPatches } from '../src/rendering/tsl/patch-registry.js';
 
 const calm = (id) => ({ id, type: 'sheep', x: 0, z: 0, vx: 0, vz: 0, heading: 0, relaxation: 1 });
 const meadow = () => ({
@@ -109,10 +110,11 @@ test('animal gestures keep cached anatomy and draw count with independent owned 
       assert.notEqual(wrapper.attributes.animalGesture, other.attributes.animalGesture, 'level-local gestures');
       wrapper.attributes.animalGesture.setXYZW(0, 0.2, 0.1, 0.9, 0.01);
       assert.equal(other.attributes.animalGesture.getX(0), 0);
-      const shader = { vertexShader: '#include <beginnormal_vertex>\n#include <begin_vertex>' };
-      part.material.onBeforeCompile(shader);
-      assert.match(shader.vertexShader, /attribute vec4 animalGesture;/);
-      assert.match(shader.vertexShader, /transformed.y=animalGesturePivot.y/);
+      assert.ok(
+        materialPatches(part.material).some((p) => p.name === 'animalGesture'),
+        'the TSL gesture deformer moves the tagged parts',
+      );
+      assert.match(part.material.customProgramCacheKey(), /\|animal-gestures-v1$/);
       assert.ok(base.attributes.position.array.every(Number.isFinite));
       wrapper.dispose();
       other.dispose();
