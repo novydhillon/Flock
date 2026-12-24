@@ -142,6 +142,11 @@ for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
         /sin\([^\n;]*\)\s*\*\s*sin\(/,
         'cliff shading must not multiply crossed sine waves into a periodic checkerboard grain pattern',
       );
+      assert.doesNotMatch(
+        fragmentShader,
+        /abs\(\s*sin\(/,
+        'rock columns must not draw thin aliased sine-zero vertical fissures inside blocks',
+      );
       // Uniform cliff gate must guard both the procedural cliff block and the lit extraBump derivatives.
       const uniformGates = [...fragmentShader.matchAll(/if\s*\(\s*\(\s*([\w.]+)\s*>\s*0\.5\s*\)\s*\)\s*\{/g)];
       assert.ok(uniformGates.length >= 2, 'cliff uniform > 0.5 gates both cliff shading and extraBump');

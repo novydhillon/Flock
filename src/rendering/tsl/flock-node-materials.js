@@ -216,22 +216,7 @@ const BUILDERS = {
               horizCrack = float(1)
                 .sub(smoothstep(0.006, 0.032, blocks.edge))
                 .mul(mix(float(0.45), float(0.92), horizStrength)),
-              // Subtle vertical internal striations/sub-fissures within wider columns.
-              innerFissure = float(1)
-                .sub(
-                  smoothstep(
-                    0.018,
-                    0.065,
-                    sin(
-                      along
-                        .mul(3.4)
-                        .add(sin(py.mul(1.4)).mul(0.22))
-                        .add(cols.id.mul(4.1)),
-                    ).abs(),
-                  ),
-                )
-                .mul(0.32),
-              allCracks = max(max(vertCrack, horizCrack), innerFissure),
+              allCracks = max(vertCrack, horizCrack),
               // Strong per-column identity + subtle block variation + directional pillar flank shading (sun vs shadow side).
               pillarTone = mix(cols.id, blocks.id, 0.26),
               pillarFacet = cols.signed.mul(0.32).add(cols.id.sub(0.5).mul(0.28)),
