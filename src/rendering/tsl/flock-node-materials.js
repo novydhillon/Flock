@@ -252,7 +252,7 @@ const BUILDERS = {
     const grassBump = texture(material.bumpMap),
       soilTexture = getShared(soilBump);
     // Replace directional UV grain on cliff faces with world-space procedural relief:
-    // gentle horizontal bedding & soil grain on dirt, protruding chiseled vertical pillars & cross-notches on rock.
+    // gentle horizontal bedding on dirt, protruding chiseled vertical pillars & cross-notches on rock.
     chain.height = (at) =>
       mix(
         texture(material.bumpMap, grassBump.getTransformedUV(at)).r,
