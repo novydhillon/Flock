@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { GLSLNodeBuilder } from 'three/webgpu';
+import { GLSLNodeBuilder, LightsNode } from 'three/webgpu';
 import { context } from 'three/tsl';
 import { FlockStandardNodeMaterial, installFlockNodeMaterials } from '../../src/rendering/tsl/flock-node-materials.js';
 
@@ -41,12 +41,18 @@ export function fakeNodeRenderer(uniformLimit = 65536) {
 }
 
 /** Builds `object` with a WGSL or GLSL node builder and returns the builder (its shader sources). */
-export function buildNodeGraph(Builder, object, uniformLimit) {
+export function buildNodeGraph(Builder, object, uniformLimit, { lit = false } = {}) {
   const fake = fakeNodeRenderer(uniformLimit);
+  if (lit) fake.lighting.enabled = true;
   if (Builder === GLSLNodeBuilder) fake.coordinateSystem = THREE.WebGLCoordinateSystem;
   const builder = new Builder(object, fake);
   builder.scene = new THREE.Scene();
   builder.scene.add(object);
+  if (lit) {
+    const sun = new THREE.DirectionalLight(0xffffff, 1);
+    builder.scene.add(sun);
+    builder.lightsNode = new LightsNode().setLights([sun]);
+  }
   builder.camera = new THREE.PerspectiveCamera();
   assert.doesNotThrow(() => builder.build());
   for (const stage of ['vertexShader', 'fragmentShader']) {

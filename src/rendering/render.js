@@ -1,4 +1,4 @@
-import { visibleGroundHeight, outerScenerySites, OUTER } from '../world/outer-landscape.js';
+import { visibleGroundHeight, outerScenerySites, outerHillSections, OUTER } from '../world/outer-landscape.js';
 import { buildOuterCliffs, outerRockPose } from './environment/outer-cliffs.js';
 import sceneryAsset from '../assets/environment/scenery.json' with { type: 'json' };
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
@@ -281,7 +281,8 @@ export class MeadowRenderer {
       ...groundMaterials.shoulder,
       side: THREE.DoubleSide,
     });
-    installSlopeSoil(this.grass, this.path.map, this.path.bumpMap);
+    this.cliffShadingEnabled = { value: 0 };
+    installSlopeSoil(this.grass, this.path.map, this.path.bumpMap, this.cliffShadingEnabled);
     this.terrainReliefEnabled = { value: 0 };
     for (const material of [this.grass, this.path, this.pathShoulder])
       installTerrainRelief(material, this.terrainReliefEnabled);
@@ -362,6 +363,7 @@ export class MeadowRenderer {
     this.level = level;
     this.barkEffects = [];
     this.terrainReliefEnabled.value = level.terrain?.enabled ? 1 : 0;
+    this.cliffShadingEnabled.value = outerHillSections(level).bareSections.length ? 1 : 0;
     this.waterEffects.restoreMaterials();
     this.cutaway?.dispose();
     this.cutaway = null;
@@ -437,6 +439,10 @@ export class MeadowRenderer {
         );
       geometry.setAttribute('outerSoil', new THREE.Float32BufferAttribute(new Float32Array(positions.count * 2), 2));
       geometry.setAttribute('dirtCliff', new THREE.Float32BufferAttribute(new Float32Array(positions.count), 1));
+      geometry.setAttribute('cliffLayer', new THREE.Float32BufferAttribute(new Float32Array(positions.count), 1));
+      const cliffRock = new Int16Array(positions.count * 2);
+      for (let i = 0; i < positions.count; i++) cliffRock[i * 2 + 1] = -32767;
+      geometry.setAttribute('cliffRock', new THREE.Int16BufferAttribute(cliffRock, 2, true));
       const meadow = new THREE.Mesh(geometry, this.grass);
       meadow.name = 'playable-meadow';
       meadow.position.y = terrain.boundaryOffset;

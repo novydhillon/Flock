@@ -147,8 +147,8 @@ function buildSections(level, routeDistance) {
         continue;
       }
 
-      const backReach = run + 18;
-      const pad = halfLength + backReach + 3;
+      const backReach = run + (material === 'dirt' ? 42 : 18);
+      const pad = halfLength + backReach + 8;
       const entry = {
         id,
         side,
@@ -239,6 +239,14 @@ export function earthBand(c, along) {
   return { foot: 0.08 + taper, lip: 0.92 - taper };
 }
 
+/** Rock cliffs hold a sharp full-height foot (0) and lip (1) across most of their span, then tuck
+ * smoothly into the flanking grass at the extreme outer ends instead of terminating as a blunt rectangle.
+ */
+function rockBand(c, along) {
+  const taper = smooth((Math.abs(along) / c.halfLength - 0.72) / 0.28) * 0.5;
+  return { foot: taper, lip: 1 - taper };
+}
+
 /** Longest side of a ground square on an earth cliff in metres, before its corners move onto the cliff's lines. */
 const CLIFF_SQUARE = 0.35;
 
@@ -263,32 +271,52 @@ export function earthFacePoints(level) {
   return points;
 }
 
+/** Points along the foot and sharp lip of rock cliffs so edge cells align cleanly without saw-tooth green triangles. */
+export function rockEdgePoints(level) {
+  const points = [];
+  for (const c of descriptor(level).hillSections.bareSections) {
+    if (c.material !== 'rock') continue;
+    for (let along = -c.halfLength; along <= c.halfLength; along += 0.4) {
+      const { foot, lip } = rockBand(c, along);
+      if (lip <= foot) continue;
+      const wobble = cliffWobble(c, along);
+      for (const share of [foot, lip]) {
+        const out = -share * c.run - wobble;
+        points.push([c.cx + c.tx * along + c.nx * out, c.cz + c.tz * along + c.nz * out]);
+      }
+    }
+  }
+  return points;
+}
+
 /** Where a ground vertex (x, z) on or right beside an earth face belongs: on the nearest of a few lines that run parallel
  * to the cliff, the first along its foot and the last along its lip (`edge`). Without this the square grid cuts across
  * the cliff and both edges come out jagged. Null for a vertex that keeps its place.
  */
 export function alignToCliff(level, x, z) {
   for (const c of descriptor(level).hillSections.bareSections) {
-    if (c.material !== 'dirt' || x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+    if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
     const rx = x - c.cx,
       rz = z - c.cz,
       along = rx * c.tx + rz * c.tz;
     if (Math.abs(along) >= c.halfLength) continue;
-    const { foot, lip } = earthBand(c, along);
+    const { foot, lip } = c.material === 'rock' ? rockBand(c, along) : earthBand(c, along);
     if (lip - foot < 0.05) continue;
     // The same number of lines along the whole cliff: where one started or ended, triangles would fold over.
     const gaps = Math.max(1, Math.floor((0.84 * c.run) / (1.2 * CLIFF_SQUARE)));
     // The edge lines come first: of each side of a square that crosses one, the nearer end goes onto it. That is any
     // vertex within half of what one side can cover. The rest of the face follows its nearest inner line.
+    const squareSize = c.material === 'rock' ? 0.56 : CLIFF_SQUARE;
     const isNear = (share) => {
       const { by, gx, gz } = lineOffset(c, share, x, z);
-      return Math.abs(by) <= (CLIFF_SQUARE * Math.max(Math.abs(gx), Math.abs(gz))) / 2;
+      return Math.abs(by) <= (squareSize * Math.max(Math.abs(gx), Math.abs(gz))) / 2;
     };
     const up = -(rx * c.nx + rz * c.nz + cliffWobble(c, along)) / c.run;
     const share = (up - foot) / (lip - foot);
     let line = share < 0.5 ? 0 : 1;
     const edge = isNear(line);
     if (!edge) {
+      if (c.material === 'rock') continue;
       if (share < 0 || share > 1 || gaps < 2) continue;
       line = Math.max(1, Math.min(gaps - 1, Math.round(share * gaps))) / gaps;
     }
@@ -314,11 +342,17 @@ function lineOffset(c, share, x, z) {
     rz = z - c.cz,
     along = rx * c.tx + rz * c.tz;
   const bend = (at) => {
-    const { foot, lip } = earthBand(c, at);
+    const { foot, lip } = c.material === 'rock' ? rockBand(c, at) : earthBand(c, at);
     return cliffWobble(c, at) + (foot + (lip - foot) * share) * c.run;
   };
   const turn = (bend(along + 0.05) - bend(along - 0.05)) / 0.1;
   return { by: rx * c.nx + rz * c.nz + bend(along), gx: c.nx + turn * c.tx, gz: c.nz + turn * c.tz };
+}
+
+/** Dirt rolls onto its grassy top with a broad zero-slope brow. Stone ends abruptly at its lip. */
+export function cliffRise(material, up) {
+  if (material !== 'dirt') return Math.max(0, Math.min(1, up));
+  return smooth(up);
 }
 
 function evalCliff(c, x, z) {
@@ -327,29 +361,52 @@ function evalCliff(c, x, z) {
     rz = z - c.cz;
   const along = rx * c.tx + rz * c.tz;
   const absAlong = Math.abs(along);
-  if (absAlong >= c.halfLength) return null;
-  const endFade = 1 - smooth((absAlong - c.halfLength * 0.5) / (c.halfLength * 0.5));
-  if (endFade <= 0) return null;
   const across = rx * c.nx + rz * c.nz + cliffWobble(c, along);
-  if (across >= 1.8) return null;
-  const step = smooth(-across / c.run);
-  const backFade = 1 - smooth((-across - c.run - 3.5) / 14);
-  const lift = c.height * endFade * step * backFade;
-  // How far inside the bare earth this point lies; below zero it is grass. It is just above zero on
-  // the lines the mesh is aligned to (see alignToCliff): the shader's edge follows them, and earth between two edge
-  // lines, near the ends of a cliff, stays earth.
+  if (across >= 6.5) return null;
+  const isDirt = c.material === 'dirt';
+  // Widen a dirt headland behind its lip into a broad flat/rounded hill without pushing a steep wall
+  // out in front of the cliff ends toward the fence. Rock cliffs end their height and sharp lip
+  // together where the stone tapers into the flanking grass, leaving no sharp grass-green step.
+  const behind = Math.max(0, -across);
+  const behindSpread = isDirt ? smooth((behind - c.run * 0.4) / 3.2) : 0;
+  const farSpread = isDirt ? smooth((behind - c.run * 0.5) / 10) * 10 : 0;
+  const bodyCore = isDirt ? c.halfLength * (0.78 + 0.45 * behindSpread) + farSpread * 0.25 : c.halfLength * 0.65;
+  const bodyHalf = isDirt ? bodyCore + 8 + 6 * behindSpread + farSpread * 0.75 : c.halfLength * 1.02;
+  if (absAlong >= bodyHalf) return null;
+  const faceFade = absAlong < c.halfLength ? 1 - smooth((absAlong - c.halfLength * 0.5) / (c.halfLength * 0.5)) : 0;
+  const bodyEndFade = 1 - smooth((absAlong - bodyCore) / (bodyHalf - bodyCore));
+  if (bodyEndFade <= 0 && faceFade <= 0) return null;
   const up = -across / c.run;
-  let inside;
-  if (c.material === 'dirt') {
-    const { foot, lip } = earthBand(c, along);
-    inside = Math.min(up - foot, lip - up) + 0.04;
-  } else inside = endFade * smooth((0.4 - across) / 0.6) * (1 - smooth((-across - c.run * 0.72) / 0.45)) - 0.5;
+  const stoneEnd = isDirt ? 0 : smooth((absAlong / c.halfLength - 0.72) / 0.28);
+  const step = isDirt ? cliffRise('dirt', up) : cliffRise('rock', up) * (1 - stoneEnd) + smooth(up) * stoneEnd;
+  const backFade = isDirt ? 1 - smooth((-across - c.run - 14) / 28) : 1 - smooth((-across - c.run - 3.5) / 14);
+  const topDepth = Math.max(0, -across - c.run);
+  const crown = isDirt ? 0.36 * Math.sin(Math.PI * Math.min(1, topDepth / 18)) * bodyEndFade * backFade : 0;
+  const lift = (c.height * step + crown) * bodyEndFade * backFade;
+  // How far inside the bare earth/rock this point lies; below zero it is grass. Just above zero on
+  // the lines the mesh is aligned to (see alignToCliff): the shader's edge follows them cleanly,
+  // while tapering the small bias to zero at the pinched tips removes any protruding brown nib.
+  let inside = -1;
+  if (faceFade > 0) {
+    if (isDirt) {
+      const { foot, lip } = earthBand(c, along);
+      inside = Math.min(up - foot, lip - up) + 0.04 * smooth((lip - foot) / 0.15);
+    } else {
+      const { foot, lip } = rockBand(c, along);
+      inside = Math.min(up - foot, lip - up);
+    }
+  }
   // Separate face occupancy mask for scenery exclusion (covers both dirt and rock cliff faces).
-  const cliffFace = endFade * smooth((1.4 - across) / 1.0) * (1 - smooth((-across - c.run - 0.6) / 1.0));
-  return { lift, inside, cliffFace };
+  const cliffFace = faceFade * smooth((1.4 - across) / 1.0) * (1 - smooth((-across - c.run - 0.6) / 1.0));
+  // A level base under the face makes elevation contours parallel to its lip and foot, then blends
+  // gently forward over 6 m into the surrounding meadow so no pleated green step forms in front of the foot.
+  const frontFade = smooth((6.0 - across) / 6.0);
+  const body = bodyEndFade * backFade * frontFade;
+  const faceDistance = Math.hypot(Math.max(0, absAlong - c.halfLength * 0.9), Math.max(0, across, -across - c.run));
+  return { lift, inside, cliffFace, body, faceDistance };
 }
 
-const NO_CLIFF = Object.freeze({ bare: -1, face: 0 });
+const NO_CLIFF = Object.freeze({ bare: -1, face: 0, rock: -1 });
 
 /** `bare` is above zero on bare cliff earth and below it on grass; `face` (0 to 1) keeps scenery off the whole face.
  * On all-green levels, on the south side and away from cliffs there is no bare earth.
@@ -359,14 +416,15 @@ export function outerCliffSurface(level, x, z) {
   const b = level.bounds;
   if (z > b.maxZ && x >= b.minX && x <= b.maxX) return NO_CLIFF;
   const { bareSections } = descriptor(level).hillSections;
-  let { bare, face } = NO_CLIFF;
+  let { bare, face, rock } = NO_CLIFF;
   for (const c of bareSections) {
     const res = evalCliff(c, x, z);
     if (!res) continue;
     bare = Math.max(bare, res.inside);
     face = Math.max(face, res.cliffFace);
+    if (c.material === 'rock') rock = Math.max(rock, res.inside);
   }
-  return { bare: Math.min(1, bare), face };
+  return { bare: Math.min(1, bare), face, rock };
 }
 
 /** True where something of `radius` would touch an earth cliff's face: nothing may stand in it or stick out of it. */
@@ -420,7 +478,7 @@ export function southSightCeiling(level, x, z, radius = 0) {
  * on N/E/W, localized 70–85 degree cliffs only inside rolled bare sections,
  * and low green rolling mounds on S.
  */
-export function outerLift(level, x, z, base) {
+function landscapeLift(level, x, z, base, includeCliffs = true) {
   if (!level) return 0;
   const b = level.bounds;
   const dx = Math.max(b.minX - x, x - b.maxX, 0);
@@ -472,19 +530,64 @@ export function outerLift(level, x, z, base) {
   const massif = 0.55 + 0.45 * noise2D(r3x * 0.85 - 3.7, r3z * 0.85 + 8.2, seed ^ 0x79bd);
   const backLift = backJoin * Math.min(1, backRidge * massif * 1.38) * maxHeight;
 
+  const baseOf = (c) => {
+    const bases = (desc.cliffBases ??= new Map());
+    if (!bases.has(c)) {
+      // Sample the underlying hill at the cliff's foot center so leveling removes side-to-side tilt
+      // without building an artificial green step in front of the foot.
+      const across = -cliffWobble(c, 0);
+      const px = c.cx + c.nx * across,
+        pz = c.cz + c.nz * across;
+      const baseAtFoot = groundHeight(level, px, pz);
+      bases.set(c, baseAtFoot + landscapeLift(level, px, pz, baseAtFoot, false));
+    }
+    return bases.get(c);
+  };
+
+  const greenLift = nearLift + backLift - (nearLift * backLift) / maxHeight;
   let cliffLift = 0;
-  if (desc.hillSections.bareSections.length && !(south > 0 && dx <= 0)) {
-    const fenceSafe = smooth((dist - 1.4) / 1.8);
-    if (fenceSafe > 0) {
+  let bodyUnion = 0;
+  let bodyWeightSum = 0;
+  let bodyBaseSum = 0;
+  let faceUnion = 0;
+  let faceWeightSum = 0;
+  let faceLiftSum = 0;
+  if (includeCliffs && desc.hillSections.bareSections.length && !(south > 0 && dx <= 0)) {
+    const faceSafe = smooth((dist - 1.4) / 1.8);
+    const wingSafe = smooth((dist - 1.4) / 3.8);
+    if (faceSafe > 0) {
       for (const c of desc.hillSections.bareSections) {
         const res = evalCliff(c, x, z);
-        if (res && res.lift > cliffLift) cliffLift = res.lift;
+        if (!res) continue;
+        const safe = wingSafe + (faceSafe - wingSafe) * (1 - smooth(res.faceDistance / 3.0));
+        const scaledLift = res.lift * safe;
+        if (scaledLift > cliffLift) cliffLift = scaledLift;
+        const w = res.body * safe;
+        const baseElev = baseOf(c);
+        if (w > 0) {
+          bodyUnion = 1 - (1 - bodyUnion) * (1 - w);
+          bodyWeightSum += w;
+          bodyBaseSum += w * baseElev;
+        }
+        const facePrior = (1 - smooth(res.faceDistance / 2)) * res.body;
+        if (facePrior > 0) {
+          // A neighbouring headland may merge behind this cliff, but cannot fill in its exposed wall;
+          // overlapping faces blend smoothly by weight rather than switching winner-take-all.
+          const ownLift = greenLift + (baseElev - support - greenLift) * w + scaledLift;
+          faceUnion = 1 - (1 - faceUnion) * (1 - facePrior);
+          faceWeightSum += facePrior;
+          faceLiftSum += facePrior * ownLift;
+        }
       }
-      cliffLift *= fenceSafe;
     }
   }
 
-  const highLift = Math.min(room, nearLift + backLift - (nearLift * backLift) / maxHeight + cliffLift);
+  const bodyCorrection = bodyWeightSum > 0 ? (bodyBaseSum / bodyWeightSum - support - greenLift) * bodyUnion : 0;
+  let rawLift = greenLift + bodyCorrection + cliffLift;
+  if (faceWeightSum > 0) {
+    rawLift += (faceLiftSum / faceWeightSum - rawLift) * faceUnion;
+  }
+  const highLift = Math.min(room, Math.max(0, rawLift));
 
   // South foreground gets soft, scattered green mounds strictly below the camera sight line.
   // An irregular mound mask and gradual setback keep wide flat bays so no ditch parallels the fence.
@@ -501,6 +604,11 @@ export function outerLift(level, x, z, base) {
   }
 
   return highLift * valley;
+}
+
+/** Presentation-only exterior relief; the physical support inside the fence is unchanged. */
+export function outerLift(level, x, z, base) {
+  return landscapeLift(level, x, z, base);
 }
 
 /** Presentation support only. Simulation must continue reading groundHeight. */

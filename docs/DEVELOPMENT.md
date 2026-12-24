@@ -9,6 +9,16 @@ FLOCK-57. The generated HTML site (`docs/html/`, `npm run docs:build`) is retire
 - Confluence shows Mermaid diagrams as source code blocks. `#anchor` links become Confluence heading anchors; an anchor whose heading text repeats on the page lands on the first match. Edits made in Confluence are overwritten by the next publish.
 - A real publish refuses unless the checkout is clean and on the `--ref` branch (default `dev`), so unmerged text never reaches Confluence; `--force` overrides this for a deliberate one-off.
 
+## Dirt and rock cliff device check — 23 December 2026
+
+FLOCK-147. These checks supersede FLOCK-146's crisp dirt lip and unchanged rock-face appearance below. Pending until observed on a phone in WebGPU and WebGL 2 (development URL with `?forceWebGL=1` for WebGL 2). Headless geometry and material checks do not establish appearance, touch feel or phone frame rate.
+
+1. Inspect public levels 1, 7, 21, 26, 28, 33, 44, 48, 54, 63, 77, 98 and 99 from the game camera. On dirt faces, follow a faint layer across slopes and turns: it stays close to horizontal world elevation, especially on level 7, rather than rising with the hill or following the foot or lip.
+2. Check dirt hills from several camera positions. The body extends broadly behind the face with a flat or slightly rounded top, grass rolls softly over the lip, and the foot stays darker. No sharp dirt ridge, exposed rocks, folds, flaps, gaps or saw teeth should appear.
+3. Inspect rock cliffs: the face itself reads as grey stone, with cracks, fractured blocks and some vertical jointing beneath a sharp top edge. Loose rocks remain secondary rather than covering the wall as a pile.
+4. Check trees and bushes stay off faces, the fence verge stays clear, and the field interior is unchanged. Repeat across level switches in both backends, watching for shader errors or missing material attributes.
+5. Compare level-load time and phone frame rate, especially levels 7 and 54, and record the backend, device and source version. Source triangle counts before and after bound geometry growth but do not establish device performance.
+
 ## Dirt cliff wall shading device check — 22 December 2026
 
 FLOCK-146. Pending until observed on a phone: inspect dirt cliffs on public levels 1 and 7 from the game camera in WebGPU and WebGL 2 (`?forceWebGL=1`). Check the crisp top lip, subtle under-lip shadow, dark foot, medium-dark brown with faint layers, and smooth tapered ends with no dark band extending onto the grass. Compare rock cliffs and plain exterior against FLOCK-67: their backing, layers, grass rims and colour must be unchanged. Check level-load time and phone frame rate in both backends. Headless graph and geometry tests do not establish appearance or device performance.
@@ -683,6 +693,16 @@ Some in-water reeds now have a gentle quadratic bend in the local downstream dir
 ## Pasture correction test map — 29 October 2026
 
 `tests/pasture.test.js` owns shared rough-selection, physical rock bounds/blocking, route/spawn/goal/water clearance and dimensional grass/rock geometry budgets. `tests/render.test.js` verifies the public-level-6 scene has overgrowth instances without flat discs, single tint, grounded rock geometry and replacement cleanup. `tests/terrain-view.test.js` verifies the exact rendered-grid height sampler used by shallow pools. Full-world/cow journey tests remain integration gates.
+
+## Dirt and rock cliff test map — 23 December 2026
+
+FLOCK-147. `tests/cliff-contours.test.js` projects actual W-4 mesh contour tangents through the configured camera against lip and foot. `tests/cliff-profile.test.js` covers broad dirt tops, soft dirt and sharp rock lips, rendered rock-rim alignment, loose-rock size, exterior height continuity across all 13 cliff levels (1, 7, 21, 26, 28, 33, 44, 48, 54, 63, 77, 98, 99), and rock flank rounding past the stone taper. `tests/outer-landscape.test.js` covers elevation-based layer coordinates, separate rock masks and fold/clearance coverage across every campaign cliff level. `tests/tsl-node-graphs.test.js` builds both WGSL and GLSL material graphs, checks branched cliff shading, and validates `meadowGeometry` vertex attribute formats and the 8-vertex-buffer limit against Three's `WebGPUBackend.attributeUtils`.
+
+Meadow geometry triangle counts before and after FLOCK-147:
+- Level 7: `72,254` → `74,312` (`+2.8%`).
+- Level 54: `53,310` → `58,398` (`+9.5%` across 6 rock cliffs, capped at `pieces <= 8` on rock edges).
+
+These are source-level checks, not visual or phone performance evidence.
 
 ## Expanded rolling-terrain limits — 29 October 2026
 
