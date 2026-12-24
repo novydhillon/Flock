@@ -153,7 +153,7 @@ const BUILDERS = {
           const dirtH = float(0.5).toVar();
           If(rockMask.lessThan(0.999), () => {
             // Horizontal dirt strata follow world elevation (layerHeight) with varied natural bed thicknesses,
-            // rich dark topsoil under the grass brow, granular world-space soil grain, and a darker damp foot.
+            // rich dark topsoil under the grass brow, and a darker damp foot.
             const strataY = layerHeight.add(sin(px.mul(0.55).add(pz.mul(0.48))).mul(0.035)),
               bedBroad = sin(strataY.mul(2.5).add(0.4)),
               bedMed = sin(strataY.mul(5.8).add(1.7)),
@@ -166,11 +166,6 @@ const BUILDERS = {
                   .add(sin(strataY.mul(11.6)).mul(0.35)),
               ),
               strataMix = clamp(bedBroad.mul(0.24).add(bedMed.mul(0.18)).add(bedFine.mul(0.07)).add(0.5), 0, 1),
-              // Isotropic world-space granular soil texture (no directional UV smearing on steep slopes).
-              soilGrain = sin(px.mul(7.3).add(py.mul(5.9)).add(pz.mul(6.7)))
-                .mul(sin(px.mul(11.1).sub(py.mul(13.7)).add(pz.mul(9.3))))
-                .mul(0.5)
-                .add(sin(px.mul(19.3).add(py.mul(17.9)).sub(pz.mul(21.1))).mul(0.25)),
               // Subtle vertical soil wash & broad earthy mottle break up uniform stripes without tilting horizontal beds.
               washMod = sin(
                 px
@@ -187,13 +182,13 @@ const BUILDERS = {
               lipShadow = float(1).sub(smoothstep(0.8, 0.98, cliffUp).mul(0.16)),
               footShade = mix(float(0.68), float(1.04), smoothstep(0.0, 0.58, cliffUp)),
               footCool = mix(vec3(0.86, 0.9, 1.03), vec3(1), smoothstep(0.0, 0.5, cliffUp)),
-              dirtBase = mix(loamBand, ochreBand, clamp(strataMix.add(washMod), 0, 1))
-                .mul(float(1).sub(bedSeam.mul(0.18)))
-                .mul(soilGrain.mul(0.15).add(1));
+              dirtBase = mix(loamBand, ochreBand, clamp(strataMix.add(washMod), 0, 1)).mul(
+                float(1).sub(bedSeam.mul(0.18)),
+              );
             dirtCol.assign(
               mix(dirtBase, topSoilCol, topSoilMask.mul(0.54)).mul(footShade).mul(lipShadow).mul(footCool),
             );
-            dirtH.assign(bedBroad.mul(0.08).add(bedMed.mul(0.07)).sub(bedSeam.mul(0.09)).add(soilGrain.mul(0.12)));
+            dirtH.assign(bedBroad.mul(0.08).add(bedMed.mul(0.07)).sub(bedSeam.mul(0.09)));
           });
           const stoneCol = dirtCol.toVar();
           const stoneH = dirtH.toVar();
@@ -237,10 +232,6 @@ const BUILDERS = {
                 )
                 .mul(0.32),
               allCracks = max(max(vertCrack, horizCrack), innerFissure),
-              rockGrain = sin(along.mul(11.3).add(py.mul(9.7)))
-                .mul(sin(along.mul(17.9).sub(py.mul(15.1))))
-                .mul(0.5)
-                .add(sin(along.mul(29.1).add(py.mul(31.7))).mul(0.25)),
               // Strong per-column identity + subtle block variation + directional pillar flank shading (sun vs shadow side).
               pillarTone = mix(cols.id, blocks.id, 0.26),
               pillarFacet = cols.signed.mul(0.32).add(cols.id.sub(0.5).mul(0.28)),
@@ -259,13 +250,8 @@ const BUILDERS = {
               creviceColor = vec3(0.05, 0.06, 0.07),
               colBevel = smoothstep(0.0, 0.2, cols.edge),
               blockNotch = smoothstep(0.0, 0.06, blocks.edge);
-            stoneCol.assign(mix(stoneWeathered.mul(rockGrain.mul(0.14).add(1)), creviceColor, allCracks.mul(0.86)));
-            stoneH.assign(
-              colBevel
-                .mul(mix(float(0.65), float(1.0), blockNotch))
-                .mul(cols.id.mul(0.55).add(0.45))
-                .add(rockGrain.mul(0.08)),
-            );
+            stoneCol.assign(mix(stoneWeathered, creviceColor, allCracks.mul(0.86)));
+            stoneH.assign(colBevel.mul(mix(float(0.65), float(1.0), blockNotch)).mul(cols.id.mul(0.55).add(0.45)));
           });
           outColor.assign(mix(dirtCol, stoneCol, rockMask));
           outHeight.assign(mix(dirtH.mul(0.32), stoneH, rockMask));
