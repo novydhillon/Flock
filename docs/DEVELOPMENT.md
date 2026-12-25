@@ -963,4 +963,4 @@ On both WebGPU and WebGL 2, inspect grazing views through bends for visibly floa
 
 ## FLOCK-148 phone smoke checks — 24 December 2026
 
-Pending device observation: on landing, open and close Kennel, Meadows, the party picker and QA repeatedly; verify the background camera does not move or zoom. In meadow 5, open and close QA and verify the same meadow and flock remain, then explicitly jump to meadows 1 and 100. Repeat in both phone orientations.
+Pending device observation: on landing, open and close Kennel, Meadows, the party picker and QA repeatedly; verify the background camera does not move or zoom. In meadow 5, open and close QA and verify the same meadow, flock and real profile remain; finish and reload to verify the real reward saved. Check the Resume label and first-change balance message before editing. Reject an out-of-bounds move (no test session), then make a valid move (test session, real save unchanged). On results, open/close QA and add test bones: the earned reward text must survive. Then explicitly jump to meadows 1 and 100. Repeat in both phone orientations.

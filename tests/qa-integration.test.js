@@ -68,7 +68,10 @@ function launch({ music = false, failSave = false } = {}) {
   class MeadowRenderer {
     updateAnimalBatches() {}
     setLevel() {}
-    update() {}
+    update(...args) {
+      this.updates.push(args);
+    }
+    updates = [];
     drawMap() {}
     bark() {}
     celebrate() {}
@@ -300,9 +303,9 @@ test('production controller and QA editor freeze timed delivery and protect the 
       'opening QA focuses the dialog, not a control',
     );
     assert.notEqual(ui.document.activeElement, ui.document.getElementById('qa-level'));
-    assert.equal(ui.app.state().qaSession, true);
+    assert.equal(ui.app.state().qaSession, false);
     assert.equal(ui.app.state().level.index, 7);
-    assert.equal(ui.app.state().profile.points, 0);
+    assert.equal(ui.app.state().profile.points, 315);
     assert.equal(
       ui.document.getElementById('qa-move').hidden,
       true,
@@ -599,7 +602,7 @@ test('starting or resetting a QA test session inherits the current muted sound s
 
     click('qa-toggle');
     await settle();
-    assert.equal(inPlay.app.state().qaSession, true);
+    assert.equal(inPlay.app.state().qaSession, false);
     assert.equal(inPlay.app.state().profile.music, false);
     assert.equal(doc.getElementById('sound').getAttribute('aria-pressed'), 'false');
     assert.equal(inPlay.muteEvents.at(-1), true);
@@ -747,6 +750,14 @@ test('QA preserves earned results rewards across repeated opens and clears them 
     }
     doc.getElementById('qa-toggle').click();
     await settle();
+    doc.getElementById('qa-amount').value = '500';
+    submit(ui, 'qa-bolts');
+    await settle();
+    doc.getElementById('qa-close').click();
+    assert.equal(rewardText(), earned, 'adding test bones preserves the earned result');
+    assert.equal(ui.saved.get('flock-foundry-v1'), saved);
+    doc.getElementById('qa-toggle').click();
+    await settle();
     doc.getElementById('qa-level').value = '1';
     submit(ui, 'qa-jump');
     await settle();
@@ -798,6 +809,154 @@ test('first QA opening preserves the live meadow and repeated closes and jumps r
       assert.equal(ui.app.state().mode, 'qa');
     }
     assert.equal(ui.saved.get('flock-foundry-v1'), savedBeforeQA);
+  } finally {
+    ui.close();
+  }
+});
+
+test('QA inspection keeps the real run and its completion reward', async () => {
+  const ui = launch();
+  try {
+    await settle();
+    const doc = ui.document;
+    doc.getElementById('play').click();
+    doc.querySelector('.party-actions .primary').click();
+    await settle();
+    const before = ui.app.state();
+    const saved = ui.saved.get('flock-foundry-v1');
+    const snapshot = structuredClone(before.profile);
+    doc.getElementById('qa-toggle').click();
+    await settle();
+    assert.equal(ui.app.state().qaSession, false);
+    assert.equal(ui.app.state().profile, before.profile);
+    assert.deepEqual(before.profile, snapshot);
+    assert.equal(ui.saved.get('flock-foundry-v1'), saved);
+    assert.equal(doc.getElementById('qa-resume').textContent, 'Resume');
+    assert.match(doc.getElementById('qa-balance').textContent, /first change/);
+    doc.getElementById('qa-close').click();
+    assert.equal(ui.app.state().qaSession, false);
+    assert.equal(ui.saved.get('flock-foundry-v1'), saved);
+    Object.assign(before.dog, { x: before.level.target.x, z: before.level.target.z });
+    for (const animal of before.level.animals)
+      Object.assign(animal, { x: before.level.target.x, z: before.level.target.z, vx: 0, vz: 0 });
+    ui.tick();
+    assert.equal(ui.app.state().mode, 'complete');
+    assert.equal(ui.app.state().profile, before.profile);
+    assert.ok(before.profile.points > snapshot.points);
+    assert.notEqual(ui.saved.get('flock-foundry-v1'), saved);
+  } finally {
+    ui.close();
+  }
+});
+
+for (const accepted of [false, true])
+  test(`QA ${accepted ? 'successful' : 'rejected'} move starts isolation only on success`, async () => {
+    const ui = launch();
+    try {
+      await settle();
+      const doc = ui.document;
+      doc.getElementById('play').click();
+      doc.querySelector('.party-actions .primary').click();
+      await settle();
+      const before = ui.app.state();
+      const saved = ui.saved.get('flock-foundry-v1');
+      doc.getElementById('qa-toggle').click();
+      await settle();
+      assert.equal(ui.app.state().qaSession, false, 'inspection before moving must not start isolation');
+      doc.getElementById('qa-x').value = accepted ? before.level.animals[0].x : 100000;
+      doc.getElementById('qa-z').value = before.level.animals[0].z;
+      doc.getElementById('qa-override').checked = true;
+      submit(ui, 'qa-move');
+      await settle();
+      assert.equal(ui.app.state().qaSession, accepted);
+      assert.equal(ui.saved.get('flock-foundry-v1'), saved);
+      assert.equal(ui.app.state().profile === before.profile, !accepted);
+    } finally {
+      ui.close();
+    }
+  });
+
+test('controller passes showcase presence through every dialog and meadow mode', async () => {
+  const ui = launch();
+  try {
+    await settle();
+    const doc = ui.document;
+    const check = (preview) => {
+      const renderer = ui.app.state().renderer;
+      renderer.updates.length = 0;
+      ui.tick();
+      ui.tick();
+      assert.ok(renderer.updates.length > 0);
+      for (const args of renderer.updates) assert.equal(args[3], preview, ui.app.state().mode);
+    };
+    check(true);
+    for (const id of ['wallet', 'choose-meadow', 'play']) {
+      doc.getElementById(id).click();
+      check(true);
+      doc.getElementById('close').click();
+      check(true);
+    }
+    doc.getElementById('qa-toggle').click();
+    await settle();
+    check(true);
+    doc.getElementById('qa-close').click();
+    check(true);
+    doc.getElementById('play').click();
+    doc.querySelector('.party-actions .primary').click();
+    await settle();
+    check(false);
+    doc.getElementById('pause').click();
+    check(false);
+    doc.getElementById('resume').click();
+    check(false);
+    doc.getElementById('qa-toggle').click();
+    await settle();
+    check(false);
+    doc.getElementById('qa-close').click();
+    check(false);
+    const { level, dog } = ui.app.state();
+    Object.assign(dog, { x: level.target.x, z: level.target.z });
+    for (const animal of level.animals) Object.assign(animal, { x: level.target.x, z: level.target.z, vx: 0, vz: 0 });
+    ui.tick();
+    assert.equal(ui.app.state().mode, 'complete');
+    check(false);
+    doc.getElementById('qa-toggle').click();
+    await settle();
+    check(false);
+    doc.getElementById('qa-close').click();
+    check(false);
+  } finally {
+    ui.close();
+  }
+});
+
+test('QA reset of the real save while inspecting a meadow preserves the live run', async () => {
+  const ui = launch();
+  try {
+    await settle();
+    const doc = ui.document;
+    doc.getElementById('play').click();
+    doc.querySelector('.party-actions .primary').click();
+    await settle();
+    const before = ui.app.state();
+    doc.getElementById('qa-toggle').click();
+    await settle();
+    doc.getElementById('qa-reset-game').click();
+    doc.getElementById('qa-reset-game').click();
+    await settle();
+    assert.equal(ui.app.state().qaSession, true, 'the live run is isolated from the erased save');
+    assert.equal(ui.app.state().level, before.level);
+    assert.equal(ui.app.state().dog, before.dog);
+    const erased = ui.saved.get('flock-foundry-v1');
+    assert.equal(profileAPI.loadProfile({ getItem: (key) => ui.saved.get(key) }).points, 0);
+    doc.getElementById('qa-close').click();
+    assert.equal(ui.app.state().mode, 'playing');
+    const { level, dog } = ui.app.state();
+    Object.assign(dog, { x: level.target.x, z: level.target.z });
+    for (const animal of level.animals) Object.assign(animal, { x: level.target.x, z: level.target.z, vx: 0, vz: 0 });
+    ui.tick();
+    assert.equal(ui.app.state().mode, 'complete');
+    assert.equal(ui.saved.get('flock-foundry-v1'), erased, 'finishing leaves the erased save alone');
   } finally {
     ui.close();
   }

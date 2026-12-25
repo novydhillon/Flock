@@ -298,7 +298,7 @@ export function installQA(bridge, doc = document) {
     $('qa-override').checked = false;
     $('qa-export').hidden = !meadow;
     $('qa-export').disabled = !meadow;
-    $('qa-resume').textContent = meadow ? 'Resume test play' : 'Resume';
+    $('qa-resume').textContent = meadow && inSession() ? 'Resume test play' : 'Resume';
     coordinates();
   };
   const run = async (action) => {
@@ -317,7 +317,6 @@ export function installQA(bridge, doc = document) {
     event.stopPropagation();
     if (open) return;
     return run(async () => {
-      await bridge.enterSession();
       bridge.pause();
       syncTitle();
       disarmResetGame();
@@ -397,6 +396,10 @@ export function installQA(bridge, doc = document) {
         paused: open && bridge.isPaused(),
         canOccupy: bridge.canOccupy,
       });
+      bridge.ensureSession?.();
+      bridge.updateWallet?.();
+      syncTitle();
+      refresh();
       bridge.onAnimalMoved?.(animal);
       report(`Moved ${animal.type} #${animal.id}. Simulation remains paused.`);
     });

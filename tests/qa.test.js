@@ -271,15 +271,11 @@ test('QA editor hides positioning, closes safely, and isolates background contro
   const doc = dom.window.document,
     state = { level: createLevel(0), profile: defaultProfile(), dog: {}, elapsed: 0 };
   let paused = false,
-    entered = 0,
     resumed = 0,
     jumpIndex = null;
   const qa = installQA(
     {
       getState: () => state,
-      enterSession: async () => {
-        entered++;
-      },
       pause: () => {
         paused = true;
       },
@@ -306,7 +302,6 @@ test('QA editor hides positioning, closes safely, and isolates background contro
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(toggle.textContent, '⚙');
   assert.match(toggle.getAttribute('aria-label'), /QA.*test session/i);
-  assert.equal(entered, 1);
   assert.equal(paused, true);
   assert.equal(doc.querySelector('#game').inert, true);
   assert.equal(doc.querySelector('#qa-panel').hidden, false);
@@ -354,7 +349,6 @@ test('QA hides meadow-only tools on landing and requires two presses for Reset g
         ensureCalls++;
         inSession = true;
       },
-      enterSession: async () => {},
       pause: () => {
         paused = true;
       },
