@@ -16,12 +16,17 @@ Both models carry matching joint names and inherit the current movement, poses, 
 
 **Tail and ear tips, 25 December 2026 (FLOCK-159).** Pip and Buddy have a second bone in the tail and in each ear. `applyDogPose` moves them in code from `tips` in [dog-motion.json](../../src/assets/actors/dog-motion.json):
 
-- The tail tip repeats the root's wag 0.095 seconds later and a quarter wider, and trails a turn. The delay is a time, not a number of frames. In a sit, scratch or lie the root lifts (`tailLift`) and the tip curls up (`tailTipPitch`), so the tail rests just above the floor. Both start early on the way down and end late on the way up, or the brush would dip between poses.
+- The tail tip repeats the root's wag 0.14 seconds later and a quarter wider, and trails a turn. The delay is a time, not a number of frames. In a sit, scratch or lie the root lifts (`tailLift`) and the tip curls up (`tailTipPitch`), so the tail rests just above the floor. Both start early on the way down and end late on the way up, or the brush would dip between poses.
 - The ear tips trail the head's own pitch, yaw and roll (`earLag`), bounce with the gait, and flick twice at the end of a fixed period that differs between the ears. The flicks come from the dog's animation clock and use no random numbers.
 - Pausing holds them, and the reduced-motion kennel keeps them at rest, as with the other joints.
 - A model without these bones poses exactly as before.
 
-Their leg links are shorter than the shared 0.385 m, because their elbows and knees sit inside nearly straight legs. `applyDogPose` makes up the missing reach by sliding each shoulder or hip towards its paw while the dog moves, and a play bow raises the rump by as much less as the legs are shorter. For every dog, a paw in mid-swing may now fall short of its target instead of pulling the body down (`reach.swingGrace`).
+Their leg links are shorter than the shared 0.385 m, because their elbows and knees sit inside nearly straight legs. `applyDogPose` makes up the missing reach by sliding each shoulder or hip towards its paw while the dog moves, and a play bow raises the rump by as much less as the legs are shorter. Two rules keep the legs smooth for every dog, because the knee of a two-link leg turns infinitely fast at full length:
+
+- **Level body.** `gaitCrouch` works out from the speed, turn and stride how low the body must ride for each paw to stay within `reach.stance` (98.5%) of its leg at touchdown and lift-off, and holds that height for the whole stride. Pip and Buddy walk about 5 cm lower than they stand; the dogs with 0.385 m links don't crouch at a walk. Never lower the body frame by frame for the leg that happens to run out: that jerks every knee. Only a planted paw that a sudden start, stop or turn leaves behind may still do so.
+- **Soft full length.** A swinging paw that is out of reach eases towards `reach.straight` from `reach.straighten` (`easeReach`) instead of stopping dead, and falls short of its target.
+
+At a walk the paw also leaves and meets the ground at the speed of the ground. The dog's speed changes in one simulation step, so the gait opens up over a moment (`stand.gather`) while the planted paws hold their place, or every paw would jump. A planted paw that the body leaves more than `contactRecovery.trailAllowance` behind its place in the gait takes a quick step. When a dog halts, a paw left out of place steps back under the body, the fore paws first (`contactRecovery.settleFore`, `settleHind`), instead of snapping there.
 
 ## Landscape orientation and camera scale — 4 December 2026
 

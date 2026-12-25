@@ -539,7 +539,7 @@ class Pip(Collie):
         ears = [self.ear(folded, 0.018, 'EarLeft'), self.ear(upright, 0.018, 'EarRight')]
         # The tail's centre line, and the middle of cross-sections through the finished legs.
         self.joints |= {
-            'Tail': ((0, 0.840, 0.453), (0, 1.203, 0.428)),
+            'Tail': ((0, 0.900, 0.421), (0, 1.203, 0.428)),
             'Fore': (0.185, -0.395, -0.336), 'Hind': (0.185, 0.450, 0.372),
         }
         face = self.mouth(Union([skull, jowl, muzzle, *lips, *forehead], 0.075), jaw,
@@ -670,7 +670,7 @@ class Buddy(Collie):
                       [x + 0.034, s.y(379), z + 0.062, 0.005, 0.005]], mat='ear', bone='EarRight')
                 for x, z in ((0.165, 1.270), (0.203, 1.225))]
         self.joints |= {
-            'Tail': ((0, 0.810, 0.441), (0, 1.089, 0.428)),
+            'Tail': ((0, 0.860, 0.406), (0, 1.089, 0.428)),
             'Fore': (0.185, -0.378, -0.329), 'Hind': (0.184, 0.468, 0.386),
         }
         face = self.mouth(Union([skull, jowl, muzzle, *lips, *forehead], 0.075), jaw,

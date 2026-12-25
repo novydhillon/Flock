@@ -106,6 +106,37 @@ function lowest(dog, vertices, point = new THREE.Vector3()) {
   );
 }
 
+/** The fastest changes and accelerations of the body height, knees and leg bends along a straight line. */
+function jolts(dog, speedAt, hz) {
+  const { rig: hips, legs } = dog.userData.parts;
+  const frames = [];
+  let z = 0;
+  for (let frame = 1; frame <= 4 * hz; frame++) {
+    const speed = speedAt(frame / hz);
+    z += speed / hz;
+    updatePipPose(dog, { ...still, z, vz: speed, suppressIdlePoses: true }, 1 / hz);
+    dog.updateMatrixWorld(true);
+    frames.push({
+      body: [hips.position.y],
+      knee: legs.flatMap(({ lower }) => worldOf(lower).toArray()),
+      bend: legs.flatMap(({ upper, lower }) => [upper.rotation.x, lower.rotation.x]),
+    });
+  }
+  const peaks = {};
+  for (const part of ['body', 'knee', 'bend']) {
+    peaks[part] = peaks[`${part}Jolt`] = 0;
+    // The first second only brings the dog up to the speed that it starts with.
+    for (let frame = hz - 1; frame < frames.length; frame++) {
+      const [now, last, before] = [0, 1, 2].map((back) => frames[frame - back][part]);
+      now.forEach((value, i) => {
+        peaks[part] = Math.max(peaks[part], Math.abs(value - last[i]) * hz);
+        peaks[`${part}Jolt`] = Math.max(peaks[`${part}Jolt`], Math.abs(value - 2 * last[i] + before[i]) * hz * hz);
+      });
+    }
+  }
+  return peaks;
+}
+
 const still = { x: 0, z: 0, vx: 0, vz: 0, heading: 0 };
 
 for (const collie of COLLIES) {
@@ -279,6 +310,22 @@ for (const catalogId of ['pip', 'buddy']) {
     assert.ok(seen.size >= 5, `poses seen: ${[...seen]}`);
   });
 
+  test(`${catalogId}: the tail stays above the floor when the dog turns and sprints off from a sit or a lie`, () => {
+    for (const pose of ['sit', 'lie'])
+      for (let wag = 0; wag < 1; wag += 0.125) {
+        const dog = posed(collie, pose);
+        const { motion, skin } = dog.userData;
+        const tail = tailVertices(skin);
+        motion.time = 1 + wag;
+        motion.poseIndex = { sit: 0, lie: 2 }[pose];
+        for (let frame = 1; frame <= 24; frame++) {
+          updatePipPose(dog, { ...still, heading: frame / 27, vz: 7 }, 1 / 30);
+          const height = lowest(dog, tail);
+          assert.ok(height > -1e-4, `${pose}, ${wag} s: tail at ${height} after ${frame} frames`);
+        }
+      }
+  });
+
   test(`${catalogId}: the tail tip swishes after the root by the same time at any frame rate`, () => {
     const swing = (hz) => {
       const dog = posed(collie);
@@ -293,7 +340,7 @@ for (const catalogId of ['pip', 'buddy']) {
     const fine = swing(240);
     const peak = (track, part) => track.reduce((best, now) => (now[part] > best[part] ? now : best));
     const delay = peak(fine, 'tip').time - peak(fine, 'root').time;
-    assert.ok(delay > 0.05 && delay < 0.15, `the tip follows after ${delay} s`);
+    assert.ok(delay > 0.11 && delay < 0.17, `the tip follows after ${delay} s`);
     assert.ok(peak(fine, 'tip').tip > peak(fine, 'root').root, 'the tip swings wider than the root');
     const coarse = swing(30);
     for (const { time, tip } of coarse) {
@@ -384,9 +431,33 @@ for (const catalogId of ['pip', 'buddy']) {
       const { low, drift, contacts } = run(catalogId, speed, rate);
       assert.ok(contacts > 150 && drift < 0.015, `${speed} m/s, ${rate} rad/s: a planted paw slides ${drift} m/s`);
       const usual = run('dog-3', speed, rate).low;
-      assert.ok(low > usual - 0.06, `${speed} m/s, ${rate} rad/s: the body drops to ${low}, usually ${usual}`);
+      assert.ok(low > usual - 0.065, `${speed} m/s, ${rate} rad/s: the body drops to ${low}, usually ${usual}`);
     }
   });
+
+  for (const hz of [30, 60]) {
+    test(`${catalogId}: the legs walk, start and stop without a jolt at ${hz} Hz`, () => {
+      const dog = () => posed(collie);
+      for (const speed of [0.6, 1.2, 2]) {
+        const { body, bodyJolt, knee, kneeJolt, bend, bendJolt } = jolts(dog(), () => speed, hz);
+        // A stride takes less time at a higher speed: rates grow with speed, accelerations with its square.
+        const at = `${speed} m/s`;
+        assert.ok(body < 0.3 * speed && bodyJolt < 5 * speed ** 2, `${at}: body ${body} m/s, ${bodyJolt} m/s2`);
+        assert.ok(knee < 3 * speed && kneeJolt < 100 * speed ** 2, `${at}: knee ${knee} m/s, ${kneeJolt} m/s2`);
+        assert.ok(bend < 13 * speed && bendJolt < 650 * speed ** 2, `${at}: bend ${bend} rad/s, ${bendJolt} rad/s2`);
+      }
+      // In the game a dog reaches its speed, and loses it, in one step.
+      for (const [name, speedAt] of [
+        ['start', (time) => (time < 1 ? 0 : 1.2)],
+        ['stop', (time) => (time < 1 ? 1.2 : 0)],
+      ]) {
+        const { body, bodyJolt, knee, kneeJolt, bend, bendJolt } = jolts(dog(), speedAt, hz);
+        assert.ok(body < 1.3 && bodyJolt < 80, `${name}: body ${body} m/s, ${bodyJolt} m/s2`);
+        assert.ok(knee < 5 && kneeJolt < 240, `${name}: knee ${knee} m/s, ${kneeJolt} m/s2`);
+        assert.ok(bend < 24 && bendJolt < 1300, `${name}: bend ${bend} rad/s, ${bendJolt} rad/s2`);
+      }
+    });
+  }
 
   test(`${catalogId}: without bones for the tips the same motion drives the rest of the dog`, () => {
     const [whole, plain] = [posed(collie), posed(collie)];

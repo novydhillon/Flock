@@ -1,7 +1,8 @@
 {
   "clips": {
     "stand": {
-      "blend": 0.38
+      "blend": 0.38,
+      "gather": 0.085
     },
     "sit": {
       "duration": 3.8,
@@ -146,7 +147,7 @@
     "insideStride": 0.22
   },
   "tips": {
-    "tailDelay": 0.095,
+    "tailDelay": 0.14,
     "tailSwing": 1.25,
     "tailTurnLag": 0.16,
     "tailBounce": 0.07,
@@ -165,11 +166,16 @@
   },
   "reach": {
     "fullStretch": 0.384,
-    "swingGrace": 0.25
+    "stance": 0.985,
+    "straighten": 0.99,
+    "straight": 0.9985
   },
   "contactRecovery": {
     "duration": 0.105,
     "stanceAllowance": 0.23,
+    "trailAllowance": 0.1,
+    "settleFore": 0.05,
+    "settleHind": 0.004,
     "lift": 0.1
   },
   "preview": {

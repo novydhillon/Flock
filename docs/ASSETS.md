@@ -50,7 +50,7 @@ FLOCK-159. Both dogs are modelled from the turnaround sheets the owner approved,
 
 - **Rig.** The shared hierarchy and neutral rest axes stay, so the existing motion data drives both dogs. Each sculpt has its own joints (`joints` in `collies.py`):
   - **Legs.** The four elbows and knees sit in the middle of the leg, with the hip above the paw and two equal links as long as that takes (0.33 to 0.34 m). In the stand Pip's elbow is 11 cm from the outer skin and 11 and 12 cm from the front and back; his knee is 13, 17 and 17 cm.
-  - **Tail.** `TailTip` starts in the middle of the brush, about halfway along, and reaches the tip.
+  - **Tail.** `TailTip` starts inside the brush, about three fifths of the way along, and reaches the tip.
   - **Ears.** Each ear bone starts where its ear leaves the skull, and its tip bone at the fold of the tipped ear or halfway up the upright one. They run through the wall of the ear, because its cup is hollow.
 
   The sculpt is made in the runtime standing pose and un-posed through its skin weights to the bind pose.

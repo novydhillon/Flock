@@ -33,6 +33,9 @@ const tau = Math.PI * 2;
 // The reach the gait curves were drawn for.
 const gaitReach = -rigSource.leg.lower.pivot[1] - rigSource.leg.paw.pivot[1];
 const strideLengthAt = (run) => mix(walk.stride, gallop.stride, run);
+const stanceAt = (run) => mix(walk.stance, gallop.stance, run);
+const bounceAt = (s, beat) => s.effort * (walk.bounce * Math.cos(2 * beat) + s.run * gallop.bounce * Math.sin(beat));
+const rockAt = (s, beat) => gallop.rockPitch * s.run * Math.sin(beat);
 
 const headAxes = ['pitch', 'yaw', 'roll'];
 
@@ -172,9 +175,12 @@ export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BU
   const gaitSpeed = Math.max(speed, state.speed);
   state.localSpeed = gaitSpeed / modelScale;
   const activity = state.localSpeed + pivotSpeed;
-  state.effort = smooth(activity / 0.65);
+  // A dog reaches its speed in one step of the simulation. The gait opens up over a moment instead,
+  // while the planted paws hold their place, or every paw would jump to a new spot.
+  const gather = (value, target) => (target - value > 1e-3 ? follow(value, target, dt, stand.gather) : target);
+  state.effort = gather(state.effort, smooth(activity / 0.65));
   const runSpeed = GAMEPLAY.simulation.dogSpeed * (state.puppy ? GAMEPLAY.simulation.buddySpeedFraction : 1);
-  state.run = smooth((gaitSpeed / runSpeed - gallop.blendStart) / gallop.blendSpan);
+  state.run = gather(state.run, smooth((gaitSpeed / runSpeed - gallop.blendStart) / gallop.blendSpan));
   // World stride length grows from a four-beat walk into a gathered gallop.
   const strideLength = strideLengthAt(state.run);
   state.stride = (state.stride + (dt * activity) / strideLength) % 1;
@@ -272,12 +278,12 @@ function groundRoll(dog, rig) {
 // Carry the placement correction out through swing so lift-off stays continuous.
 function holdContact(leg, motion, scale, inStance, swing) {
   const foot = leg.target;
-  if (
-    !motion.previous ||
-    (motion.effort < 0.05 && leg.liftOff == null) ||
-    motion.time === 0 ||
-    motion.idleWeight > 0.01
-  ) {
+  const weight = inStance ? 1 : 1 - smooth(swing);
+  // The fore paws settle first as the dog comes to a halt, so that two paws always carry it.
+  const settled =
+    leg.liftOff == null && motion.effort < (leg.fore ? contactRecovery.settleFore : contactRecovery.settleHind);
+  const resting = settled && leg.release.lengthSq() * weight * weight < 1e-8;
+  if (!motion.previous || resting || motion.time === 0 || motion.idleWeight > 0.01) {
     leg.planted = false;
     leg.liftOff = null;
     leg.release.set(0, 0);
@@ -286,6 +292,15 @@ function holdContact(leg, motion, scale, inStance, swing) {
   const { x, z, heading } = motion.previous;
   const sin = Math.sin(heading),
     cos = Math.cos(heading);
+  if (settled) {
+    // Step back under the body instead of snapping there.
+    if (!leg.planted) {
+      const px = foot.x + leg.release.x * weight,
+        pz = foot.z + leg.release.y * weight;
+      leg.anchor.set(x + (px * cos + pz * sin) * scale, z + (pz * cos - px * sin) * scale);
+    }
+    leg.liftOff = motion.time;
+  }
   if (leg.liftOff != null && motion.time - leg.liftOff >= contactRecovery.duration) leg.liftOff = null;
   if (inStance && !leg.planted && leg.liftOff == null) {
     leg.anchor.set(x + (foot.x * cos + foot.z * sin) * scale, z + (foot.z * cos - foot.x * sin) * scale);
@@ -295,21 +310,25 @@ function holdContact(leg, motion, scale, inStance, swing) {
       dz = (leg.anchor.y - z) / scale;
     leg.release.set(dx * cos - dz * sin - foot.x, dx * sin + dz * cos - foot.z);
     // A sudden direction change can consume the stance allowance mid-step.
-    // Lift from the world anchor and converge on the moving gait target.
-    if (leg.planted && leg.release.lengthSq() > contactRecovery.stanceAllowance ** 2) leg.liftOff = leg.contactTime;
+    // Lift from the world anchor and converge on the moving gait target. A paw left behind has less
+    // allowance, because it still has the rest of its stance to travel back.
+    const { stanceAllowance, trailAllowance } = contactRecovery;
+    if (leg.planted && (leg.release.lengthSq() > stanceAllowance ** 2 || leg.release.y < -trailAllowance))
+      leg.liftOff = leg.contactTime;
     if (leg.liftOff != null) {
       const progress = clamp((motion.time - leg.liftOff) / contactRecovery.duration);
       const carry = 1 - smooth(progress);
       foot.x += carry * leg.release.x;
       foot.z += carry * leg.release.y;
-      foot.y += contactRecovery.lift * Math.sin(Math.PI * progress);
+      // A paw that is nearly in place already only shuffles.
+      const height = contactRecovery.lift * Math.min(1, leg.release.length() / contactRecovery.trailAllowance);
+      foot.y += height * Math.sin(Math.PI * progress) ** 2;
       leg.release.set(0, 0);
       leg.planted = false;
       return;
     }
     leg.contactTime = motion.time;
   }
-  const weight = inStance ? 1 : 1 - smooth(swing);
   foot.x += leg.release.x * weight;
   foot.z += leg.release.y * weight;
   leg.planted = inStance;
@@ -327,7 +346,7 @@ function plantLeg(leg, x, y, z, rig, fold, scratch, scratchBeat) {
     target.x += scratch * scratchPose.pawOut;
   }
   const down = Math.hypot(target.x, target.y);
-  const distance = clamp(Math.hypot(down, target.z), 0.025, leg.upperLength + leg.lowerLength - 0.0001);
+  const distance = Math.max(0.025, easeReach(Math.hypot(down, target.z), leg.upperLength + leg.lowerLength));
   // Two equal links: reverse the elbow bend on hind legs so the stifle leads.
   const bend = (leg.fore ? 1 : -1) * Math.acos(clamp(distance / (2 * leg.upperLength), -1, 1));
   leg.upper.rotation.order = 'ZXY';
@@ -340,6 +359,62 @@ function plantLeg(leg, x, y, z, rig, fold, scratch, scratchBeat) {
     .multiply(leg.lower.quaternion)
     .invert()
     .slerp(tuckedPaw, fold);
+}
+
+// Lateral-sequence walk (hind then fore); gallop gathers the hind pair
+// and extends the fore pair, retaining a small left/right lead.
+function phaseOffset(leg, run) {
+  const left = leg.side < 0;
+  const walkOffset = (left ? 0 : walk.rightOffset) + (leg.fore ? walk.foreOffset : 0);
+  const gallopOffset = (leg.fore ? gallop.foreOffset : 0) + (left ? 0 : gallop.rightOffset);
+  const phaseDelta = gallopOffset - walkOffset;
+  return walkOffset + run * (phaseDelta - Math.round(phaseDelta));
+}
+
+// Shorten the inside stride on arcs. A pivot sends the inside feet backwards.
+function strideRatioOf(leg, s, activity) {
+  const travel = s.localSpeed - leg.side * turning.insideStride * s.turnRate;
+  return clamp(travel / activity, -1, 1.4);
+}
+
+// A leg with links that fit its sculpt has less reach than the gait needs. As in a real dog,
+// the shoulder blade or hip slides over the ribs towards the paw to make up for it.
+function hipSlide(leg, ahead, effort) {
+  const stretch = clamp(ahead / reach.fullStretch, -1, 1);
+  return (gaitReach - leg.upperLength - leg.lowerLength) * effort * stretch * (1.5 - 0.5 * stretch * stretch);
+}
+
+// How far the body rides below its usual height, `ride`, so that every paw stays within easy reach for its
+// whole stance. A stance reaches furthest at touchdown and lift-off, so only those two moments
+// count. They depend on the gait and not on the current phase, which keeps the body level: lowering
+// it frame by frame for whichever leg runs out would jerk every knee.
+function gaitCrouch(legs, s, ride, lean, activity) {
+  const stance = stanceAt(s.run);
+  const placement = (strideLengthAt(s.run) * stance * s.effort) / 2;
+  let crouch = 0;
+  for (const leg of legs) {
+    const { x, z } = leg.upper.position;
+    const ahead = placement * Math.abs(strideRatioOf(leg, s, activity));
+    const along = ahead - hipSlide(leg, ahead, s.effort);
+    const across = Math.abs((placement * z * s.turnRate) / activity) + Math.abs(x) * (1 - Math.cos(lean));
+    const span = reach.stance * (leg.upperLength + leg.lowerLength);
+    const height = Math.sqrt(Math.max(0, span * span - along * along - across * across));
+    const touchdown = -phaseOffset(leg, s.run);
+    for (let end = 0; end < 2; end++) {
+      const beat = (touchdown + end * stance) * tau;
+      const hipHeight = ride - rest.footHeight + bounceAt(s, beat) - z * Math.sin(rockAt(s, beat)) + x * Math.sin(lean);
+      crouch = Math.max(crouch, hipHeight - height);
+    }
+  }
+  return crouch;
+}
+
+// The knee of a straight leg turns infinitely fast as its paw comes closer, so a paw that is
+// swinging out of reach eases towards full length instead of stopping dead at it.
+function easeReach(distance, length) {
+  const start = reach.straighten * length;
+  const room = (reach.straight - reach.straighten) * length;
+  return distance > start ? start - room * Math.expm1((start - distance) / room) : distance;
 }
 
 const early = (weight) => weight * (2 - weight);
@@ -395,28 +470,23 @@ export function applyDogPose(dog) {
     scratchBeat = Math.sin(s.time * scratchPose.frequency);
   const turn = clamp(s.turnRate / turning.normalizedRate, -1, 1);
   const lean = -turn * smooth(s.speed / turning.leanSpeed) * turning.leanAmount;
-  const bounce = s.effort * (walk.bounce * Math.cos(2 * beat) + s.run * gallop.bounce * Math.sin(beat));
   // The back lengthens between hind push-off and fore touchdown.
   const extension = (1 + Math.cos(beat - tau * gallop.extensionPhase)) / 2;
   const backLength = 1 + s.run * mix(...gallop.backScale, extension);
   body.scale.z = backLength;
   tail.position.z = rigSource.tail.pivot[2] * backLength;
-  rig.position.y =
-    rest.height +
-    bounce -
+  const ride =
+    rest.height -
     gallop.shoulderDrop * s.run -
     sit * sitPose.height -
     lay * lie.height -
     bow * playBow.height -
     rollPose.height * roll -
     rollPose.heightArc * Math.sin(Math.PI * roll) ** 2;
+  rig.position.y = ride + bounceAt(s, beat);
   // Shorter hind legs can't raise the rump as far. Lowering the whole dog instead would bury its chest.
   const rump = (legs[2].upperLength + legs[2].lowerLength) / gaitReach;
-  rig.rotation.set(
-    sitPose.pitch * sit + playBow.pitch * rump * bow + gallop.rockPitch * s.run * Math.sin(beat),
-    0,
-    lean + roll * Math.PI,
-  );
+  rig.rotation.set(sitPose.pitch * sit + playBow.pitch * rump * bow + rockAt(s, beat), 0, lean + roll * Math.PI);
   head.position.set(
     rigSource.head.pivot[0],
     rigSource.head.pivot[1] -
@@ -461,35 +531,28 @@ export function applyDogPose(dog) {
   });
 
   inverse.copy(rig.quaternion).invert();
+  const activity = Math.max(0.01, s.localSpeed + Math.abs(s.turnRate) * turning.pivotStrideRate);
+  for (const leg of legs) leg.upper.position.z = leg.restZ * backLength;
+  rig.position.y -= gaitCrouch(legs, s, ride, lean, activity);
   for (const leg of legs) {
-    leg.upper.position.z = leg.restZ * backLength;
-    const left = leg.side < 0;
-    // Lateral-sequence walk (hind then fore); gallop gathers the hind pair
-    // and extends the fore pair, retaining a small left/right lead.
-    const walkOffset = (left ? 0 : walk.rightOffset) + (leg.fore ? walk.foreOffset : 0);
-    const gallopOffset = (leg.fore ? gallop.foreOffset : 0) + (left ? 0 : gallop.rightOffset);
-    const phaseDelta = gallopOffset - walkOffset;
-    const offset = walkOffset + s.run * (phaseDelta - Math.round(phaseDelta));
-    const phase = (s.stride + offset + 2) % 1;
-    const stance = mix(walk.stance, gallop.stance, s.run);
+    const phase = (s.stride + phaseOffset(leg, s.run) + 2) % 1;
+    const stance = stanceAt(s.run);
     const swing = clamp((phase - stance) / (1 - stance));
-    // Shorten the inside stride on arcs. A pivot sends the inside feet backwards.
-    const travel = s.localSpeed - leg.side * turning.insideStride * s.turnRate;
-    const activity = Math.max(0.01, s.localSpeed + Math.abs(s.turnRate) * turning.pivotStrideRate);
-    const strideRatio = clamp(travel / activity, -1, 1.4);
+    const strideRatio = strideRatioOf(leg, s, activity);
     const stanceTravel = strideLengthAt(s.run) * stance * s.effort;
     const placement = stanceTravel * (phase < stance ? 0.5 - phase / stance : smooth(swing) - 0.5);
     // Yaw sweeps the fore and hind hips sideways in opposite directions.
     const footX = leg.upper.position.x + (placement * leg.upper.position.z * s.turnRate) / activity;
     const arc = Math.sin(Math.PI * swing);
-    // Follow through after lift-off, then reach past touchdown during swing.
-    const followThrough = gallop.followThrough * Math.sin(tau * swing) * s.run * s.effort;
-    const footZ =
-      leg.upper.position.z +
-      (placement + followThrough) * strideRatio +
-      (leg.fore
-        ? sitPose.foreReach * sit + lie.foreReach * lay + playBow.foreReach * bow
-        : sitPose.hindReach * sit + lie.hindReach * lay + playBow.hindReach * bow);
+    // Follow through after lift-off, then reach past touchdown during swing. At a walk the paw leaves
+    // and meets the ground at the speed of the ground, so its motion has no jolt at either moment.
+    const followThrough =
+      gallop.followThrough * Math.sin(tau * swing) * s.run * s.effort -
+      stanceTravel * (1 / stance - 1) * swing * (1 - swing) * (1 - 2 * swing) * (1 - s.run);
+    const poseReach = leg.fore
+      ? sitPose.foreReach * sit + lie.foreReach * lay + playBow.foreReach * bow
+      : sitPose.hindReach * sit + lie.hindReach * lay + playBow.hindReach * bow;
+    const footZ = leg.upper.position.z + (placement + followThrough) * strideRatio + poseReach;
     const lift = arc * arc * s.effort * mix(walk.lift, leg.fore ? gallop.foreLift : gallop.hindLift, s.run);
     const foot = leg.target.set(
       footX + leg.side * (lie.stanceWidth * lay + sitPose.stanceWidth * sit),
@@ -497,20 +560,17 @@ export function applyDogPose(dog) {
       footZ,
     );
     holdContact(leg, s, dog.scale.x, phase < stance, swing);
-    // A leg with links that fit its sculpt has less reach than the gait needs. As in a real dog,
-    // the shoulder blade or hip slides over the ribs towards the paw to make up for it.
-    const missingReach = gaitReach - leg.upperLength - leg.lowerLength;
-    const stretch = clamp((foot.z - leg.upper.position.z) / reach.fullStretch, -1, 1);
-    leg.upper.position.z += missingReach * s.effort * stretch * (1.5 - 0.5 * stretch * stretch);
-    // Lower the shoulders just enough to keep the outside paw reachable on a
-    // banked turn. Otherwise clamping the IK chain makes a planted paw skate.
-    // A paw in mid-swing may fall short instead, or a long gallop stride would pull the body down.
+    leg.upper.position.z += hipSlide(leg, foot.z - leg.upper.position.z, s.effort);
+    // A sudden change of speed or heading can still leave a planted paw further away than the
+    // gait puts it. Lower the shoulders just enough to reach it, or the paw would skate.
+    // The follow-through of a swinging paw may fall short instead, and so may a paw of a dog that
+    // runs off out of a sit or lie, or a long stride would pull the body down.
     if (!fold) {
       hip.copy(leg.upper.position).applyQuaternion(rig.quaternion);
-      const span = (leg.upperLength + leg.lowerLength - 0.0002) ** 2;
-      const vertical = Math.sqrt(Math.max(0, span - (foot.x - hip.x) ** 2 - (foot.z - hip.z) ** 2));
-      const excess = Math.max(0, rig.position.y + hip.y - foot.y - vertical);
-      rig.position.y -= excess * (1 - smooth(Math.min(swing, 1 - swing) / reach.swingGrace));
+      const span = (reach.straighten * (leg.upperLength + leg.lowerLength)) ** 2;
+      const along = foot.z - followThrough * strideRatio - poseReach * s.effort - hip.z;
+      const vertical = Math.sqrt(Math.max(0, span - (foot.x - hip.x) ** 2 - along ** 2));
+      rig.position.y -= Math.max(0, rig.position.y + hip.y - rest.footHeight - vertical);
     }
   }
   for (const leg of legs) {

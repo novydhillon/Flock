@@ -73,7 +73,8 @@
     "shape": {
       "clips": {
         "stand": {
-          "blend": "number"
+          "blend": "number",
+          "gather": "number"
         },
         "sit": {
           "duration": "number",
@@ -237,11 +238,16 @@
       },
       "reach": {
         "fullStretch": "number",
-        "swingGrace": "number"
+        "stance": "number",
+        "straighten": "number",
+        "straight": "number"
       },
       "contactRecovery": {
         "duration": "number",
         "stanceAllowance": "number",
+        "trailAllowance": "number",
+        "settleFore": "number",
+        "settleHind": "number",
         "lift": "number"
       },
       "preview": {
@@ -258,6 +264,7 @@
     "bindings": {
       "positive": [
         ["clips", "stand", "blend"],
+        ["clips", "stand", "gather"],
         ["clips", "sit", "duration"],
         ["clips", "sit", "hold", 0],
         ["clips", "sit", "hold", 1],
@@ -284,7 +291,9 @@
         ["tips", "flick", "periods", 1],
         ["tips", "flick", "duration"],
         ["reach", "fullStretch"],
-        ["reach", "swingGrace"],
+        ["reach", "stance"],
+        ["reach", "straighten"],
+        ["reach", "straight"],
         ["contactRecovery", "duration"]
       ]
     }
