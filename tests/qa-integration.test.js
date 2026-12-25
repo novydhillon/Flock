@@ -301,7 +301,7 @@ test('production controller and QA editor freeze timed delivery and protect the 
     );
     assert.notEqual(ui.document.activeElement, ui.document.getElementById('qa-level'));
     assert.equal(ui.app.state().qaSession, true);
-    assert.equal(ui.app.state().level.index, 0);
+    assert.equal(ui.app.state().level.index, 7);
     assert.equal(ui.app.state().profile.points, 0);
     assert.equal(
       ui.document.getElementById('qa-move').hidden,
@@ -717,5 +717,45 @@ test('QA Reset game erases the normal saved game even while a test session is ac
     assert.match(doc.getElementById('qa-status').textContent, /browser storage could not be written/);
   } finally {
     denied.close();
+  }
+});
+
+test('first QA opening preserves the live meadow and repeated closes and jumps retain isolation', async () => {
+  const ui = launch();
+  try {
+    await settle();
+    const doc = ui.document;
+    doc.getElementById('play').click();
+    doc.querySelector('.party-actions .primary').click();
+    await settle();
+    const before = ui.app.state();
+    const savedBeforeQA = ui.saved.get('flock-foundry-v1');
+    assert.equal(before.level.index, 7);
+    for (let i = 0; i < 3; i++) {
+      doc.getElementById('qa-toggle').click();
+      await settle();
+      assert.equal(ui.app.state().level, before.level, 'QA opening must keep the active meadow object');
+      assert.equal(ui.app.state().dog, before.dog);
+      assert.equal(ui.app.state().elapsed, before.elapsed);
+      assert.equal(doc.getElementById('qa-level').value, '8');
+      doc.getElementById('qa-close').click();
+      assert.equal(ui.app.state().mode, 'playing');
+    }
+    doc.getElementById('qa-toggle').click();
+    await settle();
+    doc.getElementById('qa-level').value = '';
+    submit(ui, 'qa-jump');
+    await settle();
+    assert.equal(ui.app.state().level, before.level, 'invalid choice keeps the meadow');
+    for (const number of [1, 5, 100]) {
+      doc.getElementById('qa-level').value = String(number);
+      submit(ui, 'qa-jump');
+      await settle();
+      assert.equal(ui.app.state().level.index, number - 1);
+      assert.equal(ui.app.state().mode, 'qa');
+    }
+    assert.equal(ui.saved.get('flock-foundry-v1'), savedBeforeQA);
+  } finally {
+    ui.close();
   }
 });

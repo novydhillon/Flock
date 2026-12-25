@@ -2297,6 +2297,31 @@ test('landing camera preserves phone actor scale and scans occupied points slowl
   }
 });
 
+test('landing dialog transitions freeze showcase framing even outside intro mode', () => {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    const renderer = setup(viewport);
+    const { level, dog } = createShowcase(defaultProfile(), 725);
+    renderer.setLevel(level);
+    renderer.update(level, dog, 0.1, true);
+    const position = renderer.camera.position.clone();
+    const projection = renderer.camera.projectionMatrix.clone();
+    const direction = renderer.camera.getWorldDirection(new THREE.Vector3());
+    for (const preview of [false, false, true, false, true]) {
+      renderer.update(level, dog, 0, preview);
+      assert.ok(renderer.camera.projectionMatrix.equals(projection), 'dialog must preserve showcase zoom');
+      assert.ok(renderer.camera.position.equals(position), 'dialog must preserve camera position');
+      assert.ok(renderer.camera.getWorldDirection(new THREE.Vector3()).distanceTo(direction) < 1e-9);
+    }
+    const play = createLevel(4, defaultProfile());
+    renderer.setLevel(play);
+    renderer.update(play, play.dog, 0, false);
+    assert.equal(renderer.preview, false, 'replacing showcase with a meadow restores play framing');
+  }
+});
+
 test('grass and bank reeds remain shadow-free through camera travel and level replacement', () => {
   const renderer = setup();
   for (const index of [23, 0]) {

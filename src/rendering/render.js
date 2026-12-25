@@ -1363,6 +1363,8 @@ export class MeadowRenderer {
     this.frameProbe = probe;
   }
   update(level, dog, dt, preview = false) {
+    // Dialog modes still display the landing showcase and must retain its framing.
+    preview = preview || !!level.showcase;
     this.time += dt;
     const enteringPlay = this.preview && !preview;
     this.preview = preview;

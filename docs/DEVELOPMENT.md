@@ -960,3 +960,7 @@ Public level **7** is `createLevel(6)` (`level.index === 6`, 23 animals). On the
 The campaign regression in `tests/river-contrast.test.js` intersects every overlapping water/strip triangle pair, including edge crossings between vertices, over all 184 rivers in levels 1–100. The maximum water height above the unlifted strip is 12.667 mm (level 89); a 16 mm total lift on rolling levels leaves 3.000–28.050 mm campaign clearance (3.333 mm at least on rolling levels; flat levels keep the original 3 mm lift). Geometry stays at four triangles per segment (600 maximum per river, 91,296 over the campaign), equal to the original. Ordinary depth testing remains enabled and depth writing disabled; there is no polygon offset. Conservative strips retain the original bank fade and do not extend to rounded source end caps.
 
 On both WebGPU and WebGL 2, inspect grazing views through bends for visibly floating crests, and confirm bridges, rocks and animals occlude the overlay. Compare phone frame time with the original strip. Actual phone appearance, occlusion and FPS checks remain **pending**; geometry tests cannot establish them.
+
+## FLOCK-148 phone smoke checks — 24 December 2026
+
+Pending device observation: on landing, open and close Kennel, Meadows, the party picker and QA repeatedly; verify the background camera does not move or zoom. In meadow 5, open and close QA and verify the same meadow and flock remain, then explicitly jump to meadows 1 and 100. Repeat in both phone orientations.

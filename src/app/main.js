@@ -1080,7 +1080,7 @@ async function initializeDevelopmentQA() {
         ensureSession,
         enterSession: async () => {
           if (!inMeadow) return;
-          if (ensureSession()) await jump(0);
+          ensureSession();
         },
         pause,
         isPaused: () => mode === 'qa',
