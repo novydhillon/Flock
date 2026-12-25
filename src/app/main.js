@@ -266,6 +266,7 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
   level = nextLevel;
   dog = nextDog;
   elapsed = 0;
+  lastReward = 0;
   barkState = createBarkState(dog.trainingEffects.barkCharges);
   barkWasCooling = false;
   lastTouchBark = -Infinity;
@@ -1061,7 +1062,6 @@ async function initializeDevelopmentQA() {
         campaignProfile = profile;
         qaSession = true;
         profile = { ...defaultProfile(), music: campaignProfile.music };
-        lastReward = 0;
         updateWallet();
         return true;
       };

@@ -720,6 +720,49 @@ test('QA Reset game erases the normal saved game even while a test session is ac
   }
 });
 
+test('QA preserves earned results rewards across repeated opens and clears them on an explicit jump', async () => {
+  const ui = launch();
+  try {
+    await settle();
+    const doc = ui.document;
+    doc.getElementById('play').click();
+    doc.querySelector('.party-actions .primary').click();
+    await settle();
+    const { level, dog } = ui.app.state();
+    Object.assign(dog, { x: level.target.x, z: level.target.z });
+    for (const animal of level.animals) Object.assign(animal, { x: level.target.x, z: level.target.z, vx: 0, vz: 0 });
+    ui.tick();
+    assert.equal(ui.app.state().mode, 'complete');
+    const rewardText = () => doc.querySelector('.results-bones .results-stat-value').textContent;
+    const earned = rewardText();
+    assert.match(earned, /^\+[1-9]/, 'the normal meadow earned bones');
+    const saved = ui.saved.get('flock-foundry-v1');
+    for (let i = 0; i < 2; i++) {
+      doc.getElementById('qa-toggle').click();
+      await settle();
+      doc.getElementById('qa-close').click();
+      assert.equal(ui.app.state().mode, 'complete');
+      assert.equal(rewardText(), earned, 'restoring results preserves the run reward');
+      assert.equal(ui.saved.get('flock-foundry-v1'), saved, 'QA leaves the saved profile unchanged');
+    }
+    doc.getElementById('qa-toggle').click();
+    await settle();
+    doc.getElementById('qa-level').value = '1';
+    submit(ui, 'qa-jump');
+    await settle();
+    assert.notEqual(ui.app.state().level, level);
+    assert.ok(!ui.app.state().level.completed);
+    // Restore a zero-delivery result before awarding anything in the new meadow.
+    ui.app.state().level.completed = true;
+    doc.getElementById('qa-close').click();
+    assert.equal(ui.app.state().mode, 'complete');
+    assert.equal(rewardText(), '+0', 'a QA jump cannot reuse the previous meadow reward');
+    assert.equal(ui.saved.get('flock-foundry-v1'), saved);
+  } finally {
+    ui.close();
+  }
+});
+
 test('first QA opening preserves the live meadow and repeated closes and jumps retain isolation', async () => {
   const ui = launch();
   try {
