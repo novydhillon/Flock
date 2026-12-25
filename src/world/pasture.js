@@ -1,4 +1,3 @@
-import { TREE_FOOTPRINT, INTERIOR_TREE_SCALE, solidObjectsOverlap } from './solid-footprints.js';
 import settings from '../config/pasture.json' with { type: 'json' };
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import { resolveConfig } from '../config/resolve.js';
@@ -113,17 +112,6 @@ export function addPastureRocks(level, canPlace) {
     if (level.roads.some((road) => nearLine(point, road.points, road.width / 2 + radius + 3))) continue;
     if (level.rivers.some((river) => nearLine(point, river.points, river.width / 2 + radius + 4))) continue;
     if (level.fenceSegments.some((wall) => segmentDistance(point, wall.a, wall.b) < radius + 4)) continue;
-    if (
-      level.obstacles.some((obstacle) =>
-        solidObjectsOverlap(
-          point,
-          radius,
-          obstacle,
-          obstacle.kind === 'rock' ? obstacle.radius : TREE_FOOTPRINT * obstacle.radius * INTERIOR_TREE_SCALE,
-        ),
-      )
-    )
-      continue;
     level.obstacles.push({
       ...point,
       radius,

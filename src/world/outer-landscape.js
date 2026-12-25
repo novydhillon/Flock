@@ -685,13 +685,13 @@ export function outerScenerySites(level) {
       );
       if (steep) return false;
     }
-    if (
-      kind === 'rock' &&
-      placedTrees.some((tree) =>
-        solidObjectsOverlap({ x, z }, ROCK_FOOTPRINT * scale, tree, TREE_FOOTPRINT * tree.scale),
-      )
-    )
-      return false;
+    // Rocks keep off trunk bases, and trunk bases off each other. The site centre is enough for a rock: the small
+    // sideways shift `outerRockPose` adds on a slope stays within the footprint's slack around the mesh.
+    if (kind === 'tree' || kind === 'rock') {
+      const radius = (kind === 'tree' ? TREE_FOOTPRINT : ROCK_FOOTPRINT) * scale;
+      if (placedTrees.some((tree) => solidObjectsOverlap({ x, z }, radius, tree, TREE_FOOTPRINT * tree.scale)))
+        return false;
+    }
     if (kind === 'rock' && touchesEarthCliff(level, x, z, scale)) return false;
     // Trees, bushes and flowers never stand on bare cliff faces; trees and bushes
     // also stay out of the viewing corridor between a cliff face and the fence.
