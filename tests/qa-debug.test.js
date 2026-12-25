@@ -155,7 +155,6 @@ test('one QA checkbox controls countdown and pre-draw tints through pause, level
     getState: () => ({ level, profile: { points: 0 } }),
     getMode: () => mode,
     getRenderer: () => renderer,
-    enterSession: async () => {},
     pause: () => {
       mode = 'qa';
     },

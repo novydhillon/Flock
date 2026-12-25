@@ -266,6 +266,7 @@ async function begin(index = profile.highestLevel, { draft, isCurrent = () => tr
   level = nextLevel;
   dog = nextDog;
   elapsed = 0;
+  lastReward = 0;
   barkState = createBarkState(dog.trainingEffects.barkCharges);
   barkWasCooling = false;
   lastTouchBark = -Infinity;
@@ -957,7 +958,7 @@ function frame(now) {
     level,
     dog,
     !document.hidden && (mode === 'playing' || (mode === 'intro' && pageFocused) || mode === 'complete') ? dt : 0,
-    mode === 'intro',
+    !inMeadow,
   );
   if (graphicsFailed) return;
   if (typeof __FLOCK_QA__ !== 'undefined' && __FLOCK_QA__)
@@ -1061,7 +1062,6 @@ async function initializeDevelopmentQA() {
         campaignProfile = profile;
         qaSession = true;
         profile = { ...defaultProfile(), music: campaignProfile.music };
-        lastReward = 0;
         updateWallet();
         return true;
       };
@@ -1078,10 +1078,6 @@ async function initializeDevelopmentQA() {
         isPortrait: () => portraitViewport.matches,
         getState: () => ({ level, dog, profile, elapsed }),
         ensureSession,
-        enterSession: async () => {
-          if (!inMeadow) return;
-          if (ensureSession()) await jump(0);
-        },
         pause,
         isPaused: () => mode === 'qa',
         resume: () => {
@@ -1119,10 +1115,11 @@ async function initializeDevelopmentQA() {
           const music = (qaSession && campaignProfile ? campaignProfile : profile).music;
           const fresh = { ...defaultProfile(), music };
           const saved = saveProfile(fresh);
+          // A live run must not record its reward in the erased save.
+          if (inMeadow) ensureSession();
           if (qaSession) {
             campaignProfile = fresh;
           } else {
-            // Opening QA in a meadow always starts a test session, so this is the landing screen.
             profile = fresh;
             setupShowcase();
             updateWallet();
