@@ -176,6 +176,45 @@ test('a replacement dog export with an incompatible paw joint names the offendin
   await assert.rejects(bakeModelAssets(directory), /buddy\/preview\.glb:.*ForeLeftPaw/);
 });
 
+test('a dog may leave out the tail and ear tips, but not hang them from the wrong bone', async (t) => {
+  const { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { bakeModelAssets } = await import('../scripts/model-assets.mjs');
+  const directory = mkdtempSync(join(tmpdir(), 'flock-dog-tips-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  cpSync(new URL('../art/', import.meta.url), join(directory, 'art'), { recursive: true });
+  const source = join(directory, 'art/models/actors/dogs/pip/gameplay.glb');
+  const original = readFileSync(source);
+  const jsonLength = original.readUInt32LE(12);
+  const bakeWith = (change) => {
+    const model = JSON.parse(original.toString('utf8', 20, 20 + jsonLength));
+    change((name) => model.nodes.find((node) => node.name === name), model);
+    const text = Buffer.from(JSON.stringify(model));
+    const json = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, ' ')]);
+    const asset = Buffer.concat([original.subarray(0, 20), json, original.subarray(20 + jsonLength)]);
+    asset.writeUInt32LE(asset.length, 8);
+    asset.writeUInt32LE(json.length, 12);
+    writeFileSync(source, asset);
+    return bakeModelAssets(directory);
+  };
+  await bakeWith((node) => {
+    for (const name of ['TailTip', 'EarLeftTip', 'EarRightTip']) node(name).name = `Unused${name}`;
+  });
+  await assert.rejects(
+    bakeWith((node, { nodes }) => {
+      const tip = nodes.indexOf(node('TailTip'));
+      delete node('Tail').children;
+      node('Rig').children.push(tip);
+    }),
+    /pip\/gameplay\.glb:.*"Tail" must directly contain TailTip/,
+  );
+  await assert.rejects(
+    bakeWith((node) => (node('EarLeftTip').rotation = [0.5, 0, 0, Math.sqrt(0.75)])),
+    /pip\/gameplay\.glb:.*"EarLeftTip" must use neutral local axes/,
+  );
+});
+
 test('dog budget overrides raise one dog, fail over the raised limit and reject unknown dogs', async (t) => {
   const { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

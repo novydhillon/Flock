@@ -306,6 +306,9 @@ export function createDogModel(dog, { variant = 'gameplay' } = {}) {
     jaw: bone('Jaw'),
     tail: bone('Tail'),
     ears: [bone('EarLeft'), bone('EarRight')],
+    // Optional: `undefined` in models whose tail and ears are one bone each.
+    tailTip: bone('TailTip'),
+    earTips: [bone('EarLeftTip'), bone('EarRightTip')],
     legs,
   };
   actor.userData.suggestedScale = puppy ? BUDDY_BODY_SCALE : 1;

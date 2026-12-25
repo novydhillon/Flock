@@ -8,7 +8,7 @@ import { resolveConfig } from '../../config/resolve.js';
 const GAMEPLAY = resolveConfig(settings, 'gameplay', CONFIG_CONTRACTS.gameplay);
 export const DOG_SOCIAL_RADIUS = GAMEPLAY.simulation.dogSocialRadius;
 export const BUDDY_BODY_SCALE = GAMEPLAY.simulation.buddyBodyScale;
-const { clips, idle, rig: rest, turn: turning, contactRecovery } = motion;
+const { clips, idle, rig: rest, turn: turning, tips, reach, contactRecovery } = motion;
 const { stand, sit: sitPose, playBow, lie, scratch: scratchPose, roll: rollPose, walk, gallop, bark } = clips;
 
 // Animation reads authoritative movement in world units/second; only joint-local
@@ -30,7 +30,11 @@ const idleClips = [sitPose, playBow, lie, scratchPose, rollPose];
 const poseBlend = idle.poseBlend;
 const moveBlend = stand.blend;
 const tau = Math.PI * 2;
+// The reach the gait curves were drawn for.
+const gaitReach = -rigSource.leg.lower.pivot[1] - rigSource.leg.paw.pivot[1];
 const strideLengthAt = (run) => mix(walk.stride, gallop.stride, run);
+
+const headAxes = ['pitch', 'yaw', 'roll'];
 
 export function createPipMotionState(puppy = false, random = null) {
   return {
@@ -40,6 +44,10 @@ export function createPipMotionState(puppy = false, random = null) {
     speed: 0,
     localSpeed: 0,
     turnRate: 0,
+    tailTurnRate: 0,
+    head: { pitch: 0, yaw: 0, roll: 0 },
+    headTrail: { pitch: 0, yaw: 0, roll: 0 },
+    headLag: { pitch: 0, yaw: 0, roll: 0 },
     stride: 0,
     effort: 0,
     run: 0,
@@ -152,6 +160,12 @@ export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BU
   const delta = heading - (prev?.heading ?? heading);
   const rate = Math.atan2(Math.sin(delta), Math.cos(delta)) / dt;
   state.turnRate = follow(state.turnRate, clamp(rate, -9, 9), dt, 0.075);
+  // The tips of the tail and ears trail the parts they hang from.
+  state.tailTurnRate = follow(state.tailTurnRate, state.turnRate, dt, tips.tailTurnLag);
+  for (const axis of headAxes) {
+    state.headTrail[axis] = follow(state.headTrail[axis], state.head[axis], dt, tips.earLag);
+    state.headLag[axis] = state.head[axis] - state.headTrail[axis];
+  }
   state.speed = follow(state.speed, speed, dt, 0.085);
   const pivotSpeed = Math.abs(state.turnRate) * turning.pivotStrideRate;
   // Keep up with the first accelerating step, then ease back to idle on release.
@@ -328,9 +342,52 @@ function plantLeg(leg, x, y, z, rig, fold, scratch, scratchBeat) {
     .slerp(tuckedPaw, fold);
 }
 
+const early = (weight) => weight * (2 - weight);
+
+// The tip repeats the wag of the root a moment later and swings a little wider. A delay in time,
+// not in frames, looks the same at any frame rate. A tail with a tip is a long brush, so near the
+// floor its root lifts and its tip curls up until it rests there.
+function poseTailTip(tail, tip, s, beat, wag, frequency, amplitude) {
+  const [seated, , lay, scratch] = s.poseWeights;
+  // Early on the way down and late on the way up, or the brush dips into the floor between poses.
+  const sit = early(seated + scratch),
+    down = early(lay);
+  const lateWag = Math.sin(Math.max(0, s.time - tips.tailDelay) * frequency);
+  const turnLag = clamp((s.tailTurnRate - s.turnRate) / turning.normalizedRate, -1, 1);
+  tail.rotation.x += sitPose.tailLift * sit + lie.tailLift * down;
+  tip.rotation.set(
+    sitPose.tailTipPitch * sit + lie.tailTipPitch * down + tips.tailBounce * s.effort * Math.sin(beat - tips.tailPhase),
+    amplitude * (tips.tailSwing * lateWag - wag) + turnLag * turning.tailYaw,
+    0,
+  );
+}
+
+// Two quick twitches at the end of each period, which differs between the ears so they rarely agree.
+function earFlick(time, ear) {
+  const { periods, duration } = tips.flick;
+  const progress = 1 - (periods[ear] - (time % periods[ear])) / duration;
+  return progress > 0 ? Math.sin(tau * progress) ** 2 : 0;
+}
+
+const flop = (lag) => clamp(tips.earFollow * lag, -tips.earLimit, tips.earLimit);
+
+// The tip flops behind the head's own turns and the beat of the gait, and flicks at rest.
+function poseEarTip(ear, tip, i, s, beat, calm) {
+  const flick = calm * earFlick(s.time, i);
+  const side = i ? 1 : -1;
+  ear.rotation.x -= tips.flick.root * flick;
+  tip.rotation.set(
+    flop(side * s.headLag.yaw - s.headLag.pitch) +
+      tips.earBounce * s.effort * Math.sin(beat + i * rest.earPhase - tips.earPhase) -
+      tips.flick.tip * flick,
+    0,
+    flop(-s.headLag.roll),
+  );
+}
+
 export function applyDogPose(dog) {
   const s = dog.userData.motion;
-  const { rig, body, head, jaw, tail, ears, legs } = dog.userData.parts;
+  const { rig, body, head, jaw, tail, tailTip, ears, earTips, legs } = dog.userData.parts;
   const [seated, bow, lay, scratch, roll] = s.poseWeights;
   const sit = seated + scratch;
   const fold = smooth(roll / rollPose.foldThreshold);
@@ -353,8 +410,10 @@ export function applyDogPose(dog) {
     bow * playBow.height -
     rollPose.height * roll -
     rollPose.heightArc * Math.sin(Math.PI * roll) ** 2;
+  // Shorter hind legs can't raise the rump as far. Lowering the whole dog instead would bury its chest.
+  const rump = (legs[2].upperLength + legs[2].lowerLength) / gaitReach;
   rig.rotation.set(
-    sitPose.pitch * sit + playBow.pitch * bow + gallop.rockPitch * s.run * Math.sin(beat),
+    sitPose.pitch * sit + playBow.pitch * rump * bow + gallop.rockPitch * s.run * Math.sin(beat),
     0,
     lean + roll * Math.PI,
   );
@@ -376,21 +435,29 @@ export function applyDogPose(dog) {
     scratchPose.headRoll * scratch +
       idle.headSwayAmplitude * Math.sin(s.time * idle.headSwayFrequency) * (1 - s.effort),
   );
+  s.head.pitch = rig.rotation.x + head.rotation.x;
+  s.head.yaw = head.rotation.y;
+  s.head.roll = rig.rotation.z + head.rotation.z;
   jaw.rotation.x = rest.jawPitch + s.bark * bark.jawPitch + s.run * gallop.jawPitch;
-  const wag = Math.sin(s.time * (s.puppy ? idle.tailFrequency.puppy : idle.tailFrequency.adult));
+  const wagFrequency = s.puppy ? idle.tailFrequency.puppy : idle.tailFrequency.adult;
+  const wagAmplitude = s.puppy ? idle.tailAmplitude.puppy : idle.tailAmplitude.adult;
+  const wag = Math.sin(s.time * wagFrequency);
   tail.rotation.set(
     rest.tailPitch +
       sitPose.tailPitch * sit +
       playBow.tailPitch * bow +
       gallop.tailPitch * s.run +
       playBow.tailFlair * wag * bow,
-    wag * (s.puppy ? idle.tailAmplitude.puppy : idle.tailAmplitude.adult) + turn * turning.tailYaw,
+    wag * wagAmplitude + turn * turning.tailYaw,
     0,
   );
+  // Only models with bones for the tips have these, so the other dogs pose as before.
+  if (tailTip) poseTailTip(tail, tailTip, s, beat, wag, wagFrequency, wagAmplitude);
   ears.forEach((ear, i) => {
     ear.rotation.x =
       gallop.earPitch * s.run + rest.earBounce * s.effort * Math.sin(beat + i * rest.earPhase) + bark.earPitch * s.bark;
     ear.rotation.z = (i ? -1 : 1) * (playBow.earRoll * bow + rollPose.earRoll * fold);
+    if (earTips?.[i]) poseEarTip(ear, earTips[i], i, s, beat, (1 - s.effort) * (1 - fold));
   });
 
   inverse.copy(rig.quaternion).invert();
@@ -430,13 +497,20 @@ export function applyDogPose(dog) {
       footZ,
     );
     holdContact(leg, s, dog.scale.x, phase < stance, swing);
+    // A leg with links that fit its sculpt has less reach than the gait needs. As in a real dog,
+    // the shoulder blade or hip slides over the ribs towards the paw to make up for it.
+    const missingReach = gaitReach - leg.upperLength - leg.lowerLength;
+    const stretch = clamp((foot.z - leg.upper.position.z) / reach.fullStretch, -1, 1);
+    leg.upper.position.z += missingReach * s.effort * stretch * (1.5 - 0.5 * stretch * stretch);
     // Lower the shoulders just enough to keep the outside paw reachable on a
     // banked turn. Otherwise clamping the IK chain makes a planted paw skate.
-    if (s.effort > 0 && !fold) {
+    // A paw in mid-swing may fall short instead, or a long gallop stride would pull the body down.
+    if (!fold) {
       hip.copy(leg.upper.position).applyQuaternion(rig.quaternion);
       const span = (leg.upperLength + leg.lowerLength - 0.0002) ** 2;
       const vertical = Math.sqrt(Math.max(0, span - (foot.x - hip.x) ** 2 - (foot.z - hip.z) ** 2));
-      rig.position.y = Math.min(rig.position.y, foot.y + vertical - hip.y);
+      const excess = Math.max(0, rig.position.y + hip.y - foot.y - vertical);
+      rig.position.y -= excess * (1 - smooth(Math.min(swing, 1 - swing) / reach.swingGrace));
     }
   }
   for (const leg of legs) {

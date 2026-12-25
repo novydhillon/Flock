@@ -245,7 +245,7 @@ def make_material(images):
     return material
 
 
-def make_rig(bones):
+def make_rig(bones, ends):
     data = bpy.data.armatures.new('DogRig')
     rig = bpy.data.objects.new('Dog', data)
     bpy.context.scene.collection.objects.link(rig)
@@ -259,6 +259,9 @@ def make_rig(bones):
         bone.matrix = Matrix.Translation(Vector(head)) @ neutral
         bone.parent = data.edit_bones[parent] if parent else None
     bpy.ops.object.mode_set(mode='OBJECT')
+    # glTF bones have no length, so the last ones say where they end, in glTF axes.
+    for name, (x, y, z) in ends.items():
+        data.bones[name]['flockBoneEnd'] = [round(float(value), 4) for value in (x, z, -y)]
     data.display_type = 'STICK'
     return rig
 
@@ -294,7 +297,7 @@ def coat_layers(crew, mesh, points, normals):
 
 def build(dog_id, crew, variants, step):
     dog = collies.DOGS[dog_id]()
-    bones = dog_rig.skeleton(dog.ear_pivots)
+    bones = dog.bones
     log(f'{dog_id}: sculpting')
     for variant in variants:
         options = VARIANTS[variant]
@@ -309,7 +312,7 @@ def build(dog_id, crew, variants, step):
         log(f'{dog_id} {variant}: {len(faces):,} triangles, baking')
         textures = bake(crew, points, faces, normals, corner_uvs(mesh), options)
         coat_layers(crew, mesh, points, normals)
-        rig = make_rig(bones)
+        rig = make_rig(bones, dog_rig.bone_ends(dog.joints))
         bind(skin, rig, bones, dog.close_lips(points), normals, weights)
         skin['flockCoatMask'] = True
         skin['flockPaintedBorders'] = True

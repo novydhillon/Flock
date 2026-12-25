@@ -3,7 +3,7 @@ import test, { after, before } from 'node:test';
 import * as THREE from 'three';
 import { GLSLNodeBuilder, WGSLNodeBuilder } from 'three/webgpu';
 import rig from '../src/assets/actors/dog-rig.json' with { type: 'json' };
-import { applyDogPose } from '../src/rendering/animation/pip-motion.js';
+import { applyDogPose, updatePipPose } from '../src/rendering/animation/pip-motion.js';
 import { applyClaySurface, createDogModel } from '../src/rendering/border-collie.js';
 import { loadModelAssets } from '../src/rendering/model-assets.js';
 import { materialPatches } from '../src/rendering/tsl/patch-registry.js';
@@ -58,7 +58,115 @@ function pieces({ geometry }) {
   return new Set(parent.map((_, i) => find(i))).size;
 }
 
+const worldOf = (bone) => bone.getWorldPosition(new THREE.Vector3());
+const boneEnd = (bone) => bone.localToWorld(new THREE.Vector3(...bone.userData.flockBoneEnd));
+
+/** Distances from a point to the skin along each axis, and whether the point is inside it. */
+function clearance(dog, point, vertices = skinnedVertices(dog)) {
+  const index = dog.userData.skin.geometry.index.array;
+  const hit = new THREE.Vector3();
+  const distances = {};
+  let inside = true;
+  for (const [name, direction] of Object.entries({
+    right: [1, 0, 0],
+    left: [-1, 0, 0],
+    front: [0, 0, 1],
+    back: [0, 0, -1],
+  })) {
+    const ray = new THREE.Ray(point, new THREE.Vector3(...direction));
+    const hits = [];
+    for (let i = 0; i < index.length; i += 3) {
+      const corners = [0, 1, 2].map((k) => vertices[index[i + k]]);
+      if (ray.intersectTriangle(...corners, false, hit)) hits.push(hit.distanceTo(point));
+    }
+    inside &&= hits.length % 2 === 1;
+    distances[name] = Math.min(...hits);
+  }
+  return { inside, ...distances };
+}
+
+/** Vertices that the tail bones hold by more than a quarter. The rest belong to the rump. */
+function tailVertices({ geometry, skeleton }) {
+  const { skinIndex, skinWeight } = geometry.attributes;
+  const onTail = skeleton.bones.map(({ name }) => name === 'Tail' || name === 'TailTip');
+  return Array.from({ length: skinIndex.count }, (_, i) => i).filter((i) => {
+    let held = 0;
+    for (let slot = 0; slot < 4; slot++)
+      if (onTail[skinIndex.getComponent(i, slot)]) held += skinWeight.getComponent(i, slot);
+    return held > 0.25;
+  });
+}
+
+function lowest(dog, vertices, point = new THREE.Vector3()) {
+  const { skin } = dog.userData;
+  dog.updateMatrixWorld(true);
+  return vertices.reduce(
+    (low, i) => Math.min(low, skin.getVertexPosition(i, point).applyMatrix4(skin.matrixWorld).y),
+    Infinity,
+  );
+}
+
+const still = { x: 0, z: 0, vx: 0, vz: 0, heading: 0 };
+
 for (const collie of COLLIES) {
+  test(`${collie.name}: shoulders, elbows, knees and paws sit in the middle of the legs`, () => {
+    const dog = posed(collie);
+    const vertices = skinnedVertices(dog);
+    for (const { upper, lower, paw, side } of dog.userData.parts.legs) {
+      const at = (bone) => clearance(dog, worldOf(bone), vertices);
+      const label = (bone) => `${bone.name} ${JSON.stringify(at(bone))}`;
+      for (const bone of [lower, paw]) {
+        const { inside, right, left, front, back } = at(bone);
+        assert.ok(inside && Math.min(right, left, front, back) > 0.08, label(bone));
+        assert.ok(Math.abs(front - back) < 0.2 * (front + back), label(bone));
+        // An elbow close to the chest has no inner skin of its own, so only its outer side is a measure.
+        const [outer, inner] = side < 0 ? [left, right] : [right, left];
+        assert.ok(inner > 0.2 || Math.abs(outer - inner) < 0.2 * (outer + inner), label(bone));
+      }
+      const { inside, right, left, front, back } = at(upper);
+      assert.ok(inside && Math.min(right, left, front, back) > 0.07, label(upper));
+    }
+  });
+
+  test(`${collie.name}: the tail and ear bones run inside the tail and ears to their tips`, () => {
+    const dog = posed(collie);
+    const vertices = skinnedVertices(dog);
+    const { tail, tailTip, ears, earTips } = dog.userData.parts;
+    for (const [root, tip] of [[tail, tailTip], ...ears.map((ear, i) => [ear, earTips[i]])]) {
+      const end = boneEnd(tip);
+      for (const [name, point] of [
+        [root.name, worldOf(root)],
+        [tip.name, worldOf(tip)],
+        [`${tip.name} end`, end],
+      ])
+        assert.ok(clearance(dog, point, vertices).inside, `${name} is outside the skin`);
+      const away = Math.min(...vertices.map((vertex) => vertex.distanceTo(end)));
+      assert.ok(away < 0.05, `${tip.name} stops ${away} m inside its tip`);
+    }
+  });
+
+  test(`${collie.name}: the tail stays above the floor in every pose and between them`, () => {
+    const dog = posed(collie);
+    const { motion, skin } = dog.userData;
+    const tail = tailVertices(skin);
+    const poses = [-1, 0, 1, 2, 3, 4];
+    const wag = motion.puppy ? Math.PI / 4.9 : Math.PI / 2.8;
+    const steps = collie.variant === 'gameplay' ? 10 : 4;
+    for (const from of poses)
+      for (const to of poses.filter((pose) => pose >= from))
+        for (let step = 0; step <= steps; step++)
+          for (let beat = 0; beat < 4; beat++) {
+            motion.poseWeights.fill(0);
+            if (from >= 0) motion.poseWeights[from] += 1 - step / steps;
+            if (to >= 0) motion.poseWeights[to] += step / steps;
+            motion.idleWeight = motion.poseWeights.reduce((sum, weight) => sum + weight, 0);
+            motion.time = 10 + (beat * wag) / 4;
+            applyDogPose(dog);
+            const height = lowest(dog, tail);
+            assert.ok(height > -1e-4, `${from} to ${to} at ${step}/${steps}: tail at ${height}`);
+          }
+  });
+
   test(`${collie.name}: the standing sculpt keeps its size and puts four paws on the ground`, () => {
     const dog = posed(collie);
     const box = new THREE.Box3().setFromPoints(skinnedVertices(dog));
@@ -148,6 +256,163 @@ for (const collie of COLLIES) {
     assert.ok(fur > 0.7 * first.count && bare > 0.01 * first.count, `${fur} fur and ${bare} bare of ${first.count}`);
   });
 }
+
+for (const catalogId of ['pip', 'buddy']) {
+  const collie = { catalogId, variant: 'gameplay' };
+
+  test(`${catalogId}: the tail stays above the floor through a long idle, a bark, a walk and a gallop`, () => {
+    const dog = posed(collie);
+    const tail = tailVertices(dog.userData.skin);
+    const seen = new Set();
+    let heading = 0;
+    for (let frame = 0; frame < 100 * 30; frame++) {
+      const time = frame / 30;
+      const moving = time % 50 > 44;
+      const speed = moving ? (time > 50 ? 7 : 1.2) : 0;
+      if (moving) heading += 1 / 30;
+      const nearbyAnimals = Math.floor(time / 9) % 2 ? [1] : [];
+      updatePipPose(dog, { ...still, heading, vz: speed, barking: time % 50 > 43 && !moving, nearbyAnimals }, 1 / 30);
+      seen.add(dog.userData.motion.poseIndex);
+      const height = lowest(dog, tail);
+      assert.ok(height > -1e-4, `tail at ${height} after ${time} s`);
+    }
+    assert.ok(seen.size >= 5, `poses seen: ${[...seen]}`);
+  });
+
+  test(`${catalogId}: the tail tip swishes after the root by the same time at any frame rate`, () => {
+    const swing = (hz) => {
+      const dog = posed(collie);
+      const { tail, tailTip } = dog.userData.parts;
+      const track = [];
+      for (let frame = 1; frame <= 0.7 * hz; frame++) {
+        updatePipPose(dog, still, 1 / hz);
+        track.push({ time: frame / hz, root: tail.rotation.y, tip: tail.rotation.y + tailTip.rotation.y });
+      }
+      return track;
+    };
+    const fine = swing(240);
+    const peak = (track, part) => track.reduce((best, now) => (now[part] > best[part] ? now : best));
+    const delay = peak(fine, 'tip').time - peak(fine, 'root').time;
+    assert.ok(delay > 0.05 && delay < 0.15, `the tip follows after ${delay} s`);
+    assert.ok(peak(fine, 'tip').tip > peak(fine, 'root').root, 'the tip swings wider than the root');
+    const coarse = swing(30);
+    for (const { time, tip } of coarse) {
+      const match = fine.find((now) => Math.abs(now.time - time) < 1e-6);
+      assert.ok(Math.abs(match.tip - tip) < 1e-6, `${time} s: ${tip} at 30 Hz, ${match.tip} at 240 Hz`);
+    }
+  });
+
+  test(`${catalogId}: the ears flick at rest, flop in a gallop and trail a turn of the head`, () => {
+    const range = (sample, seconds) => {
+      const dog = posed(collie);
+      const { ears, earTips } = dog.userData.parts;
+      const spans = [...ears, ...earTips].map(() => [Infinity, -Infinity]);
+      // Skip the first second, in which the dog picks up speed.
+      for (let frame = 0; frame < seconds * 60; frame++) {
+        updatePipPose(dog, { ...still, ...sample }, 1 / 60);
+        if (frame >= 60)
+          [...ears, ...earTips].forEach(({ rotation }, i) => {
+            spans[i] = [Math.min(spans[i][0], rotation.x), Math.max(spans[i][1], rotation.x)];
+          });
+      }
+      return spans.map(([low, high]) => high - low);
+    };
+    const calm = range({ suppressIdlePoses: true }, 7);
+    assert.ok(Math.min(...calm) > 0.05 && Math.max(...calm) < 0.45, `at rest the ears move ${calm} rad`);
+    const running = range({ vz: 7 }, 4);
+    assert.ok(Math.min(...running.slice(2)) > 0.15, `in a gallop the tips move ${running.slice(2)} rad`);
+
+    const turned = (hz) => {
+      const dog = posed(collie);
+      const { motion, parts } = dog.userData;
+      // The head swings to its left as the dog starts a turn.
+      for (let frame = 1; frame <= 0.2 * hz; frame++)
+        updatePipPose(dog, { ...still, heading: (4 * frame) / hz, vz: 0.001 }, 1 / hz);
+      return { lag: motion.headLag.yaw, tips: parts.earTips.map(({ rotation }) => rotation.x) };
+    };
+    const [slow, fast] = [turned(30), turned(120)];
+    assert.ok(fast.lag > 0.05, `the head leads by ${fast.lag} rad`);
+    slow.tips.forEach((angle, i) => assert.ok(Math.abs(angle - fast.tips[i]) < 0.05, `${angle} and ${fast.tips[i]}`));
+  });
+
+  test(`${catalogId}: a pause holds the tips and a jump to a new place resets them`, () => {
+    const dog = posed(collie);
+    const angles = () =>
+      [dog.userData.parts.tailTip, ...dog.userData.parts.earTips].map(({ rotation }) => rotation.toArray());
+    const fresh = angles();
+    for (let frame = 0; frame < 90; frame++)
+      updatePipPose(dog, { ...still, z: frame / 10, vz: 6, heading: frame / 60 }, 1 / 60);
+    const running = angles();
+    assert.notDeepEqual(running, fresh);
+    updatePipPose(dog, { ...still, z: 50 }, 0);
+    assert.deepEqual(angles(), running);
+    updatePipPose(dog, { ...still, z: 50 }, 1 / 60);
+    assert.deepEqual(angles(), fresh);
+  });
+
+  test(`${catalogId}: planted paws hold their place and the body keeps its height with the shorter leg links`, () => {
+    const run = (catalogId, speed, rate) => {
+      const dog = posed({ catalogId, variant: 'gameplay' });
+      const { legs, rig: hips } = dog.userData.parts;
+      const planted = new Map();
+      let [low, drift, contacts] = [Infinity, 0, 0];
+      for (let frame = 0; frame < 360; frame++) {
+        const heading = (dog.rotation.y += rate / 120);
+        const [vx, vz] = [speed * Math.sin(heading), speed * Math.cos(heading)];
+        dog.position.x += vx / 120;
+        dog.position.z += vz / 120;
+        updatePipPose(dog, { x: dog.position.x, z: dog.position.z, heading, vx, vz }, 1 / 120);
+        if (frame > 120) low = Math.min(low, hips.position.y);
+        for (const leg of legs) {
+          const paw = worldOf(leg.paw);
+          if (frame > 120 && leg.planted && planted.has(leg)) {
+            drift = Math.max(drift, paw.distanceTo(planted.get(leg)) * 120);
+            contacts++;
+          }
+          if (leg.planted) planted.set(leg, paw);
+          else planted.delete(leg);
+        }
+      }
+      return { low, drift, contacts };
+    };
+    for (const [speed, rate] of [
+      [1.2, 0],
+      [4, 0],
+      [7.8, 0],
+      [4, 1.2],
+    ]) {
+      const { low, drift, contacts } = run(catalogId, speed, rate);
+      assert.ok(contacts > 150 && drift < 0.015, `${speed} m/s, ${rate} rad/s: a planted paw slides ${drift} m/s`);
+      const usual = run('dog-3', speed, rate).low;
+      assert.ok(low > usual - 0.06, `${speed} m/s, ${rate} rad/s: the body drops to ${low}, usually ${usual}`);
+    }
+  });
+
+  test(`${catalogId}: without bones for the tips the same motion drives the rest of the dog`, () => {
+    const [whole, plain] = [posed(collie), posed(collie)];
+    delete plain.userData.parts.tailTip;
+    delete plain.userData.parts.earTips;
+    const draws = [0, 0];
+    [whole, plain].forEach((dog, i) => (dog.userData.motion.random = () => ((draws[i] += 1) * 0.37) % 1));
+    for (let frame = 0; frame < 20 * 60; frame++) for (const dog of [whole, plain]) updatePipPose(dog, still, 1 / 60);
+    assert.ok(draws[0] > 1);
+    assert.equal(draws[0], draws[1], 'the tips take no random numbers');
+    const joints = ({ userData: { parts } }) =>
+      [parts.head, parts.jaw, ...parts.legs.flatMap(({ upper, lower, paw }) => [upper, lower, paw])].map((joint) => [
+        ...joint.position.toArray(),
+        ...joint.quaternion.toArray(),
+      ]);
+    assert.deepEqual(joints(plain), joints(whole));
+  });
+}
+
+test('a dog whose tail and ears are one bone each still poses, walks and idles', () => {
+  const dog = posed({ catalogId: 'dog-3', variant: 'gameplay' });
+  assert.equal(dog.userData.parts.tailTip, undefined);
+  for (let frame = 0; frame < 600; frame++) updatePipPose(dog, { ...still, vz: frame > 480 ? 5 : 0 }, 1 / 60);
+  dog.updateMatrixWorld(true);
+  assert.ok(skinnedVertices(dog).every(({ x, y, z }) => Number.isFinite(x + y + z)));
+});
 
 test('Pip and Buddy draw only the outside of their closed sculpts', () => {
   for (const collie of COLLIES) assert.equal(posed(collie).userData.skin.material.side, THREE.FrontSide, collie.name);

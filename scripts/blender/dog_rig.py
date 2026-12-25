@@ -23,8 +23,12 @@ def blender(pivot):
     return np.array([x, -z, y], dtype=float)
 
 
-def skeleton(ears=None):
-    """Ordered {name: (parent, bind head)}. `ears` may move the two ear pivots."""
+def skeleton(joints):
+    """Ordered {name: (parent, bind head)} for a sculpt's own joints, given where the dog stands.
+
+    `joints['Fore']` and `joints['Hind']` are (x, y of hip and paw, y of elbow or knee) of the +X leg.
+    `joints['Tail']` is (tip joint, end); `joints['EarLeft']` and `['EarRight']` are (root, tip joint, end).
+    """
     bones = {}
 
     def add(name, parent, offset):
@@ -34,20 +38,33 @@ def skeleton(ears=None):
     add('Rig', None, [0, MOTION['rig']['height'], 0])
     for part in ('Body', 'Tail', 'Head'):
         add(part, 'Rig', RIG[part.lower()]['pivot'])
-    ear_x, ear_y, ear_z = RIG['ear']['pivot']
-    add('EarLeft', 'Head', [-ear_x, ear_y, ear_z])
-    add('EarRight', 'Head', [ear_x, ear_y, ear_z])
-    for name, position in (ears or {}).items():
-        bones[name] = ('Head', np.asarray(position, dtype=float))
+    tail = bones['Tail'][1]
+    bones['TailTip'] = ('Tail', tail + turn_x(-MOTION['rig']['tailPitch']) @ (np.asarray(joints['Tail'][0]) - tail))
+    for ear in ('EarLeft', 'EarRight'):
+        root, tip, _ = joints[ear]
+        bones[ear] = ('Head', np.asarray(root, dtype=float))
+        bones[ear + 'Tip'] = (ear, np.asarray(tip, dtype=float))
     add('Jaw', 'Head', RIG['jaw']['pivot'])
-    x, y, z = RIG['leg']['upper']['pivot']
-    for end, leg_z in (('Fore', z), ('Hind', RIG['leg']['upper']['hindZ'])):
+    height = MOTION['rig']['height'] - MOTION['rig']['footHeight']
+    for end in ('Fore', 'Hind'):
+        x, y, middle = joints[end]
+        # The runtime bends two equal links, so they are as long as it takes to reach the middle joint.
+        link = math.hypot(height / 2, middle - y)
         for side, leg_x in (('Left', -x), ('Right', x)):
             name = end + side
-            add(name + 'Upper', 'Rig', [leg_x, y, leg_z])
-            add(name + 'Lower', name + 'Upper', RIG['leg']['lower']['pivot'])
-            add(name + 'Paw', name + 'Lower', RIG['leg']['paw']['pivot'])
+            add(name + 'Upper', 'Rig', [leg_x, 0, -y])
+            add(name + 'Lower', name + 'Upper', [0, -link, 0])
+            add(name + 'Paw', name + 'Lower', [0, -link, 0])
     return bones
+
+
+def bone_ends(joints):
+    """{name: end relative to the joint, in the bind pose} of the bones at the tips of the tail and ears."""
+    tip, end = (np.asarray(point, dtype=float) for point in joints['Tail'])
+    ends = {'TailTip': turn_x(-MOTION['rig']['tailPitch']) @ (end - tip)}
+    for ear in ('EarLeft', 'EarRight'):
+        ends[ear + 'Tip'] = np.subtract(joints[ear][2], joints[ear][1])
+    return ends
 
 
 def turn_x(angle):
@@ -58,17 +75,14 @@ def turn_x(angle):
 def standing_pose(bones):
     """{name: 4x4} moving bind-pose points to where the runtime puts them in a still stand."""
     rest = MOTION['rig']
-    link = -RIG['leg']['lower']['pivot'][1]
-    bend = math.acos((rest['height'] - rest['footHeight']) / (2 * link))
     angles = {'Tail': rest['tailPitch'], 'Jaw': rest['jawPitch']}
     for name in bones:
-        fore = 1 if name.startswith('Fore') else -1
         if name.endswith('Upper'):
-            angles[name] = fore * bend
-        elif name.endswith('Lower'):
-            angles[name] = -2 * fore * bend
-        elif name.endswith('Paw'):
-            angles[name] = fore * bend
+            link = bones[name][1][2] - bones[name.replace('Upper', 'Lower')][1][2]
+            bend = math.acos((rest['height'] - rest['footHeight']) / (2 * link))
+            bend *= 1 if name.startswith('Fore') else -1
+            angles[name] = angles[name.replace('Upper', 'Paw')] = bend
+            angles[name.replace('Upper', 'Lower')] = -2 * bend
     world, skin = {}, {}
     for name, (parent, head) in bones.items():
         local = np.eye(4)
@@ -91,7 +105,8 @@ def unpose(points, weights, bones):
 
 # Blend width (metres along the surface) at each bone's joint with its parent.
 SOFTNESS = {
-    'Tail': 0.035, 'Head': 0.120, 'EarLeft': 0.028, 'EarRight': 0.028, 'Jaw': 0.030,
+    'Tail': 0.060, 'TailTip': 0.090, 'Head': 0.120, 'Jaw': 0.030,
+    'EarLeft': 0.028, 'EarRight': 0.028, 'EarLeftTip': 0.035, 'EarRightTip': 0.035,
     # The idle poses fold the thick legs by up to 150 degrees, which tears a narrow blend.
     'Upper': 0.150, 'Lower': 0.130, 'Paw': 0.060,
 }
@@ -138,9 +153,9 @@ def diffuse_weights(points, edges, owners, bones, limit=4):
 
 # Leg pitches in degrees (upper, lower, paw) at the tightest moments of the runtime poses.
 FOLDS = {
-    'Fore': [(49, -65, 46), (53, -138, 85), (20, -130, 83), (93, -143, 34), (82, -133, 49), (31, -85, 57), (54, -88, 37)],
-    'Hind': [(-67, 139, -42), (-94, 135, -41), (-45, 54, -37), (-105, 137, 34), (-119, 151, -29), (-2, 132, -126),
-             (-58, 65, -9), (-105, 52, 57)],
+    'Fore': [(27, -21, 24), (50, -132, 82), (17, -129, 85), (90, -137, 34), (73, -127, 52), (85, -114, 26), (27, -67, 43)],
+    'Hind': [(-67, 137, -40), (-91, 129, -38), (-19, 3, -12), (-102, 131, 34), (-108, 152, -41), (-13, 138, -121),
+             (-43, 48, -7), (-80, 2, 81)],
 }
 
 
@@ -171,9 +186,8 @@ def onto_simplex(values, total):
 def relax_folds(points, edges, weights, bones, width=0.09, reach=0.25, rounds=1200):
     """Refit the leg weights so that knees and elbows fold into round shapes.
 
-    The motion bends the skeleton 61 degrees in a stand while the sculpted legs are nearly
-    straight, so each pivot lies on or outside the skin and any blend of two bones comes to a
-    point there. This smooths the folded poses by `width` metres and finds the body, upper, lower
+    The idle poses fold the thick legs by up to 150 degrees, where a plain blend of two bones
+    comes to a point on the outside and pinches on the inside. This smooths the folded poses by `width` metres and finds the body, upper, lower
     and paw weights that come closest in all of them. The stand itself doesn't depend on weights.
     """
     names = list(bones)

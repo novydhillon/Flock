@@ -34,9 +34,11 @@ Stop here until the human approves. The approved files go to `art/references/<ki
 
 ## 5. Skeleton and skin
 
-- Build the skeleton from the measured pivots. Don't fit it to the new shape.
+- Keep the shared bone names, hierarchy and axes, but place the joints for the new shape: elbows, knees and paws in the middle of the leg's cross-section, ear and tail bones along the ear and tail. Read cross-sections of the finished mesh in the stand rather than guessing from the sheet, and check every joint for being inside the skin (`tests/collie-models.test.js` does).
+- The bind pose holds the legs straight down, hip above paw, with two equal links. A nearly straight standing leg needs short links, so the animator lends it reach by sliding the shoulder or hip. Look at the gallop for a body that drops or paws that slide.
+- Give a long tail and the ears a second bone, and record where the last bone ends in `flockBoneEnd`. Without it a tail is one stiff stick that goes through the floor when the dog sits.
 - Give each region an owner bone, then blend across a band that suits the joint: wide at shoulders and hips, narrow at the jaw. Four weights per vertex at most, normalized.
-- Compare the bind pivots with the sheet's legs. The dogs' skeleton stands bent while the sheet's legs are straight, so a knee pivot can lie outside the skin and any blend of two bones folds to a point. `relax_folds` in `dog_rig.py` fits the weights to smoothed folded poses instead of guessing blend widths.
+- A joint outside the skin folds to a point however it is blended, so fix the joint before the weights. Then `relax_folds` in `dog_rig.py` fits the weights to smoothed folded poses instead of guessing blend widths. Its `FOLDS` are the leg angles of the runtime poses, so read them again after moving a leg joint.
 - A mouth that opens needs a real slot between the lips, with each wall on one bone (head or jaw). Skin shared across the slot tears in a bark. Let the floor follow the jaw gradually from the throat, or its back swings down through the neck and the coat pokes through the tongue. Close the slot after skinning, not in the sculpt.
 - The roll pose skins every vertex on the CPU each frame (`groundRoll` in `pip-motion.js`), so preview vertices cost frame time as well as memory.
 - Check the extreme poses, not the stand: gallop reach, sit, lie, play bow, scratch, roll and bark.

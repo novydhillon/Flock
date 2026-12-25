@@ -59,6 +59,7 @@ class Collie:
 
     def __init__(self):
         self.build()
+        self.bones = dog_rig.skeleton(self.joints)
 
     # Parts -------------------------------------------------------------
 
@@ -115,6 +116,10 @@ class Collie:
             setattr(hollow, name, getattr(hollow, name)[:end])
         hollow.turn(shell.side[:end])
         self.inner_ears.append(hollow)
+        # The hollow opens at the centre line, so the bones run through the wall behind it: from where the
+        # ear leaves the skull, over the third row (the fold of a tipped ear), to the tip.
+        wall_line = shell.centers - front * shell.radii[:, 1:] / 2
+        self.joints[bone] = tuple(wall_line[int(row * samples)] for row in (0.75, 2, len(rows) - 1))
         return Carve(shell, hollow, 0.018)
 
     def nose(self, center, radii):
@@ -308,12 +313,15 @@ class Collie:
 
     def owners(self, points):
         """The bone index that owns each surface point before blending."""
-        order = list(dog_rig.skeleton())
+        order = list(self.bones)
         owner = np.array([order.index(name) for name in self.regions(points, 'bone', 'Body')])
         head, body, jaw = order.index('Head'), order.index('Body'), order.index('Jaw')
         muzzle = (points[:, 1] < self.mouth_back + 0.015) & np.isin(owner, [head, jaw, body])
         owner[muzzle & (points[:, 2] < self.lip(points)) & (points[:, 2] > self.chin)] = jaw
         owner[(owner == jaw) & ~(muzzle & (points[:, 2] < self.lip(points)))] = head
+        for name, root in (('Tail', self.bones['Tail'][1]), ('EarLeft', self.joints['EarLeft'][0]), ('EarRight', self.joints['EarRight'][0])):
+            tip, end = self.joints[name][-2:]
+            owner[(owner == order.index(name)) & ((points - tip) @ (np.array(end) - root) > 0)] = order.index(name + 'Tip')
         return owner
 
 
@@ -464,7 +472,7 @@ class Pip(Collie):
 
     def build(self):
         s = self.sheet = Sheet(1345, 1.624 / 599, [(90, 1.215), (320, 0.508), (640, -0.375), (896, -1.068)], 381, 0.0027)
-        self.eyes, self.lid_cuts, self.inner_ears, self.soles = [], [], [], []
+        self.eyes, self.lid_cuts, self.inner_ears, self.soles, self.joints = [], [], [], [], {}
         self.chin = 0.84
         torso = self.torso([
             (376, 978, 1128, 0.235), (415, 974, 1150, 0.262), (465, 975, 1166, 0.250), (520, 974, 1184, 0.250),
@@ -529,7 +537,11 @@ class Pip(Collie):
             (-0.356, s.y(765), 1.310, 0.040, 0.024, (-0.7, 0.6, 0.5), 0.5),
         ]
         ears = [self.ear(folded, 0.018, 'EarLeft'), self.ear(upright, 0.018, 'EarRight')]
-        self.ear_pivots = {'EarLeft': (-0.172, -0.432, 1.355), 'EarRight': (0.172, -0.432, 1.355)}
+        # The tail's centre line, and the middle of cross-sections through the finished legs.
+        self.joints |= {
+            'Tail': ((0, 0.840, 0.453), (0, 1.203, 0.428)),
+            'Fore': (0.185, -0.395, -0.336), 'Hind': (0.185, 0.450, 0.372),
+        }
         face = self.mouth(Union([skull, jowl, muzzle, *lips, *forehead], 0.075), jaw,
                           [(760, 940), (797, 968), (815, 981), (835, 989), (852, 990), (870, 986), (900, 984)], 797)
         head = Union([Union([Union([face, *tufts], 0.030), *brows], 0.012), nose], 0.008)
@@ -591,7 +603,7 @@ class Buddy(Collie):
 
     def build(self):
         s = self.sheet = Sheet(704, 1.497 / 304, [(60, 1.100), (160, 0.555), (325, -0.335), (463, -1.025)], 198, 0.0050)
-        self.eyes, self.lid_cuts, self.inner_ears, self.soles = [], [], [], []
+        self.eyes, self.lid_cuts, self.inner_ears, self.soles, self.joints = [], [], [], [], {}
         self.chin = 0.765
         torso = self.torso([
             (191, 517, 600, 0.235), (212, 512, 615, 0.262), (240, 512, 622, 0.252), (270, 512, 629, 0.256),
@@ -657,7 +669,10 @@ class Buddy(Collie):
         tuft = [Tube([[x, s.y(374), z, 0.022, 0.018], [x + 0.022, s.y(379), z + 0.030, 0.016, 0.014],
                       [x + 0.034, s.y(379), z + 0.062, 0.005, 0.005]], mat='ear', bone='EarRight')
                 for x, z in ((0.165, 1.270), (0.203, 1.225))]
-        self.ear_pivots = {'EarLeft': (-0.180, -0.480, 1.215), 'EarRight': (0.180, -0.480, 1.215)}
+        self.joints |= {
+            'Tail': ((0, 0.810, 0.441), (0, 1.089, 0.428)),
+            'Fore': (0.185, -0.378, -0.329), 'Hind': (0.184, 0.468, 0.386),
+        }
         face = self.mouth(Union([skull, jowl, muzzle, *lips, *forehead], 0.075), jaw,
                           [(396, 511), (412, 520), (424, 526), (437, 530), (448, 529), (463, 527)], 412)
         head = Union([Union([Union([face, *tufts], 0.030), *brows], 0.016), nose], 0.008)

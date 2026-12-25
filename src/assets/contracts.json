@@ -81,6 +81,8 @@
           "height": "number",
           "pitch": "number",
           "tailPitch": "number",
+          "tailLift": "number",
+          "tailTipPitch": "number",
           "foreReach": "number",
           "hindReach": "number",
           "stanceWidth": "number"
@@ -103,6 +105,8 @@
           "hold": ["number", "number"],
           "height": "number",
           "headPitch": "number",
+          "tailLift": "number",
+          "tailTipPitch": "number",
           "foreReach": "number",
           "hindReach": "number",
           "stanceWidth": "number"
@@ -213,6 +217,28 @@
         "tailYaw": "number",
         "insideStride": "number"
       },
+      "tips": {
+        "tailDelay": "number",
+        "tailSwing": "number",
+        "tailTurnLag": "number",
+        "tailBounce": "number",
+        "tailPhase": "number",
+        "earLag": "number",
+        "earFollow": "number",
+        "earLimit": "number",
+        "earBounce": "number",
+        "earPhase": "number",
+        "flick": {
+          "periods": ["number", "number"],
+          "duration": "number",
+          "root": "number",
+          "tip": "number"
+        }
+      },
+      "reach": {
+        "fullStretch": "number",
+        "swingGrace": "number"
+      },
       "contactRecovery": {
         "duration": "number",
         "stanceAllowance": "number",
@@ -252,6 +278,13 @@
         ["clips", "gallop", "stride"],
         ["clips", "bark", "frequency"],
         ["idle", "poseBlend"],
+        ["tips", "tailTurnLag"],
+        ["tips", "earLag"],
+        ["tips", "flick", "periods", 0],
+        ["tips", "flick", "periods", 1],
+        ["tips", "flick", "duration"],
+        ["reach", "fullStretch"],
+        ["reach", "swingGrace"],
         ["contactRecovery", "duration"]
       ]
     }

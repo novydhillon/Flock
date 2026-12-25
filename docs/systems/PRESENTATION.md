@@ -14,6 +14,15 @@ Both models carry matching joint names and inherit the current movement, poses, 
 
 **Pip and Buddy, 25 December 2026 (FLOCK-159).** Their models follow approved turnaround sheets. In the kennel and crew previews a `clay` TSL patch adds fine relief from noise over the bind pose, uneven roughness and a soft edge light on top of the baked maps. The meadow models use baked textures only, and the other eight dogs are unchanged. The roll pose finds its lowest point by skinning heights only, because the previews have about 20,000 vertices. See [Pip and Buddy](../ASSETS.md#pip-and-buddy--25-december-2026).
 
+**Tail and ear tips, 25 December 2026 (FLOCK-159).** Pip and Buddy have a second bone in the tail and in each ear. `applyDogPose` moves them in code from `tips` in [dog-motion.json](../../src/assets/actors/dog-motion.json):
+
+- The tail tip repeats the root's wag 0.095 seconds later and a quarter wider, and trails a turn. The delay is a time, not a number of frames. In a sit, scratch or lie the root lifts (`tailLift`) and the tip curls up (`tailTipPitch`), so the tail rests just above the floor. Both start early on the way down and end late on the way up, or the brush would dip between poses.
+- The ear tips trail the head's own pitch, yaw and roll (`earLag`), bounce with the gait, and flick twice at the end of a fixed period that differs between the ears. The flicks come from the dog's animation clock and use no random numbers.
+- Pausing holds them, and the reduced-motion kennel keeps them at rest, as with the other joints.
+- A model without these bones poses exactly as before.
+
+Their leg links are shorter than the shared 0.385 m, because their elbows and knees sit inside nearly straight legs. `applyDogPose` makes up the missing reach by sliding each shoulder or hip towards its paw while the dog moves, and a play bow raises the rump by as much less as the legs are shorter. For every dog, a paw in mid-swing may now fall short of its target instead of pulling the body down (`reach.swingGrace`).
+
 ## Landscape orientation and camera scale — 4 December 2026
 
 F-UI-019 supersedes the portrait play layouts and prior fixed landscape view heights below. The installed-app manifest requests landscape in both directions. The loading splash is visible in either orientation. In portrait, the splash fades into the rotate cue when the meadow is ready, and all game surfaces stay hidden, including QA. A startup error stays on the splash so the player can retry. The controller clears held input, pauses audio and leaves meadow and menu state in place while frame updates are suspended.

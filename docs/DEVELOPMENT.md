@@ -373,7 +373,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/ui.test.js` | Production controller navigation, rewards, restart, input and continuous soundtrack using real FarmAudio with WebAudio substitutes |
 | `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases, report the staged balance and confirm; locked and unaffordable cards, spoken names, the dog strip and its scroll cue, the Kennel shortcut |
 | `tests/asset-pipeline.test.js` | Catalog, source contracts, dependency failures and packaged asset manifest |
-| `tests/collie-models.test.js` | The Pip and Buddy exports: standing size, paws on the ground, one closed surface, no spikes in any pose, lips that part, a roll that rests on the ground, coat weights, and the preview-only clay patch and its shader graph |
+| `tests/collie-models.test.js` | The Pip and Buddy exports: standing size, paws on the ground, one closed surface, no spikes in any pose, lips that part, a roll that rests on the ground, joints centred in the legs, ears and tail, a tail that stays above the floor, tips that trail and flick, models without tip bones, coat weights, and the preview-only clay patch and its shader graph |
 | `tests/dog-tools.test.js` | Dog photograph tool arguments: defaults, choices and rejected folders, sizes and names |
 | `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
@@ -975,4 +975,6 @@ FLOCK-159. Pending device observation, on an iPhone and an Android phone in land
 2. **Movement.** Wait through sit, play bow, lie down, scratch and roll over. Look for tears, spikes or flattened joints at the shoulders, hips, jaw and tail. The roll is the slowest moment: it must not stutter.
 3. **Coats.** Look at a saved Pip or Buddy with another coat. Fur changes colour; eyes, nose, inner ears and pads don't. No bright lines run round Pip's blaze, brows, eyes or socks.
 4. **Meadow.** Play with both dogs on the team. At game distance each is easy to tell apart, the paws touch the ground, and a gallop, sharp turn and bark look right.
-5. **Cost.** Compare the first kennel opening and the frame rate, in the kennel and in a full meadow, with the build before this change.
+5. **Tail and ears.** Standing, the tail tip swishes a moment behind the root. Sitting, lying and scratching, the tail rests on the ground and doesn't sink into it. The ears flick now and then at rest, bounce in a run and trail a turn of the head, without looking nervous or rubbery. With reduced motion on, the kennel dog holds still, ears and tail too.
+6. **Legs.** Elbows and knees bend inside the leg in the sit, lie, bow and roll. In a walk and a gallop the shoulders slide without a visible stretch, and the paws don't skate.
+7. **Cost.** Compare the first kennel opening and the frame rate, in the kennel and in a full meadow, with the build before this change.

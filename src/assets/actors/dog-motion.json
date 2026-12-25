@@ -9,6 +9,8 @@
       "height": 0.22,
       "pitch": -0.53,
       "tailPitch": 0.55,
+      "tailLift": 0.59,
+      "tailTipPitch": 0.3,
       "foreReach": 0.1,
       "hindReach": 0.18,
       "stanceWidth": 0.035
@@ -31,6 +33,8 @@
       "hold": [3, 8],
       "height": 0.4,
       "headPitch": 0.24,
+      "tailLift": 0.36,
+      "tailTipPitch": 0.15,
       "foreReach": 0.075,
       "hindReach": 0.13,
       "stanceWidth": 0.035
@@ -140,6 +144,28 @@
     "headYaw": 0.44,
     "tailYaw": 0.17,
     "insideStride": 0.22
+  },
+  "tips": {
+    "tailDelay": 0.095,
+    "tailSwing": 1.25,
+    "tailTurnLag": 0.16,
+    "tailBounce": 0.07,
+    "tailPhase": 1.1,
+    "earLag": 0.09,
+    "earFollow": 0.75,
+    "earLimit": 0.4,
+    "earBounce": 0.16,
+    "earPhase": 1,
+    "flick": {
+      "periods": [4.3, 6.7],
+      "duration": 0.42,
+      "root": 0.09,
+      "tip": 0.3
+    }
+  },
+  "reach": {
+    "fullStretch": 0.384,
+    "swingGrace": 0.25
   },
   "contactRecovery": {
     "duration": 0.105,
