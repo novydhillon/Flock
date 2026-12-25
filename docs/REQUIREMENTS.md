@@ -1019,3 +1019,14 @@ FLOCK-147, from the owner's cliff reference photographs. This section supersedes
 - Sharp top edges belong to rock cliffs. The face itself is grey stone with a procedural pattern of cracks, fractured blocks and some vertical joints. Some loose rocks are allowed, but blocks must not hide the face or make it read only as a pile of rocks.
 - Keep the existing cliff chances and cliff-bearing levels, everything inside the fence, simulation and saved data unchanged. Faces have no mesh folds, and trees and bushes stay off them.
 - Both WebGPU (TSL node materials) and WebGL 2 show these features using procedural materials, with no new dependencies or texture files. Keep phone rendering costs bounded without a large triangle-count increase; compare levels 7 and 54 before and after. Geometry and material tests do not establish rendered appearance or phone frame time.
+
+## Pip and Buddy models - 25 December 2026
+
+FLOCK-159, approved by the owner. For Pip and Buddy this supersedes the shared dog model limits and the earlier look of their sculpts.
+
+- Pip (an adult) and Buddy (between a puppy and an adolescent) each have their own model that matches the approved turnaround sheet in `art/references/dogs/` in shape, markings and hand-worked clay style. Each has a full-detail version for the 3D previews and a reduced version for the meadow.
+- Limits for these two dogs only: preview at most 30,000 triangles and 2 MB; gameplay at most 4,000 triangles and 384 KB. The other eight dogs keep their models and limits.
+- Every existing movement, idle pose and bark works unchanged on the new models, at the same height and length as before.
+- Meadow rendering uses baked textures only. The previews add a clay surface and a soft edge light in TSL on the game's renderer, on both backends.
+- Saved alternate coats still recolour the fur and leave the eyes, nose, mouth, inner ears and paw pads alone. Saved data is unchanged.
+- The Blender files are kept in the repository, and the starter-dog generator must not write over either dog.

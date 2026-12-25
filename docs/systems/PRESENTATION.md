@@ -12,6 +12,8 @@ Every dog has a single connected skinned mesh in each of two replaceable models.
 
 Both models carry matching joint names and inherit the current movement, poses, preview choreography and reduced-motion behavior. Multiple copies of a dog use independent skeletons and share geometry and textures.
 
+**Pip and Buddy, 25 December 2026 (FLOCK-159).** Their models follow approved turnaround sheets. In the kennel and crew previews a `clay` TSL patch adds fine relief from noise over the bind pose, uneven roughness and a soft edge light on top of the baked maps. The meadow models use baked textures only, and the other eight dogs are unchanged. The roll pose finds its lowest point by skinning heights only, because the previews have about 20,000 vertices. See [Pip and Buddy](../ASSETS.md#pip-and-buddy--25-december-2026).
+
 ## Landscape orientation and camera scale — 4 December 2026
 
 F-UI-019 supersedes the portrait play layouts and prior fixed landscape view heights below. The installed-app manifest requests landscape in both directions. The loading splash is visible in either orientation. In portrait, the splash fades into the rotate cue when the meadow is ready, and all game surfaces stay hidden, including QA. A startup error stays on the splash so the player can retry. The controller clears held input, pauses audio and leaves meadow and menu state in place while frame updates are suspended.

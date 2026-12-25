@@ -21,7 +21,7 @@ The game build packs and embeds dependencies without Blender at CI time. The com
 
 ## Dog export and replacement
 
-Each of the ten kennel catalog IDs has two independent DCC exports at `art/models/actors/dogs/<catalog-id>/gameplay.glb` and `art/models/actors/dogs/<catalog-id>/preview.glb`. The folder names are `buddy`, `pip` and `dog-3` through `dog-10`. A new adoption uses the pair for its catalog ID. The current exports are the initial game sculpts. The ten characters vary in silhouette and coat within the current kennel roster.
+Each of the ten kennel catalog IDs has two independent DCC exports at `art/models/actors/dogs/<catalog-id>/gameplay.glb` and `art/models/actors/dogs/<catalog-id>/preview.glb`. The folder names are `buddy`, `pip` and `dog-3` through `dog-10`. A new adoption uses the pair for its catalog ID. Pip and Buddy are modelled from approved turnaround sheets (see [Pip and Buddy](#pip-and-buddy--25-december-2026)); the other eight are the initial game sculpts. The ten characters vary in silhouette and coat within the current kennel roster.
 
 1. Import the GLB you want to replace in Blender using **Bone Dir → Blender** to preserve the rig's local axes and **Merge Vertices** to weld the surface across UV seams. Keep a local `.blend` as the editable working file. For an FBX handoff, move the replacement surface onto the existing armature and check its weights on the named bones.
 2. Keep a single continuous indexed, skinned mesh named `DogMesh`, with one material and one primitive. The scene root is `Dog`, with `DogMesh` and the `Rig` skeleton as direct children. Use metres, +Y up and local +Z forward in the glTF export. Keep mesh and root transforms at identity and the bones' local rest axes and scales unchanged.
@@ -34,7 +34,24 @@ Each of the ten kennel catalog IDs has two independent DCC exports at `art/model
      --python scripts/export-gltf.py -- art/models/actors/dogs/pip/preview.glb --no-animations
    ```
 
-The starter exports use 1,790 gameplay triangles and 6,400 preview triangles. The build validates the caps and the binding contract in the [model catalog](../art/catalog.json). A rebuild updates the content hash for the changed dog and variant. Follow the [tool catalog](../scripts/README.md) if you need to regenerate the starter sculptures.
+The eight starter exports use 1,790 gameplay triangles and 6,400 preview triangles. The build validates the caps and the binding contract in the [model catalog](../art/catalog.json). A rebuild updates the content hash for the changed dog and variant. Follow the [tool catalog](../scripts/README.md) if you need to regenerate the starter sculptures.
+
+## Pip and Buddy — 25 December 2026
+
+FLOCK-159. Both dogs are modelled from the turnaround sheets the owner approved, [Pip's](../art/references/dogs/pip-turnaround.jpg) and [Buddy's](../art/references/dogs/buddy-turnaround.png). [Making a character model](agents/model-creation.md) describes the workflow.
+
+| Item | Where |
+|---|---|
+| Blender files | `art/blender/dogs/{pip,buddy}-{gameplay,preview}.blend`, with packed textures |
+| Exports | `art/models/actors/dogs/{pip,buddy}/{gameplay,preview}.glb`, the same slots as before |
+| Sculpt source | [scripts/blender/collies.py](../scripts/blender/collies.py), built by [scripts/build-collie-models.py](../scripts/build-collie-models.py) |
+| Limits | `dogs.overrides` in the [model catalog](../art/catalog.json): gameplay 4,000 triangles and 384 KB, preview 30,000 triangles and 2 MB. The other eight dogs keep the shared limits |
+
+- **Rig.** Bone names, hierarchy, rest axes, pivots and equal leg links are unchanged, so the existing motion data drives both dogs. The sculpt is made in the runtime standing pose and un-posed through its skin weights to the bind pose.
+- **Gameplay** uses the baked albedo and normal map on the stock material.
+- **Preview** adds a roughness map (glossier nose and eyes) and the `clay` TSL patch: fine relief, uneven roughness and a soft edge light. `createDogModel` applies it only to a preview whose mesh has the `flockClay` custom property set to true. Its values are `material.clay` in [dog-rig.json](../src/assets/actors/dog-rig.json).
+- **Alternate coats** use the same `flockCoatMask` weights as the other dogs. Their colour edges are painted across triangles, so the mesh also has `flockPaintedBorders` set to true: the recolour then reads from the albedo how much of the fur is dark or pale, or white fur beside black would glow.
+- **Editing.** A change made by hand in a `.blend` is exported with `export-gltf.py --no-animations --compact`. Running `build-collie-models.py` afterwards replaces both files, so carry lasting changes into the script or stop using it for that dog. `generate-dog-models.py` refuses Pip and Buddy.
 
 ## Inventory
 

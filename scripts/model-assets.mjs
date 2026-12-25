@@ -311,13 +311,15 @@ async function bake(entry, projectRoot) {
 
 function expandDogModels(dogs) {
   if (!dogs) return [];
-  const { ids, gameplay, preview, license } = dogs;
+  const { ids, gameplay, preview, overrides = {}, license } = dogs;
   assert(
     Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === 'string' && identifier.test(id)),
     `${catalogFile}: invalid dog model IDs`,
   );
+  const unknown = Object.keys(overrides).filter((id) => !ids.includes(id));
+  assert(unknown.length === 0, `${catalogFile}: dog budget overrides for unknown IDs: ${unknown.join(', ')}`);
   return ids.flatMap((id) =>
-    Object.entries({ gameplay, preview }).map(([dogVariant, limits]) => ({
+    Object.entries({ gameplay, preview, ...overrides[id] }).map(([dogVariant, limits]) => ({
       ...limits,
       id: `dog-${id}-${dogVariant}`,
       source: `art/models/actors/dogs/${id}/${dogVariant}.glb`,

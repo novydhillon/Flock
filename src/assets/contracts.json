@@ -302,6 +302,15 @@
     "shape": {
       "material": {
         "roughness": "number",
+        "clay": {
+          "layers": [
+            ["number", "number"],
+            ["number", "number"]
+          ],
+          "mottle": "number",
+          "rim": ["number", "number", "number"],
+          "rimPower": "number"
+        },
         "palette": {
           "coat": "string",
           "cheek": "string",

@@ -2,13 +2,20 @@ import { MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   Fn,
   If,
+  abs,
   attribute,
   clamp,
   uniformArray,
   length,
+  log2,
+  luminance,
   materialEmissive,
+  materialNormal,
+  materialRoughness,
+  mx_noise_float,
   normalWorld,
   sRGBTransferEOTF,
+  sRGBTransferOETF,
   normalize,
   context,
   dot,
@@ -27,6 +34,8 @@ import {
   min,
   normalLocal,
   normalView,
+  positionGeometry,
+  positionViewDirection,
   positionView,
   positionWorld,
   reference,
@@ -73,6 +82,23 @@ const bumpFromHeight = (heightAt, scale, extraBump = null) => {
     return det.abs().mul(normalView).sub(grad).normalize();
   })();
 };
+
+// The same surface-gradient perturbation on top of the material's own normal map, for a height
+// given in metres over the surface, so its slope is the same at any zoom.
+const reliefFromHeight = (height) =>
+  Fn(() => {
+    const normal = materialNormal.toVar(),
+      sigmaX = positionView.dFdx(),
+      sigmaY = positionView.dFdy(),
+      r1 = sigmaY.cross(normal),
+      r2 = normal.cross(sigmaX),
+      det = sigmaX.dot(r1).mul(faceDirection);
+    return det
+      .abs()
+      .mul(normal)
+      .sub(det.sign().mul(height.dFdx().mul(r1).add(height.dFdy().mul(r2))))
+      .normalize();
+  })();
 
 // Turns the field's sandy soil into the medium-dark brown earth of the outer cliffs (linear RGB factors).
 const CLIFF_EARTH_TINT = [0.44, 0.43, 0.55];
@@ -282,11 +308,12 @@ const BUILDERS = {
     chain.vibrancy = gain;
   },
   // Recolors a coat atlas blend: the mask arrives in uv1 and uv2.x.
-  dogCoat(chain, material, { from, to }) {
+  // With `paintedBorders`, colour edges cross the triangles, so the interpolated mask is wrong beside an
+  // edge. The texel's brightness then decides how much of the fur is pale; the mask covers pale fur in shade.
+  dogCoat(chain, material, { from, to, paintedBorders }) {
     const mask = vec3(uv(1), uv(2).x),
       coverage = dot(mask, vec3(1)),
-      weights = mask.div(max(coverage, 0.00001)),
-      blend = (m) =>
+      blend = (m, weights) =>
         sRGBTransferEOTF(
           vec4(
             vec3(m[0], m[1], m[2])
@@ -295,8 +322,50 @@ const BUILDERS = {
               .add(vec3(m[6], m[7], m[8]).mul(weights.z)),
             1,
           ),
-        ).rgb;
-    chain.tint = mix(vec3(1), blend(to).div(max(blend(from), vec3(0.00001))), min(coverage, 1));
+        ).rgb,
+      recolor = (weights) => blend(to, weights).div(max(blend(from, weights), vec3(0.00001)));
+    let tint;
+    if (paintedBorders) {
+      const patch = mask.y.div(max(mask.x.add(mask.y), 0.00001)),
+        tone = (color) => sRGBTransferOETF(vec4(vec3(luminance(color)), 1)).x,
+        dark = luminance(blend(from, vec3(1, 0, 0))),
+        shade = luminance(materialColor.rgb).div(dark),
+        darkTone = tone(vec3(dark)),
+        brightness = tone(materialColor.rgb)
+          .sub(darkTone)
+          .div(tone(blend(from, vec3(0, 0, 1))).sub(darkTone)),
+        pale = max(clamp(brightness, 0, 1), mask.z).mul(smoothstep(1.4, 2.2, shade)),
+        coat = float(1).sub(pale);
+      tint = recolor(vec3(coat.mul(float(1).sub(patch)), coat.mul(patch), pale));
+    } else tint = recolor(mask.div(max(coverage, 0.00001)));
+    chain.tint = mix(vec3(1), tint, min(coverage, 1));
+  },
+  // Hand-worked clay for the kennel previews (FLOCK-159). The relief is noise over the bind pose, so
+  // it stays put on the skin while the dog moves. `layers` holds [features per metre, height in metres].
+  clay(chain, material, { layers, mottle, rim, rimPower }) {
+    const restX = length(positionGeometry.dFdx()),
+      restY = length(positionGeometry.dFdy()),
+      stretch = (rest, posed) => abs(log2(max(rest, 1e-7).div(max(length(posed), 1e-7)))),
+      // Skin that folds at a bent joint would squash the noise into wrinkles, so it stays smooth.
+      even = float(1).sub(
+        smoothstep(0.35, 0.8, max(stretch(restX, positionView.dFdx()), stretch(restY, positionView.dFdy()))),
+      );
+    const noiseAt = (frequency) => {
+      const spread = max(restX, restY).mul(frequency);
+      // Features smaller than a couple of pixels would shimmer, so they fade out first.
+      return mx_noise_float(positionGeometry.mul(frequency))
+        .mul(float(1).sub(smoothstep(0.25, 0.7, spread)))
+        .mul(even);
+    };
+    const [broad, fine] = layers.map(([frequency, height]) => ({ noise: noiseAt(frequency), height }));
+    chain.relief = broad.noise.mul(broad.height).add(fine.noise.mul(fine.height));
+    chain.roughness = clamp(materialRoughness.add(broad.noise.mul(mottle)), 0.05, 1);
+    // A soft edge light picks the dark coat off the background, stronger towards the sky.
+    const edge = float(1)
+        .sub(min(abs(dot(normalView, positionViewDirection)), 1))
+        .pow(rimPower),
+      sky = normalWorld.y.mul(0.35).add(0.65);
+    (chain.lit ??= []).push((rgb) => rgb.add(vec3(...rim).mul(edge.mul(sky))));
   },
   // Thruster light that pools on the ground under the robot dogs.
   thrusterGlow(chain, material, { source, heightFalloff, gradeFalloff }) {
@@ -417,6 +486,8 @@ export class FlockStandardNodeMaterial extends MeshStandardNodeMaterial {
       if (deformer) this.positionNode = deformer;
       if (chain.emissive) this.emissiveNode = materialEmissive.add(chain.emissive);
       if (chain.height) this.normalNode = bumpFromHeight(chain.height, this.bumpScale, chain.extraBump);
+      if (chain.relief) this.normalNode = reliefFromHeight(chain.relief);
+      if (chain.roughness) this.roughnessNode = chain.roughness;
       if (chain.opacity) this.opacityNode = chain.opacity;
       this.litStages = chain.lit ?? [];
       this.vibrancyGain = chain.vibrancy ?? null;

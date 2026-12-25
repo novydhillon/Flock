@@ -191,7 +191,44 @@ const tuckedPaw = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), rollPo
 const hip = new Vector3();
 const rootInverse = new Matrix4();
 const localMatrix = new Matrix4();
-const skinVertex = new Vector3();
+const boneMatrix = new Matrix4();
+
+// The height row of each bone's skinning matrix, reused between frames.
+const heightRows = [];
+
+// The preview sculpts have about 20,000 vertices. Only heights matter here, so this skins one
+// coordinate instead of calling `getVertexPosition`, which builds whole matrices per vertex.
+function lowestSkinHeight(skin, toDog) {
+  const { position, skinIndex, skinWeight } = skin.geometry.attributes;
+  const { bones, boneInverses } = skin.skeleton;
+  toDog.multiply(skin.bindMatrixInverse);
+  bones.forEach((bone, i) => {
+    const e = boneMatrix
+      .multiplyMatrices(toDog, bone.matrixWorld)
+      .multiply(boneInverses[i])
+      .multiply(skin.bindMatrix).elements;
+    const row = (heightRows[i] ??= new Float64Array(4));
+    row[0] = e[1];
+    row[1] = e[5];
+    row[2] = e[9];
+    row[3] = e[13];
+  });
+  let lowest = Infinity;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i);
+    let height = 0;
+    for (let slot = 0; slot < 4; slot++) {
+      const weight = skinWeight.getComponent(i, slot);
+      if (weight === 0) continue;
+      const row = heightRows[skinIndex.getComponent(i, slot)];
+      height += weight * (row[0] * x + row[1] * y + row[2] * z + row[3]);
+    }
+    if (height < lowest) lowest = height;
+  }
+  return lowest;
+}
 
 // During a rollover the support transfers from paws to shoulder, back and ear.
 // Use the lowest sculpted vertex in the dog's own frame for this brief action.
@@ -200,12 +237,7 @@ function groundRoll(dog, rig) {
   if (skin) {
     dog.updateWorldMatrix(true, false);
     dog.updateMatrixWorld(true);
-    const e = localMatrix.copy(dog.matrixWorld).invert().multiply(skin.matrixWorld).elements;
-    let lowest = Infinity;
-    for (let i = 0; i < skin.geometry.attributes.position.count; i++) {
-      const p = skin.getVertexPosition(i, skinVertex);
-      lowest = Math.min(lowest, e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13]);
-    }
+    const lowest = lowestSkinHeight(skin, localMatrix.copy(dog.matrixWorld).invert().multiply(skin.matrixWorld));
     rig.position.y -= lowest;
     return;
   }

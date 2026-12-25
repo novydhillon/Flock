@@ -373,6 +373,8 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/ui.test.js` | Production controller navigation, rewards, restart, input and continuous soundtrack using real FarmAudio with WebAudio substitutes |
 | `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases, report the staged balance and confirm; locked and unaffordable cards, spoken names, the dog strip and its scroll cue, the Kennel shortcut |
 | `tests/asset-pipeline.test.js` | Catalog, source contracts, dependency failures and packaged asset manifest |
+| `tests/collie-models.test.js` | The Pip and Buddy exports: standing size, paws on the ground, one closed surface, no spikes in any pose, lips that part, a roll that rests on the ground, coat weights, and the preview-only clay patch and its shader graph |
+| `tests/dog-tools.test.js` | Dog photograph tool arguments: defaults, choices and rejected folders, sizes and names |
 | `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |
@@ -964,3 +966,13 @@ On both WebGPU and WebGL 2, inspect grazing views through bends for visibly floa
 ## FLOCK-148 phone smoke checks — 24 December 2026
 
 Pending device observation: on landing, open and close Kennel, Meadows, the party picker and QA repeatedly; verify the background camera does not move or zoom. In meadow 5, open and close QA and verify the same meadow, flock and real profile remain; finish and reload to verify the real reward saved. Check the Resume label and first-change balance message before editing. Reject an out-of-bounds move (no test session), then make a valid move (test session, real save unchanged). On results, open/close QA and add test bones: the earned reward text must survive. Then explicitly jump to meadows 1 and 100. Repeat in both phone orientations.
+
+## Pip and Buddy phone checks - 25 December 2026
+
+FLOCK-159. Pending device observation, on an iPhone and an Android phone in landscape:
+
+1. **Kennel.** Open the kennel on Pip, then Buddy. Compare each with its sheet in `art/references/dogs/`: ears (one folded, one upright), brows, eyes, white ruff, socks and tail tip. The coat reads as hand-worked clay with a soft light edge, without shimmer or crawling dots.
+2. **Movement.** Wait through sit, play bow, lie down, scratch and roll over. Look for tears, spikes or flattened joints at the shoulders, hips, jaw and tail. The roll is the slowest moment: it must not stutter.
+3. **Coats.** Look at a saved Pip or Buddy with another coat. Fur changes colour; eyes, nose, inner ears and pads don't.
+4. **Meadow.** Play with both dogs on the team. At game distance each is easy to tell apart, the paws touch the ground, and a gallop, sharp turn and bark look right.
+5. **Cost.** Compare the first kennel opening and the frame rate, in the kennel and in a full meadow, with the build before this change.

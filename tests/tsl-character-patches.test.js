@@ -41,4 +41,9 @@ test('dog coat variation records two 9-float sRGB matrices and a program per coa
   // The node graph bakes the colours in, so two coats must never share a compiled program.
   assert.notEqual(material.customProgramCacheKey(), coat(other).customProgramCacheKey());
   assert.equal(material.customProgramCacheKey(), coat(to).customProgramCacheKey());
+  assert.equal(patch.paintedBorders, false);
+  const painted = new THREE.MeshStandardMaterial();
+  applyCoatVariation(painted, from, to, { paintedBorders: true });
+  assert.equal(materialPatches(painted)[0].paintedBorders, true);
+  assert.notEqual(painted.customProgramCacheKey(), material.customProgramCacheKey());
 });

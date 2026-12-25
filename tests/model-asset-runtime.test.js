@@ -175,3 +175,35 @@ test('a replacement dog export with an incompatible paw joint names the offendin
   writeFileSync(source, asset);
   await assert.rejects(bakeModelAssets(directory), /buddy\/preview\.glb:.*ForeLeftPaw/);
 });
+
+test('dog budget overrides raise one dog, fail over the raised limit and reject unknown dogs', async (t) => {
+  const { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { bakeModelAssets } = await import('../scripts/model-assets.mjs');
+  const directory = mkdtempSync(join(tmpdir(), 'flock-dog-budget-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  cpSync(new URL('../art/', import.meta.url), join(directory, 'art'), { recursive: true });
+  const path = join(directory, 'art/catalog.json');
+  const original = readFileSync(path, 'utf8');
+  const bakeWith = (change) => {
+    const catalog = JSON.parse(original);
+    change(catalog.dogs);
+    writeFileSync(path, JSON.stringify(catalog));
+    return bakeModelAssets(directory);
+  };
+  await bakeWith(() => {});
+  // Without its override, the shared limit applies again.
+  await assert.rejects(
+    bakeWith((dogs) => delete dogs.overrides.pip.gameplay),
+    /pip\/gameplay\.glb/,
+  );
+  await assert.rejects(
+    bakeWith((dogs) => (dogs.overrides.buddy.preview.maxTriangles = 100)),
+    /buddy\/preview\.glb/,
+  );
+  await assert.rejects(
+    bakeWith((dogs) => (dogs.overrides.rex = dogs.overrides.pip)),
+    /unknown IDs: rex/,
+  );
+});
