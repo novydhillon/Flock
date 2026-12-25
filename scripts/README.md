@@ -150,8 +150,8 @@ FLOCK-159. `scripts/build-collie-models.py` runs in Blender and makes both versi
 | Module | What it does |
 |---|---|
 | `sdf.py` | Signed-distance shapes (ellipsoids, tubes, smooth unions, carving, dents), meshing, projection and ray casting in NumPy |
-| `dog_rig.py` | The dog skeleton, the runtime standing pose, skin weights and un-posing the sculpt to the bind pose |
-| `dog_bake.py` | Rasterizes the UV atlas; tangent normals, contact shade, edge padding and palette PNGs |
+| `dog_rig.py` | The dog skeleton, the runtime standing pose, skin weights fitted to the folded leg poses, and un-posing the sculpt to the bind pose |
+| `dog_bake.py` | Splits UV islands that fold over themselves and rasterizes the atlas; tangent normals, contact shade, edge padding and palette PNGs |
 | `collies.py` | Pip and Buddy: their shapes in turnaround-sheet pixels, bone regions and paint |
 | `crew.py` | Spreads the slow sculpt evaluation over helper processes |
 

@@ -91,7 +91,7 @@ def unpose(points, weights, bones):
 
 # Blend width (metres along the surface) at each bone's joint with its parent.
 SOFTNESS = {
-    'Tail': 0.035, 'Head': 0.120, 'EarLeft': 0.028, 'EarRight': 0.028, 'Jaw': 0.012,
+    'Tail': 0.035, 'Head': 0.120, 'EarLeft': 0.028, 'EarRight': 0.028, 'Jaw': 0.030,
     # The idle poses fold the thick legs by up to 150 degrees, which tears a narrow blend.
     'Upper': 0.150, 'Lower': 0.130, 'Paw': 0.060,
 }
@@ -134,6 +134,95 @@ def diffuse_weights(points, edges, owners, bones, limit=4):
         weights[:, names.index(name)] = np.maximum(own, 0)
     weights[:, names.index('Body')] = np.maximum(1 - weights.sum(axis=1), 0)
     return limit_weights(weights, limit)
+
+
+# Leg pitches in degrees (upper, lower, paw) at the tightest moments of the runtime poses.
+FOLDS = {
+    'Fore': [(49, -65, 46), (53, -138, 85), (20, -130, 83), (93, -143, 34), (82, -133, 49), (31, -85, 57), (54, -88, 37)],
+    'Hind': [(-67, 139, -42), (-94, 135, -41), (-45, 54, -37), (-105, 137, 34), (-119, 151, -29), (-2, 132, -126),
+             (-58, 65, -9), (-105, 52, 57)],
+}
+
+
+def fold_matrices(chain, bones, angles):
+    """4x4 matrices that move standing points with the body, then with each bone of a folded leg."""
+    standing = standing_pose(bones)
+    matrices, parent, world = [np.eye(4)], 'Rig', np.eye(4)
+    world[:3, 3] = bones['Rig'][1]
+    for name, angle in zip(chain, angles):
+        local, inverse = np.eye(4), np.eye(4)
+        # glTF and Blender share the X axis, so a runtime pitch keeps its sign.
+        local[:3, :3] = turn_x(math.radians(angle))
+        local[:3, 3] = bones[name][1] - bones[parent][1]
+        world, parent = world @ local, name
+        inverse[:3, 3] = -bones[name][1]
+        matrices.append(world @ inverse @ np.linalg.inv(standing[name]))
+    return np.stack(matrices)
+
+
+def onto_simplex(values, total):
+    """The nearest non-negative rows that sum to `total`."""
+    ordered = -np.sort(-values, axis=1)
+    excess = np.cumsum(ordered, axis=1) - total[:, None]
+    count = ((ordered - excess / np.arange(1, values.shape[1] + 1)) > 0).sum(axis=1)
+    return np.maximum(values - (excess[np.arange(len(values)), count - 1] / count)[:, None], 0)
+
+
+def relax_folds(points, edges, weights, bones, width=0.09, reach=0.25, rounds=1200):
+    """Refit the leg weights so that knees and elbows fold into round shapes.
+
+    The motion bends the skeleton 61 degrees in a stand while the sculpted legs are nearly
+    straight, so each pivot lies on or outside the skin and any blend of two bones comes to a
+    point there. This smooths the folded poses by `width` metres and finds the body, upper, lower
+    and paw weights that come closest in all of them. The stand itself doesn't depend on weights.
+    """
+    names = list(bones)
+    weights = weights.copy()
+    lengths = np.linalg.norm(points[edges[:, 0]] - points[edges[:, 1]], axis=1)
+    homogeneous = np.column_stack([points, np.ones(len(points))])
+    for leg in ('ForeLeft', 'ForeRight', 'HindLeft', 'HindRight'):
+        chain = [leg + part for part in ('Upper', 'Lower', 'Paw')]
+        columns = [names.index(name) for name in ['Body', *chain]]
+        owned = weights[:, columns[1:]].sum(axis=1)
+        area = np.flatnonzero(owned > 0.02)
+        local = np.full(len(points), -1)
+        local[area] = np.arange(len(area))
+        links = local[edges]
+        inside, crossing = (links >= 0).all(axis=1), (links >= 0).sum(axis=1) == 1
+        a, b = links[inside].T
+        size = len(area)
+        degree = np.maximum(np.bincount(np.concatenate([a, b]), minlength=size), 1)
+
+        def average(values):
+            sums = [np.bincount(a, v[b], size) + np.bincount(b, v[a], size) for v in values.T]
+            return np.stack(sums, axis=1) / degree[:, None]
+
+        pivot = (standing_pose(bones)[chain[1]] @ np.append(bones[chain[1]][1], 1))[:3]
+        near = np.exp(-((points[area] - pivot)[:, 1:] ** 2).sum(axis=1) / reach ** 2) * np.clip((owned[area] - 0.02) / 0.3, 0, 1)
+        near[links[crossing].max(axis=1)] = 0
+        near = near[:, None]
+        spacing = lengths[inside].mean()
+        first = weights[area][:, columns]
+        moves, targets = [], []
+        for angles in FOLDS[leg[:4]]:
+            move = np.einsum('bij,nj->nbi', fold_matrices(chain, bones, angles), homogeneous[area])[..., :3] - points[area][:, None]
+            target = np.einsum('nbi,nb->ni', move, first) + points[area]
+            for _ in range(round(2 * (width / spacing) ** 2)):
+                target = target + 0.5 * near * (average(target) - target)
+            moves.append(move)
+            targets.append(target - points[area])
+        scale = 0.15 ** 2 * len(moves)
+        square = sum(np.einsum('nbi,nci->nbc', move, move) for move in moves) / scale
+        goal = sum(np.einsum('nbi,ni->nb', move, target) for move, target in zip(moves, targets)) / scale
+        # Neighbours on a finer mesh differ less, so the pull towards them grows to match.
+        even, keep = 0.3 * (0.012 / spacing) ** 2, 0.02
+        step = near ** 0.5 / (np.trace(square, axis1=1, axis2=2) + even + keep)[:, None]
+        fitted, total = first, first.sum(axis=1)
+        for _ in range(rounds):
+            slope = np.einsum('nbc,nc->nb', square, fitted) - goal + even * (fitted - average(fitted)) + keep * (fitted - first)
+            fitted = onto_simplex(fitted - step * slope, total)
+        weights[np.ix_(area, columns)] = fitted
+    return weights
 
 
 def limit_weights(weights, limit=4):

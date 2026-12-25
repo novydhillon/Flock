@@ -8,6 +8,56 @@ import numpy as np
 import sdf
 
 
+def overlapping(triangle, others, slack=1e-5):
+    """Which of the 2D `others` (n,3,2) cover some of the same area as `triangle`."""
+    hit = ((others.min(axis=1) < triangle.max(axis=0) - slack) & (others.max(axis=1) > triangle.min(axis=0) + slack)).all(axis=1)
+    near = np.flatnonzero(hit)
+    others = others[near]
+    apart = np.zeros(len(near), dtype=bool)
+    for k in range(3):
+        for edge in (np.broadcast_to(triangle[k - 1] - triangle[k], (len(near), 2)), others[:, k - 1] - others[:, k]):
+            axis = np.stack([-edge[:, 1], edge[:, 0]], axis=1) / np.maximum(np.linalg.norm(edge, axis=1), 1e-12)[:, None]
+            a, b = axis @ triangle.T, np.einsum('nd,nkd->nk', axis, others)
+            apart |= (a.max(axis=1) <= b.min(axis=1) + slack) | (b.max(axis=1) <= a.min(axis=1) + slack)
+    hit[near] = ~apart
+    return hit
+
+
+def flat_islands(uv, corner):
+    """Number the UV islands so that no island covers itself.
+
+    Blender's smart projection lets a curled island fold over itself, and both layers would then
+    share texels. `corner` (n,3) holds the joined UV corner ids. Each island grows from its
+    largest triangle and leaves out the triangles that would overlap; those start new islands.
+    """
+    edges = {}
+    for face, ids in enumerate(corner.tolist()):
+        for k in range(3):
+            edges.setdefault(tuple(sorted((ids[k - 1], ids[k]))), []).append(face)
+    beside = [[] for _ in corner]
+    for faces in edges.values():
+        for face in faces:
+            beside[face] += [other for other in faces if other != face]
+    a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    size = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])
+    island = np.full(len(uv), -1)
+    count = 0
+    for start in np.argsort(-size, kind='stable'):
+        if island[start] >= 0:
+            continue
+        members, queue, seen = [], [start], {start}
+        for face in queue:
+            if members and overlapping(uv[face], uv[members]).any():
+                continue
+            members.append(face)
+            fresh = [other for other in beside[face] if island[other] < 0 and other not in seen]
+            seen.update(fresh)
+            queue += fresh
+        island[members] = count
+        count += 1
+    return island
+
+
 def rasterize(uv, corners, normals, size):
     """Interpolate position and normal for each covered texel of a triangle UV layout.
 
@@ -34,6 +84,17 @@ def rasterize(uv, corners, normals, size):
         position[y, x] = weights @ corners[index]
         normal[y, x] = weights @ normals[index]
         triangle[y, x] = index
+    # A triangle thinner than a texel may cover no texel centre, and would then show another island's padding.
+    for index, points in enumerate(pixels):
+        lengths = np.linalg.norm(points - np.roll(points, -1, axis=0), axis=1)
+        start = int(np.argmax(lengths))
+        end = (start + 1) % 3
+        for t in np.linspace(0, 1, int(np.ceil(lengths[start] * 2)) + 1):
+            x, y = np.clip(np.round(points[start] * (1 - t) + points[end] * t).astype(int), 0, size - 1)
+            if triangle[y, x] < 0:
+                position[y, x] = corners[index, start] * (1 - t) + corners[index, end] * t
+                normal[y, x] = normals[index, start] * (1 - t) + normals[index, end] * t
+                triangle[y, x] = index
     return position, normal, triangle
 
 

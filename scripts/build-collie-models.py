@@ -111,7 +111,9 @@ def skin_weights(dog, crew, bones, points):
     """Blend on an even mid-resolution skin, then read the weights at `points`."""
     if not hasattr(dog, 'skin'):
         skin_points, skin_faces = surface_arrays(dog, crew, 0.008)
-        weights = dog_rig.diffuse_weights(skin_points, edge_list(skin_faces), crew.call('owners', skin_points), bones)
+        edges = edge_list(skin_faces)
+        weights = dog_rig.diffuse_weights(skin_points, edges, crew.call('owners', skin_points), bones)
+        weights = dog_rig.relax_folds(skin_points, edges, weights, bones)
         tree = BVHTree.FromPolygons(skin_points.tolist(), skin_faces.tolist())
         dog.skin = (skin_points, skin_faces, weights, tree)
     skin_points, skin_faces, weights, tree = dog.skin
@@ -139,34 +141,24 @@ def make_mesh(points, faces):
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=0.003, area_weight=0.6, rotate_method='AXIS_ALIGNED')
     bpy.ops.object.mode_set(mode='OBJECT')
-    enlarge_face(skin, points, faces)
+    arrange_islands(skin, points, faces)
     return skin
 
 
-def enlarge_face(skin, points, faces, factor=1.7):
-    """Give the head's UV islands more of the atlas, then repack."""
+def arrange_islands(skin, points, faces, factor=1.7):
+    """Split islands that fold over themselves, give the head's more of the atlas, then repack."""
     mesh = skin.data
     uv = corner_uvs(mesh).astype(np.float64)
     # Corners at the same vertex and UV are joined, so shared keys mark one island.
     keys = np.column_stack([faces.reshape(-1), np.round(uv.reshape(-1, 2) * 1e5).astype(np.int64)])
     _, corner = np.unique(keys, axis=0, return_inverse=True)
-    island = np.arange(corner.max() + 1)
-    corner = corner.reshape(-1, 3)
-    while True:
-        low = island[corner].min(axis=1)
-        after = island.copy()
-        for k in range(3):
-            np.minimum.at(after, corner[:, k], low)
-        after = after[after]
-        if np.array_equal(after, island):
-            break
-        island = after
-    owner = island[corner[:, 0]]
+    owner = dog_bake.flat_islands(uv, corner.reshape(-1, 3))
     middle = points[faces].mean(axis=1)
     head = ((middle[:, 1] < -0.50) & (middle[:, 2] > 0.90)).astype(float)
-    count = len(island)
-    share = np.bincount(owner, head, count) / np.maximum(np.bincount(owner, minlength=count), 1)
+    share = np.bincount(owner, head) / np.bincount(owner)
     uv *= np.where(share > 0.5, factor, 1.0)[owner][:, None, None]
+    # A grid keeps the parts of a split island apart, so the packer moves each on its own, and the numbers small enough for 32 bits.
+    uv += 2 * np.column_stack([owner % 32, owner // 32])[:, None]
     mesh.uv_layers['Atlas'].data.foreach_set('uv', uv.astype(np.float32).ravel())
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')

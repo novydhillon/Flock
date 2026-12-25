@@ -124,12 +124,18 @@ class Collie:
         return Carve(ball, Union(nostrils), 0.008)
 
     def eye(self, side, center, radius, lids):
-        """A ball with clay lids pressed over it. `lids` rows are (thickness, cut height, normal)."""
+        """A ball in a round opening, with clay lids pressed over it. `lids` rows are (thickness, cut height, normal).
+
+        The opening fits the ball: a gap round it would shade like a heavy lid.
+        """
         center = vector([side * center[0], *center[1:]])
         self.eyes.append((side, center, radius))
         self.lid_cuts.append([(unit([side * normal[0], *normal[1:]]), cut * radius) for _, cut, normal in lids])
         ball = Ellipsoid(center, [radius] * 3, mat='eye', bone='Head')
-        socket = Ellipsoid(center + vector([0, -0.010, 0]), [radius * 1.10] * 3)
+        ahead = unit([side * 0.15, -1.0, 0.05])
+        window = Tube([[*(center + ahead * radius * reach), radius * width, radius * width]
+                       for reach, width in ((0.0, 0.97), (0.8, 1.0), (1.8, 1.15))])
+        socket = Union([Ellipsoid(center, [radius + 0.002] * 3), window], 0.0)
         parts = [ball]
         for thickness, cut, normal in lids:
             normal = unit([side * normal[0], *normal[1:]])
@@ -279,11 +285,15 @@ class Collie:
         return np.where(sdf.sample(self.collar, points) < sdf.sample(self.bare, points), collar, np.array(names)[nearest])
 
     def part_lips(self, points, weights, head, jaw):
-        """Give the walls of the mouth to one bone each; blended walls would tear into teeth when it opens."""
-        lip = points[:, 2] - self.lip(points)
-        amount = fade(self.mouth_back - points[:, 1], 0.0, 0.03) * (1 - fade(np.abs(lip), 0.02, 0.035))
+        """Give the roof of the mouth to the head and hang the floor from the throat.
+
+        The floor follows the jaw more and more over its first 8 cm. If its back moved with the
+        jaw at once, it would swing down through the throat and the coat would show in the tongue.
+        """
+        lip, ahead = points[:, 2] - self.lip(points), self.mouth_back - points[:, 1]
+        near = fade(ahead, -0.02, 0.0) * (1 - fade(np.abs(lip), 0.02, 0.035))
         both = weights[:, head] + weights[:, jaw]
-        weights[:, jaw] += amount * (both * (lip < 0) - weights[:, jaw])
+        weights[:, jaw] += near * (both * (lip < 0) * fade(ahead, 0.0, 0.08) - weights[:, jaw])
         weights[:, head] = both - weights[:, jaw]
         return weights
 
@@ -348,11 +358,12 @@ class Collie:
             mask = mask * (1 - amount[:, None])
 
         # The fold keeps the light out of the first ear.
-        for hollow, tone in zip(self.inner_ears, ('#4f3a38', '#74504c')):
+        for hollow, tone in zip(self.inner_ears, ('#3c3132', '#74504c')):
             cover(part('ear') * (1 - fade(sdf.sample(hollow, points), 0.001, 0.010)), rgb(tone), 0.85)
         lip = points[:, 2] - self.lip(points)
         ahead = fade(self.mouth_back - points[:, 1], -0.004, 0.012)
         inside = fade(-sdf.sample(self.closed, points), 0.020, 0.034) * ahead * part('muzzle', 'jaw', 'head')
+        inside *= 1 - fade(np.abs(lip), 0.05, 0.08)  # The eye sockets are as deep, but higher up.
         cover(ahead * part('muzzle', 'jaw', 'head') * (1 - fade(np.abs(lip), 0.004, 0.011)), rgb('#1b1718'), 0.8)
         cover(inside, rgb('#5d2a2b'), 0.5)
         cover(inside * (lip < 0) * (1 - fade(np.abs(points[:, 0]), 0.045, 0.065)), rgb('#b0615f'), 0.5)
@@ -446,8 +457,8 @@ class Collie:
 class Pip(Collie):
     id = 'pip'
     coat = 'black-white'
-    socks = (('Fore', 0.372, 0.0), ('Hind', 0.205, 0.10))
-    gaze = {'inward': 0.06, 'up': -0.06, 'iris': 0.58, 'ring': rgb('#2f2724'), 'glint': (0.02, 0.26, 0.15, 0.95)}
+    socks = (('Fore', 0.272, 0.15), ('Hind', 0.205, 0.10))
+    gaze = {'inward': -0.04, 'up': 0.0, 'iris': 0.70, 'ring': rgb('#3f322c'), 'glint': (0.02, 0.28, 0.17, 0.95)}
     nose_px = (874, 944)
     smile = 0.08
 
@@ -493,14 +504,14 @@ class Pip(Collie):
             Tube([[*s.at(738, 975, e * 0.170), 0.058, 0.050], [*s.at(728, 1000, e * 0.222), 0.044, 0.040],
                   [*s.at(720, 1018, e * 0.254), 0.020, 0.020]], side=(0, 1, 0), mat='head', bone='Head'),
         ])
-        eye_center = [0.103, s.y(778), s.z(888)]
-        self.eye_radius = 0.061
+        eye_center = [0.105, s.y(778), s.z(897)]
+        self.eye_radius = 0.066
         sockets, eyes = zip(*[self.eye(e, eye_center, self.eye_radius, [
-            (0.010, 0.66, (0.22, 0.0, 1.0)), (0.007, 0.80, (0.0, 0.0, -1.0)),
+            (0.004, 0.86, (0.0, 0.0, 1.0)),
         ]) for e in (-1, 1)])
         brows = mirrored(lambda e: [Tube([
-            [e * 0.058, s.y(781), s.z(838), 0.022, 0.018], [e * 0.098, s.y(780), s.z(838), 0.029, 0.022],
-            [e * 0.140, s.y(774), s.z(849), 0.026, 0.020], [e * 0.170, s.y(768), s.z(862), 0.015, 0.014],
+            [e * 0.058, s.y(783), s.z(841), 0.021, 0.018], [e * 0.098, s.y(783), s.z(841), 0.027, 0.022],
+            [e * 0.140, s.y(777), s.z(849), 0.024, 0.020], [e * 0.172, s.y(770), s.z(861), 0.014, 0.014],
         ], side=(0, 0, 1), mat='brow', bone='Head')])
         upright = [
             (0.165, s.y(692), 1.27, 0.135, 0.062, (1, 0.40, -0.10), 0.9),
@@ -510,9 +521,9 @@ class Pip(Collie):
             (0.287, s.y(716), 1.596, 0.040, 0.024, (1, 0.50, -0.25), 0.25),
         ]
         folded = [
-            (-0.165, s.y(695), 1.27, 0.135, 0.062, (-1, 0.6, 0.0), 0.9),
-            (-0.210, s.y(698), 1.38, 0.130, 0.054, (-1, 0.65, 0.0), 0.8),
-            (-0.252, s.y(711), 1.445, 0.116, 0.044, (-1, 0.7, 0.05), 0.5),
+            (-0.165, s.y(695), 1.27, 0.135, 0.062, (-1, 0.25, 0.0), 0.9),
+            (-0.210, s.y(698), 1.38, 0.130, 0.054, (-1, 0.35, 0.0), 0.8),
+            (-0.252, s.y(711), 1.445, 0.116, 0.044, (-1, 0.55, 0.05), 0.5),
             (-0.296, s.y(734), 1.435, 0.106, 0.038, (-0.9, 0.65, 0.25), 0.5),
             (-0.332, s.y(753), 1.375, 0.086, 0.034, (-0.75, 0.6, 0.45), 0.6),
             (-0.356, s.y(765), 1.310, 0.040, 0.024, (-0.7, 0.6, 0.5), 0.5),
@@ -574,14 +585,14 @@ class Buddy(Collie):
     id = 'buddy'
     coat = 'buddy-original'
     socks = (('Fore', 0.245, 0.0), ('Hind', 0.150, 0.10))
-    gaze = {'inward': 0.02, 'up': 0.0, 'iris': 0.70, 'ring': rgb('#4d423d'), 'glint': (-0.16, 0.28, 0.20, 0.80)}
-    nose_px = (453, 498)
+    gaze = {'inward': -0.05, 'up': 0.0, 'iris': 0.74, 'ring': rgb('#443832'), 'glint': (-0.16, 0.28, 0.20, 0.80)}
+    nose_px = (454, 502)
     smile = 0.35
 
     def build(self):
         s = self.sheet = Sheet(704, 1.497 / 304, [(60, 1.100), (160, 0.555), (325, -0.335), (463, -1.025)], 198, 0.0050)
         self.eyes, self.lid_cuts, self.inner_ears, self.soles = [], [], [], []
-        self.chin = 0.80
+        self.chin = 0.765
         torso = self.torso([
             (191, 517, 600, 0.235), (212, 512, 615, 0.262), (240, 512, 622, 0.252), (270, 512, 629, 0.256),
             (300, 510, 633, 0.268), (322, 512, 632, 0.272), (342, 522, 624, 0.235),
@@ -604,30 +615,28 @@ class Buddy(Collie):
         trunk = Union([torso, neck, chest], 0.10)
         body = Union([trunk, *limbs], 0.055)
 
-        skull = Ellipsoid(s.at(370, 477), [0.268, 0.232, 0.222], mat='head', bone='Head')
-        jowl = Ellipsoid(s.at(374, 502), [0.244, 0.190, 0.165], mat='head', bone='Head')
-        muzzle = self.tube([(394, 494, 0.180, 0.125), (418, 500, 0.146, 0.098), (434, 505, 0.120, 0.084), (444, 506, 0.106, 0.076)],
+        skull = Ellipsoid(s.at(372, 474), [0.274, 0.238, 0.240], mat='head', bone='Head')
+        jowl = Ellipsoid(s.at(378, 508), [0.258, 0.195, 0.180], mat='head', bone='Head')
+        muzzle = self.tube([(396, 500, 0.190, 0.130), (420, 507, 0.156, 0.106), (436, 511, 0.130, 0.092), (447, 512, 0.114, 0.084)],
                            mat='muzzle', bone='Head')
-        lips = mirrored(lambda e: [Ellipsoid(s.at(434, 509, e * 0.042), [0.074, 0.080, 0.066], mat='muzzle', bone='Head')])
-        jaw = self.tube([(390, 512, 0.150, 0.080), (415, 517, 0.112, 0.064), (433, 519, 0.080, 0.056)], mat='jaw', bone='Jaw')
+        lips = mirrored(lambda e: [Ellipsoid(s.at(437, 515, e * 0.044), [0.078, 0.082, 0.070], mat='muzzle', bone='Head')])
+        jaw = self.tube([(392, 520, 0.165, 0.080), (417, 526, 0.130, 0.064), (436, 528, 0.098, 0.056)], mat='jaw', bone='Jaw')
         forehead = mirrored(lambda e: [Ellipsoid(s.at(396, 460, e * 0.105), [0.104, 0.074, 0.076], mat='head', bone='Head')])
-        nose = self.nose(s.at(453, 498), [0.080, 0.052, 0.061])
+        nose = self.nose(s.at(454, 502), [0.078, 0.050, 0.058])
         tufts = mirrored(lambda e: [
-            Tube([[*s.at(380, 472, e * 0.212), 0.062, 0.052], [*s.at(366, 488, e * 0.284), 0.056, 0.048],
-                  [*s.at(357, 500, e * 0.346), 0.020, 0.020]], side=(0, 1, 0), mat='head', bone='Head'),
-            Tube([[*s.at(380, 490, e * 0.212), 0.062, 0.052], [*s.at(368, 504, e * 0.284), 0.056, 0.048],
-                  [*s.at(359, 516, e * 0.346), 0.022, 0.022]], side=(0, 1, 0), mat='head', bone='Head'),
-            Tube([[*s.at(382, 507, e * 0.190), 0.060, 0.050], [*s.at(373, 520, e * 0.250), 0.050, 0.044],
-                  [*s.at(366, 531, e * 0.296), 0.022, 0.022]], side=(0, 1, 0), mat='head', bone='Head'),
+            Tube([[*s.at(382, 478, e * 0.216), 0.062, 0.052], [*s.at(368, 494, e * 0.282), 0.056, 0.048],
+                  [*s.at(360, 506, e * 0.334), 0.020, 0.020]], side=(0, 1, 0), mat='head', bone='Head'),
+            Tube([[*s.at(382, 496, e * 0.216), 0.062, 0.052], [*s.at(370, 510, e * 0.282), 0.056, 0.048],
+                  [*s.at(362, 522, e * 0.334), 0.022, 0.022]], side=(0, 1, 0), mat='head', bone='Head'),
+            Tube([[*s.at(384, 513, e * 0.194), 0.060, 0.050], [*s.at(375, 526, e * 0.250), 0.050, 0.044],
+                  [*s.at(368, 536, e * 0.290), 0.022, 0.022]], side=(0, 1, 0), mat='head', bone='Head'),
         ])
-        eye_center = [0.129, s.y(406), s.z(479)]
-        self.eye_radius = 0.068
-        sockets, eyes = zip(*[self.eye(e, eye_center, self.eye_radius, [
-            (0.007, 0.88, (0.08, -0.10, 1.0)), (0.006, 0.90, (0.0, -0.10, -1.0)),
-        ]) for e in (-1, 1)])
+        eye_center = [0.134, s.y(408), s.z(482)]
+        self.eye_radius = 0.075
+        sockets, eyes = zip(*[self.eye(e, eye_center, self.eye_radius, []) for e in (-1, 1)])
         brows = mirrored(lambda e: [Tube([
-            [e * 0.075, s.y(410), s.z(454), 0.017, 0.016], [e * 0.112, s.y(409), s.z(451), 0.024, 0.018],
-            [e * 0.155, s.y(403), s.z(454), 0.021, 0.016], [e * 0.186, s.y(396), s.z(460), 0.012, 0.010],
+            [e * 0.075, s.y(410), s.z(453), 0.020, 0.019], [e * 0.112, s.y(409), s.z(450), 0.027, 0.022],
+            [e * 0.155, s.y(403), s.z(453), 0.023, 0.019], [e * 0.186, s.y(396), s.z(460), 0.012, 0.010],
         ], side=(0, 0, 1), mat='head', bone='Head')])
         upright = [
             (0.180, s.y(355), 1.200, 0.140, 0.062, (1, 0.40, -0.10), 0.9),
@@ -637,9 +646,9 @@ class Buddy(Collie):
             (0.303, s.y(368.5), 1.470, 0.040, 0.024, (1, 0.50, -0.25), 0.25),
         ]
         folded = [
-            (-0.180, s.y(356), 1.190, 0.135, 0.062, (-1, 0.6, 0.0), 0.9),
-            (-0.222, s.y(357), 1.285, 0.130, 0.054, (-1, 0.65, 0.0), 0.8),
-            (-0.262, s.y(364), 1.345, 0.116, 0.044, (-1, 0.7, 0.05), 0.5),
+            (-0.180, s.y(356), 1.205, 0.135, 0.062, (-1, 0.25, 0.0), 0.9),
+            (-0.222, s.y(357), 1.290, 0.130, 0.054, (-1, 0.35, 0.0), 0.8),
+            (-0.262, s.y(364), 1.350, 0.116, 0.044, (-1, 0.55, 0.05), 0.5),
             (-0.310, s.y(377), 1.335, 0.106, 0.038, (-0.9, 0.65, 0.25), 0.5),
             (-0.348, s.y(388), 1.280, 0.086, 0.034, (-0.75, 0.6, 0.45), 0.6),
             (-0.374, s.y(395), 1.222, 0.040, 0.024, (-0.7, 0.6, 0.5), 0.5),
@@ -650,7 +659,7 @@ class Buddy(Collie):
                 for x, z in ((0.165, 1.270), (0.203, 1.225))]
         self.ear_pivots = {'EarLeft': (-0.180, -0.480, 1.215), 'EarRight': (0.180, -0.480, 1.215)}
         face = self.mouth(Union([skull, jowl, muzzle, *lips, *forehead], 0.075), jaw,
-                          [(396, 503), (412, 512), (424, 518), (437, 522), (448, 521), (463, 519)], 412)
+                          [(396, 511), (412, 520), (424, 526), (437, 530), (448, 529), (463, 527)], 412)
         head = Union([Union([Union([face, *tufts], 0.030), *brows], 0.016), nose], 0.008)
         for socket, parts in zip(sockets, eyes):
             head = Union([Carve(head, socket, 0.010), *parts], 0.004)
@@ -658,7 +667,7 @@ class Buddy(Collie):
 
         base = Union([trunk, *limbs[:1], *limbs[4:5]], 0.05)
         ruff = self.ruff(base, (336, 562),
-                         [(0, 392, 531), (0.17, 384, 534), (0.24, 360, 530), (0.2, 338, 512), (0, 322, 499)],
+                         [(0, 392, 540), (0.17, 384, 541), (0.24, 360, 530), (0.2, 338, 512), (0, 322, 499)],
                          [(0, 358, 624), (0.145, 368, 600), (0.265, 346, 562), (0.22, 322, 532), (0, 303, 509)],
                          (0.110, 0.092), (0.063, 0.140, 0.027))
         tail = self.brush([(164, 535, 0.055, 0.050), (150, 556, 0.084, 0.078), (136, 580, 0.108, 0.112),
@@ -672,10 +681,10 @@ class Buddy(Collie):
         self.surface = Displace(self.form, self.dents)
 
     def underside(self, points, normals):
-        """A pale belly, seen under the flank in the sheet's side views."""
+        """A pale belly. From the side the sheet shows only a thin line of it under the flank."""
         middle = fade(-np.abs(points[:, 1] - 0.02), -0.30, -0.24)
-        edge = normals[:, 2] + 0.10 * noise(points * np.array([40, 12, 40], dtype=np.float32), 9)
-        return middle * fade(-edge, 0.62, 0.72) * (points[:, 2] < 0.45)
+        edge = normals[:, 2] + 0.05 * noise(points * np.array([40, 12, 40], dtype=np.float32), 9)
+        return middle * fade(-edge, 0.88, 0.94) * (points[:, 2] < 0.45)
 
     def markings(self, points, normals, mat, streak):
         """Buddy's face is all black, a little lighter on the muzzle and between the eyes."""

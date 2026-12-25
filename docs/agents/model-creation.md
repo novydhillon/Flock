@@ -27,6 +27,8 @@ Stop here until the human approves. The approved files go to `art/references/<ki
 - Trace the sheet: map its pixels to metres once per view, then place forms by sheet pixel, so every number can be checked against the picture.
 - **Sculpt in the standing pose, not the bind pose.** Un-pose the mesh through its own skin weights to get the bind mesh. The runtime stand then gives back the approved silhouette exactly.
 - Keep it one closed surface. Separate shells open gaps at the joints.
+- Let the eyeball fill its opening. A gap round it shades like a heavy lid and makes the character look sleepy. Check the eyes from the side too: the iris must show there.
+- For a young character, a bigger, lower face, larger eyes and a shorter muzzle do more than a smaller body.
 - Big forms first (torso, head, legs), then silhouette features (ears, ruff, tufts, tail locks), then dents. Compare with the sheet after each stage.
 - The dogs are scripted signed-distance sculpts ([`scripts/blender/collies.py`](../../scripts/blender/collies.py)). A hand-made Blender sculpt is just as good if it is exported through the same contract.
 
@@ -34,7 +36,8 @@ Stop here until the human approves. The approved files go to `art/references/<ki
 
 - Build the skeleton from the measured pivots. Don't fit it to the new shape.
 - Give each region an owner bone, then blend across a band that suits the joint: wide at shoulders and hips, narrow at the jaw. Four weights per vertex at most, normalized.
-- A mouth that opens needs a real slot between the lips, with each wall on one bone (head or jaw). Skin shared across the slot tears in a bark. Close the slot after skinning, not in the sculpt.
+- Compare the bind pivots with the sheet's legs. The dogs' skeleton stands bent while the sheet's legs are straight, so a knee pivot can lie outside the skin and any blend of two bones folds to a point. `relax_folds` in `dog_rig.py` fits the weights to smoothed folded poses instead of guessing blend widths.
+- A mouth that opens needs a real slot between the lips, with each wall on one bone (head or jaw). Skin shared across the slot tears in a bark. Let the floor follow the jaw gradually from the throat, or its back swings down through the neck and the coat pokes through the tongue. Close the slot after skinning, not in the sculpt.
 - The roll pose skins every vertex on the CPU each frame (`groundRoll` in `pip-motion.js`), so preview vertices cost frame time as well as memory.
 - Check the extreme poses, not the stand: gallop reach, sit, lie, play bow, scratch, roll and bark.
 
@@ -42,6 +45,7 @@ Stop here until the human approves. The approved files go to `art/references/<ki
 
 - Reduce the same sculpt. Spend triangles on the head and silhouette, not on flat flanks.
 - Bake colour, contact shade and normals from the full sculpt, sampling the sculpt itself rather than the reduced mesh. Give the face a larger share of the atlas.
+- Check that no two triangles share texels. Blender's Smart UV Project can fold a curled island over itself, which paints one part's colour on another. `flat_islands` in `dog_bake.py` splits such islands, and `tests/collie-models.test.js` checks the finished files.
 - Trace each texel in from just outside the mesh. The nearest surface to a thin petal can be the dark coat behind it, which bakes in as black cracks.
 - The gameplay model uses baked textures and the stock material only. No extra shader work in the meadow.
 - Carry the coat weights on the secondary UV maps so saved alternate coats still work. Eyes, nose, mouth, inner ears and pads get zero weight. If a colour edge crosses triangles instead of following an edge loop, set `flockPaintedBorders` on the mesh too.

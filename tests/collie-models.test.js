@@ -159,6 +159,62 @@ test('the clay surface belongs to the Pip and Buddy previews only', () => {
   assert.deepEqual(patches('pip', 'preview', 'auburn-white'), ['dogCoat', 'clay']);
 });
 
+test('no two triangles of a dog share texels', () => {
+  for (const catalogId of ['pip', 'buddy']) {
+    for (const [variant, size] of [
+      ['gameplay', 512],
+      ['preview', 1024],
+    ]) {
+      const { geometry } = posed({ catalogId, variant }).userData.skin;
+      const { uv } = geometry.attributes;
+      const index = geometry.index.array;
+      const taken = new Uint8Array(size * size);
+      let shared = 0;
+      for (let i = 0; i < index.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => [
+          uv.getX(index[i + k]) * size - 0.5,
+          uv.getY(index[i + k]) * size - 0.5,
+        ]);
+        const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if (Math.abs(area) < 1e-6) continue;
+        for (let y = Math.ceil(Math.min(a[1], b[1], c[1])); y <= Math.max(a[1], b[1], c[1]); y++) {
+          for (let x = Math.ceil(Math.min(a[0], b[0], c[0])); x <= Math.max(a[0], b[0], c[0]); x++) {
+            const v = ((x - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / area;
+            const w = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / area;
+            // The margin skips texels on an edge that two neighbours share.
+            if (v < 0.02 || w < 0.02 || v + w > 0.98) continue;
+            shared += taken[y * size + x];
+            taken[y * size + x] = 1;
+          }
+        }
+      }
+      assert.equal(shared, 0, `${catalogId} ${variant}: ${shared} texels are painted twice`);
+    }
+  }
+});
+
+test('Buddy has a younger build than Pip: a larger head for his height and body', () => {
+  const share = (catalogId, variant) => {
+    const dog = posed({ catalogId, variant });
+    const { skeleton, geometry } = dog.userData.skin;
+    const { skinIndex, skinWeight } = geometry.attributes;
+    const head = new THREE.Box3();
+    const whole = new THREE.Box3();
+    skinnedVertices(dog).forEach((point, i) => {
+      whole.expandByPoint(point);
+      const strongest = [0, 1, 2, 3].reduce((best, slot) =>
+        skinWeight.getComponent(i, slot) > skinWeight.getComponent(i, best) ? slot : best,
+      );
+      if (skeleton.bones[skinIndex.getComponent(i, strongest)].name === 'Head') head.expandByPoint(point);
+    });
+    return (head.max.y - head.min.y) / (whole.max.y - whole.min.y);
+  };
+  for (const variant of ['gameplay', 'preview']) {
+    const [pip, buddy] = [share('pip', variant), share('buddy', variant)];
+    assert.ok(buddy > pip * 1.1, `${variant}: head is ${buddy} of Buddy's height and ${pip} of Pip's`);
+  }
+});
+
 test('alternate coats read colour edges from the texture on Pip and Buddy only', () => {
   const painted = (catalogId, variant) => {
     const { material } = createDogModel({ catalogId, coat: 'blonde-auburn' }, { variant }).userData.skin;
