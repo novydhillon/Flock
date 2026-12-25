@@ -973,6 +973,6 @@ FLOCK-159. Pending device observation, on an iPhone and an Android phone in land
 
 1. **Kennel.** Open the kennel on Pip, then Buddy. Compare each with its sheet in `art/references/dogs/`: ears (one folded, one upright), brows, eyes, white ruff, socks and tail tip. The coat reads as hand-worked clay with a soft light edge, without shimmer or crawling dots.
 2. **Movement.** Wait through sit, play bow, lie down, scratch and roll over. Look for tears, spikes or flattened joints at the shoulders, hips, jaw and tail. The roll is the slowest moment: it must not stutter.
-3. **Coats.** Look at a saved Pip or Buddy with another coat. Fur changes colour; eyes, nose, inner ears and pads don't.
+3. **Coats.** Look at a saved Pip or Buddy with another coat. Fur changes colour; eyes, nose, inner ears and pads don't. No bright lines run round Pip's blaze, brows, eyes or socks.
 4. **Meadow.** Play with both dogs on the team. At game distance each is easy to tell apart, the paws touch the ground, and a gallop, sharp turn and bark look right.
 5. **Cost.** Compare the first kennel opening and the frame rate, in the kennel and in a full meadow, with the build before this change.

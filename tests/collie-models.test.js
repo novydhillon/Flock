@@ -149,6 +149,10 @@ for (const collie of COLLIES) {
   });
 }
 
+test('Pip and Buddy draw only the outside of their closed sculpts', () => {
+  for (const collie of COLLIES) assert.equal(posed(collie).userData.skin.material.side, THREE.FrontSide, collie.name);
+});
+
 test('the clay surface belongs to the Pip and Buddy previews only', () => {
   const patches = (catalogId, variant, coat) =>
     materialPatches(createDogModel({ catalogId, coat }, { variant }).userData.skin.material).map(({ name }) => name);

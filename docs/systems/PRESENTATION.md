@@ -555,7 +555,7 @@ The static shadow bake cannot reuse the GLSL light-camera pass. `tsl/depth-bake.
 FLOCK-102 adds three builders to `src/rendering/tsl/flock-node-materials.js`. Each GLSL `onBeforeCompile` hook still runs under `WebGLRenderer` and records a plain-data patch beside it, so both renderers draw from the same description.
 
 - `animalGesture` (`models.js`): ear, tail, blink and chew offsets from the per-instance `animalGesture` vec4. `positionNode` runs after three applies the instance matrix, so the offset is worked out in object space and carried through the matrix's linear part. The lighting normal is turned the same way by assigning `normalLocal` inside that node. Setting `normalNode` instead lit the wool too dark, because it runs before instancing.
-- `dogCoat` (`border-collie.js`): recolours the baked coat atlas from the `uv1`/`uv2` mask.
+- `dogCoat` (`border-collie.js`): recolours the baked coat atlas from the `uv1`/`uv2` mask. With `paintedBorders` (Pip and Buddy), `paintedCoat` reads the texel as well, so that a colour edge never comes out brighter than both coats and the nose, eyes and inner ears keep their colour. It takes its operators as an argument, so the tests run the same formula on numbers.
 - `thrusterGlow` (`thruster-glow.js`): ground glow under the robot dogs, with live uniforms shared by name. Nothing in `src/` constructs `ThrusterGroundGlow` today, so this path has no visible effect yet.
 
 Known limits under `WebGPURenderer`: the kennel dog coat and thruster glow are unchecked on screen. Device checks stay pending.

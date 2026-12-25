@@ -193,9 +193,10 @@ test('both previews show the selected preview skin across aspect ratios with Pip
       dog.updateMatrixWorld(true);
       const { min, max } = new THREE.Box3().setFromObject(dog, true);
       if (catalogId === 'pip' || catalogId === 'buddy') {
-        const { head: skull, ears } = dog.userData.parts;
-        const head = ears.reduce((bounds, ear) => bounds.union(jointBounds(skin, ear)), jointBounds(skin, skull));
-        assert.ok(camera.position.y >= head.min.y && camera.position.y <= head.max.y, dog.name);
+        const skull = jointBounds(skin, dog.userData.parts.head);
+        // The camera is level with Pip's head, which puts it 2.5 cm above the skull of the shorter Buddy.
+        const tolerance = 0.05;
+        assert.ok(camera.position.y >= skull.min.y && camera.position.y <= skull.max.y + tolerance, dog.name);
       }
       for (const x of [min.x, max.x]) {
         for (const y of [min.y, max.y]) {

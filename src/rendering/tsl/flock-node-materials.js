@@ -32,6 +32,7 @@ import {
   materialReference,
   mix,
   min,
+  mul,
   normalLocal,
   normalView,
   positionGeometry,
@@ -41,6 +42,7 @@ import {
   reference,
   renderGroup,
   smoothstep,
+  sub,
   texture,
   uniform,
   uv,
@@ -51,6 +53,30 @@ import {
 import { BAKE_MAP_SIZE, bakeDepthTexture, bakeStaticDepth } from './depth-bake.js';
 import { getShared, materialPatches, registerShared } from './patch-registry.js';
 import { installShadowDeformers, vertexDeformer } from './vertex-deformers.js';
+
+/**
+ * Reads one texel of a painted dog coat: `pale` is the share of pale fur in it, `fur` how much of it is fur.
+ * `shade` is its luminance over the dark coat's, `brightness` its place between the dark coat (0) and the
+ * cream (1) in sRGB, and `redness` its red over its green. `coverage` and `cream` are the interpolated mask.
+ * `math` supplies the operators: TSL in the shader, plain numbers in the tests.
+ */
+export function paintedCoat(
+  { shade, brightness, redness, coverage, cream },
+  { clamp, max, min, mul, smoothstep, sub },
+) {
+  const leather = sub(1, smoothstep(0.25, 0.4, shade)),
+    skin = smoothstep(1.2, 1.4, redness),
+    partly = sub(1, smoothstep(0.9, 1, coverage)),
+    eye = mul(smoothstep(0.6, 0.8, brightness), mul(sub(1, smoothstep(0, 0.2, cream)), partly));
+  return {
+    // The recolour divides by the old coat, so that must never be darker than the texel, or a blended edge glows.
+    // The mask only adds pale fur in shade, which is still brighter than the dark coat.
+    pale: max(clamp(brightness, 0, 1), mul(cream, smoothstep(1.4, 2.2, shade))),
+    // The mask also crosses the edges of the face. Leather is darker than any fur, skin is redder, and the
+    // white of an eye is bright where the mask has no pale fur. Fur beside them keeps more than its mask.
+    fur: mul(min(mul(coverage, 1.5), 1), mul(mul(sub(1, leather), sub(1, skin)), sub(1, eye))),
+  };
+}
 
 // Same surface-gradient bump perturbation as three's BumpMapNode, but over any
 // height function so two textures can be blended before the gradient is taken,
@@ -309,7 +335,7 @@ const BUILDERS = {
   },
   // Recolors a coat atlas blend: the mask arrives in uv1 and uv2.x.
   // With `paintedBorders`, colour edges cross the triangles, so the interpolated mask is wrong beside an
-  // edge. The texel's brightness then decides how much of the fur is pale; the mask covers pale fur in shade.
+  // edge and `paintedCoat` reads the texel instead.
   dogCoat(chain, material, { from, to, paintedBorders }) {
     const mask = vec3(uv(1), uv(2).x),
       coverage = dot(mask, vec3(1)),
@@ -324,7 +350,8 @@ const BUILDERS = {
           ),
         ).rgb,
       recolor = (weights) => blend(to, weights).div(max(blend(from, weights), vec3(0.00001)));
-    let tint;
+    let tint,
+      fur = min(coverage, 1);
     if (paintedBorders) {
       const patch = mask.y.div(max(mask.x.add(mask.y), 0.00001)),
         tone = (color) => sRGBTransferOETF(vec4(vec3(luminance(color)), 1)).x,
@@ -334,11 +361,17 @@ const BUILDERS = {
         brightness = tone(materialColor.rgb)
           .sub(darkTone)
           .div(tone(blend(from, vec3(0, 0, 1))).sub(darkTone)),
-        pale = max(clamp(brightness, 0, 1), mask.z).mul(smoothstep(1.4, 2.2, shade)),
+        redness = materialColor.r.div(max(materialColor.g, 0.00001)),
+        texel = paintedCoat(
+          { shade, brightness, redness, coverage, cream: mask.z },
+          { clamp, max, min, mul, smoothstep, sub },
+        ),
+        { pale } = texel,
         coat = float(1).sub(pale);
+      fur = texel.fur;
       tint = recolor(vec3(coat.mul(float(1).sub(patch)), coat.mul(patch), pale));
     } else tint = recolor(mask.div(max(coverage, 0.00001)));
-    chain.tint = mix(vec3(1), tint, min(coverage, 1));
+    chain.tint = mix(vec3(1), tint, fur);
   },
   // Hand-worked clay for the kennel previews (FLOCK-159). The relief is noise over the bind pose, so
   // it stays put on the skin while the dog moves. `layers` holds [features per metre, height in metres].

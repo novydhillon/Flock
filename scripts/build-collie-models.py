@@ -218,6 +218,8 @@ def packed_image(name, data, folder, color):
 def make_material(images):
     material = bpy.data.materials.new('DogCoat')
     material.use_nodes = True
+    # The sculpt is closed, so its inside never needs drawing. Blender exports `doubleSided` without this.
+    material.use_backface_culling = True
     tree = material.node_tree
     shader = tree.nodes['Principled BSDF']
     shader.inputs['Roughness'].default_value = 0.7

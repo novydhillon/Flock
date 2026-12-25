@@ -43,6 +43,7 @@ Stop here until the human approves. The approved files go to `art/references/<ki
 
 ## 6. Low-poly version and bakes
 
+- Pip's and Buddy's textures were baked procedurally from the sculpt (`paint` in `collies.py`), so they needed no Antigravity image textures. Antigravity made Buddy's reference sheet.
 - Reduce the same sculpt. Spend triangles on the head and silhouette, not on flat flanks.
 - Bake colour, contact shade and normals from the full sculpt, sampling the sculpt itself rather than the reduced mesh. Give the face a larger share of the atlas.
 - Check that no two triangles share texels. Blender's Smart UV Project can fold a curled island over itself, which paints one part's colour on another. `flat_islands` in `dog_bake.py` splits such islands, and `tests/collie-models.test.js` checks the finished files.
