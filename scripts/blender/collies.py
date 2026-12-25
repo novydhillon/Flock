@@ -120,6 +120,7 @@ class Collie:
         # ear leaves the skull, over the third row (the fold of a tipped ear), to the tip.
         wall_line = shell.centers - front * shell.radii[:, 1:] / 2
         self.joints[bone] = tuple(wall_line[int(row * samples)] for row in (0.75, 2, len(rows) - 1))
+        self.ear_shells[bone] = (shell, len(rows) - 1)
         return Carve(shell, hollow, 0.018)
 
     def nose(self, center, radii):
@@ -311,6 +312,23 @@ class Collie:
         closed[:, 2] -= np.sign(off) * np.clip(np.abs(off) - 0.001, 0, self.gap - 0.001) * amount
         return closed
 
+    def ear_shares(self, points):
+        """How far each surface point follows its ear: a column for the whole ear and one for its tip bone, per side.
+
+        The base stays on the head. The first bone takes over on the way up and holds everything from
+        there on; the tip bone has taken over by the time its joint, at the third row, is reached.
+        """
+        owner = self.regions(points, 'bone', 'Body')
+        shares = np.zeros((len(points), 4))
+        for side, bone in enumerate(('EarLeft', 'EarRight')):
+            own = np.flatnonzero(owner == bone)
+            if len(own):
+                shell, rows = self.ear_shells[bone]
+                row = shell.frame(points[own])[1] * rows
+                shares[own, 2 * side] = fade(row, 0.8, 1.6)
+                shares[own, 2 * side + 1] = fade(row, 1.6, 1.93)
+        return shares
+
     def owners(self, points):
         """The bone index that owns each surface point before blending."""
         order = list(self.bones)
@@ -319,11 +337,9 @@ class Collie:
         muzzle = (points[:, 1] < self.mouth_back + 0.015) & np.isin(owner, [head, jaw, body])
         owner[muzzle & (points[:, 2] < self.lip(points)) & (points[:, 2] > self.chin)] = jaw
         owner[(owner == jaw) & ~(muzzle & (points[:, 2] < self.lip(points)))] = head
-        for name, root in (('Tail', self.bones['Tail'][1]), ('EarLeft', self.joints['EarLeft'][0]), ('EarRight', self.joints['EarRight'][0])):
-            tip, end = self.joints[name][-2:]
-            owner[(owner == order.index(name)) & ((points - tip) @ (np.array(end) - root) > 0)] = order.index(name + 'Tip')
+        tip, end = self.joints['Tail']
+        owner[(owner == order.index('Tail')) & ((points - tip) @ (np.array(end) - self.bones['Tail'][1]) > 0)] = order.index('TailTip')
         return owner
-
 
     # Paint -------------------------------------------------------------
 
@@ -472,7 +488,7 @@ class Pip(Collie):
 
     def build(self):
         s = self.sheet = Sheet(1345, 1.624 / 599, [(90, 1.215), (320, 0.508), (640, -0.375), (896, -1.068)], 381, 0.0027)
-        self.eyes, self.lid_cuts, self.inner_ears, self.soles, self.joints = [], [], [], [], {}
+        self.eyes, self.lid_cuts, self.inner_ears, self.soles, self.joints, self.ear_shells = [], [], [], [], {}, {}
         self.chin = 0.84
         torso = self.torso([
             (376, 978, 1128, 0.235), (415, 974, 1150, 0.262), (465, 975, 1166, 0.250), (520, 974, 1184, 0.250),
@@ -603,7 +619,7 @@ class Buddy(Collie):
 
     def build(self):
         s = self.sheet = Sheet(704, 1.497 / 304, [(60, 1.100), (160, 0.555), (325, -0.335), (463, -1.025)], 198, 0.0050)
-        self.eyes, self.lid_cuts, self.inner_ears, self.soles, self.joints = [], [], [], [], {}
+        self.eyes, self.lid_cuts, self.inner_ears, self.soles, self.joints, self.ear_shells = [], [], [], [], {}, {}
         self.chin = 0.765
         torso = self.torso([
             (191, 517, 600, 0.235), (212, 512, 615, 0.262), (240, 512, 622, 0.252), (270, 512, 629, 0.256),

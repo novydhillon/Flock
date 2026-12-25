@@ -271,6 +271,42 @@ for (const collie of COLLIES) {
     }
   });
 
+  test(`${collie.name}: the ears grow out of the head and belong to their own bones from the second joint on`, () => {
+    const dog = posed(collie);
+    const { skin, parts } = dog.userData;
+    const { skinIndex, skinWeight } = skin.geometry.attributes;
+    const names = skin.skeleton.bones.map(({ name }) => name);
+    const vertices = skinnedVertices(dog);
+    parts.ears.forEach((ear, side) => {
+      const tip = parts.earTips[side];
+      const [root, joint, end] = [worldOf(ear), worldOf(tip), boneEnd(tip)];
+      const place = (point, from, to) => point.clone().sub(from).dot(to.clone().sub(from)) / from.distanceToSquared(to);
+      const seen = { ramp: 0, tip: 0 };
+      vertices.forEach((point, i) => {
+        const held = {};
+        for (let slot = 0; slot < 4; slot++)
+          if (skinWeight.getComponent(i, slot) > 0)
+            held[names[skinIndex.getComponent(i, slot)]] = skinWeight.getComponent(i, slot);
+        const [whole, far, head] = [(held[ear.name] ?? 0) + (held[tip.name] ?? 0), held[tip.name] ?? 0, held.Head ?? 0];
+        if (whole < 0.01) return;
+        const at = `${ear.name} ${point.toArray().map((v) => v.toFixed(3))}: ${JSON.stringify(held)}`;
+        assert.ok(Math.abs(whole + head - 1) < 0.01, `only the head shares the ear, ${at}`);
+        assert.ok(far < 0.01 || head < 0.01, `the head reaches the tip bone, ${at}`);
+        // The base belongs to the head. The width of the ear leans a little against its bone.
+        const along = place(point, root, joint);
+        assert.ok(along > -0.15, `the ear bone reaches below its root, ${at}`);
+        if (along < 0.15) assert.ok(head > 0.5, `the base leaves the head at once, ${at}`);
+        if (far > 0.99) seen.tip++;
+        else if (head > 0.01) seen.ramp++;
+        // The tipped ear folds back down past its first bone, so judge its far part by the nearer bone.
+        const beyond = place(point, joint, end);
+        if (beyond > 0.1 && beyond < 1 && point.distanceTo(joint.clone().lerp(end, beyond)) < 0.07)
+          assert.ok(along < 0.9 || far > 0.99, `the tip bone shares its part of the ear, ${at}`);
+      });
+      assert.ok(seen.ramp > 8 && seen.tip > 8, `${ear.name}: ${JSON.stringify(seen)}`);
+    });
+  });
+
   test(`${collie.name}: alternate coats recolour fur and leave eyes, nose and ears alone`, () => {
     const { geometry, userData } = posed(collie).userData.skin;
     assert.equal(userData.flockCoatMask, true);
@@ -349,37 +385,73 @@ for (const catalogId of ['pip', 'buddy']) {
     }
   });
 
-  test(`${catalogId}: the ears flick at rest, flop in a gallop and trail a turn of the head`, () => {
-    const range = (sample, seconds) => {
-      const dog = posed(collie);
-      const { ears, earTips } = dog.userData.parts;
-      const spans = [...ears, ...earTips].map(() => [Infinity, -Infinity]);
-      // Skip the first second, in which the dog picks up speed.
-      for (let frame = 0; frame < seconds * 60; frame++) {
-        updatePipPose(dog, { ...still, ...sample }, 1 / 60);
-        if (frame >= 60)
-          [...ears, ...earTips].forEach(({ rotation }, i) => {
-            spans[i] = [Math.min(spans[i][0], rotation.x), Math.max(spans[i][1], rotation.x)];
-          });
-      }
-      return spans.map(([low, high]) => high - low);
-    };
-    const calm = range({ suppressIdlePoses: true }, 7);
-    assert.ok(Math.min(...calm) > 0.05 && Math.max(...calm) < 0.45, `at rest the ears move ${calm} rad`);
-    const running = range({ vz: 7 }, 4);
-    assert.ok(Math.min(...running.slice(2)) > 0.15, `in a gallop the tips move ${running.slice(2)} rad`);
+  // The largest pitches, then rolls, of the two ear bones and their tips in a stretch of time, while the dog moves as told.
+  const earMotion = (speedAt, turnAt, hz = 60) => {
+    const dog = posed(collie);
+    const { ears, earTips } = dog.userData.parts;
+    const track = [];
+    let heading = 0;
+    for (let frame = 1; frame <= 5 * hz; frame++) {
+      const time = frame / hz;
+      heading += turnAt(time) / hz;
+      updatePipPose(dog, { ...still, heading, vz: speedAt(time), suppressIdlePoses: true }, 1 / hz);
+      const bones = [...ears, ...earTips];
+      track.push({
+        time,
+        angles: [...bones.map(({ rotation }) => rotation.x), ...bones.map(({ rotation }) => rotation.z)],
+      });
+    }
+    return (from, to) =>
+      Array.from({ length: 8 }, (_, bone) =>
+        track
+          .filter(({ time }) => time >= from && time < to)
+          .reduce((peak, { angles }) => (Math.abs(angles[bone]) > Math.abs(peak) ? angles[bone] : peak), 0),
+      );
+  };
+  const size = (angles) => Math.max(...angles.map(Math.abs));
 
-    const turned = (hz) => {
-      const dog = posed(collie);
-      const { motion, parts } = dog.userData;
-      // The head swings to its left as the dog starts a turn.
-      for (let frame = 1; frame <= 0.2 * hz; frame++)
-        updatePipPose(dog, { ...still, heading: (4 * frame) / hz, vz: 0.001 }, 1 / hz);
-      return { lag: motion.headLag.yaw, tips: parts.earTips.map(({ rotation }) => rotation.x) };
+  test(`${catalogId}: the ears rest while the head is still, standing or at a constant speed`, () => {
+    for (const speed of [0, 0.6, 1.2, 2]) {
+      const motion = earMotion(
+        () => speed,
+        () => 0,
+      );
+      const angles = motion(2, 5);
+      assert.ok(size(angles.slice(0, 4)) < 1e-3, `${speed} m/s: the ears move ${angles} rad`);
+      // The idle head sways a little to the side, which the ears may follow by about a degree.
+      assert.ok(size(angles.slice(4)) < 0.02, `${speed} m/s: the ears roll ${angles} rad`);
+    }
+    // The head rocks a little in a gallop, and the ears follow it only that much.
+    const gallop = earMotion(
+      () => 7,
+      () => 0,
+    );
+    assert.ok(size(gallop(2, 5)) < 0.03, `the ears move ${gallop(2, 5)} rad in a gallop`);
+  });
+
+  test(`${catalogId}: the ears answer a turn, a start and a halt, then settle, at any frame rate`, () => {
+    const none = () => 0;
+    const cases = {
+      start: [(time) => (time < 2 ? 0 : 7), none],
+      halt: [(time) => (time < 2 ? 7 : 0), none],
+      turn: [none, (time) => (time >= 2 && time < 2.4 ? 4 : 0)],
     };
-    const [slow, fast] = [turned(30), turned(120)];
-    assert.ok(fast.lag > 0.05, `the head leads by ${fast.lag} rad`);
-    slow.tips.forEach((angle, i) => assert.ok(Math.abs(angle - fast.tips[i]) < 0.05, `${angle} and ${fast.tips[i]}`));
+    const answers = {};
+    for (const [name, [speedAt, turnAt]] of Object.entries(cases)) {
+      const [slow, fast] = [30, 120].map((hz) => earMotion(speedAt, turnAt, hz));
+      answers[name] = fast(2, 3);
+      const [left, right, leftTip, rightTip] = answers[name].map(Math.abs);
+      assert.ok(Math.min(left, right) > 0.05 && Math.max(left, right) < 0.3, `${name}: ears ${left}, ${right} rad`);
+      assert.ok(leftTip > left && rightTip > right && Math.max(leftTip, rightTip) < 0.4, `${name}: ${answers[name]}`);
+      assert.ok(size(fast(4, 5)) < 0.03, `${name}: the ears still move ${fast(4, 5)} rad`);
+      slow(2, 3).forEach((angle, i) =>
+        assert.ok(Math.abs(angle - answers[name][i]) < 0.03, `${name}: ${angle} at 30 Hz, ${answers[name][i]} at 120`),
+      );
+    }
+    // Speeding up blows both ears back and a halt throws them forward. The folded tip hangs, so it swings the other way.
+    assert.deepEqual(answers.start.slice(0, 4).map(Math.sign), [-1, -1, 1, -1]);
+    assert.deepEqual(answers.halt.slice(0, 4).map(Math.sign), [1, 1, -1, 1]);
+    assert.equal(Math.sign(answers.turn[0]), -Math.sign(answers.turn[1]));
   });
 
   test(`${catalogId}: a pause holds the tips and a jump to a new place resets them`, () => {

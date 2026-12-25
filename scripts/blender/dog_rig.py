@@ -106,14 +106,14 @@ def unpose(points, weights, bones):
 # Blend width (metres along the surface) at each bone's joint with its parent.
 SOFTNESS = {
     'Tail': 0.060, 'TailTip': 0.090, 'Head': 0.120, 'Jaw': 0.030,
-    'EarLeft': 0.028, 'EarRight': 0.028, 'EarLeftTip': 0.035, 'EarRightTip': 0.035,
+    'Ear': 0.010,
     # The idle poses fold the thick legs by up to 150 degrees, which tears a narrow blend.
     'Upper': 0.150, 'Lower': 0.130, 'Paw': 0.060,
 }
 
 
-def diffuse_weights(points, edges, owners, bones, limit=4):
-    """Skin weights from one owner bone per vertex.
+def diffuse_weights(points, edges, owners, ears, bones, limit=4):
+    """Skin weights from one owner bone per vertex, and from the `ears` shares of a sculpt's `ear_shares`.
 
     Each bone's branch is blurred over the mesh edges, so a blend follows the surface and
     never jumps between parts that only hang close together, such as the tail and rump.
@@ -137,7 +137,13 @@ def diffuse_weights(points, edges, owners, bones, limit=4):
         mask = owners == names.index(name)
         for child in children[name]:
             mask = mask | visit(child)
-        if name not in ('Rig', 'Body'):
+        if name.startswith('Ear'):
+            share = ears[:, 2 * name.startswith('EarRight') + name.endswith('Tip')]
+            # Soften the side of the ear against the skull, but keep its base and far end exact.
+            own = owners == names.index(name.removesuffix('Tip'))
+            exact = (share == 1) | (own & (share == 0))
+            branch[name] = np.where(exact, share, blur(share, SOFTNESS['Ear']))
+        elif name not in ('Rig', 'Body'):
             kind = next(k for k in SOFTNESS if name == k or name.endswith(k))
             branch[name] = blur(mask.astype(float), SOFTNESS[kind])
         return mask
@@ -149,6 +155,21 @@ def diffuse_weights(points, edges, owners, bones, limit=4):
         weights[:, names.index(name)] = np.maximum(own, 0)
     weights[:, names.index('Body')] = np.maximum(1 - weights.sum(axis=1), 0)
     return limit_weights(weights, limit)
+
+
+def part_ears(weights, bones):
+    """Hand the smaller share to the first ear bone where the head and a tip bone meet at one vertex.
+
+    Reading weights from the skin blends its corners, and at the fold of a tipped ear the two ends lie close together.
+    """
+    names, head = list(bones), list(bones).index('Head')
+    for ear in ('EarLeft', 'EarRight'):
+        first, tip = names.index(ear), names.index(ear + 'Tip')
+        for lesser, greater in ((head, tip), (tip, head)):
+            moved = np.where(weights[:, lesser] <= weights[:, greater], weights[:, lesser], 0) * (weights[:, tip] > 0)
+            weights[:, first] += moved
+            weights[:, lesser] -= moved
+    return weights
 
 
 # Leg pitches in degrees (upper, lower, paw) at the tightest moments of the runtime poses.

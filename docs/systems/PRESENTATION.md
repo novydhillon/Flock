@@ -17,7 +17,7 @@ Both models carry matching joint names and inherit the current movement, poses, 
 **Tail and ear tips, 25 December 2026 (FLOCK-159).** Pip and Buddy have a second bone in the tail and in each ear. `applyDogPose` moves them in code from `tips` in [dog-motion.json](../../src/assets/actors/dog-motion.json):
 
 - The tail tip repeats the root's wag 0.14 seconds later and a quarter wider, and trails a turn. The delay is a time, not a number of frames. In a sit, scratch or lie the root lifts (`tailLift`) and the tip curls up (`tailTipPitch`), so the tail rests just above the floor. Both start early on the way down and end late on the way up, or the brush would dip between poses.
-- The ear tips trail the head's own pitch, yaw and roll (`earLag`), bounce with the gait, and flick twice at the end of a fixed period that differs between the ears. The flicks come from the dog's animation clock and use no random numbers.
+- The ears only react. `trailEars` measures how far each ear lags behind the head as the head turns, tilts and rolls and as the dog speeds up or slows down (`earLag`, `earSurge`), with the tip a moment behind the root (`earTipLag`). The lag dies away within about half a second once the motion stops, so with a still head at a constant speed the ears rest. Nothing else moves them: no flicks, gait beat, bark or pose offsets. The other eight dogs, whose ears are one bone each, keep their earlier ear motion.
 - Pausing holds them, and the reduced-motion kennel keeps them at rest, as with the other joints.
 - A model without these bones poses exactly as before.
 

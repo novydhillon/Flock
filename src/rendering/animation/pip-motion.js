@@ -37,7 +37,9 @@ const stanceAt = (run) => mix(walk.stance, gallop.stance, run);
 const bounceAt = (s, beat) => s.effort * (walk.bounce * Math.cos(2 * beat) + s.run * gallop.bounce * Math.sin(beat));
 const rockAt = (s, beat) => gallop.rockPitch * s.run * Math.sin(beat);
 
-const headAxes = ['pitch', 'yaw', 'roll'];
+// The head's angles, and the forward speed that carries it along (`surge`).
+const headAxes = ['pitch', 'yaw', 'roll', 'surge'];
+const headState = () => ({ pitch: 0, yaw: 0, roll: 0, surge: 0 });
 
 export function createPipMotionState(puppy = false, random = null) {
   return {
@@ -48,9 +50,10 @@ export function createPipMotionState(puppy = false, random = null) {
     localSpeed: 0,
     turnRate: 0,
     tailTurnRate: 0,
-    head: { pitch: 0, yaw: 0, roll: 0 },
-    headTrail: { pitch: 0, yaw: 0, roll: 0 },
-    headLag: { pitch: 0, yaw: 0, roll: 0 },
+    head: headState(),
+    headSeen: headState(),
+    earLag: headState(),
+    earTipLag: headState(),
     stride: 0,
     effort: 0,
     run: 0,
@@ -149,6 +152,21 @@ function updateIdle(state, sample, dt, activity) {
   if (state.poseTime >= state.poseDuration) startPose(state, nextIdlePose(state));
 }
 
+// How far each ear lags behind the head, and the tip of the ear a moment behind that. This is all that
+// moves the ears: it grows with the rate at which the head turns, tilts or gains speed, and dies away
+// when that stops. A lag behind steady motion has an exact solution, so the frame rate doesn't matter.
+function trailEars(state, dt) {
+  const keep = Math.exp(-dt / tips.earLag);
+  for (const axis of headAxes) {
+    let rate = (state.head[axis] - state.headSeen[axis]) / dt;
+    state.headSeen[axis] = state.head[axis];
+    // The head's yaw is relative to a body that turns as well.
+    if (axis === 'yaw') rate += state.turnRate;
+    state.earLag[axis] = mix(rate * tips.earLag, state.earLag[axis], keep);
+    state.earTipLag[axis] = follow(state.earTipLag[axis], state.earLag[axis], dt, tips.earTipLag);
+  }
+}
+
 export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BUDDY_BODY_SCALE : 1) {
   if (!(dt > 0) || !Number.isFinite(dt)) return state;
   const { x, z, heading = Math.PI / 2 } = sample;
@@ -163,13 +181,10 @@ export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BU
   const delta = heading - (prev?.heading ?? heading);
   const rate = Math.atan2(Math.sin(delta), Math.cos(delta)) / dt;
   state.turnRate = follow(state.turnRate, clamp(rate, -9, 9), dt, 0.075);
-  // The tips of the tail and ears trail the parts they hang from.
   state.tailTurnRate = follow(state.tailTurnRate, state.turnRate, dt, tips.tailTurnLag);
-  for (const axis of headAxes) {
-    state.headTrail[axis] = follow(state.headTrail[axis], state.head[axis], dt, tips.earLag);
-    state.headLag[axis] = state.head[axis] - state.headTrail[axis];
-  }
   state.speed = follow(state.speed, speed, dt, 0.085);
+  state.head.surge = state.speed;
+  trailEars(state, dt);
   const pivotSpeed = Math.abs(state.turnRate) * turning.pivotStrideRate;
   // Keep up with the first accelerating step, then ease back to idle on release.
   const gaitSpeed = Math.max(speed, state.speed);
@@ -437,27 +452,14 @@ function poseTailTip(tail, tip, s, beat, wag, frequency, amplitude) {
   );
 }
 
-// Two quick twitches at the end of each period, which differs between the ears so they rarely agree.
-function earFlick(time, ear) {
-  const { periods, duration } = tips.flick;
-  const progress = 1 - (periods[ear] - (time % periods[ear])) / duration;
-  return progress > 0 ? Math.sin(tau * progress) ** 2 : 0;
-}
+// Close to `angle` while it is small, and never past the limit.
+const flop = (angle) => tips.earLimit * Math.tanh(angle / tips.earLimit);
 
-const flop = (lag) => clamp(tips.earFollow * lag, -tips.earLimit, tips.earLimit);
-
-// The tip flops behind the head's own turns and the beat of the gait, and flicks at rest.
-function poseEarTip(ear, tip, i, s, beat, calm) {
-  const flick = calm * earFlick(s.time, i);
-  const side = i ? 1 : -1;
-  ear.rotation.x -= tips.flick.root * flick;
-  tip.rotation.set(
-    flop(side * s.headLag.yaw - s.headLag.pitch) +
-      tips.earBounce * s.effort * Math.sin(beat + i * rest.earPhase - tips.earPhase) -
-      tips.flick.tip * flick,
-    0,
-    flop(-s.headLag.roll),
-  );
+// An ear leans back as the head tilts or speeds up, and to the side as the head rolls or turns.
+// `hangs` is -1 for a tip that points down: a push swings it the other way about its joint.
+function poseEar(bone, lag, side, hangs, share) {
+  const push = side * lag.yaw - tips.earSurge * lag.surge;
+  bone.rotation.set(flop(share * (hangs * push - lag.pitch)), 0, flop(-share * lag.roll));
 }
 
 export function applyDogPose(dog) {
@@ -506,7 +508,7 @@ export function applyDogPose(dog) {
       idle.headSwayAmplitude * Math.sin(s.time * idle.headSwayFrequency) * (1 - s.effort),
   );
   s.head.pitch = rig.rotation.x + head.rotation.x;
-  s.head.yaw = head.rotation.y;
+  s.head.yaw = head.rotation.y + s.bowYaw;
   s.head.roll = rig.rotation.z + head.rotation.z;
   jaw.rotation.x = rest.jawPitch + s.bark * bark.jawPitch + s.run * gallop.jawPitch;
   const wagFrequency = s.puppy ? idle.tailFrequency.puppy : idle.tailFrequency.adult;
@@ -524,10 +526,16 @@ export function applyDogPose(dog) {
   // Only models with bones for the tips have these, so the other dogs pose as before.
   if (tailTip) poseTailTip(tail, tailTip, s, beat, wag, wagFrequency, wagAmplitude);
   ears.forEach((ear, i) => {
+    const tip = earTips?.[i];
+    if (tip) {
+      const side = i ? 1 : -1;
+      poseEar(ear, s.earLag, side, 1, tips.earRoot);
+      poseEar(tip, s.earTipLag, side, tip.userData.flockBoneEnd?.[1] < 0 ? -1 : 1, tips.earTip);
+      return;
+    }
     ear.rotation.x =
       gallop.earPitch * s.run + rest.earBounce * s.effort * Math.sin(beat + i * rest.earPhase) + bark.earPitch * s.bark;
     ear.rotation.z = (i ? -1 : 1) * (playBow.earRoll * bow + rollPose.earRoll * fold);
-    if (earTips?.[i]) poseEarTip(ear, earTips[i], i, s, beat, (1 - s.effort) * (1 - fold));
   });
 
   inverse.copy(rig.quaternion).invert();

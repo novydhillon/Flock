@@ -112,7 +112,7 @@ def skin_weights(dog, crew, bones, points):
     if not hasattr(dog, 'skin'):
         skin_points, skin_faces = surface_arrays(dog, crew, 0.008)
         edges = edge_list(skin_faces)
-        weights = dog_rig.diffuse_weights(skin_points, edges, crew.call('owners', skin_points), bones)
+        weights = dog_rig.diffuse_weights(skin_points, edges, crew.call('owners', skin_points), crew.call('ear_shares', skin_points), bones)
         weights = dog_rig.relax_folds(skin_points, edges, weights, bones)
         tree = BVHTree.FromPolygons(skin_points.tolist(), skin_faces.tolist())
         dog.skin = (skin_points, skin_faces, weights, tree)
@@ -125,7 +125,8 @@ def skin_weights(dog, crew, bones, points):
         share = 1 / np.maximum(distance, 1e-6)
         out[i] = share @ weights[corners] / share.sum()
     order = list(bones)
-    return dog_rig.limit_weights(dog.part_lips(points, out, order.index('Head'), order.index('Jaw')))
+    out = dog_rig.part_ears(dog.part_lips(points, out, order.index('Head'), order.index('Jaw')), bones)
+    return dog_rig.limit_weights(out)
 
 
 def make_mesh(points, faces):

@@ -225,16 +225,11 @@
         "tailBounce": "number",
         "tailPhase": "number",
         "earLag": "number",
-        "earFollow": "number",
-        "earLimit": "number",
-        "earBounce": "number",
-        "earPhase": "number",
-        "flick": {
-          "periods": ["number", "number"],
-          "duration": "number",
-          "root": "number",
-          "tip": "number"
-        }
+        "earTipLag": "number",
+        "earRoot": "number",
+        "earTip": "number",
+        "earSurge": "number",
+        "earLimit": "number"
       },
       "reach": {
         "fullStretch": "number",
@@ -287,9 +282,8 @@
         ["idle", "poseBlend"],
         ["tips", "tailTurnLag"],
         ["tips", "earLag"],
-        ["tips", "flick", "periods", 0],
-        ["tips", "flick", "periods", 1],
-        ["tips", "flick", "duration"],
+        ["tips", "earTipLag"],
+        ["tips", "earLimit"],
         ["reach", "fullStretch"],
         ["reach", "stance"],
         ["reach", "straighten"],

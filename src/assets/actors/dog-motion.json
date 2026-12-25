@@ -153,16 +153,11 @@
     "tailBounce": 0.07,
     "tailPhase": 1.1,
     "earLag": 0.09,
-    "earFollow": 0.75,
-    "earLimit": 0.4,
-    "earBounce": 0.16,
-    "earPhase": 1,
-    "flick": {
-      "periods": [4.3, 6.7],
-      "duration": 0.42,
-      "root": 0.09,
-      "tip": 0.3
-    }
+    "earTipLag": 0.07,
+    "earRoot": 0.35,
+    "earTip": 0.9,
+    "earSurge": 0.1,
+    "earLimit": 0.4
   },
   "reach": {
     "fullStretch": 0.384,
