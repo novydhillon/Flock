@@ -833,6 +833,7 @@ test('QA inspection keeps the real run and its completion reward', async () => {
     assert.equal(ui.saved.get('flock-foundry-v1'), saved);
     assert.equal(doc.getElementById('qa-resume').textContent, 'Resume');
     assert.match(doc.getElementById('qa-balance').textContent, /first change/);
+    assert.match(doc.querySelector('#qa-panel > p').textContent, /normal game.*resuming/i);
     doc.getElementById('qa-close').click();
     assert.equal(ui.app.state().qaSession, false);
     assert.equal(ui.saved.get('flock-foundry-v1'), saved);
@@ -863,12 +864,26 @@ for (const accepted of [false, true])
       doc.getElementById('qa-toggle').click();
       await settle();
       assert.equal(ui.app.state().qaSession, false, 'inspection before moving must not start isolation');
-      doc.getElementById('qa-x').value = accepted ? before.level.animals[0].x : 100000;
-      doc.getElementById('qa-z').value = before.level.animals[0].z;
+      const animal = before.level.animals[1];
+      doc.getElementById('qa-animal').value = String(animal.id);
+      doc.getElementById('qa-x').value = accepted ? animal.x : 100000;
+      doc.getElementById('qa-z').value = animal.z;
       doc.getElementById('qa-override').checked = true;
       submit(ui, 'qa-move');
       await settle();
       assert.equal(ui.app.state().qaSession, accepted);
+      assert.equal(doc.getElementById('qa-animal').value, String(animal.id));
+      assert.equal(doc.getElementById('qa-override').checked, true);
+      if (accepted) {
+        assert.match(doc.querySelector('#qa-panel > p').textContent, /isolated test session/i);
+        const firstX = before.level.animals[0].x;
+        const nextX = animal.x + 0.1;
+        doc.getElementById('qa-x').value = nextX;
+        submit(ui, 'qa-move');
+        await settle();
+        assert.equal(before.level.animals[0].x, firstX);
+        assert.equal(animal.x, nextX);
+      }
       assert.equal(ui.saved.get('flock-foundry-v1'), saved);
       assert.equal(ui.app.state().profile === before.profile, !accepted);
     } finally {
@@ -945,6 +960,9 @@ test('QA reset of the real save while inspecting a meadow preserves the live run
     doc.getElementById('qa-reset-game').click();
     await settle();
     assert.equal(ui.app.state().qaSession, true, 'the live run is isolated from the erased save');
+    assert.equal(doc.title, 'FLOCK \u00b7 QA test session');
+    assert.match(doc.getElementById('qa-status').textContent, /Test session is active/);
+    assert.doesNotMatch(doc.getElementById('qa-status').textContent, /still active/);
     assert.equal(ui.app.state().level, before.level);
     assert.equal(ui.app.state().dog, before.dog);
     const erased = ui.saved.get('flock-foundry-v1');

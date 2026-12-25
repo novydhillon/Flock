@@ -141,7 +141,7 @@ export function installQA(bridge, doc = document) {
   panel.setAttribute('role', 'dialog');
   panel.tabIndex = -1;
   panel.setAttribute('aria-labelledby', 'qa-title');
-  panel.innerHTML = `<h2 id="qa-title">Development QA · paused</h2><p>Isolated test session. Progress and bones never save to your normal game. Reload to leave QA.</p>
+  panel.innerHTML = `<h2 id="qa-title">Development QA · paused</h2><p id="qa-session"></p>
     <form id="qa-jump"><label>QA level <select id="qa-level"><option value="0">QA 0 · tutorial shortcut</option>${Array.from({ length: 100 }, (_, i) => `<option value="${i + 1}">Level ${i + 1}</option>`).join('')}</select></label><button>Jump · no unlock required</button></form>
     <form id="qa-bolts"><label>Bones to add / remove <input id="qa-amount" type="number" min="0" step="1" value="100"></label><div><button value="add">Add bones</button><button value="remove">Remove bones</button></div><output id="qa-balance"></output></form>
     <label class="qa-check"><input id="qa-wander-debug" type="checkbox"> Flock debug: next check countdown and wander/bolt tints</label>
@@ -277,7 +277,8 @@ export function installQA(bridge, doc = document) {
       $('qa-z').value = a.z.toFixed(4);
     }
   };
-  const refresh = () => {
+  const refresh = ({ preserveMove = false } = {}) => {
+    const animalId = $('qa-animal').value;
     const { level, profile } = bridge.getState(),
       b = level.bounds,
       meadow = hasMeadow();
@@ -290,12 +291,16 @@ export function installQA(bridge, doc = document) {
         return option;
       }),
     );
+    if (preserveMove) $('qa-animal').value = animalId;
+    $('qa-session').textContent = inSession()
+      ? 'Isolated test session. Progress and bones never save to your normal game. Reload to leave QA.'
+      : 'Inspecting your normal game. Resuming continues normal progress and saving. A state-changing QA action starts an isolated test session.';
     $('qa-balance').textContent = inSession()
       ? `Test balance: ${profile.points} bones`
       : 'Test session starts on first change (0 bones)';
     $('qa-bounds').textContent =
       `Bounds: X ${b.minX.toFixed(2)}…${b.maxX.toFixed(2)}, Z ${b.minZ.toFixed(2)}…${b.maxZ.toFixed(2)}. Delivered state is preserved when moved.`;
-    $('qa-override').checked = false;
+    if (!preserveMove) $('qa-override').checked = false;
     $('qa-export').hidden = !meadow;
     $('qa-export').disabled = !meadow;
     $('qa-resume').textContent = meadow && inSession() ? 'Resume test play' : 'Resume';
@@ -399,7 +404,7 @@ export function installQA(bridge, doc = document) {
       bridge.ensureSession?.();
       bridge.updateWallet?.();
       syncTitle();
-      refresh();
+      refresh({ preserveMove: true });
       bridge.onAnimalMoved?.(animal);
       report(`Moved ${animal.type} #${animal.id}. Simulation remains paused.`);
     });
@@ -430,16 +435,15 @@ export function installQA(bridge, doc = document) {
     disarmResetGame();
     return run(() => {
       const result = bridge.resetGame?.() ?? { saved: true, qaSession: false };
+      syncTitle();
       refresh();
       $('qa-reset-game').focus();
       if (result.saved)
-        report(
-          result.qaSession ? 'Normal saved game erased. Test session is still active.' : 'Normal saved game erased.',
-        );
+        report(result.qaSession ? 'Normal saved game erased. Test session is active.' : 'Normal saved game erased.');
       else
         report(
           result.qaSession
-            ? 'Normal game reset for now, but browser storage could not be written. Test session is still active.'
+            ? 'Normal game reset for now, but browser storage could not be written. Test session is active.'
             : 'Normal game reset for now, but browser storage could not be written.',
         );
     });

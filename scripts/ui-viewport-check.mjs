@@ -171,13 +171,14 @@ function screenSteps(page) {
       enter: async () => {
         await click('#qa-toggle');
         await until(`document.querySelector('#qa-status')?.textContent.includes('frozen while editing')`, 'QA');
-        // When --screens results runs directly from landing, QA stays on landing until we jump to the tutorial meadow.
-        if (await page.evaluate(`document.querySelector('#qa-export').disabled`)) {
-          await page.evaluate(
-            `document.querySelector('#qa-level').value = '0'; document.querySelector('#qa-jump').requestSubmit()`,
-          );
-          await until(`!document.querySelector('#qa-export').disabled`, 'the tutorial meadow in QA');
-        }
+        // Always start a fresh tutorial: opening QA preserves any current meadow and its progress.
+        await page.evaluate(
+          `document.querySelector('#qa-level').value = '0'; document.querySelector('#qa-jump').requestSubmit()`,
+        );
+        await until(
+          `!document.querySelector('#qa-export').disabled && document.querySelector('#qa-status')?.textContent === 'Paused at public level 1.'`,
+          'the fresh tutorial meadow in QA',
+        );
         // Tutorial meadow: Pip starts west of the pen and the pen lies due east. Read the pen from the export.
         // The export is a file download; deny downloads so nothing lands in the player's Downloads folder.
         await page.send('Browser.setDownloadBehavior', { behavior: 'deny' });
