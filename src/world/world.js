@@ -1,3 +1,4 @@
+import { TREE_FOOTPRINT, INTERIOR_TREE_SCALE, solidObjectsOverlap } from './solid-footprints.js';
 import { addPastureRocks } from './pasture.js';
 import { maximumLevelReward, MAX_LEVEL_INDEX } from '../simulation/delivery.js';
 import { animalRadius, COW_SCALES } from '../simulation/animal-size.js';
@@ -918,6 +919,18 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
       return false;
     if (
       routes.some((route) => route.points.slice(1).some((q, j) => segmentDistance(p, route.points[j], q) < 7 + radius))
+    )
+      return false;
+    // Keep the existing gameplay clearance above; solid footprints are an additional visual bound.
+    if (
+      level.obstacles.some((tree) =>
+        solidObjectsOverlap(
+          p,
+          TREE_FOOTPRINT * radius * INTERIOR_TREE_SCALE,
+          tree,
+          TREE_FOOTPRINT * tree.radius * INTERIOR_TREE_SCALE,
+        ),
+      )
     )
       return false;
     level.obstacles.push({ ...p, radius, ...(grove === undefined ? {} : { grove }) });

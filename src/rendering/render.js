@@ -1,3 +1,4 @@
+import { TREE_FOOTPRINT, INTERIOR_TREE_SCALE } from '../world/solid-footprints.js';
 import { visibleGroundHeight, outerScenerySites, outerHillSections, OUTER } from '../world/outer-landscape.js';
 import { buildOuterCliffs, outerRockPose } from './environment/outer-cliffs.js';
 import sceneryAsset from '../assets/environment/scenery.json' with { type: 'json' };
@@ -84,8 +85,7 @@ const { hover, rotor } = actorMotion.drone.clips;
 const DOG_MODEL_SCALE = 1.35 * 0.75;
 const DOG_BODY_LENGTH = 1.8;
 const DOG_BODY_CENTER_HEIGHT = 0.65;
-// Ground radius, per unit of scale, that a tree trunk base or a bush must sit on.
-const TREE_FOOTPRINT = 0.75;
+// Ground radius, per unit of scale, that a bush must sit on.
 const BUSH_FOOTPRINT = 0.6;
 // A bush is a rounded mound; burying its lower part keeps the rim on the ground instead of hovering.
 const BUSH_SINK = 0.3;
@@ -686,7 +686,7 @@ export class MeadowRenderer {
     this.addPastureRocks(groundAt);
     for (const obstacle of level.obstacles) {
       if (obstacle.kind === 'rock') continue;
-      const treeScale = obstacle.radius * 1.45;
+      const treeScale = obstacle.radius * INTERIOR_TREE_SCALE;
       const tree = createTree(Math.floor(r() * 3), treeScale < 1.7 ? 0 : treeScale < 2.4 ? 1 : 2);
       tree.rotation.y = treeRotation() * Math.PI * 2;
       this.place(tree, obstacle.x, obstacle.z, treeScale, false, TREE_FOOTPRINT);
@@ -936,7 +936,7 @@ export class MeadowRenderer {
       this.terrain.add(batch);
       this.trackScenery(batch);
     }
-    for (const mesh of buildOuterCliffs(level, groundAt)) {
+    for (const mesh of buildOuterCliffs(level, groundAt, this.outerScenery)) {
       this.terrain.add(mesh);
       if (mesh.isInstancedMesh) this.trackScenery(mesh);
     }

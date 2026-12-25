@@ -780,3 +780,47 @@ test('every cliff level keeps unfolded ground including rock-only levels', () =>
     }
   }
 });
+
+test('outer boulders and built cliff rubble clear every outer trunk base', () => {
+  for (let i = 0; i < 100; i++) {
+    const level = createLevel(i);
+    const sites = outerScenerySites(level);
+    const trees = sites.filter((s) => s.kind === 'tree');
+    const clear = (x, z, radius) => {
+      for (const tree of trees)
+        assert.ok(
+          Math.hypot(x - tree.x, z - tree.z) >= radius + 0.75 * tree.scale - 1e-5,
+          `level ${i + 1}: rock at ${x},${z} overlaps trunk at ${tree.x},${tree.z}`,
+        );
+    };
+    for (const rock of sites.filter((s) => s.kind === 'rock')) clear(rock.x, rock.z, 1.03 * rock.scale);
+    for (const mesh of buildOuterCliffs(level, (x, z) => visibleGroundHeight(level, x, z))) {
+      try {
+        const matrix = new THREE.Matrix4();
+        const position = new THREE.Vector3(),
+          scale = new THREE.Vector3(),
+          rotation = new THREE.Quaternion();
+        for (let j = 0; j < mesh.count; j++) {
+          mesh.getMatrixAt(j, matrix);
+          matrix.decompose(position, rotation, scale);
+          clear(position.x, position.z, 1.03 * scale.x);
+        }
+      } finally {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+    }
+  }
+});
+
+test('interior boulders clear every interior trunk base across the campaign', () => {
+  for (let i = 0; i < 100; i++) {
+    const { obstacles } = createLevel(i);
+    for (const rock of obstacles.filter((o) => o.kind === 'rock'))
+      for (const tree of obstacles.filter((o) => o.kind !== 'rock'))
+        assert.ok(
+          Math.hypot(rock.x - tree.x, rock.z - tree.z) >= rock.radius + 0.75 * tree.radius * 1.45,
+          `level ${i + 1}: interior rock overlaps trunk`,
+        );
+  }
+});

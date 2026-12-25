@@ -1,3 +1,4 @@
+import { TREE_FOOTPRINT, INTERIOR_TREE_SCALE } from '../src/world/solid-footprints.js';
 import { visibleGroundHeight, outerScenerySites, outerHillSections, OUTER } from '../src/world/outer-landscape.js';
 import { buildOuterCliffs, outerRockPose } from '../src/rendering/environment/outer-cliffs.js';
 import { TERRAIN } from '../src/world/terrain.js';
@@ -242,6 +243,8 @@ function setup({
     treeYaw ? 'tree.rotation.y=treeRotation()*Math.PI*2;' : 'tree.rotation.y=0;',
   );
   const context = {
+    TREE_FOOTPRINT,
+    INTERIOR_TREE_SCALE,
     meadowAsset,
     sceneryAsset,
     installSlopeSoil,
