@@ -1,3 +1,4 @@
+import { pastureRockGeometry } from '../src/rendering/pasture-view.js';
 import test, { after } from 'node:test';
 import * as THREE from 'three';
 import settings from '../src/config/presentation.json' with { type: 'json' };
@@ -778,5 +779,73 @@ test('every cliff level keeps unfolded ground including rock-only levels', () =>
     } finally {
       if (!cached) geometry.dispose();
     }
+  }
+});
+
+test('outer boulders, cliff rubble and trees clear every outer trunk base', () => {
+  const stone = pastureRockGeometry().attributes.position;
+  for (let i = 0; i < 100; i++) {
+    const level = createLevel(i);
+    const sites = outerScenerySites(level);
+    const trees = sites.filter((s) => s.kind === 'tree');
+    const clear = (x, z, radius) => {
+      for (const tree of trees)
+        assert.ok(
+          Math.hypot(x - tree.x, z - tree.z) >= radius + 0.75 * tree.scale - 1e-5,
+          `level ${i + 1}: rock at ${x},${z} overlaps trunk at ${tree.x},${tree.z}`,
+        );
+    };
+    for (const rock of sites.filter((s) => s.kind === 'rock')) clear(rock.x, rock.z, 1.03 * rock.scale);
+    trees.forEach((a, j) => {
+      for (const b of trees.slice(j + 1))
+        assert.ok(
+          Math.hypot(a.x - b.x, a.z - b.z) >= 0.75 * (a.scale + b.scale) - 1e-5,
+          `level ${i + 1}: trunks overlap at ${a.x},${a.z}`,
+        );
+    });
+    // The drawn boulder shifts sideways on a slope, so also check its posed mesh against the trunks.
+    const vertex = new THREE.Vector3();
+    for (const [j, rock] of sites.filter((s) => s.kind === 'rock').entries()) {
+      const ground = (x, z) => visibleGroundHeight(level, x, z);
+      const pose = outerRockPose(ground, rock.x, rock.z, rock.scale, rock.heading, j);
+      const near = trees.filter((t) => Math.hypot(t.x - rock.x, t.z - rock.z) < 6);
+      if (!near.length) continue;
+      for (let k = 0; k < stone.count; k++) {
+        vertex.fromBufferAttribute(stone, k).multiply(pose.scale).applyQuaternion(pose.quaternion).add(pose.position);
+        for (const tree of near)
+          assert.ok(
+            Math.hypot(vertex.x - tree.x, vertex.z - tree.z) >= 0.75 * tree.scale,
+            `level ${i + 1}: boulder ${j} enters a trunk`,
+          );
+      }
+    }
+    for (const mesh of buildOuterCliffs(level, (x, z) => visibleGroundHeight(level, x, z))) {
+      try {
+        const matrix = new THREE.Matrix4();
+        const position = new THREE.Vector3(),
+          scale = new THREE.Vector3(),
+          rotation = new THREE.Quaternion();
+        for (let j = 0; j < mesh.count; j++) {
+          mesh.getMatrixAt(j, matrix);
+          matrix.decompose(position, rotation, scale);
+          clear(position.x, position.z, 1.03 * scale.x);
+        }
+      } finally {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+    }
+  }
+});
+
+test('interior boulders clear every interior trunk base across the campaign', () => {
+  for (let i = 0; i < 100; i++) {
+    const { obstacles } = createLevel(i);
+    for (const rock of obstacles.filter((o) => o.kind === 'rock'))
+      for (const tree of obstacles.filter((o) => o.kind !== 'rock'))
+        assert.ok(
+          Math.hypot(rock.x - tree.x, rock.z - tree.z) >= rock.radius + 0.75 * tree.radius * 1.45,
+          `level ${i + 1}: interior rock overlaps trunk`,
+        );
   }
 });

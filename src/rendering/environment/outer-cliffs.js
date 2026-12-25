@@ -1,5 +1,6 @@
+import { TREE_FOOTPRINT, ROCK_FOOTPRINT, solidObjectsOverlap } from '../../world/solid-footprints.js';
 import * as THREE from 'three';
-import { cliffWobble, outerHillSections } from '../../world/outer-landscape.js';
+import { cliffWobble, outerHillSections, outerScenerySites } from '../../world/outer-landscape.js';
 import { pastureRockGeometry } from '../pasture-view.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -89,10 +90,11 @@ export function outerRockPose(groundAt, x, z, scale, heading, variant = 0) {
 /** Loose stone at the foot of rock cliffs. The ground face carries the continuous fractured stone surface;
  * tall overlapping slabs would hide it and read as a pile. Earth cliffs have no additional stones.
  */
-export function buildOuterCliffs(level, groundAt) {
+export function buildOuterCliffs(level, groundAt, sites = outerScenerySites(level)) {
   const rockSections = outerHillSections(level).bareSections.filter((section) => section.material === 'rock');
   if (!rockSections.length) return [];
 
+  const trees = sites.filter((site) => site.kind === 'tree');
   const b = level.bounds;
   const random = makeRng((level.seed ^ 0x636c6966) >>> 0);
   const rockPoses = [];
@@ -109,10 +111,15 @@ export function buildOuterCliffs(level, groundAt) {
       if (fenceDistance(b, rx, rz) < 1.3) continue;
       const s = k < 2 ? 0.65 + random() * 0.45 : 0.32 + random() * 0.38;
       const rockPose = outerRockPose(groundAt, rx, rz, s, random() * Math.PI * 2, k);
-      rockPoses.push({
-        pose: rockPose,
-        shade: 0.82 + random() * 0.24,
-      });
+      const shade = 0.82 + random() * 0.24;
+      // Consume every draw before skipping, so later rubble keeps its original pose and tint.
+      if (
+        trees.some((tree) =>
+          solidObjectsOverlap(rockPose.position, ROCK_FOOTPRINT * s, tree, TREE_FOOTPRINT * tree.scale),
+        )
+      )
+        continue;
+      rockPoses.push({ pose: rockPose, shade });
     }
   }
 
