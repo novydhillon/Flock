@@ -130,6 +130,7 @@ const dogSkeleton = {
 
 // Bones a dog may add. The runtime poses them only when the model has them.
 const optionalDogBones = { Chest: 'Body', TailTip: 'Tail', EarLeftTip: 'EarLeft', EarRightTip: 'EarRight' };
+const earTips = ['EarLeftTip', 'EarRightTip'];
 
 const poseClose = (value, expected) => Math.abs(value - expected) < 1e-5;
 const vectorClose = (value, expected) => expected.every((axis, index) => poseClose(value[index], axis));
@@ -187,6 +188,9 @@ function validateDog(model, named, sceneNodes, variant) {
     const parent = optionalDogBones[name];
     assert(named.get(parent).node.children?.includes(nodeIndex(name)), `"${parent}" must directly contain ${name}`);
   }
+  // The two ears swing as a pair.
+  for (const [tip, other] of [earTips, [...earTips].reverse()])
+    assert(!named.has(tip) || named.has(other), `${tip} needs ${other}: give both ears a tip or neither`);
   validatePoseBasis(named, joints);
   assert((model.animations ?? []).length === 0, 'dog motion uses the runtime rig; export without animation clips');
   const primitive = model.meshes[mesh.mesh].primitives[0];

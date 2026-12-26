@@ -265,8 +265,10 @@ for (const hz of [30, 60, 120]) {
       dog.scale.setScalar(1.0125);
       const view = { level, barkEffects: [] };
       const history = new Map();
+      const ground = new Map();
       let peakDrift = 0;
       let releases = 0;
+      let cleared = 0;
       let minLift = Infinity;
       let peakLift = 0;
       let peakReleaseTravel = 0;
@@ -285,13 +287,21 @@ for (const hz of [30, 60, 120]) {
                 contacts++;
               }
               history.set(leg, paw.clone());
+              ground.set(leg, paw.clone());
             } else {
               if (leg.liftOff != null) peakLift = Math.max(peakLift, height);
+              // The paw leaves the ground without a jolt, so look at its height once it has moved by a centimetre.
+              // That takes one frame at 30 Hz and several at 120 Hz.
+              if (leg.liftOff == null) ground.delete(leg);
+              const start = ground.get(leg);
+              if (start && Math.hypot(paw.x - start.x, paw.z - start.z) > 0.01) {
+                minLift = Math.min(minLift, height);
+                cleared++;
+                ground.delete(leg);
+              }
               if (leg.liftOff != null && history.has(leg)) {
                 const last = history.get(leg);
                 const travel = Math.hypot(paw.x - last.x, paw.z - last.z);
-                // The paw leaves the ground without a jolt, so at 120 Hz it has hardly moved yet.
-                if (travel > 0.01) minLift = Math.min(minLift, height);
                 peakReleaseTravel = Math.max(peakReleaseTravel, travel);
                 releases++;
               }
@@ -303,9 +313,9 @@ for (const hz of [30, 60, 120]) {
       }
       assert.ok(peakDrift * hz < 0.015, `loaded paw moved ${peakDrift} m in one frame`);
       assert.ok(peakReleaseTravel < 0.15, `first airborne step traveled ${peakReleaseTravel} m`);
-      assert.ok(releases > 0 && minLift > 0.015 && peakLift > 0.08, 'paw clears ground on early release');
+      assert.ok(cleared > 0 && minLift > 0.015 && peakLift > 0.08, 'paw clears ground on early release');
       t.diagnostic(
-        `stick ${JSON.stringify(script)}: peak planted step ${peakDrift.toExponential(2)} m, ${releases} early lifts, minimum ${minLift.toFixed(3)} m, first airborne travel <= ${peakReleaseTravel.toFixed(3)} m`,
+        `stick ${JSON.stringify(script)}: peak planted step ${peakDrift.toExponential(2)} m, ${releases} early lifts, ${cleared} measured, minimum ${minLift.toFixed(3)} m, first airborne travel <= ${peakReleaseTravel.toFixed(3)} m`,
       );
     }
   });

@@ -201,6 +201,15 @@ test('a dog may leave out the tail and ear tips, but not hang them from the wron
   await bakeWith((node) => {
     for (const name of ['Chest', 'TailTip', 'EarLeftTip', 'EarRightTip']) node(name).name = `Unused${name}`;
   });
+  // One ear can't swing without the other.
+  for (const [missing, present] of [
+    ['EarLeftTip', 'EarRightTip'],
+    ['EarRightTip', 'EarLeftTip'],
+  ])
+    await assert.rejects(
+      bakeWith((node) => (node(missing).name = `Unused${missing}`)),
+      new RegExp(`pip/gameplay\\.glb:.*${present} needs ${missing}`),
+    );
   await assert.rejects(
     bakeWith((node, { nodes }) => {
       const tip = nodes.indexOf(node('TailTip'));

@@ -146,6 +146,14 @@ test('game recipes reject edits that exceed rendering budgets or lose a bound ma
       error: /gates\.json: stoneWall\.shape\.bevel must be a number/,
     },
     {
+      area: 'actors',
+      asset: 'dog-motion',
+      edit: (data) => {
+        data.contactRecovery.trailAllowance = 0;
+      },
+      error: /dog-motion\.json: contactRecovery\.trailAllowance must be positive/,
+    },
+    {
       area: 'environment',
       asset: 'rain',
       edit: (data) => {

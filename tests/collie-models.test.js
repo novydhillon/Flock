@@ -548,6 +548,55 @@ for (const catalogId of ['pip', 'buddy']) {
     }
   });
 
+  /** Rolls the dog over from each pose and back into it, and calls `look` after every frame of that. */
+  const rollovers = (hz, look) => {
+    for (const [name, pose] of Object.entries({ stand: -1, sit: 0, bow: 1, lie: 2, scratch: 3 })) {
+      const dog = posed(collie);
+      const { motion } = dog.userData;
+      const play = (index, seconds, way) => {
+        // The long hold and the late idle keep the dog from choosing a pose of its own.
+        Object.assign(motion, { poseIndex: index, blendTime: 0, poseTime: 0, poseDuration: 99, idle: -99 });
+        motion.blendFrom = [...motion.poseWeights];
+        for (let frame = 1; frame <= seconds * hz; frame++) {
+          updatePipPose(dog, { ...still, nearAnimal: name === 'bow' }, 1 / hz);
+          assert.equal(motion.poseIndex, index);
+          look(dog, `${way ? `${name}, ${way}` : `settling into ${name}`}, frame ${frame} at ${hz} Hz`, way);
+        }
+      };
+      play(pose, 1.5);
+      play(4, 1.5, 'over');
+      play(pose, 1, 'back');
+    }
+  };
+
+  test(`${catalogId}: the body never hops on the way into or out of a rollover, from any pose`, () => {
+    for (const hz of [30, 60, 120]) {
+      let height;
+      rollovers(hz, (dog, when, way) => {
+        const before = height;
+        height = dog.userData.parts.rig.position.y;
+        // Without ears that swing, the turn itself moves the body at up to 3.7 m/s, and at up to 5.6 m/s when
+        // the unfolding legs push it up into a stand.
+        const speed = Math.abs(height - before) * hz;
+        const limit = when.startsWith('stand') ? 6 : 4;
+        if (way) assert.ok(speed < limit, `${when}: the body moves at ${speed} m/s`);
+      });
+    }
+  });
+
+  test(`${catalogId}: a rollover rests on the body, and the ears give way to the floor`, () => {
+    const { skin } = posed(collie).userData;
+    const ears = verticesOn(skin, /^Ear/, 0.5);
+    const held = new Set(ears);
+    const body = verticesOn(skin, /./, 0).filter((vertex) => !held.has(vertex));
+    rollovers(30, (dog, when) => {
+      if (dog.userData.motion.poseWeights[4] === 0) return;
+      const [support, ear] = [lowest(dog, body), lowest(dog, ears)];
+      assert.ok(Math.abs(support) < 0.01, `${when}: the body is at ${support}`);
+      assert.ok(ear > -0.01, `${when}: an ear is at ${ear}`);
+    });
+  });
+
   test(`${catalogId}: a pause holds the tips and a jump to a new place resets them`, () => {
     const dog = posed(collie);
     const angles = () =>
