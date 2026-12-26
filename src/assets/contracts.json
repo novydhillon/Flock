@@ -233,7 +233,12 @@
         "maxTurn": "number",
         "skull": ["number", "number", "number"],
         "rollRoom": "number",
-        "release": "number",
+        "tuck": {
+          "root": ["number", "number", "number"],
+          "tip": ["number", "number", "number"],
+          "from": "number",
+          "until": "number"
+        },
         "root": {
           "frequency": "number",
           "damping": "number",
@@ -313,7 +318,6 @@
         ["tips", "tailTurnLag"],
         ["ears", "maxPull"],
         ["ears", "maxTurn"],
-        ["ears", "release"],
         ["ears", "skull", 0],
         ["ears", "skull", 1],
         ["ears", "skull", 2],
@@ -333,6 +337,18 @@
         ["reach", "straight"],
         ["contactRecovery", "duration"],
         ["contactRecovery", "trailAllowance"]
+      ],
+      "limits": [
+        {
+          "path": ["ears", "tuck", "from"],
+          "min": 0.1,
+          "max": 0.9
+        },
+        {
+          "path": ["ears", "tuck", "until"],
+          "min": 0.1,
+          "max": 0.9
+        }
       ]
     }
   },

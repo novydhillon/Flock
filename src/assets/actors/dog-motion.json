@@ -160,8 +160,13 @@
     "maxPull": 30,
     "maxTurn": 150,
     "skull": [0.15, 0.05, 0.13],
-    "rollRoom": 0.26,
-    "release": 35,
+    "rollRoom": 0.3,
+    "tuck": {
+      "root": [0, 0.37, 0.2],
+      "tip": [-0.45, 0.2, 0.45],
+      "from": 0.5,
+      "until": 0.66
+    },
     "root": {
       "frequency": 20,
       "damping": 0.28,

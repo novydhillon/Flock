@@ -154,6 +154,14 @@ test('game recipes reject edits that exceed rendering budgets or lose a bound ma
       error: /dog-motion\.json: contactRecovery\.trailAllowance must be positive/,
     },
     {
+      area: 'actors',
+      asset: 'dog-motion',
+      edit: (data) => {
+        data.ears.tuck.until = 1;
+      },
+      error: /dog-motion\.json: ears\.tuck\.until must be a number between/,
+    },
+    {
       area: 'environment',
       asset: 'rain',
       edit: (data) => {

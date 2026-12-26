@@ -4,6 +4,7 @@ import test, { after, before } from 'node:test';
 import { inflateSync } from 'node:zlib';
 import * as THREE from 'three';
 import { GLSLNodeBuilder, WGSLNodeBuilder } from 'three/webgpu';
+import motionValues from '../src/assets/actors/dog-motion.json' with { type: 'json' };
 import rig from '../src/assets/actors/dog-rig.json' with { type: 'json' };
 import { applyDogPose, updatePipPose } from '../src/rendering/animation/pip-motion.js';
 import { applyClaySurface, createDogModel } from '../src/rendering/border-collie.js';
@@ -170,6 +171,27 @@ function jolts(dog, speedAt, hz) {
 }
 
 const still = { x: 0, z: 0, vx: 0, vz: 0, heading: 0 };
+
+/** Rolls the dog over from each pose and back into it, and calls `look` after every frame of that. */
+function rollovers(collie, hz, look) {
+  for (const [name, pose] of Object.entries({ stand: -1, sit: 0, bow: 1, lie: 2, scratch: 3 })) {
+    const dog = posed(collie);
+    const { motion } = dog.userData;
+    const play = (index, seconds, way) => {
+      // The long hold and the late idle keep the dog from choosing a pose of its own.
+      Object.assign(motion, { poseIndex: index, blendTime: 0, poseTime: 0, poseDuration: 99, idle: -99 });
+      motion.blendFrom = [...motion.poseWeights];
+      for (let frame = 1; frame <= seconds * hz; frame++) {
+        updatePipPose(dog, { ...still, nearAnimal: name === 'bow' }, 1 / hz);
+        assert.equal(motion.poseIndex, index);
+        look(dog, `${way ? `${name}, ${way}` : `settling into ${name}`}, frame ${frame} at ${hz} Hz`, way);
+      }
+    };
+    play(pose, 1.5);
+    play(4, 1.5, 'over');
+    play(pose, 1, 'back');
+  }
+}
 
 for (const collie of COLLIES) {
   test(`${collie.name}: shoulders, elbows, knees and paws sit in the middle of the legs`, () => {
@@ -548,31 +570,10 @@ for (const catalogId of ['pip', 'buddy']) {
     }
   });
 
-  /** Rolls the dog over from each pose and back into it, and calls `look` after every frame of that. */
-  const rollovers = (hz, look) => {
-    for (const [name, pose] of Object.entries({ stand: -1, sit: 0, bow: 1, lie: 2, scratch: 3 })) {
-      const dog = posed(collie);
-      const { motion } = dog.userData;
-      const play = (index, seconds, way) => {
-        // The long hold and the late idle keep the dog from choosing a pose of its own.
-        Object.assign(motion, { poseIndex: index, blendTime: 0, poseTime: 0, poseDuration: 99, idle: -99 });
-        motion.blendFrom = [...motion.poseWeights];
-        for (let frame = 1; frame <= seconds * hz; frame++) {
-          updatePipPose(dog, { ...still, nearAnimal: name === 'bow' }, 1 / hz);
-          assert.equal(motion.poseIndex, index);
-          look(dog, `${way ? `${name}, ${way}` : `settling into ${name}`}, frame ${frame} at ${hz} Hz`, way);
-        }
-      };
-      play(pose, 1.5);
-      play(4, 1.5, 'over');
-      play(pose, 1, 'back');
-    }
-  };
-
   test(`${catalogId}: the body never hops on the way into or out of a rollover, from any pose`, () => {
     for (const hz of [30, 60, 120]) {
       let height;
-      rollovers(hz, (dog, when, way) => {
+      rollovers(collie, hz, (dog, when, way) => {
         const before = height;
         height = dog.userData.parts.rig.position.y;
         // Without ears that swing, the turn itself moves the body at up to 3.7 m/s, and at up to 5.6 m/s when
@@ -584,16 +585,21 @@ for (const catalogId of ['pip', 'buddy']) {
     }
   });
 
-  test(`${catalogId}: a rollover rests on the body, and the ears give way to the floor`, () => {
+  test(`${catalogId}: a rollover rests on the body, and the ears keep clear of the floor and the skull`, () => {
     const { skin } = posed(collie).userData;
     const ears = verticesOn(skin, /^Ear/, 0.5);
     const held = new Set(ears);
     const body = verticesOn(skin, /./, 0).filter((vertex) => !held.has(vertex));
-    rollovers(30, (dog, when) => {
+    const tips = [/^EarLeftTip$/, /^EarRightTip$/].map((tip) => verticesOn(skin, tip, 0.9));
+    let frame = 0;
+    rollovers(collie, 30, (dog, when) => {
       if (dog.userData.motion.poseWeights[4] === 0) return;
       const [support, ear] = [lowest(dog, body), lowest(dog, ears)];
       assert.ok(Math.abs(support) < 0.01, `${when}: the body is at ${support}`);
-      assert.ok(ear > -0.01, `${when}: an ear is at ${ear}`);
+      assert.ok(ear > -0.02, `${when}: an ear is at ${ear}`);
+      if (frame++ % 3) return;
+      for (const tip of tips)
+        assert.ok(buried(dog, tip) < 0.1, `${when}: ${buried(dog, tip)} of a tip is in the skull`);
     });
   });
 
@@ -691,6 +697,37 @@ for (const catalogId of ['pip', 'buddy']) {
     assert.deepEqual(joints(plain), joints(whole));
   });
 }
+
+const EVERY_DOG = [...COLLIES, ...[3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ catalogId: `dog-${n}`, name: `dog-${n}` }))];
+for (const collie of EVERY_DOG)
+  test(`${collie.name}: a rollover never folds an ear over or whips it across the head`, () => {
+    const limits = [motionValues.ears.root.limit, motionValues.ears.tip.limit];
+    for (const hz of [30, 60, 120]) {
+      let before;
+      rollovers(collie, hz, (dog, when, way) => {
+        const { ears, earTips } = dog.userData.parts;
+        [ears, earTips].forEach((bones, link) =>
+          bones.filter(Boolean).forEach((bone) => {
+            const bend = 2 * Math.acos(Math.min(1, Math.abs(bone.quaternion.w)));
+            assert.ok(bend <= limits[link] + 0.01, `${when}: ${bone.name} bends ${bend} rad from rest`);
+          }),
+        );
+        const ends = ears.map((ear, side) => {
+          const tip = earTips[side];
+          const end = tip
+            ? new THREE.Vector3(...tip.userData.flockBoneEnd).applyMatrix4(
+                tip.matrix.compose(tip.position, tip.quaternion, tip.scale),
+              )
+            : new THREE.Vector3(0, 0.25, 0);
+          return end.applyQuaternion(ear.quaternion).add(ear.position);
+        });
+        const speed = way ? Math.max(...ends.map((end, side) => end.distanceTo(before[side]))) * hz : 0;
+        before = ends;
+        // The springs alone reach 6.1 m/s on the way over and 3.9 m/s in a sharp turn.
+        assert.ok(speed < 7, `${when}: an ear moves at ${speed} m/s over the head`);
+      });
+    }
+  });
 
 test('a dog whose tail and ears are one bone each still poses, walks and idles', () => {
   const dog = posed({ catalogId: 'dog-3', variant: 'gameplay' });

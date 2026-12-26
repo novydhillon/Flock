@@ -13,7 +13,7 @@ const store = (to, { x, y, z }) => {
   to.y = y;
   to.z = z;
 };
-const swing = () => ({ angle: point(), rate: point(), pushed: { x: 0, y: 0, z: 0, w: 1 } });
+const swing = () => ({ angle: point(), rate: point() });
 
 export const createEars = () => ({
   // Frames of history: a speed needs two poses of the head.
@@ -103,6 +103,28 @@ function drag(to, from, now, share, dt) {
   }
 }
 
+const smooth = (x) => {
+  const u = Math.max(0, Math.min(1, x));
+  return u * u * (3 - 2 * u);
+};
+
+const turnBy = (vector) => {
+  const size = Math.hypot(...vector);
+  return new Quaternion().setFromAxisAngle(new Vector3(...vector).divideScalar(size), size);
+};
+const tuckedRoot = turnBy(spring.tuck.root);
+const tuckedTip = turnBy(spring.tuck.tip);
+
+// Every rollover goes over the left side, where the ear under the head has no room to hang. It lies along the head
+// there, clear of the skull and the floor, and the springs take over again before and after.
+function tuckIn(ear, tip, roll) {
+  const { from, until } = spring.tuck;
+  const weight = smooth(roll / from) * smooth((1 - roll) / (1 - until));
+  if (weight === 0) return;
+  ear.quaternion.slerp(tuckedRoot, weight);
+  tip.quaternion.slerp(tuckedTip, weight);
+}
+
 function swingEar(side, tip, spin, share, calm, dt) {
   if (calm) pull.set(0, 0, 0);
   else {
@@ -130,9 +152,10 @@ function swingEar(side, tip, spin, share, calm, dt) {
  * how its ears speed up in any direction (a sprint, a halt, a corner, the bounce of the gait), and which
  * way is down for it. On a still head they come to rest, so nothing here moves an ear by itself.
  *
- * `spin` is the yaw rate of the whole dog and `ahead` its speed, in the dog's own size.
+ * `spin` is the yaw rate of the whole dog and `ahead` its speed, in the dog's own size. `roll` is how far
+ * the dog has rolled over, from 0 to 1.
  */
-export function swingEars(state, { rig, head, ears, earTips }, spin, ahead, calm, dt) {
+export function swingEars(state, { rig, head, ears, earTips }, spin, ahead, roll, calm, dt) {
   if (dt > 0) {
     facing.copy(rig.quaternion).multiply(head.quaternion);
     toHead.copy(facing).invert();
@@ -188,111 +211,5 @@ export function swingEars(state, { rig, head, ears, earTips }, spin, ahead, calm
     bend(ears[i], rootAngle, spring.root.limit);
     bend(earTips[i], tipAngle, spring.tip.limit);
   }
-}
-
-const sorted = new WeakMap();
-const BONES = [
-  ['EarLeft', 'EarLeftTip'],
-  ['EarRight', 'EarRightTip'],
-];
-
-/**
- * The vertices that can carry the dog, and for each side the points that the ear's root and tip hold, in the
- * frame of that bone. An ear without a tip bone can't bend out of the way, so its vertices carry the dog too.
- */
-export function sortSkin({ geometry, skeleton, bindMatrix }) {
-  if (sorted.has(geometry)) return sorted.get(geometry);
-  const { position, skinIndex, skinWeight } = geometry.attributes;
-  const names = skeleton.bones.map(({ name }) => name);
-  const bones = names.includes('EarLeftTip') ? BONES : [];
-  const body = [];
-  const ears = bones.map((parts) => parts.map(() => []));
-  for (let i = 0; i < position.count; i++) {
-    const weight = Object.fromEntries(names.map((name) => [name, 0]));
-    for (let slot = 0; slot < 4; slot++)
-      weight[names[skinIndex.getComponent(i, slot)]] += skinWeight.getComponent(i, slot);
-    const side = bones.findIndex(([root, tip]) => weight[root] + weight[tip] > 0.5);
-    if (side < 0) {
-      body.push(i);
-      continue;
-    }
-    const [root, tip] = bones[side];
-    const part = weight[tip] > weight[root] ? 1 : 0;
-    arm.fromBufferAttribute(position, i).applyMatrix4(bindMatrix);
-    arm.applyMatrix4(skeleton.boneInverses[names.indexOf(bones[side][part])]);
-    ears[side][part].push(arm.x, arm.y, arm.z);
-  }
-  const parts = {
-    body: Uint32Array.from(body),
-    ears: ears.map((parts) => parts.map((points) => Float32Array.from(points))),
-  };
-  sorted.set(geometry, parts);
-  return parts;
-}
-
-const unbent = new Quaternion();
-const bent = new Quaternion();
-const headAt = new Vector3();
-const hinge = new Vector3();
-const outward = new Vector3();
-const arm = new Vector3();
-const bone = new Quaternion();
-const lift = new Quaternion();
-const carrier = new Quaternion();
-
-// The smallest turn outwards, about a level axis through the hinge, that takes every point of the bone off the floor.
-function turnOffFloor(out, points) {
-  let angle = 0;
-  // Raising one edge of an ear can lower the other, so look again.
-  for (let pass = 0; pass < 3; pass++) {
-    const turned = angle;
-    for (let i = 0; i < points.length; i += 3) {
-      arm.fromArray(points, i).applyQuaternion(bone);
-      const ahead = arm.x * outward.x + arm.z * outward.z;
-      const reach = Math.hypot(ahead, arm.y);
-      const rise = Math.atan2(arm.y, ahead);
-      if (hinge.y + reach * Math.sin(rise + turned) >= 0) continue;
-      angle = Math.max(angle, Math.asin(Math.min(1, -hinge.y / reach)) - rise);
-    }
-    if (angle === turned) break;
-  }
-  return out.setFromAxisAngle(axis.set(-outward.z, 0, outward.x), angle);
-}
-
-// `pushed` is how far the floor still holds the bone away from where its springs want it. Starting from there, and
-// not from the springs, keeps the ear on one side instead of flipping it over from frame to frame.
-function giveWay(joint, pushed, points, dt) {
-  bent.copy(pushed).rotateTowards(unbent, spring.release * dt);
-  joint.quaternion.premultiply(bent);
-  if (points) {
-    bone.copy(carrier).multiply(joint.quaternion);
-    turnOffFloor(lift, points);
-    // From the dog's frame to the frame of the bone that carries this one.
-    lift.multiply(carrier).premultiply(change.copy(carrier).invert());
-    bent.premultiply(lift).normalize();
-    joint.quaternion.premultiply(lift);
-  }
-  store(pushed, bent);
-  pushed.w = bent.w;
-}
-
-/**
- * Bends the ears of a dog on its back or side out of the floor, and lets them go back once they are clear of it.
- * `points` are the ears of `sortSkin`, or null for a dog that stands, sits or lies.
- */
-export function layEarsOnFloor(state, { rig, head, ears, earTips }, points, dt) {
-  facing.copy(rig.quaternion).multiply(head.quaternion);
-  headAt.copy(head.position).applyQuaternion(rig.quaternion).add(rig.position);
-  for (let i = 0; i < 2; i++) {
-    const { root, tip } = state.sides[i];
-    carrier.copy(facing);
-    hinge.copy(ears[i].position).applyQuaternion(carrier);
-    // Away from the skull.
-    outward.set(hinge.x, 0, hinge.z).normalize();
-    hinge.add(headAt);
-    giveWay(ears[i], root.pushed, points?.[i][0], dt);
-    carrier.multiply(ears[i].quaternion);
-    hinge.add(arm.copy(earTips[i].position).applyQuaternion(carrier));
-    giveWay(earTips[i], tip.pushed, points?.[i][1], dt);
-  }
+  tuckIn(ears[0], earTips[0], roll);
 }

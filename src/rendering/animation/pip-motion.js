@@ -4,7 +4,7 @@ import rigSource from '../../assets/actors/dog-rig.json' with { type: 'json' };
 import settings from '../../config/gameplay.json' with { type: 'json' };
 import { CONFIG_CONTRACTS } from '../../config/contracts.js';
 import { resolveConfig } from '../../config/resolve.js';
-import { createEars, layEarsOnFloor, sortSkin, swingEars } from './dog-ears.js';
+import { createEars, swingEars } from './dog-ears.js';
 import { createGaze, gazeYaw, updateGaze } from './dog-gaze.js';
 
 const GAMEPLAY = resolveConfig(settings, 'gameplay', CONFIG_CONTRACTS.gameplay);
@@ -265,16 +265,36 @@ function lowestSkinHeight(skin, vertices, toDog) {
   return lowest;
 }
 
+const bodies = new WeakMap();
+
+// All vertices but those of ears with two bones.
+function bodyVertices({ geometry, skeleton }) {
+  if (bodies.has(geometry)) return bodies.get(geometry);
+  const { position, skinIndex, skinWeight } = geometry.attributes;
+  const swings = skeleton.bones.some(({ name }) => name === 'EarLeftTip');
+  const onEar = skeleton.bones.map(({ name }) => swings && name.startsWith('Ear'));
+  const body = [];
+  for (let i = 0; i < position.count; i++) {
+    let held = 0;
+    for (let slot = 0; slot < 4; slot++)
+      if (onEar[skinIndex.getComponent(i, slot)]) held += skinWeight.getComponent(i, slot);
+    if (held <= 0.5) body.push(i);
+  }
+  const vertices = Uint32Array.from(body);
+  bodies.set(geometry, vertices);
+  return vertices;
+}
+
 // During a rollover the support transfers from paws to shoulder and back.
 // Use the lowest sculpted vertex in the dog's own frame for this brief action.
-// Ears that can bend carry nothing: they give way to the floor instead.
+// Ears that can bend carry nothing, or one that hangs lowest for a moment would hoist the whole dog.
 function groundRoll(dog, rig) {
   const skin = dog.userData.skin;
   if (skin) {
     dog.updateWorldMatrix(true, false);
     dog.updateMatrixWorld(true);
     const toDog = localMatrix.copy(dog.matrixWorld).invert().multiply(skin.matrixWorld);
-    rig.position.y -= lowestSkinHeight(skin, sortSkin(skin).body, toDog);
+    rig.position.y -= lowestSkinHeight(skin, bodyVertices(skin), toDog);
     return;
   }
   rig.updateWorldMatrix(true, true);
@@ -511,8 +531,9 @@ export function applyDogPose(dog) {
     rigSource.head.pivot[0],
     rigSource.head.pivot[1] -
       s.run * (gallop.headDrop + gallop.headDipExtension * extension) -
+      roll * rollPose.headDrop -
       // Loose ears hang below the head on its back, so it is held a little higher.
-      roll * (rollPose.headDrop + (earTips?.[0] ? earSpring.rollRoom : 0)) -
+      (earTips?.[0] ? roll * roll * earSpring.rollRoom : 0) -
       scratch * scratchPose.headDrop,
     rigSource.head.pivot[2] * backLength + gallop.headForward * s.run - scratch * scratchPose.headBack,
   );
@@ -600,12 +621,8 @@ export function applyDogPose(dog) {
     const { x, y, z } = leg.target;
     plantLeg(leg, x, y, z, rig, fold, scratch, scratchBeat);
   }
-  if (earTips?.[0]) swingEars(s.ears, dog.userData.parts, s.spin, s.speed / dog.scale.x, s.calm, s.frameTime);
+  if (earTips?.[0]) swingEars(s.ears, dog.userData.parts, s.spin, s.speed / dog.scale.x, roll, s.calm, s.frameTime);
   if (roll > 0) groundRoll(dog, rig);
-  if (earTips?.[0]) {
-    const points = roll > 0 ? sortSkin(dog.userData.skin).ears : null;
-    layEarsOnFloor(s.ears, dog.userData.parts, points, s.frameTime);
-  }
   s.frameTime = 0;
 }
 
