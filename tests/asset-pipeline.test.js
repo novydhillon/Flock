@@ -1,3 +1,4 @@
+import { measureRig, checkReference, measureExport } from '../scripts/measure-livestock.mjs';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -179,7 +180,6 @@ test('game recipes reject edits that exceed rendering budgets or lose a bound ma
     writeFileSync(path, original);
   }
 });
-import { measureRig, checkReference, measureExport } from '../scripts/measure-livestock.mjs';
 
 test('dimension references accept tolerance and reject tall, short, long and unknown assets', () => {
   const refs = { sheep: { height: 1, length: 2, tolerance: 0.1 } };
@@ -216,6 +216,52 @@ test('tiny runtime rig measures vertices with head pivots and species scale', ()
     () => measureRig({ scale: 1, torso: [], head: { pieces: [], pivot: [0, 0, 0] }, legs: { pivots: [], pieces: [] } }),
     /Empty rig geometry/,
   );
+});
+
+test('committed livestock reference dimensions match the current runtime recipes', () => {
+  const rigs = JSON.parse(readFileSync(new URL('../src/assets/actors/livestock-rigs.json', import.meta.url)));
+  const references = JSON.parse(readFileSync(new URL('../art/reference-dimensions.json', import.meta.url)));
+  for (const id of ['sheep', 'cow']) {
+    const { tolerance, ...dimensions } = references[id];
+    assert.deepEqual(measureRig(rigs[id]), dimensions, id);
+  }
+});
+
+test('export measurement composes nested translation, rotation and scale on actual GLB vertices', () => {
+  // Child scale maps (0,0,0),(1,2,3),(-1,-2,-3) to (0,0,0),(2,6,12),(-2,-6,-12).
+  // A +90 degree X rotation then translation (0,1,2) gives Y [-11,13], Z [-4,8].
+  // Parent scale (1,2,3), translation (0,10,20) gives Y [-12,36], Z [8,44].
+  const model = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [
+      { translation: [0, 10, 20], scale: [1, 2, 3], children: [1] },
+      { translation: [0, 1, 2], rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2], children: [2] },
+      { scale: [2, 3, 4], mesh: 0 },
+    ],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }],
+    bufferViews: [{ buffer: 0, byteLength: 36 }],
+    buffers: [{ byteLength: 36 }],
+  };
+  const text = Buffer.from(JSON.stringify(model));
+  const length = Math.ceil(text.length / 4) * 4;
+  const payload = Buffer.alloc(28 + length + 36);
+  payload.write('glTF');
+  payload.writeUInt32LE(2, 4);
+  payload.writeUInt32LE(payload.length, 8);
+  payload.writeUInt32LE(length, 12);
+  payload.write('JSON', 16);
+  payload.fill(32, 20, 20 + length);
+  text.copy(payload, 20);
+  payload.writeUInt32LE(36, 20 + length);
+  payload.write('BIN\0', 24 + length);
+  [0, 0, 0, 1, 2, 3, -1, -2, -3].forEach((value, i) => payload.writeFloatLE(value, 28 + length + i * 4));
+  const parsed = JSON.parse(payload.toString('utf8', 20, 20 + payload.readUInt32LE(12)));
+  const result = measureExport(parsed, payload);
+  assert.ok(Math.abs(result.height - 48) < 1e-10);
+  assert.ok(Math.abs(result.length - 36) < 1e-10);
 });
 
 import { measureModelBudget, checkModelBudget, checkSetBudget } from '../scripts/model-budgets.mjs';

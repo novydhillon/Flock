@@ -303,16 +303,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const bytes = filesUnder(join(root, 'dist'))
       .filter((file) => /\.(html|css|js|glb)$/.test(file))
       .reduce((sum, file) => sum + gzipSync(readFileSync(file)).length, 0);
-    const limit = Math.floor(baseline * 1.2);
+    // Report only: the owner waived the 20% transfer ceiling on 26 December 2026 until payload is optimised.
     console.log({
       mode,
       recipeGzipBytes: baseline,
       gzipBytes: bytes,
-      approvedLimit: limit,
       percentIncrease: (bytes / baseline - 1) * 100,
     });
-    if (bytes > limit)
-      throw Error(`whole build: transfer ${bytes} exceeds approved 20% limit ${limit}; human approval required`);
   }
 
   console.log(
