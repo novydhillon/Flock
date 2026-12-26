@@ -75,7 +75,7 @@ def compact_glb(path):
 
 
 def visible_objects():
-    """Use the same view-layer and render visibility for baking and export."""
+    """Objects seen both in the view layer and in renders."""
     renderable = set()
     def visit(collection):
         if collection.hide_render:
@@ -91,15 +91,11 @@ def visible_objects():
 def export_scene(destination, animations=True, apply_modifiers=False, animation_mode="ACTIONS", compact=False):
     path = Path(destination).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.object.select_all(action='DESELECT')
-    for obj in visible_objects():
-        obj.select_set(True)
     result = bpy.ops.export_scene.gltf(
         filepath=str(path),
         export_format=FORMATS[path.suffix],
         export_yup=True,
         use_active_scene=True,
-        use_selection=True,
         export_apply=apply_modifiers,
         export_animations=animations,
         export_extras=path.suffix == ".glb",
@@ -152,6 +148,8 @@ def export_asset():
             parser.error('preview and gameplay must have different destinations')
         if not 0 < args.gameplay_ratio < 1 or args.texture_size < 1:
             parser.error('ratio must be between 0 and 1; texture size must be positive')
+        if bpy.context.object and bpy.context.object.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
         objects = [obj for obj in visible_objects() if obj.type == 'MESH']
         if not objects:
             parser.error('empty geometry')
@@ -159,6 +157,12 @@ def export_asset():
             for obj in objects:
                 if obj.data.shape_keys:
                     parser.error(f'{obj.name}: --preview reduction does not support shape keys')
+        # Drop hidden reference meshes from this unsaved session so they reach neither the bake
+        # nor the export. Rigs and other non-mesh objects stay whatever their visibility.
+        for obj in [obj for obj in bpy.context.scene.objects if obj.type == 'MESH' and obj not in objects]:
+            bpy.data.objects.remove(obj)
+        for obj in objects:
+            obj.hide_select = False
         # Baking assigns material slots and UVs too, so isolate linked data first.
         for obj in objects:
             if obj.data.users > 1:
