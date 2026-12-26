@@ -21,7 +21,7 @@ export const createGaze = () => ({
 const gapTo = (animal, { x, z }) => Math.hypot(animal.x - x, animal.z - z);
 
 /**
- * The nearest animal still to be herded, or undefined. The dog stays with the one it watches until
+ * The nearest animal still to be herded within range, or undefined. The dog stays with the one it watches until
  * another is clearly nearer, so that two animals at the same distance don't make it look to and fro.
  */
 export function nearestAnimal(look, animals, dog) {
@@ -30,8 +30,9 @@ export function nearestAnimal(look, animals, dog) {
   for (let i = 0; i < animals.length; i++) {
     const animal = animals[i];
     if (animal.saved) continue;
-    if ((animal.id ?? i) === look.animal) watched = animal;
     const gap = gapTo(animal, dog);
+    if (gap > gaze.range) continue;
+    if ((animal.id ?? i) === look.animal) watched = animal;
     if (gap < nearestGap) {
       nearest = animal;
       nearestGap = gap;

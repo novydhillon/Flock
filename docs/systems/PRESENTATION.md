@@ -26,7 +26,7 @@ Both models carry matching joint names and inherit the current movement, poses, 
 - Pausing holds them, and the reduced-motion kennel keeps them at rest, as with the other joints.
 - A model without these bones poses exactly as before.
 
-**Looking at the nearest animal, 25 December 2026 (FLOCK-159).** In the meadow every dog that `updateDog` draws, the player's dog and the canine helpers, turns its head towards the nearest animal that is not delivered yet. [dog-gaze.js](../../src/rendering/animation/dog-gaze.js) only reads the level; steering, herding and the heading of the simulated dog know nothing of it. The values are in `gaze`:
+**Looking at the nearest animal, 25 December 2026 (FLOCK-159).** In the meadow every dog that `updateDog` draws, the player's dog and the canine helpers, turns its head towards the nearest animal that is not delivered yet and is within 5 m (`gaze.range`); with none that close it looks ahead. [dog-gaze.js](../../src/rendering/animation/dog-gaze.js) only reads the level; steering, herding and the heading of the simulated dog know nothing of it. The values are in `gaze`:
 
 - **Head.** At most 45 degrees (`headLimit`) from the upper body, either way.
 - **Shoulders.** Dogs with the optional `Chest` bone (Pip and Buddy) also turn the front of the body, by the part above 45 degrees and at most 25 (`chestLimit`), so the whole look ends at 70 degrees, inside the 90 allowed. They start only when the animal has stayed more than 65 degrees to the side for 0.35 s, and let go below 55. The fore shoulders move with the chest and the paws stay planted. The faster a dog runs the less its chest turns; at a full gallop it hardly does. The other eight dogs turn only their heads.

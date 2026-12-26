@@ -175,6 +175,7 @@
     }
   },
   "gaze": {
+    "range": 5,
     "switchRatio": 0.8,
     "noticeAngle": 2.09,
     "loseAngle": 2.44,

@@ -29,7 +29,7 @@
         "src/rendering/dog-preview.js"
       ],
       "license": "flock-original",
-      "maxBytes": 3072,
+      "maxBytes": 4096,
       "dependencies": [
         "dog-rig"
       ]

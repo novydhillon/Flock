@@ -38,7 +38,7 @@ function watcher(catalogId = 'pip', { calm = false, ...actor } = {}) {
     legs,
     rig,
     /** Put animal `id` at `angle` as seen from the dog's neck. */
-    place(angle, distance = 6, id = 0, rest = {}) {
+    place(angle, distance = 4, id = 0, rest = {}) {
       const at = dog.heading + radians(angle);
       level.animals[id] = {
         id,
@@ -175,14 +175,14 @@ test('an animal straight behind leaves the head forward, even when it wobbles fr
 
 test('the dog keeps to one of two animals until the other is clearly nearer, then turns without a jump', () => {
   const view = watcher();
-  view.place(-40, 6, 0);
-  view.place(40, 7, 1);
+  view.place(-40, 4, 0);
+  view.place(40, 4.6, 1);
   near(view.step(2).total, -40, 1.5);
   view.step(3, 60, (time) => {
-    view.place(40, 6 + 0.5 * Math.sin(time * 11), 1);
+    view.place(40, 4 + 0.35 * Math.sin(time * 11), 1);
     near(view.look().total, -40, 1.5, 'two animals at about the same distance');
   });
-  view.place(40, 4, 1);
+  view.place(40, 2.5, 1);
   let last = view.look().total;
   const end = view.step(2, 60, () => {
     const { total } = view.look();
@@ -197,7 +197,7 @@ test('delivered animals, an empty meadow and a finished level leave the head for
   near(view.step(1).total, 0, 0.01, 'no animals');
   view.place(40, 2, 0, { saved: true });
   near(view.step(1).total, 0, 0.01, 'a delivered animal');
-  view.place(-30, 9, 1);
+  view.place(-30, 4.5, 1);
   near(view.step(2).total, -30, 1.5, 'the animal still out');
   view.level.animals[1].saved = true;
   near(view.step(2).total, 0, 0.5, 'delivered while watched');
@@ -218,9 +218,18 @@ test('an animal on top of the dog, a pause and a new level are safe', () => {
   near(view.look().total, held, 1e-9, 'paused');
   const look = createGaze();
   assert.equal(nearestAnimal(look, [{ id: 7, x: 1, z: 0 }], { x: 0, z: 0 }).id, 7);
-  assert.equal(nearestAnimal(look, [{ id: 3, x: 9, z: 0 }], { x: 0, z: 0 }).id, 3, 'an animal of the next level');
+  assert.equal(nearestAnimal(look, [{ id: 3, x: 4, z: 0 }], { x: 0, z: 0 }).id, 3, 'an animal of the next level');
   assert.equal(nearestAnimal(look, [], { x: 0, z: 0 }), undefined);
   assert.equal(look.animal, null);
+});
+
+test('only an animal within 5 m is watched', () => {
+  const look = createGaze();
+  const dog = { x: 0, z: 0 };
+  assert.equal(nearestAnimal(look, [{ id: 1, x: 5, z: 0 }], dog).id, 1, 'at the edge of the range');
+  assert.equal(nearestAnimal(look, [{ id: 1, x: 5.01, z: 0 }], dog), undefined, 'walked out of range');
+  assert.equal(look.animal, null);
+  assert.equal(nearestAnimal(look, [{ id: 2, x: 3, z: 4.1 }], dog), undefined, 'measured in both directions');
 });
 
 test('drawing the look changes nothing in the simulation', () => {

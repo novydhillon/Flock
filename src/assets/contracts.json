@@ -247,6 +247,7 @@
         }
       },
       "gaze": {
+        "range": "number",
         "switchRatio": "number",
         "noticeAngle": "number",
         "loseAngle": "number",
