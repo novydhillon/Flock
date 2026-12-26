@@ -31,7 +31,7 @@ For B, assume about 1,200 vertices per sheep and 1,600 per cow (FLOCK-155 sets t
 
 ### Movement stages and poses
 
-Driven only by values the simulation already provides (`vx`, `vz`, `heading`, `alert`, `attentionHeading`, `ordinaryAttentionHeading`, `ordinaryAnticipation`, `relaxation`, `wander.bolting`, `bridgeCrossing`, `saved`) and the renderer's grazing and turn state. Gaits are chosen from speed alone; being pushed by the dog only matters through the speed it causes.
+Driven only by values the simulation already provides (`vx`, `vz`, `heading`, `alert`, `attentionHeading`, `ordinaryAttentionHeading`, `ordinaryAnticipation`, `relaxation`, `wander.bolting`, `bridgeCrossing`, `saved`) and the renderer's grazing and turn state. Gaits are chosen from speed, with `wander.bolting` forcing Run; being pushed by the dog only matters through the speed it causes.
 
 | Stage or pose | When | On the skeleton |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Driven only by values the simulation already provides (`vx`, `vz`, `heading`, `a
 | Slopes and bridges | terrain | existing body alignment; legs keep hoof contact |
 | Delivered | roaming in pen or barn | the same stand, walk, graze and gestures |
 
-Gait is chosen from speed with blended transitions. Thresholds are tuned per species and size, and stride frequency follows ground speed to limit hoof sliding. Poses keep the current 12 Hz stop-motion stepping (`sampleRate`).
+Gait is chosen from speed with blended transitions. Thresholds are tuned per species and size, and stride frequency follows ground speed to limit hoof sliding. The leg gait, walk bob and roll keep the current 12 Hz stop-motion stepping (`sampleRate`); head turn, grazing and gestures update every frame, as today.
 
 Lying down, sleeping and jumping are not in the list: gameplay has no such state, and adding one would be a gameplay change.
 
@@ -70,7 +70,7 @@ The same bone-texture path, with one batch per species. States, timings and posi
 | Bird (6) | `Root`, `Body`, `Head`, `WingL1`, `WingL2`, `WingR1`, `WingR2`, `LegL`, `LegR`. Legs hang from `Root`, so feet stay planted while `Body` pitches |
 | Rabbit (8) | `Root`, `Body`, `Head`, `EarL`, `EarR`, four paws |
 | Squirrel (7) | `Root`, `Body`, `Head`, `Tail1`, `Tail2`, `Tail3`, four paws |
-| Butterfly (8) | `Body`, `WingL`, `WingR` |
+| Butterfly (8) | `Root`, `Body`, `WingL`, `WingR` |
 
 | Current clip or behaviour | When | On the skeleton |
 | --- | --- | --- |
