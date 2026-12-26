@@ -181,3 +181,23 @@ npm run assets:check
 The exporter reads the visible/renderable active-scene meshes and uses `scripts/blender/material_bake.py` (separate from the dog SDF baker). It bakes base color, normal and roughness PNGs, and embeds maps in the GLB. `--texture-size 1024` controls bake resolution. Optional `--preview output/preview.glb --gameplay-ratio 0.5` exports full detail then decimates gameplay from the same source. Without preview, only gameplay is written at source detail. Output directories are created; existing outputs are overwritten. The `.blend` is never saved. Use a temporary output directory to verify without replacing art. See [source layout and shader limitations](../docs/ASSETS.md#non-dog-blender-pipeline--26-december-2026).
 
 `measure-livestock.mjs` needs Node 22.12+ and installed repository dependencies. It reads the runtime livestock recipe and writes `art/reference-dimensions.json` (metres, height Y and length Z, neutral pose including species scale, 10% tolerance). It exports `measureRig` for tiny-rig verification. Review regenerated measurements before replacing the baseline. Catalog assets opt into the check with `reference`; assets without it are unaffected. No rendering or Blender is needed for the reference measurement or check.
+
+## Current model references — 26 December 2026
+
+Prerequisites: Node 22+, locked dependencies installed (`npm ci`), and Blender 5.2.
+Run from the repository root:
+
+```powershell
+node scripts/capture-current-models.mjs --blender "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"
+```
+
+Alternatively set `BLENDER` to the executable path and omit `--blender`. No executable path is built into the tool. No npm packages are added.
+
+Outputs: `art/references/current/<id>.png` (900 × 340 contact images with front (+Z), side (+X), three-quarter, and a true 1 m mark) and `measurements.json` (world-space vertex bounds: height Y, length Z, width X, metres). All views are orthographic and use the same plain background. Each sheet fits its model independently; use the metre mark when comparing sheets. The tool rejects PNGs at or above 300,000 bytes and checks sheep/cow height and length against `art/reference-dimensions.json` within 0.00001 m. Catalog dogs include gameplay and preview exports, both at their gameplay placement scale; procedural livestock already include their recipe scale. Measurements use the exact triangles handed to Blender, including neutral skinning and all nested transforms.
+
+The [inventory](current-model-inventory.md) lists code sources, variable-size representatives and exclusions. Each measurement also records its source and assumptions. A model family with continuous level-dependent dimensions uses a documented representative rather than every possible placement. No animation or level terrain pose is applied.
+
+Side effects: validates and bakes catalog exports in memory; starts background Blender; creates temporary geometry files under the OS temporary directory and removes them on completion/failure; creates/overwrites the reference PNGs and JSON. Existing unrelated files are retained. Nothing is published, and no source assets are modified. Failed runs can leave some replaced PNGs; measurements are written only after all renders succeed.
+
+Limits: procedural canvas textures are replaced by material base colour in Node; vertex colours and embedded catalog albedo images/UVs are retained. Catalog normal, roughness and emissive maps are omitted. Blender lighting approximates the game's materials but does not execute Three.js shader patches, wind, animation, cutaways, shadows or emissive effects. These references establish neutral geometry comparisons, not observed game appearance or device performance. The inventory adapter must be updated when builders or placement rules change. Run `node --test tests/current-model-references.test.js` to test the measurement/export boundary without Blender.
+

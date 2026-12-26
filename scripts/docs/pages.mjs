@@ -11,6 +11,7 @@ export const pages = [
   ['docs/REQUIREMENTS.md', 'Flock docs: Requirements'],
   ['docs/ARCHITECTURE.md', 'Flock docs: Architecture'],
   ['docs/ASSETS.md', 'Flock docs: 3D asset pipeline'],
+  ['docs/ART_STYLE.md', 'Flock docs: Art style guide'],
   ['docs/systems/GAMEPLAY.md', 'Flock docs: Gameplay & progression'],
   ['docs/systems/WORLD.md', 'Flock docs: World & navigation'],
   ['docs/systems/PRESENTATION.md', 'Flock docs: Rendering, nature & audio'],

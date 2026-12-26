@@ -408,6 +408,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/weather.test.js` | Seeded weather episodes, shared severity, lightning and atmosphere resources |
 | `tests/wandering.test.js` | Seeded straggler cohorts, five-second opportunities and conditional bolts |
 | `tests/water-effects.test.js` | Wetness/drying, pause/reset, safe puddles, bounded splashes, weather-driven ripple flow and clipped rock/footing wakes |
+| `tests/current-model-references.test.js` | World-space reference measurement/export, malformed and empty geometry; no Blender |
 | `tests/audio.test.js` | Audio activation races, idempotent soundtrack transport, scene-only pause, scheduling, ambience and disposal; shared WebAudio fixture in `tests/audio-fixture.js` |
 
 ```sh
@@ -980,3 +981,4 @@ FLOCK-159. Pending device observation, on an iPhone and an Android phone in land
 6. **Legs.** Elbows and knees bend inside the leg in the sit, lie, bow and roll. In a walk and a gallop the shoulders slide without a visible stretch, and the paws don't skate. Walk slowly, start and stop a few times: the knees swing evenly without a hitch, the body stays level, and after a halt the paws step back under the dog. Watch another dog too, because all ten share this motion.
 7. **Looking at animals.** In a meadow, walk past, round and away from an animal. The head follows it, at most halfway to the side. The shoulders join in only when the animal stays well to the side, a little and without a crease in the back, and the paws don't move for it. With the animal behind, the dog looks ahead. Between two animals at about the same distance the head doesn't look to and fro. Run at the flock: the turning head must not make the dog look as if it steers elsewhere. Do the same with Buddy and one other dog on the team.
 8. **Cost.** Compare the first kennel opening and the frame rate, in the kennel and in a full meadow, with the build before this change.
+

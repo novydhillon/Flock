@@ -1,0 +1,570 @@
+{
+  "units": "metres",
+  "axes": {
+    "height": "Y",
+    "length": "Z",
+    "width": "X"
+  },
+  "models": {
+    "sheep": {
+      "height": 0.9279999792575836,
+      "length": 1.1071690583229066,
+      "width": 0.7316063642501831,
+      "source": "src/rendering/models.js",
+      "notes": "Neutral pose; unit placement scale."
+    },
+    "cow": {
+      "height": 1.5525000023841857,
+      "length": 2.0338431310653684,
+      "width": 1.1657601594924927,
+      "source": "src/rendering/models.js",
+      "notes": "Base adult; rig scale included. Other live cow scales are separate entries."
+    },
+    "cow-scale-1.0833": {
+      "height": 1.6818750025828675,
+      "length": 2.2033300586541493,
+      "width": 1.2629068394502003,
+      "source": "src/rendering/models.js",
+      "notes": "Discrete live instance scale 1.0833333333333333."
+    },
+    "cow-scale-1.1667": {
+      "height": 1.81125000278155,
+      "length": 2.3728169862429302,
+      "width": 1.3600535194079082,
+      "source": "src/rendering/models.js",
+      "notes": "Discrete live instance scale 1.1666666666666667."
+    },
+    "cow-scale-1.2500": {
+      "height": 1.940625002980232,
+      "length": 2.5423039138317107,
+      "width": 1.4572001993656158,
+      "source": "src/rendering/models.js",
+      "notes": "Discrete live instance scale 1.25."
+    },
+    "drone": {
+      "height": 0.315,
+      "length": 1.0174860084056854,
+      "width": 1.24,
+      "source": "src/rendering/models.js",
+      "notes": "Neutral pose; unit placement scale."
+    },
+    "barn-builder": {
+      "height": 3.2049999237060547,
+      "length": 4.549673914909363,
+      "width": 3.6373066902160645,
+      "source": "src/rendering/models.js",
+      "notes": "Legacy exported builder; current destination barn is assembled in render.js."
+    },
+    "barn": {
+      "height": 4.010776090621948,
+      "length": 14.126649856567383,
+      "width": 14.126649856567383,
+      "source": "src/rendering/render.js",
+      "notes": "Current destination barn assembly, public level 3 footprint at flat neutral ground, including opening and roof grooves; destination size varies by level. Ground floor and label excluded."
+    },
+    "fence": {
+      "height": 1.0050000035762787,
+      "length": 0.16599999368190765,
+      "width": 4.165999889373779,
+      "source": "src/rendering/models.js",
+      "notes": "Representative 4 m span on flat ground; level spans vary."
+    },
+    "bridge": {
+      "height": 1.0400000214576721,
+      "length": 4.630000114440918,
+      "width": 2.3236372470855713,
+      "source": "src/rendering/models.js",
+      "notes": "Representative 2.2 x 4.5 m bridge on flat ground; live bridges drape to terrain."
+    },
+    "tree-0-0": {
+      "height": 4.256556332111359,
+      "length": 2.0471351146698,
+      "width": 2.804889440536499,
+      "source": "src/rendering/models.js",
+      "notes": "Canopy tier 0, representative live placement scale 1; continuous scale varies by site."
+    },
+    "tree-0-1": {
+      "height": 8.513112664222717,
+      "length": 4.353078722953796,
+      "width": 5.609778881072998,
+      "source": "src/rendering/models.js",
+      "notes": "Canopy tier 1, representative live placement scale 2; continuous scale varies by site."
+    },
+    "tree-0-2": {
+      "height": 11.492702096700668,
+      "length": 5.876656275987625,
+      "width": 7.5732014894485475,
+      "source": "src/rendering/models.js",
+      "notes": "Canopy tier 2, representative live placement scale 2.7; continuous scale varies by site."
+    },
+    "tree-1-0": {
+      "height": 4.374234974384308,
+      "length": 2.769807457923889,
+      "width": 2.8438602685928345,
+      "source": "src/rendering/models.js",
+      "notes": "Canopy tier 0, representative live placement scale 1; continuous scale varies by site."
+    },
+    "tree-1-1": {
+      "height": 8.748469948768616,
+      "length": 5.539614915847778,
+      "width": 5.687720537185669,
+      "source": "src/rendering/models.js",
+      "notes": "Canopy tier 1, representative live placement scale 2; continuous scale varies by site."
+    },
+    "tree-1-2": {
+      "height": 11.810434430837631,
+      "length": 7.5839614391326915,
+      "width": 7.770949602127075,
+      "source": "src/rendering/models.js",
+      "notes": "Canopy tier 2, representative live placement scale 2.7; continuous scale varies by site."
+    },
+    "tree-2-0": {
+      "height": 4.258357107639313,
+      "length": 2.7094465494155884,
+      "width": 2.537653088569641,
+      "source": "src/rendering/models.js",
+      "notes": "Canopy tier 0, representative live placement scale 1; continuous scale varies by site."
+    },
+    "tree-2-1": {
+      "height": 8.516714215278625,
+      "length": 5.418893098831177,
+      "width": 5.075306177139282,
+      "source": "src/rendering/models.js",
+      "notes": "Canopy tier 1, representative live placement scale 2; continuous scale varies by site."
+    },
+    "tree-2-2": {
+      "height": 11.574779623746874,
+      "length": 7.397749292850495,
+      "width": 6.851663339138032,
+      "source": "src/rendering/models.js",
+      "notes": "Canopy tier 2, representative live placement scale 2.7; continuous scale varies by site."
+    },
+    "bush-0": {
+      "height": 1.0500000081956387,
+      "length": 1.3563655614852905,
+      "width": 1.618772566318512,
+      "source": "src/rendering/models.js",
+      "notes": "Procedural fallback; catalog meadow-bush supplies the normal runtime replacement. Placement scale varies by site."
+    },
+    "bush-1": {
+      "height": 1.0500000081956387,
+      "length": 1.3174234628677368,
+      "width": 1.618772566318512,
+      "source": "src/rendering/models.js",
+      "notes": "Procedural fallback; catalog meadow-bush supplies the normal runtime replacement. Placement scale varies by site."
+    },
+    "bush-2": {
+      "height": 1.0500000081956387,
+      "length": 1.2689995765686035,
+      "width": 1.618772566318512,
+      "source": "src/rendering/models.js",
+      "notes": "Procedural fallback; catalog meadow-bush supplies the normal runtime replacement. Placement scale varies by site."
+    },
+    "flowers-0": {
+      "height": 0.3080000036954882,
+      "length": 0.9552362263202667,
+      "width": 0.5035635083913803,
+      "source": "src/rendering/models.js",
+      "notes": "Representative 3-flower patch, unit placement scale; patch counts and scale vary by site."
+    },
+    "flowers-1": {
+      "height": 0.3080000036954882,
+      "length": 0.4196604937314987,
+      "width": 1.013218104839325,
+      "source": "src/rendering/models.js",
+      "notes": "Representative 3-flower patch, unit placement scale; patch counts and scale vary by site."
+    },
+    "flowers-2": {
+      "height": 0.27800000071525566,
+      "length": 0.7923586368560791,
+      "width": 0.7572303414344788,
+      "source": "src/rendering/models.js",
+      "notes": "Representative 3-flower patch, unit placement scale; patch counts and scale vary by site."
+    },
+    "flowers-3": {
+      "height": 0.3080000036954882,
+      "length": 0.9930061101913452,
+      "width": 0.4186253175139427,
+      "source": "src/rendering/models.js",
+      "notes": "Representative 3-flower patch, unit placement scale; patch counts and scale vary by site."
+    },
+    "flowers-4": {
+      "height": 0.3080000036954882,
+      "length": 0.4835112541913986,
+      "width": 0.9836134314537048,
+      "source": "src/rendering/models.js",
+      "notes": "Representative 3-flower patch, unit placement scale; patch counts and scale vary by site."
+    },
+    "flowers-5": {
+      "height": 0.3080000036954882,
+      "length": 0.7047657668590546,
+      "width": 0.8388553261756897,
+      "source": "src/rendering/models.js",
+      "notes": "Representative 3-flower patch, unit placement scale; patch counts and scale vary by site."
+    },
+    "bird": {
+      "height": 0.4699999988079071,
+      "length": 0.788644426774721,
+      "width": 0.5007141545342276,
+      "source": "src/rendering/environment/wildlife-models.js",
+      "notes": "Resting anatomy, paws included; bird wings folded using runtime resting angles."
+    },
+    "squirrel": {
+      "height": 0.7559702897071838,
+      "length": 0.91623854637146,
+      "width": 0.55,
+      "source": "src/rendering/environment/wildlife-models.js",
+      "notes": "Resting anatomy, paws included; bird wings folded using runtime resting angles."
+    },
+    "rabbit": {
+      "height": 1.0499999523162842,
+      "length": 0.9020299911499023,
+      "width": 0.65,
+      "source": "src/rendering/environment/wildlife-models.js",
+      "notes": "Resting anatomy, paws included; bird wings folded using runtime resting angles."
+    },
+    "gate-wood": {
+      "height": 1.7000000476837158,
+      "length": 1.32,
+      "width": 5.079999999403953,
+      "source": "src/rendering/gate-view.js",
+      "notes": "Closed representative 4 m gate, including switch housings; luminous sprite halos excluded."
+    },
+    "gate-stone": {
+      "height": 1.7000000476837158,
+      "length": 1.56,
+      "width": 5.079999999403953,
+      "source": "src/rendering/gate-view.js",
+      "notes": "Closed representative 4 m gate, including switch housings; luminous sprite halos excluded."
+    },
+    "stone-wall": {
+      "height": 1.3109611795459333,
+      "length": 0.5814806818962097,
+      "width": 3.977456599029299,
+      "source": "src/rendering/gate-view.js",
+      "notes": "Representative seeded 4 m wall on flat ground."
+    },
+    "pasture-rock-procedural": {
+      "height": 1,
+      "length": 1.800000011920929,
+      "width": 1.7999999523162842,
+      "source": "src/rendering/pasture-view.js",
+      "notes": "Unit obstacle radius and height; procedural fallback if catalog rock is unavailable."
+    },
+    "pasture-grass-3": {
+      "height": 0.5267668962478638,
+      "length": 0.7634715139865875,
+      "width": 0.6510080099105835,
+      "source": "src/rendering/pasture-view.js",
+      "notes": "Unit site scale; live clumps vary in scale and blade count."
+    },
+    "grass-3": {
+      "height": 0.5859080645751948,
+      "length": 0.2438460886478424,
+      "width": 0.2215692177414894,
+      "source": "src/rendering/environment/plant-clumps.js",
+      "notes": "Unit placement scale; bank/meadow clump scales vary by site."
+    },
+    "bankReed-3": {
+      "height": 1.012022975297461,
+      "length": 0.25400634855031967,
+      "width": 0.2308012768626213,
+      "source": "src/rendering/environment/plant-clumps.js",
+      "notes": "Unit placement scale; bank/meadow clump scales vary by site."
+    },
+    "pasture-grass-5": {
+      "height": 0.5816482305526733,
+      "length": 0.7634715139865875,
+      "width": 0.7536561489105225,
+      "source": "src/rendering/pasture-view.js",
+      "notes": "Unit site scale; live clumps vary in scale and blade count."
+    },
+    "grass-5": {
+      "height": 0.6191625074543117,
+      "length": 0.26425355672836304,
+      "width": 0.2586512565612793,
+      "source": "src/rendering/environment/plant-clumps.js",
+      "notes": "Unit placement scale; bank/meadow clump scales vary by site."
+    },
+    "bankReed-5": {
+      "height": 1.0694625566482543,
+      "length": 0.2752641290426254,
+      "width": 0.26942840218544006,
+      "source": "src/rendering/environment/plant-clumps.js",
+      "notes": "Unit placement scale; bank/meadow clump scales vary by site."
+    },
+    "pasture-grass-7": {
+      "height": 0.5816482305526733,
+      "length": 0.8163147866725922,
+      "width": 0.8178771734237671,
+      "source": "src/rendering/pasture-view.js",
+      "notes": "Unit site scale; live clumps vary in scale and blade count."
+    },
+    "grass-7": {
+      "height": 0.6355592126866698,
+      "length": 0.2699826955795288,
+      "width": 0.2696854770183563,
+      "source": "src/rendering/environment/plant-clumps.js",
+      "notes": "Unit placement scale; bank/meadow clump scales vary by site."
+    },
+    "bankReed-7": {
+      "height": 1.0977840481586854,
+      "length": 0.28123198449611664,
+      "width": 0.28092238306999207,
+      "source": "src/rendering/environment/plant-clumps.js",
+      "notes": "Unit placement scale; bank/meadow clump scales vary by site."
+    },
+    "pasture-grass-9": {
+      "height": 0.5816482305526733,
+      "length": 0.8163147866725922,
+      "width": 0.864227294921875,
+      "source": "src/rendering/pasture-view.js",
+      "notes": "Unit site scale; live clumps vary in scale and blade count."
+    },
+    "grass-9": {
+      "height": 0.624679454552747,
+      "length": 0.272353857755661,
+      "width": 0.27433232963085175,
+      "source": "src/rendering/environment/plant-clumps.js",
+      "notes": "Unit placement scale; bank/meadow clump scales vary by site."
+    },
+    "bankReed-9": {
+      "height": 1.0789917851500608,
+      "length": 0.28370194137096405,
+      "width": 0.28576286137104034,
+      "source": "src/rendering/environment/plant-clumps.js",
+      "notes": "Unit placement scale; bank/meadow clump scales vary by site."
+    },
+    "pasture-grass-11": {
+      "height": 0.5816482305526733,
+      "length": 0.8163147866725922,
+      "width": 0.864227294921875,
+      "source": "src/rendering/pasture-view.js",
+      "notes": "Unit site scale; live clumps vary in scale and blade count."
+    },
+    "grass-11": {
+      "height": 0.6579339030483489,
+      "length": 0.2735571414232254,
+      "width": 0.27670837938785553,
+      "source": "src/rendering/environment/plant-clumps.js",
+      "notes": "Unit placement scale; bank/meadow clump scales vary by site."
+    },
+    "bankReed-11": {
+      "height": 1.1364313590851616,
+      "length": 0.28495536744594574,
+      "width": 0.28823789954185486,
+      "source": "src/rendering/environment/plant-clumps.js",
+      "notes": "Unit placement scale; bank/meadow clump scales vary by site."
+    },
+    "water-grass": {
+      "height": 0.6500000000000001,
+      "length": 0.04800000041723251,
+      "width": 0.04800000041723251,
+      "source": "src/rendering/water/water-vegetation.js",
+      "notes": "Representative single upright blade, unit site scale and nominal configured height. Runtime assembles variable clumps, with some reeds bent by 0.1 m at the tip."
+    },
+    "water-reed": {
+      "height": 1.095,
+      "length": 0.08140576630830765,
+      "width": 0.08559508621692657,
+      "source": "src/rendering/water/water-vegetation.js",
+      "notes": "Representative single upright blade, unit site scale and nominal configured height. Runtime assembles variable clumps, with some reeds bent by 0.1 m at the tip."
+    },
+    "butterfly-procedural": {
+      "height": 0.09,
+      "length": 0.2282535696029663,
+      "width": 0.7410000000000001,
+      "source": "src/rendering/environment/nature.js",
+      "notes": "Procedural fallback, wings held level in neutral pose; catalog butterfly is normal runtime replacement."
+    },
+    "outer-rock-0": {
+      "height": 0.78,
+      "length": 1.4760000097751615,
+      "width": 1.7999999523162842,
+      "source": "src/rendering/environment/outer-cliffs.js",
+      "notes": "Unit site scale on flat ground; full model bounds include buried geometry. Live scales and slopes vary."
+    },
+    "outer-rock-1": {
+      "height": 0.92,
+      "length": 1.6020000106096266,
+      "width": 1.7999999523162842,
+      "source": "src/rendering/environment/outer-cliffs.js",
+      "notes": "Unit site scale on flat ground; full model bounds include buried geometry. Live scales and slopes vary."
+    },
+    "outer-rock-2": {
+      "height": 1.06,
+      "length": 1.7280000114440917,
+      "width": 1.7999999523162842,
+      "source": "src/rendering/environment/outer-cliffs.js",
+      "notes": "Unit site scale on flat ground; full model bounds include buried geometry. Live scales and slopes vary."
+    },
+    "outer-rock-3": {
+      "height": 0.78,
+      "length": 1.854000012278557,
+      "width": 1.7999999523162842,
+      "source": "src/rendering/environment/outer-cliffs.js",
+      "notes": "Unit site scale on flat ground; full model bounds include buried geometry. Live scales and slopes vary."
+    },
+    "butterfly": {
+      "height": 0.1492382223524067,
+      "length": 0.22825356450110146,
+      "width": 0.4164911061510227,
+      "source": "art/models/actors/butterfly/butterfly.gltf",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "pasture-rock": {
+      "height": 1,
+      "length": 1.800000011920929,
+      "width": 1.7999999523162842,
+      "source": "art/models/environment/pasture-rock/pasture-rock.gltf",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "meadow-bush": {
+      "height": 1.0500000081956387,
+      "length": 1.3563655614852905,
+      "width": 1.618772566318512,
+      "source": "art/models/environment/meadow-bush/meadow-bush.gltf",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-buddy-gameplay": {
+      "height": 1.2669826403636837,
+      "length": 1.8036742280039686,
+      "width": 0.6554773257672788,
+      "source": "art/models/actors/dogs/buddy/gameplay.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-buddy-preview": {
+      "height": 1.2687508178563696,
+      "length": 1.7997071700986031,
+      "width": 0.6533114883899689,
+      "source": "art/models/actors/dogs/buddy/preview.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-pip-gameplay": {
+      "height": 1.6736715164174587,
+      "length": 2.351252343576017,
+      "width": 0.7711730349808932,
+      "source": "art/models/actors/dogs/pip/gameplay.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-pip-preview": {
+      "height": 1.674623763021011,
+      "length": 2.3466295562577164,
+      "width": 0.769779771566391,
+      "source": "art/models/actors/dogs/pip/preview.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-3-gameplay": {
+      "height": 1.7835253894329073,
+      "length": 2.3687500968575477,
+      "width": 0.6425993509590626,
+      "source": "art/models/actors/dogs/dog-3/gameplay.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-3-preview": {
+      "height": 1.7875956147909164,
+      "length": 2.376543174684048,
+      "width": 0.6588547546416521,
+      "source": "art/models/actors/dogs/dog-3/preview.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-4-gameplay": {
+      "height": 1.5702161662280558,
+      "length": 2.2524655133485796,
+      "width": 0.8086448293179275,
+      "source": "art/models/actors/dogs/dog-4/gameplay.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-4-preview": {
+      "height": 1.5679435171186928,
+      "length": 2.2534773968160158,
+      "width": 0.8081195756793023,
+      "source": "art/models/actors/dogs/dog-4/preview.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-5-gameplay": {
+      "height": 1.6927250370383262,
+      "length": 2.4383720487356184,
+      "width": 0.6435565274208783,
+      "source": "art/models/actors/dogs/dog-5/gameplay.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-5-preview": {
+      "height": 1.6847855508327483,
+      "length": 2.442367561161518,
+      "width": 0.6597312435507775,
+      "source": "art/models/actors/dogs/dog-5/preview.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-6-gameplay": {
+      "height": 1.7021252878010273,
+      "length": 2.3263338513672354,
+      "width": 0.7140043649822474,
+      "source": "art/models/actors/dogs/dog-6/gameplay.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-6-preview": {
+      "height": 1.7077369049191475,
+      "length": 2.330813670158386,
+      "width": 0.7139483001083136,
+      "source": "art/models/actors/dogs/dog-6/preview.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-7-gameplay": {
+      "height": 1.6246220268309117,
+      "length": 2.2214919336140153,
+      "width": 0.7151779554784298,
+      "source": "art/models/actors/dogs/dog-7/gameplay.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-7-preview": {
+      "height": 1.6304026231169702,
+      "length": 2.2232796728611,
+      "width": 0.7149450056254865,
+      "source": "art/models/actors/dogs/dog-7/preview.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-8-gameplay": {
+      "height": 1.5926381327211856,
+      "length": 2.2140878699719906,
+      "width": 0.7131739832460882,
+      "source": "art/models/actors/dogs/dog-8/gameplay.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-8-preview": {
+      "height": 1.5860741972923278,
+      "length": 2.2235924050211904,
+      "width": 0.7198854133486748,
+      "source": "art/models/actors/dogs/dog-8/preview.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-9-gameplay": {
+      "height": 1.733990775793791,
+      "length": 2.424148106575012,
+      "width": 0.6475302837789059,
+      "source": "art/models/actors/dogs/dog-9/gameplay.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-9-preview": {
+      "height": 1.7330548726022243,
+      "length": 2.4307641237974167,
+      "width": 0.6610146705061197,
+      "source": "art/models/actors/dogs/dog-9/preview.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-10-gameplay": {
+      "height": 1.5805859953165058,
+      "length": 2.193124978244305,
+      "width": 0.81707954518497,
+      "source": "art/models/actors/dogs/dog-10/gameplay.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    },
+    "dog-dog-10-preview": {
+      "height": 1.5793834671378135,
+      "length": 2.192957688868046,
+      "width": 0.8210482019931079,
+      "source": "art/models/actors/dogs/dog-10/preview.glb",
+      "notes": "Catalog neutral/bind pose; embedded albedo retained; dog gameplay scale also applied to previews."
+    }
+  }
+}
