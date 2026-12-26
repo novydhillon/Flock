@@ -1,7 +1,7 @@
 {
   "environment": "dev",
   "branch": "FLOCK-159-collie-models",
-  "sourceSha": "d29b2913a3714fc9513b63a6f29f9a12a9674f51",
+  "sourceSha": "0b2c1bf720336c6e86a3cf577c877c223e8db215",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
@@ -14,8 +14,8 @@
       "sha256": "20d4f918e4335291dc011fb738b75177cd47551a82a6ae921e43161234b7fa5a"
     },
     {
-      "path": "dev/assets/_virtual_flock-model-assets-BL7N3bPu.js",
-      "sha256": "59b0e2a4d060365ff47da2a908ffbaf8f459b2e0c4f75003d1b3f5054ec18b80"
+      "path": "dev/assets/_virtual_flock-model-assets-DAwouKup.js",
+      "sha256": "bf80d338c37dee5906e9e181b4536117c4e933c8161a74614bb3fba39f8ca601"
     },
     {
       "path": "dev/assets/butterfly-6df89b78208f.glb",
@@ -46,12 +46,12 @@
       "sha256": "35c5efa0e5daa52ee5c6500f5be354bf751fb65c4e49e1d6806c6eb5883e8fe9"
     },
     {
-      "path": "dev/assets/dog-buddy-gameplay-886064b07792.glb",
-      "sha256": "886064b0779249bccd58722f8249dd2c3f44e8813587921dd3f1e0035f819514"
+      "path": "dev/assets/dog-buddy-gameplay-ced2d4c6228a.glb",
+      "sha256": "ced2d4c6228aa18ba69f37e775b1df8f1709ab2801c1c612a9443dfb7a825f05"
     },
     {
-      "path": "dev/assets/dog-buddy-preview-e54aa2c9fbe9.glb",
-      "sha256": "e54aa2c9fbe99ec5421ea0cfdd53dded8475f23c4e2418e92d924d42ff81bae3"
+      "path": "dev/assets/dog-buddy-preview-000dafba0da1.glb",
+      "sha256": "000dafba0da1213b47add37b72f291563dc35524353d0679a2b45071f05b99eb"
     },
     {
       "path": "dev/assets/dog-dog-10-gameplay-a77ccbe1eed9.glb",
@@ -127,23 +127,23 @@
     },
     {
       "path": "dev/assets/flock-3d-manifest.json",
-      "sha256": "0a88dcd62eb1b304fbf42e9584b37530b92529b6a7bb404cd35539fc9cd2aff1"
+      "sha256": "f9798e033cc4d5a5eca1d604352c91c47348ece073ba11d2a27d3ea6c29f49f3"
     },
     {
       "path": "dev/assets/flock-model-manifest.json",
-      "sha256": "63346046d83f047ad36ed457b063fb4262678d3593d07b4d1f74cac0b45bed09"
+      "sha256": "cb5333c415d9d0cc4dbb8116195d225dd0a3d69c2c72223f46e5af66014c5a6c"
     },
     {
-      "path": "dev/assets/index-DXgc99pi.js",
-      "sha256": "16186dc456e67c97ef11ddd661f1a210fc60c0c376859e771b7a0f672c361eeb"
+      "path": "dev/assets/index-DurAfn-j.js",
+      "sha256": "696576fb9cb3fe476b234393aa8490345b53ad74c014cab48451a29dba7ea836"
     },
     {
       "path": "dev/assets/index-bpaqu511.css",
       "sha256": "fe4923d075a94b2081e1f973825ee811ddbb31df0059e9f122498173a93e41e5"
     },
     {
-      "path": "dev/assets/main-BCptdW5i.js",
-      "sha256": "af71899fa4fbffbb9a626372329e8a79974a81c7f4af564cd5541fff79b17bf2"
+      "path": "dev/assets/main-B1AqFTwl.js",
+      "sha256": "d9a4527d12abb6269b3343ff2c6f3dac5277166831973bba7077704af6544545"
     },
     {
       "path": "dev/assets/main-DjAIiTY1.css",
@@ -154,8 +154,8 @@
       "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4"
     },
     {
-      "path": "dev/assets/model-assets-B65p56Cu.js",
-      "sha256": "b41d9812a38c78c8b9200ec25dfdf238c20706c6601e414559571f600b03ddb2"
+      "path": "dev/assets/model-assets-Bvl79KHE.js",
+      "sha256": "e935404d717ed9ab5590966efbbcbf02286136df478d2318fed84c021bbcdde2"
     },
     {
       "path": "dev/assets/outfit-latin-600-normal-B7SfZ07L.woff2",
@@ -186,12 +186,12 @@
       "sha256": "fd59aba393c0eb3bd5069216972cf5c71f711e84139dfaa264e380dfb85a4292"
     },
     {
-      "path": "dev/assets/qa-BKYirZzU.js",
-      "sha256": "c99bcf3f3631a9ee69d8b3f547ef1d0c241e7f73ac888a352ee44f7c181122c6"
-    },
-    {
       "path": "dev/assets/qa-D56ixl3P.css",
       "sha256": "52a2b0dd52f00ecbe311aa55fecf1fcea26a5784575b13a6a0b33eec681ebbf8"
+    },
+    {
+      "path": "dev/assets/qa-w0GE2M-u.js",
+      "sha256": "f69489c0216a611553fb10b346d3240465b1ddb44144f00c1d8a6685f8537a44"
     },
     {
       "path": "dev/assets/renderer-switch-BvsEjsMQ.js",
@@ -263,7 +263,7 @@
     },
     {
       "path": "dev/index.html",
-      "sha256": "896a3496e4d182c7683bf82ff84c9b290f77c3f44e2b93b776b49983cca3bcf0"
+      "sha256": "79c62171c6ca740a344839df6c257ef37482a779e28783992076557d637885b3"
     },
     {
       "path": "dev/site.webmanifest",
