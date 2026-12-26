@@ -179,3 +179,41 @@ test('game recipes reject edits that exceed rendering budgets or lose a bound ma
     writeFileSync(path, original);
   }
 });
+import { measureRig, checkReference, measureExport } from '../scripts/measure-livestock.mjs';
+
+test('dimension references accept tolerance and reject tall, short, long and unknown assets', () => {
+  const refs = { sheep: { height: 1, length: 2, tolerance: 0.1 } };
+  assert.doesNotThrow(() => checkReference('fixture', { height: 1.05, length: 1.95 }, 'sheep', refs));
+  for (const dimensions of [
+    { height: 1.2, length: 2 },
+    { height: 0.8, length: 2 },
+    { height: 1, length: 2.4 },
+  ]) {
+    assert.throws(() => checkReference('fixture', dimensions, 'sheep', refs), /fixture: .*outside reference/);
+  }
+  assert.throws(
+    () => checkReference('fixture', { height: 1, length: 2 }, 'missing', refs),
+    /fixture: unknown reference/,
+  );
+  assert.throws(() => checkReference('fixture', { height: 0, length: 0 }, 'sheep', refs), /fixture: empty geometry/);
+  const empty = measureExport({ scenes: [{ nodes: [] }] }, Buffer.alloc(28));
+  assert.throws(() => checkReference('empty-asset', empty, 'sheep', refs), /empty-asset: empty geometry/);
+});
+
+test('tiny runtime rig measures vertices with head pivots and species scale', () => {
+  // Torso spans Y [-1,1], Z [-3,3]; head spans Y [3,5], Z [0,2].
+  // Overall unscaled height 6 and length 6; scale 2 doubles both.
+  const rig = {
+    scale: 2,
+    torso: [{ primitive: 'sphere', at: [0, 0, 0], scale: [1, 1, 3], detail: 12 }],
+    head: { pivot: [0, 4, 1], pieces: [{ primitive: 'sphere', at: [0, 0, 0], scale: [1, 1, 1], detail: 12 }] },
+    legs: { pivots: [], pieces: [] },
+  };
+  const dimensions = measureRig(rig);
+  assert.ok(Math.abs(dimensions.height - 12) < 1e-6);
+  assert.ok(Math.abs(dimensions.length - 12) < 1e-6);
+  assert.throws(
+    () => measureRig({ scale: 1, torso: [], head: { pieces: [], pivot: [0, 0, 0] }, legs: { pivots: [], pieces: [] } }),
+    /Empty rig geometry/,
+  );
+});

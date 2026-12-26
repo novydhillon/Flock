@@ -165,3 +165,19 @@ FLOCK-159. `scripts/build-collie-models.py` runs in Blender and makes both versi
   ```
 
 - **Limits.** The photographs use the game's renderer, materials and pose code with the kennel's lights on this computer's GPU. They don't show phone colour or frame rate.
+
+## Non-dog exports and reference dimensions — 26 December 2026
+
+Use Blender 5.2 and its bundled Python/NumPy from the repository root:
+
+```sh
+blender --background source.blend --python-exit-code 1 \
+  --python scripts/export-gltf.py -- output/gameplay.glb \
+  --bake-textures output/textures --no-animations
+node scripts/measure-livestock.mjs
+npm run assets:check
+```
+
+The exporter reads the active scene, bakes base color, normal and roughness PNGs, and embeds maps in the GLB. `--texture-size 1024` controls bake resolution. Optional `--preview output/preview.glb --gameplay-ratio 0.5` exports full detail then decimates gameplay from the same source. Without preview, only gameplay is written at source detail. Output directories are created; existing outputs are overwritten. The `.blend` is never saved. Use a temporary output directory to verify without replacing art. See [source layout and shader limitations](../docs/ASSETS.md#non-dog-blender-pipeline--26-december-2026).
+
+`measure-livestock.mjs` needs Node 22.12+ and installed repository dependencies. It reads the runtime livestock recipe and writes `art/reference-dimensions.json` (metres, height Y and length Z, neutral pose including species scale, 10% tolerance). It exports `measureRig` for tiny-rig verification. Review regenerated measurements before replacing the baseline. Catalog assets opt into the check with `reference`; assets without it are unaffected. No rendering or Blender is needed for the reference measurement or check.

@@ -118,11 +118,36 @@ def export_asset():
         "--compact", action="store_true",
         help="Store UVs, skin weights and indices in smaller core glTF types (.glb only)."
     )
+    parser.add_argument('--bake-textures', type=Path, help='Bake shader maps to this folder before exporting GLB')
+    parser.add_argument('--texture-size', type=int, default=1024)
+    parser.add_argument('--preview', type=Path, help='Optional full-detail GLB; destination becomes reduced gameplay')
+    parser.add_argument('--gameplay-ratio', type=float, default=0.5)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if args.destination.suffix not in FORMATS:
         parser.error("destination must end in .gltf or .glb")
     if args.compact and args.destination.suffix != ".glb":
         parser.error("--compact needs a .glb destination")
+    if args.bake_textures or args.preview:
+        if args.destination.suffix != '.glb' or (args.preview and args.preview.suffix != '.glb'):
+            parser.error('bake and preview exports require .glb paths')
+        if args.preview and args.preview.resolve() == args.destination.resolve():
+            parser.error('preview and gameplay must have different destinations')
+        if not 0 < args.gameplay_ratio < 1 or args.texture_size < 1:
+            parser.error('ratio must be between 0 and 1; texture size must be positive')
+        objects = [obj for obj in bpy.context.scene.objects if obj.type == 'MESH']
+        if not objects:
+            parser.error('empty geometry')
+        if args.bake_textures:
+            sys.path.insert(0, str(Path(__file__).resolve().parent / 'blender'))
+            from dog_bake import bake_materials
+            bake_materials(objects, args.bake_textures, args.texture_size)
+        if args.preview:
+            export_scene(args.preview, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact)
+            for obj in objects:
+                bpy.context.view_layer.objects.active = obj
+                modifier = obj.modifiers.new('Gameplay reduction', 'DECIMATE')
+                modifier.ratio = args.gameplay_ratio
+                bpy.ops.object.modifier_apply(modifier=modifier.name)
     export_scene(
         args.destination, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact
     )

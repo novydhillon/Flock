@@ -118,3 +118,25 @@ Compare against `08bc1a977a00d9e1a59cd779e20ef4938e88477d`. Use public meadows 1
 Use an iPhone 13-class iOS Safari device and a Pixel 6-class Android Chrome device in portrait and landscape. Compare the same viewport, level, seed and input sequence with three warm runs and three cold loads per build. Allow up to 5% increase in p95 frame interval and peak memory, 10% in median time to interactive, and 5% in transfer bytes. Identical scenes should retain draw call, triangle, geometry and texture counts. Check that silhouettes, contact points, animation timing and traversable boundaries match. A software-rendered desktop comparison provides separate evidence. Native-device observations are required before cutover acceptance.
 
 On 4 December 2026, Novy approved a transfer allowance of approximately 20% for the DCC build over the recipe-based revision `8828cb8537f58438b9c29a02bb96266464090dbb`. Measured gzip transfer increased 18.88% in Dev and 19.83% in release across HTML, CSS, JavaScript, and GLB. The physical-device comparison and the other cutover criteria remain open. [Dev publication record](validation/F-ASSET-005-dev-publication.json)
+
+## Non-dog Blender pipeline — 26 December 2026
+
+FLOCK-154 uses `art/blender/<asset-id>.blend` (or a category subfolder) for editable sources, `art/textures/<asset-id>/` for generated PNG maps, and `art/models/<category>/<asset-id>/gameplay.glb` for exports. An asset with a preview also has `preview.glb` beside gameplay. Sheep and cow (FLOCK-162/163) will each have one skinned gameplay GLB and no preview; this task creates neither model. Large binaries are stored as plain Git files. Git LFS requires the human's approval.
+
+Run from the repository root with Blender 5.2 (bundled Python/NumPy); no extra dependencies:
+
+```sh
+blender --background art/blender/example.blend --python-exit-code 1 \
+  --python scripts/export-gltf.py -- art/models/actors/example/gameplay.glb \
+  --bake-textures art/textures/example --no-animations
+```
+
+The active scene's meshes need non-overlapping UVs on the first UV map (smart projection is generated when absent). Shader materials should describe dielectric surfaces with base color, tangent-space normal and roughness; unsupported properties such as transmission, emission, metallic surfaces and displacement are outside this three-map contract. Cycles CPU bakes unlit diffuse color, tangent normals and roughness to PNG, then connects image inputs to glTF-compatible Principled materials. Maps are embedded in the GLB; standalone PNGs remain available for inspection. The command changes only the in-memory scene and writes exports and textures, never the source `.blend`. Skin weights and armatures remain in the export. Bake time depends on mesh and image size; `--texture-size` defaults to 1024.
+
+For an asset with a preview, add `--preview path/to/preview.glb --gameplay-ratio 0.5`. One command bakes once, exports full detail first, then applies mesh decimation for gameplay. Omit `--preview` for gameplay-only assets: no decimation is applied. Inspect reduced skin weights and silhouette before accepting art. Existing dog exports retain their specialized sculpt bake workflow; the shared bake module now also supports Blender shader graphs.
+
+A catalog asset may name `"reference": "sheep"` or `"reference": "cow"`. `npm run assets:check` then compares exported rest-scene height (Y) and length (Z), including node transforms, against [recorded dimensions](../art/reference-dimensions.json), with a relative tolerance of 10% on each dimension. Empty geometry and unknown references fail with the asset ID. Entries without a reference are unaffected; add the reference when the new livestock exports exist. Use identity mesh/rest transforms for skinned sources; animated poses are not measured.
+
+Regenerate the recorded dimensions with `node scripts/measure-livestock.mjs`. This reads `src/assets/actors/livestock-rigs.json`, recreates the primitive vertices, sculpt displacement, horn bends, rotations, head/leg pivots and species scale used in `src/rendering/models.js`, and writes `art/reference-dimensions.json`. It measures the neutral pose, including feet, horns and tail; it does not measure animated gestures or a collision footprint. Review reference changes when runtime recipes change.
+
+For this local task the user explicitly waived commit, push, PR and GitHub handoff steps. Device appearance and animation checks remain pending for future model consumers.

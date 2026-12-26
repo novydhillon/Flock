@@ -255,3 +255,39 @@ test('dog budget overrides raise one dog, fail over the raised limit and reject 
     /unknown IDs: rex/,
   );
 });
+
+test('catalog references check actual exported geometry during asset compilation', async (t) => {
+  const { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { bakeModelAssets } = await import('../scripts/model-assets.mjs');
+  const { measureExport } = await import('../scripts/measure-livestock.mjs');
+  const directory = mkdtempSync(join(tmpdir(), 'flock-reference-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  cpSync(new URL('../art/', import.meta.url), join(directory, 'art'), { recursive: true });
+  const baked = await bakeModelAssets(directory);
+  const rock = baked.models.find(({ id }) => id === 'pasture-rock');
+  const model = JSON.parse(rock.payload.toString('utf8', 20, 20 + rock.payload.readUInt32LE(12)));
+  const dimensions = measureExport(model, rock.payload);
+  const catalogPath = join(directory, 'art/catalog.json');
+  const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
+  catalog.assets.find(({ id }) => id === 'pasture-rock').reference = 'fixture';
+  writeFileSync(catalogPath, JSON.stringify(catalog));
+  const saveReference = (dimensions) =>
+    writeFileSync(
+      join(directory, 'art/reference-dimensions.json'),
+      JSON.stringify({ fixture: { ...dimensions, tolerance: 0.1 } }),
+    );
+  saveReference(dimensions);
+  await assert.doesNotReject(bakeModelAssets(directory));
+  for (const altered of [
+    { ...dimensions, height: dimensions.height / 1.2 },
+    { ...dimensions, height: dimensions.height / 0.8 },
+    { ...dimensions, length: dimensions.length / 1.2 },
+  ]) {
+    saveReference(altered);
+    await assert.rejects(bakeModelAssets(directory), /pasture-rock: .*outside reference/);
+  }
+  writeFileSync(join(directory, 'art/reference-dimensions.json'), '{}');
+  await assert.rejects(bakeModelAssets(directory), /pasture-rock: unknown reference fixture/);
+});
