@@ -90,7 +90,15 @@ def visible_objects():
 
 def select_for_export(meshes):
     """Select the given meshes and every non-mesh object. Hidden meshes stay in the scene,
-    because visible ones may use them as parents or modifier targets."""
+    because visible ones may use them as parents or modifier targets. A non-mesh object in a hidden
+    collection is skipped unless a selected mesh needs it."""
+    needed = set(meshes)
+    for mesh in meshes:
+        parent = mesh.parent
+        while parent:
+            needed.add(parent)
+            parent = parent.parent
+        needed.update(m.object for m in mesh.modifiers if m.type == 'ARMATURE' and m.object)
     for obj in bpy.context.view_layer.objects:
         wanted = obj.type != 'MESH' or obj in meshes
         if wanted:
@@ -98,7 +106,7 @@ def select_for_export(meshes):
             obj.hide_viewport = False
             obj.hide_set(False)
         obj.select_set(wanted)
-        if wanted and not obj.select_get():
+        if obj in needed and obj.type != 'MESH' and not obj.select_get() or obj in meshes and not obj.select_get():
             raise RuntimeError(f'{obj.name}: cannot be selected for export; is its collection hidden?')
 
 
@@ -177,6 +185,7 @@ def export_asset():
                     parser.error(f'{obj.name}: --preview reduction does not support shape keys')
         for obj in objects:
             obj.hide_select = False
+        select_for_export(objects)  # Fail before any output is written.
         # Baking assigns material slots and UVs too, so isolate linked data first.
         for obj in objects:
             if obj.data.users > 1:
