@@ -7,7 +7,7 @@
       "terms": "Repository-origin content under its existing terms"
     }
   },
-  "bytes": 4677748,
+  "bytes": 7771228,
   "models": [
     {
       "id": "butterfly",
@@ -71,10 +71,10 @@
       "dependencies": [
         "art/models/actors/dogs/buddy/gameplay.glb"
       ],
-      "triangles": 1790,
-      "sha256": "6d135747dde3e2a54eac9509d0e5e7de4899b18112a9370d324b467f95fddad3",
-      "bytes": 83564,
-      "output": "assets/dog-buddy-gameplay-6d135747dde3.glb"
+      "triangles": 3898,
+      "sha256": "b4915967e8a5e1f68c6f48d1799d56e2965aff57f72a09af8448634c531ae901",
+      "bytes": 342996,
+      "output": "assets/dog-buddy-gameplay-b4915967e8a5.glb"
     },
     {
       "id": "dog-buddy-preview",
@@ -87,10 +87,10 @@
       "dependencies": [
         "art/models/actors/dogs/buddy/preview.glb"
       ],
-      "triangles": 6400,
-      "sha256": "9967c16b6752efb7ba181c7287e26fa8ed623b31715b5f87971108c2a91729ff",
-      "bytes": 377956,
-      "output": "assets/dog-buddy-preview-9967c16b6752.glb"
+      "triangles": 28498,
+      "sha256": "6849805ed6f2877bb68a6679970dd07a4e20f5c22645dae3616c80e6d2af705d",
+      "bytes": 1626584,
+      "output": "assets/dog-buddy-preview-6849805ed6f2.glb"
     },
     {
       "id": "dog-pip-gameplay",
@@ -102,10 +102,10 @@
       "dependencies": [
         "art/models/actors/dogs/pip/gameplay.glb"
       ],
-      "triangles": 1790,
-      "sha256": "d4ab464d5484f5c5da73963b9cf9d970e54db781a17f43b715d028a340a9287a",
-      "bytes": 83400,
-      "output": "assets/dog-pip-gameplay-d4ab464d5484.glb"
+      "triangles": 3900,
+      "sha256": "7ad219a4eba5a762a2b40c7487c9f71fab0d0271a6089ce7ad303dae2ac6c443",
+      "bytes": 364640,
+      "output": "assets/dog-pip-gameplay-7ad219a4eba5.glb"
     },
     {
       "id": "dog-pip-preview",
@@ -118,10 +118,10 @@
       "dependencies": [
         "art/models/actors/dogs/pip/preview.glb"
       ],
-      "triangles": 6400,
-      "sha256": "26387ff4ba471b222a99dfacfa4012a680326da28b09ce60d7da2d68f8c6d361",
-      "bytes": 365268,
-      "output": "assets/dog-pip-preview-26387ff4ba47.glb"
+      "triangles": 28500,
+      "sha256": "f9d498d9353c0a44bc7622d77502876cbf0de117d7cac61bfcb521fb6d9eed79",
+      "bytes": 1669448,
+      "output": "assets/dog-pip-preview-f9d498d9353c.glb"
     },
     {
       "id": "dog-dog-3-gameplay",
