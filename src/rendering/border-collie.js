@@ -197,6 +197,7 @@ function legMotion(upper, lower, paw, side, fore) {
     upper,
     lower,
     paw,
+    restX: upper.position.x,
     restZ: upper.position.z,
     upperLength: -lower.position.y,
     lowerLength: -paw.position.y,
@@ -233,7 +234,8 @@ function borderCollie(puppy, coat, highDetail) {
   return dog;
 }
 
-export function applyCoatVariation(material, from, to) {
+// `paintedBorders` is for models whose texture, not their vertices, holds the exact edge of each colour.
+export function applyCoatVariation(material, from, to, { paintedBorders = false } = {}) {
   const coatMatrix = (coat) => {
     const colors = coatPalette(coat);
     return new THREE.Matrix3().fromArray(
@@ -241,11 +243,18 @@ export function applyCoatVariation(material, from, to) {
     );
   };
   // sRGB values: the dogCoat patch matches the baked atlas blend in sRGB, then transfers the shade in linear light.
-  const patch = { name: 'dogCoat', from: coatMatrix(from).toArray(), to: coatMatrix(to).toArray() };
+  const patch = { name: 'dogCoat', from: coatMatrix(from).toArray(), to: coatMatrix(to).toArray(), paintedBorders };
   // The patch bakes the coat colours into the program, so each coat pair needs its own program.
-  const key = `flock-dog-coat-mask:${patch.from.join()}:${patch.to.join()}`;
+  const key = `flock-dog-coat-mask:${patch.from.join()}:${patch.to.join()}${paintedBorders ? ':painted' : ''}`;
   material.customProgramCacheKey = () => key;
   addMaterialPatch(material, patch);
+}
+
+// Preview exports that ask for it (`flockClay`) get the sculpted clay surface and soft edge light.
+export function applyClaySurface(material) {
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${key}|flock-clay-v1`;
+  addMaterialPatch(material, { name: 'clay', ...source.material.clay });
 }
 
 export function createDogModel(dog, { variant = 'gameplay' } = {}) {
@@ -282,7 +291,10 @@ export function createDogModel(dog, { variant = 'gameplay' } = {}) {
     skin.geometry.hasAttribute('uv1') &&
     skin.geometry.hasAttribute('uv2')
   )
-    applyCoatVariation(skin.material, entry.coat, dog.coat);
+    applyCoatVariation(skin.material, entry.coat, dog.coat, {
+      paintedBorders: skin.userData.flockPaintedBorders === true,
+    });
+  if (variant === 'preview' && skin.userData.flockClay === true) applyClaySurface(skin.material);
   const actor = new THREE.Group();
   actor.name = dog.name ?? entry?.name ?? 'Dog';
   actor.add(scene);
@@ -295,6 +307,10 @@ export function createDogModel(dog, { variant = 'gameplay' } = {}) {
     jaw: bone('Jaw'),
     tail: bone('Tail'),
     ears: [bone('EarLeft'), bone('EarRight')],
+    // Optional: `undefined` in models whose back, tail and ears are one bone each.
+    chest: bone('Chest'),
+    tailTip: bone('TailTip'),
+    earTips: [bone('EarLeftTip'), bone('EarRightTip')],
     legs,
   };
   actor.userData.suggestedScale = puppy ? BUDDY_BODY_SCALE : 1;

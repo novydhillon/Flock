@@ -12,6 +12,44 @@ Every dog has a single connected skinned mesh in each of two replaceable models.
 
 Both models carry matching joint names and inherit the current movement, poses, preview choreography and reduced-motion behavior. Multiple copies of a dog use independent skeletons and share geometry and textures.
 
+**Pip and Buddy, 25 December 2026 (FLOCK-159).** Their models follow approved turnaround sheets. In the kennel and crew previews a `clay` TSL patch adds fine relief from noise over the bind pose, uneven roughness and a soft edge light on top of the baked maps. The meadow models use baked textures only, and the other eight dogs are unchanged. The roll pose finds its lowest point by skinning heights only, because the previews have about 20,000 vertices. See [Pip and Buddy](../ASSETS.md#pip-and-buddy--25-december-2026).
+
+**Tail and ear tips, 25 December 2026 (FLOCK-159).** Pip and Buddy have a second bone in the tail and in each ear. `applyDogPose` moves them in code from `tips` in [dog-motion.json](../../src/assets/actors/dog-motion.json):
+
+- The tail tip repeats the root's wag 0.14 seconds later and a quarter wider, and trails a turn. The delay is a time, not a number of frames. In a sit, scratch or lie the root lifts (`tailLift`) and the tip curls up (`tailTipPitch`), so the tail rests just above the floor. Both start early on the way down and end late on the way up, or the brush would dip between poses.
+- The ears are springs that the head drags along (`swingEars` in [dog-ears.js](../../src/rendering/animation/dog-ears.js), values in `ears`). Each has two hinged, damped bones, the tip slower and looser than the root and carried by it. They feel how the head turns, how the root of the ear speeds up in any direction (a sprint, a halt, a corner, the bounce of the gait) and which way is down for the head. They swing past their rest and settle about a second after a jolt. Nothing else moves them, so the ears of a dog that stands still are still.
+  - The springs run in steps of at most 1/240 s with the head's speed interpolated and softened inside a frame, so they swing alike at 30, 60 and 120 frames a second. They allocate nothing per frame. A frame longer than 0.1 s counts as a stall and gives no push. A jump to a new place gives none either, because the ears only know the dog's speed and turn.
+  - A slight tilt hardly bends the ears. A dog on its side or back rests on its body and head, never on an ear, or an ear that hangs lowest for a moment would hoist the whole dog.
+  - In a rollover the ground leaves the ears no room to hang, so `rollover` gives each a fixed place there, clear of the skull and the floor. A rollover always goes over the left side, where that ear lies along the head (`leftSide`). On the back both ears fall open beside the head, the upright one flat on the ground (`leftBack`, `rightBack`). `root` and `tip` are the bends as rotation vectors in radians, within the limits of the springs, and `from` and `by` say how far over the dog is when the ear starts to go there and when it arrives. The same values bring the ears back when the dog gets up. No part of an ear dips more than 2 cm below the floor on the way.
+  - `skull` limits, about each axis of the head, how far the folded ear may swing towards the skull.
+  - With reduced motion the ears only follow gravity, slowly and without a swing.
+  - The other eight dogs have one bone per ear and keep their earlier ear motion.
+- Pausing holds them, and the reduced-motion kennel keeps them at rest, as with the other joints.
+- A model without these bones keeps its earlier tail and ear motion. The gait is shared, so changes to it reach all ten dogs.
+
+**On the back, 26 December 2026 (FLOCK-159).** In a rollover Pip and Buddy lie on the floor with the head, the shoulders, the loins, the rump and the tail to its tip. The standing back is not level and the tail droops, so turning them over alone left the rump and the tail in the air. `clips.roll.back` in [dog-motion.json](../../src/assets/actors/dog-motion.json) levels the pose for each build (`adult` is Pip, `puppy` is Buddy):
+
+- `pitch` tips the whole dog, `chestPitch` bends the back at the `Chest` bone and carries the head and the fore shoulders with it, and `headDrop` moves the head towards or away from the floor. The head keeps its angle to the floor.
+- `tailPitch` and `tailTipPitch` stretch the tail out. They bend each bone before it wags, so the wag stays level on the floor.
+- The dog flattens only from `flatFrom` of the way over. Earlier, its hind paw would push it up faster on the way back.
+- The values are fitted to the two models: each of those parts touches within 2 cm. Fit them again when a model's back, head or tail changes shape; `tests/collie-models.test.js` fails until then.
+- The other eight dogs have no `Chest` bone and keep their earlier roll.
+
+**Looking at the nearest animal, 25 December 2026 (FLOCK-159).** In the meadow every dog that `updateDog` draws, the player's dog and the canine helpers, turns its head towards the nearest animal that is not delivered yet and is within 5 m (`gaze.range`); with none that close it looks ahead. [dog-gaze.js](../../src/rendering/animation/dog-gaze.js) only reads the level; steering, herding and the heading of the simulated dog know nothing of it. The values are in `gaze`:
+
+- **Head.** At most 45 degrees (`headLimit`) from the upper body, either way.
+- **Shoulders.** Dogs with the optional `Chest` bone (Pip and Buddy) also turn the front of the body, by the part above 45 degrees and at most 25 (`chestLimit`), so the whole look ends at 70 degrees, inside the 90 allowed. They start only when the animal has stayed more than 65 degrees to the side for 0.35 s, and let go below 55. The fore shoulders move with the chest and the paws stay planted. The faster a dog runs the less its chest turns; at a full gallop it hardly does. The other eight dogs turn only their heads.
+- **Behind.** Past 140 degrees the dog gives up and looks ahead, and looks again once the animal is within 120. An animal straight behind therefore can't swing the head from side to side.
+- **Changing animal.** The dog keeps to one animal until another is 20% nearer. Head and chest are critically damped, with the exact solution per frame, so neither jumps nor depends on the frame rate.
+- **Poses.** A bow, a scratch and a rollover take the head over. A sit or a lie leaves it free but holds the shoulders still. A bark tilts the head and keeps its direction. Without an animal to watch the head leads into turns as before. Reduced motion keeps the shoulders still. The kennel's own previews are unchanged.
+
+Their leg links are shorter than the shared 0.385 m, because their elbows and knees sit inside nearly straight legs. `applyDogPose` makes up the missing reach by sliding each shoulder or hip towards its paw while the dog moves, and a play bow raises the rump by as much less as the legs are shorter. Two rules keep the legs smooth for every dog, because the knee of a two-link leg turns infinitely fast at full length:
+
+- **Level body.** `gaitCrouch` works out from the speed, turn and stride how low the body must ride for each paw to stay within `reach.stance` (98.5%) of its leg at touchdown and lift-off, and holds that height for the whole stride. Pip and Buddy walk about 5 cm lower than they stand; the dogs with 0.385 m links don't crouch at a walk. Never lower the body frame by frame for the leg that happens to run out: that jerks every knee. Only a planted paw that a sudden start, stop or turn leaves behind may still do so.
+- **Soft full length.** A swinging paw that is out of reach eases towards `reach.straight` from `reach.straighten` (`easeReach`) instead of stopping dead, and falls short of its target.
+
+At a walk the paw also leaves and meets the ground at the speed of the ground. The dog's speed changes in one simulation step, so the gait opens up over a moment (`stand.gather`) while the planted paws hold their place, or every paw would jump. A planted paw that the body leaves more than `contactRecovery.trailAllowance` behind its place in the gait takes a quick step. When a dog halts, a paw left out of place steps back under the body, the fore paws first (`contactRecovery.settleFore`, `settleHind`), instead of snapping there.
+
 ## Landscape orientation and camera scale — 4 December 2026
 
 F-UI-019 supersedes the portrait play layouts and prior fixed landscape view heights below. The installed-app manifest requests landscape in both directions. The loading splash is visible in either orientation. In portrait, the splash fades into the rotate cue when the meadow is ready, and all game surfaces stay hidden, including QA. A startup error stays on the splash so the player can retry. The controller clears held input, pauses audio and leaves meadow and menu state in place while frame updates are suspended.
@@ -19,6 +57,10 @@ F-UI-019 supersedes the portrait play layouts and prior fixed landscape view hei
 The orthographic camera divides its former portrait view height by the landscape aspect ratio. On the same handset with the viewport dimensions swapped, viewport height and camera view height decrease by the same factor. Dogs and livestock therefore keep the same projected scale in CSS pixels. Landing uses the same rule with its own reference view height. Camera tilt, elevation and meadow navigation remain independent of viewport orientation.
 
 Gameplay framing tracks the active dog's actual position with exponential follow and a radial lag limit of two body lengths at that dog's model scale. On a reversal, the camera drops any lead along the dog's current direction. The orthographic framing corrects for elevation and body height while retaining the fixed camera tilt, elevation, and zoom. Landing retains its showcase camera. Landscape places the resting joystick at bottom-left, beside the gear in Dev. The joystick still moves to the active movement touch. The minimap and tip sit at upper right, keeping the driving and center lanes clear.
+
+## Preview idle poses — 25 December 2026
+
+FLOCK-159. No dog rolls over in the kennel or crew preview. `preview.rollsOver` in [dog-motion.json](../../src/assets/actors/dog-motion.json) is false, and `dog-preview.js` passes it with each frame's sample, so `nextIdlePose` leaves the roll out of its choices. The other poses, their timing and what follows what are unchanged. The meadow doesn't pass `rollsOver`, so dogs still roll over there.
 
 ## Kennel preview exits — 29 November 2026
 
@@ -553,7 +595,7 @@ The static shadow bake cannot reuse the GLSL light-camera pass. `tsl/depth-bake.
 FLOCK-102 adds three builders to `src/rendering/tsl/flock-node-materials.js`. Each GLSL `onBeforeCompile` hook still runs under `WebGLRenderer` and records a plain-data patch beside it, so both renderers draw from the same description.
 
 - `animalGesture` (`models.js`): ear, tail, blink and chew offsets from the per-instance `animalGesture` vec4. `positionNode` runs after three applies the instance matrix, so the offset is worked out in object space and carried through the matrix's linear part. The lighting normal is turned the same way by assigning `normalLocal` inside that node. Setting `normalNode` instead lit the wool too dark, because it runs before instancing.
-- `dogCoat` (`border-collie.js`): recolours the baked coat atlas from the `uv1`/`uv2` mask.
+- `dogCoat` (`border-collie.js`): recolours the baked coat atlas from the `uv1`/`uv2` mask. With `paintedBorders` (Pip and Buddy), `paintedCoat` reads the texel as well, so that a colour edge never comes out brighter than both coats and the nose, eyes and inner ears keep their colour. It takes its operators as an argument, so the tests run the same formula on numbers.
 - `thrusterGlow` (`thruster-glow.js`): ground glow under the robot dogs, with live uniforms shared by name. Nothing in `src/` constructs `ThrusterGroundGlow` today, so this path has no visible effect yet.
 
 Known limits under `WebGPURenderer`: the kennel dog coat and thruster glow are unchecked on screen. Device checks stay pending.

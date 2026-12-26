@@ -14,6 +14,7 @@ Role-specific detail lives in `docs/agents/`, so each agent reads only what its 
 | --- | --- |
 | [`docs/agents/coordinator.md`](docs/agents/coordinator.md) | Before you pick or work a Jira issue, spawn sub-agents, run a blind review, open or merge a PR, or deploy. Covers the issue steps, Jira status, the AI review log and the Definition of Done |
 | [`docs/agents/testing.md`](docs/agents/testing.md) | Before you write or review tests |
+| [`docs/agents/model-creation.md`](docs/agents/model-creation.md) | Before you create or replace a 3D character model |
 | [`docs/agents/pr-descriptions.md`](docs/agents/pr-descriptions.md) | Before you write a PR description |
 | [`docs/agents/escaped-defects.md`](docs/agents/escaped-defects.md) | When a defect escapes a signed-off review |
 | `.claude/agents/*.md` | The `worker`, `reviewer` and `bookkeeper` sub-agent definitions (model, effort, tools, report format) |

@@ -21,11 +21,12 @@ The game build packs and embeds dependencies without Blender at CI time. The com
 
 ## Dog export and replacement
 
-Each of the ten kennel catalog IDs has two independent DCC exports at `art/models/actors/dogs/<catalog-id>/gameplay.glb` and `art/models/actors/dogs/<catalog-id>/preview.glb`. The folder names are `buddy`, `pip` and `dog-3` through `dog-10`. A new adoption uses the pair for its catalog ID. The current exports are the initial game sculpts. The ten characters vary in silhouette and coat within the current kennel roster.
+Each of the ten kennel catalog IDs has two independent DCC exports at `art/models/actors/dogs/<catalog-id>/gameplay.glb` and `art/models/actors/dogs/<catalog-id>/preview.glb`. The folder names are `buddy`, `pip` and `dog-3` through `dog-10`. A new adoption uses the pair for its catalog ID. Pip and Buddy are modelled from approved turnaround sheets (see [Pip and Buddy](#pip-and-buddy--25-december-2026)); the other eight are the initial game sculpts. The ten characters vary in silhouette and coat within the current kennel roster.
 
 1. Import the GLB you want to replace in Blender using **Bone Dir → Blender** to preserve the rig's local axes and **Merge Vertices** to weld the surface across UV seams. Keep a local `.blend` as the editable working file. For an FBX handoff, move the replacement surface onto the existing armature and check its weights on the named bones.
 2. Keep a single continuous indexed, skinned mesh named `DogMesh`, with one material and one primitive. The scene root is `Dog`, with `DogMesh` and the `Rig` skeleton as direct children. Use metres, +Y up and local +Z forward in the glTF export. Keep mesh and root transforms at identity and the bones' local rest axes and scales unchanged.
-3. Retain `Body`, `Tail`, `Head` and the four `ForeLeftUpper`, `ForeRightUpper`, `HindLeftUpper` and `HindRightUpper` leg roots under `Rig`. Keep `EarLeft`, `EarRight` and `Jaw` under `Head`. Each upper leg has the corresponding `Lower` child and that bone has the corresponding `Paw` child. The two links of each leg have equal lengths measured down local −Y. The animator runs the existing motion curves on this hierarchy.
+3. Retain `Body`, `Tail`, `Head` and the four `ForeLeftUpper`, `ForeRightUpper`, `HindLeftUpper` and `HindRightUpper` leg roots under `Rig`. Keep `EarLeft`, `EarRight` and `Jaw` under `Head`. Each upper leg has the corresponding `Lower` child and that bone has the corresponding `Paw` child. The two links of each leg have equal lengths measured down local −Y. The animator runs the existing motion curves on this hierarchy. The links may be shorter than the shared 0.385 m so that the elbow and knee sit inside a straight leg; the animator then slides the shoulder or hip towards the paw to keep the stride.
+   Four more bones are optional: `Chest` under `Body`, `TailTip` under `Tail`, and `EarLeftTip` and `EarRightTip` under their ear bones, with neutral axes like the rest. The ears swing as a pair, so give both a tip or neither; the build rejects a model with only one. The animator moves them when they are there and poses the other bones the same without them. Give the last bone of each chain the custom property `flockBoneEnd`, its end as `[x, y, z]` metres from its joint in glTF axes, because a glTF bone has no length. The game swings an ear tip along it; the tests and preview tools use it for the tail too.
 4. Bake the default coat and face and sole details into an embedded PNG albedo on the first UV map. The preview export also needs an embedded fur normal PNG on that UV map and sculpted tail feathers. To support saved alternate coats, set the mesh object's `flockCoatMask` custom property to boolean true. The second UV map carries base and patch weights in U and V in the GLB, and the third carries the cream weight in U. Zero weight preserves painted eye, nose and paw-pad color. Blender flips UV V on import and export. Preserve the two secondary maps when reshaping an existing dog.
 5. Export **glTF Binary**, **+Y Up**, **Custom Properties**, **Active Scene**, with **Remove Armature Object** off and animations disabled. Replace only the intended file and run `npm run assets:check`. The checked-in exporter applies the relevant options.
 
@@ -34,7 +35,33 @@ Each of the ten kennel catalog IDs has two independent DCC exports at `art/model
      --python scripts/export-gltf.py -- art/models/actors/dogs/pip/preview.glb --no-animations
    ```
 
-The starter exports use 1,790 gameplay triangles and 6,400 preview triangles. The build validates the caps and the binding contract in the [model catalog](../art/catalog.json). A rebuild updates the content hash for the changed dog and variant. Follow the [tool catalog](../scripts/README.md) if you need to regenerate the starter sculptures.
+The eight starter exports use 1,790 gameplay triangles and 6,400 preview triangles. The build validates the caps and the binding contract in the [model catalog](../art/catalog.json). A rebuild updates the content hash for the changed dog and variant. Follow the [tool catalog](../scripts/README.md) if you need to regenerate the starter sculptures.
+
+## Pip and Buddy — 25 December 2026
+
+FLOCK-159. Both dogs are modelled from the turnaround sheets the owner approved, [Pip's](../art/references/dogs/pip-turnaround.jpg) and [Buddy's](../art/references/dogs/buddy-turnaround.png). [Making a character model](agents/model-creation.md) describes the workflow.
+
+| Item | Where |
+|---|---|
+| Blender files | `art/blender/dogs/{pip,buddy}-{gameplay,preview}.blend`, with packed textures |
+| Exports | `art/models/actors/dogs/{pip,buddy}/{gameplay,preview}.glb`, the same slots as before |
+| Sculpt source | [scripts/blender/collies.py](../scripts/blender/collies.py), built by [scripts/build-collie-models.py](../scripts/build-collie-models.py) |
+| Limits | `dogs.overrides` in the [model catalog](../art/catalog.json): gameplay 4,000 triangles and 384 KB, preview 30,000 triangles and 2 MB. The other eight dogs keep the shared limits |
+
+- **Rig.** The shared hierarchy and neutral rest axes stay, so the existing motion data drives both dogs. Each sculpt has its own joints (`joints` in `collies.py`):
+  - **Legs.** The four elbows and knees sit in the middle of the leg, with the hip above the paw and two equal links as long as that takes (0.33 to 0.34 m). In the stand Pip's elbow is 11 cm from the outer skin and 11 and 12 cm from the front and back; his knee is 13, 17 and 17 cm.
+  - **Chest.** `Chest` bends the back 8 cm ahead of the middle of the body when a dog looks far to one side. It takes over from `Body` gradually between 18 cm behind and 32 cm ahead of the middle (`CHEST_JOINT` and `CHEST_BLEND` in `dog_rig.py`), so the whole back shares the bend. The bones under `Rig` stay where they were: the animator moves the head and the fore shoulders along with the chest.
+  - **Tail.** `TailTip` starts inside the brush, about three fifths of the way along, and reaches the tip.
+  - **Ears.** Each ear bone starts where its ear leaves the skull, and its tip bone at the fold of the tipped ear or halfway up the upright one. They run through the wall of the ear, because its cup is hollow. The skin at the base of the ear belongs wholly to `Head`. `EarLeft` or `EarRight` takes over gradually on the way up its bone, and the tip bone holds everything from its joint on. No vertex shares the head and a tip bone.
+
+  The sculpt is made in the runtime standing pose and un-posed through its skin weights to the bind pose.
+- **Gameplay** uses the baked albedo and normal map on the stock material.
+- **Preview** adds a roughness map (glossier nose and eyes) and the `clay` TSL patch: fine relief, uneven roughness and a soft edge light. `createDogModel` applies it only to a preview whose mesh has the `flockClay` custom property set to true. Its values are `material.clay` in [dog-rig.json](../src/assets/actors/dog-rig.json).
+- **Alternate coats** use the same `flockCoatMask` weights as the other dogs. Their colour edges are painted across triangles, so the mesh also has `flockPaintedBorders` set to true: the recolour (`paintedCoat` in `flock-node-materials.js`) then reads from the albedo how much of the fur is dark or pale, or colour edges would glow. It also leaves alone texels that are darker than fur (nose, lips), redder than fur (inner ears, mouth) or the white of an eye. Keep new paint within those limits: fur is at least 0.4 times as bright as the dark coat and its red at most 1.2 times its green, in linear light.
+- **One-sided.** The sculpts are closed, so the material draws only front faces (`use_backface_culling` in Blender).
+- **Buddy's chest.** Chest, neck and nape are smooth and black, and the front runs nearly straight from the throat to between the front legs. The colour is the same in the texture and in the coat weights, so an alternate coat has no pale patch there either. This replaces the white fluff on his sheet at the owner's request; Pip keeps his sculpted white ruff.
+- **Known limits.** In a gathered gallop the fore paws pass through the thighs, because the body is short for the stride. Buddy's belly dips 3 to 4 cm into the ground when he lies down. The upright ear and the wall of the tipped one are thin, so their bones have only 2 to 3 cm of clay on either side.
+- **Editing.** A change made by hand in a `.blend` is exported with `export-gltf.py --no-animations --compact`. Running `build-collie-models.py` afterwards replaces both files, so carry lasting changes into the script or stop using it for that dog. `generate-dog-models.py` refuses Pip and Buddy.
 
 ## Inventory
 

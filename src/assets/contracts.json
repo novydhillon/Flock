@@ -73,7 +73,8 @@
     "shape": {
       "clips": {
         "stand": {
-          "blend": "number"
+          "blend": "number",
+          "gather": "number"
         },
         "sit": {
           "duration": "number",
@@ -81,6 +82,8 @@
           "height": "number",
           "pitch": "number",
           "tailPitch": "number",
+          "tailLift": "number",
+          "tailTipPitch": "number",
           "foreReach": "number",
           "hindReach": "number",
           "stanceWidth": "number"
@@ -103,6 +106,8 @@
           "hold": ["number", "number"],
           "height": "number",
           "headPitch": "number",
+          "tailLift": "number",
+          "tailTipPitch": "number",
           "foreReach": "number",
           "hindReach": "number",
           "stanceWidth": "number"
@@ -135,7 +140,24 @@
           "pawDrop": "number",
           "foreReach": "number",
           "hindReach": "number",
-          "pawPitch": "number"
+          "pawPitch": "number",
+          "flatFrom": "number",
+          "back": {
+            "adult": {
+              "pitch": "number",
+              "chestPitch": "number",
+              "headDrop": "number",
+              "tailPitch": "number",
+              "tailTipPitch": "number"
+            },
+            "puppy": {
+              "pitch": "number",
+              "chestPitch": "number",
+              "headDrop": "number",
+              "tailPitch": "number",
+              "tailTipPitch": "number"
+            }
+          }
         },
         "walk": {
           "stride": "number",
@@ -213,9 +235,78 @@
         "tailYaw": "number",
         "insideStride": "number"
       },
+      "tips": {
+        "tailDelay": "number",
+        "tailSwing": "number",
+        "tailTurnLag": "number",
+        "tailBounce": "number",
+        "tailPhase": "number"
+      },
+      "ears": {
+        "gravity": "number",
+        "turn": "number",
+        "whip": "number",
+        "maxPull": "number",
+        "maxTurn": "number",
+        "skull": ["number", "number", "number"],
+        "rollover": {
+          "leftSide": {
+            "from": "number",
+            "by": "number",
+            "root": ["number", "number", "number"],
+            "tip": ["number", "number", "number"]
+          },
+          "leftBack": {
+            "from": "number",
+            "by": "number",
+            "root": ["number", "number", "number"],
+            "tip": ["number", "number", "number"]
+          },
+          "rightBack": {
+            "from": "number",
+            "by": "number",
+            "root": ["number", "number", "number"],
+            "tip": ["number", "number", "number"]
+          }
+        },
+        "root": {
+          "frequency": "number",
+          "damping": "number",
+          "reach": "number",
+          "limit": "number"
+        },
+        "tip": {
+          "frequency": "number",
+          "damping": "number",
+          "reach": "number",
+          "limit": "number"
+        }
+      },
+      "gaze": {
+        "range": "number",
+        "switchRatio": "number",
+        "noticeAngle": "number",
+        "loseAngle": "number",
+        "headLimit": "number",
+        "headFrequency": "number",
+        "chestLimit": "number",
+        "chestStart": "number",
+        "chestRelease": "number",
+        "chestDelay": "number",
+        "chestFrequency": "number"
+      },
+      "reach": {
+        "fullStretch": "number",
+        "stance": "number",
+        "straighten": "number",
+        "straight": "number"
+      },
       "contactRecovery": {
         "duration": "number",
         "stanceAllowance": "number",
+        "trailAllowance": "number",
+        "settleFore": "number",
+        "settleHind": "number",
         "lift": "number"
       },
       "preview": {
@@ -226,12 +317,14 @@
         "standingHeadingBias": "number",
         "standingYawLimit": "number",
         "turnSmoothing": "number",
-        "walkHeadingThreshold": "number"
+        "walkHeadingThreshold": "number",
+        "rollsOver": "boolean"
       }
     },
     "bindings": {
       "positive": [
         ["clips", "stand", "blend"],
+        ["clips", "stand", "gather"],
         ["clips", "sit", "duration"],
         ["clips", "sit", "hold", 0],
         ["clips", "sit", "hold", 1],
@@ -252,7 +345,65 @@
         ["clips", "gallop", "stride"],
         ["clips", "bark", "frequency"],
         ["idle", "poseBlend"],
-        ["contactRecovery", "duration"]
+        ["tips", "tailTurnLag"],
+        ["ears", "maxPull"],
+        ["ears", "maxTurn"],
+        ["ears", "skull", 0],
+        ["ears", "skull", 1],
+        ["ears", "skull", 2],
+        ["ears", "root", "frequency"],
+        ["ears", "root", "damping"],
+        ["ears", "root", "limit"],
+        ["ears", "tip", "frequency"],
+        ["ears", "tip", "damping"],
+        ["ears", "tip", "limit"],
+        ["gaze", "headLimit"],
+        ["gaze", "headFrequency"],
+        ["gaze", "chestLimit"],
+        ["gaze", "chestFrequency"],
+        ["reach", "fullStretch"],
+        ["reach", "stance"],
+        ["reach", "straighten"],
+        ["reach", "straight"],
+        ["contactRecovery", "duration"],
+        ["contactRecovery", "trailAllowance"]
+      ],
+      "limits": [
+        {
+          "path": ["clips", "roll", "flatFrom"],
+          "min": 0,
+          "max": 0.9
+        },
+        {
+          "path": ["ears", "rollover", "leftSide", "from"],
+          "min": 0,
+          "max": 0.4
+        },
+        {
+          "path": ["ears", "rollover", "leftSide", "by"],
+          "min": 0.45,
+          "max": 1
+        },
+        {
+          "path": ["ears", "rollover", "leftBack", "from"],
+          "min": 0,
+          "max": 0.85
+        },
+        {
+          "path": ["ears", "rollover", "leftBack", "by"],
+          "min": 0.9,
+          "max": 1
+        },
+        {
+          "path": ["ears", "rollover", "rightBack", "from"],
+          "min": 0,
+          "max": 0.85
+        },
+        {
+          "path": ["ears", "rollover", "rightBack", "by"],
+          "min": 0.9,
+          "max": 1
+        }
       ]
     }
   },
@@ -302,6 +453,15 @@
     "shape": {
       "material": {
         "roughness": "number",
+        "clay": {
+          "layers": [
+            ["number", "number"],
+            ["number", "number"]
+          ],
+          "mottle": "number",
+          "rim": ["number", "number", "number"],
+          "rimPower": "number"
+        },
         "palette": {
           "coat": "string",
           "cheek": "string",

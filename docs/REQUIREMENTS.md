@@ -1019,3 +1019,31 @@ FLOCK-147, from the owner's cliff reference photographs. This section supersedes
 - Sharp top edges belong to rock cliffs. The face itself is grey stone with a procedural pattern of cracks, fractured blocks and some vertical joints. Some loose rocks are allowed, but blocks must not hide the face or make it read only as a pile of rocks.
 - Keep the existing cliff chances and cliff-bearing levels, everything inside the fence, simulation and saved data unchanged. Faces have no mesh folds, and trees and bushes stay off them.
 - Both WebGPU (TSL node materials) and WebGL 2 show these features using procedural materials, with no new dependencies or texture files. Keep phone rendering costs bounded without a large triangle-count increase; compare levels 7 and 54 before and after. Geometry and material tests do not establish rendered appearance or phone frame time.
+
+## Pip and Buddy models - 25 December 2026
+
+FLOCK-159, approved by the owner. For Pip and Buddy this supersedes the shared dog model limits and the earlier look of their sculpts.
+
+- Pip (an adult) and Buddy (between a puppy and an adolescent) each have their own model that matches the approved turnaround sheet in `art/references/dogs/` in shape, markings and hand-worked clay style. Each has a full-detail version for the 3D previews and a reduced version for the meadow.
+- Buddy has no white chest or collar and no tufts there: his chest and neck are smooth, slim and black like the rest of his coat, so that he looks younger. The front of his chest is flat: it runs nearly straight from the throat down to between the front legs, without a bulge. This holds in every coat. The owner asked for it on 25 December 2026, and it supersedes the chest on `buddy-turnaround.png`. His white legs, paws, belly and tail tip stay. Pip keeps his ruff.
+- Limits for these two dogs only: preview at most 30,000 triangles and 2 MB; gameplay at most 4,000 triangles and 384 KB. The other eight dogs keep their models and limits.
+- Every existing movement, idle pose and bark works unchanged on the new models, at the same height and length as before.
+- Meadow rendering uses baked textures only. The previews add a clay surface and a soft edge light in TSL on the game's renderer, on both backends.
+- Saved alternate coats still recolour the fur and leave the eyes, nose, mouth, inner ears and paw pads alone. Saved data is unchanged.
+- The Blender files are kept in the repository, and the starter-dog generator must not write over either dog.
+
+## Dog ears and where dogs look - 25 December 2026
+
+FLOCK-159, from the owner's review of the Pip and Buddy models. Presentation only: movement, herding, rules and saved data are unchanged.
+
+- Pip's and Buddy's ears move as if they had weight. They react to the head and body (turns, starts, halts, the bounce of a walk or gallop) with a swing that settles, and never move by themselves. The ears of a dog that stands still are still.
+- When Pip or Buddy lies on its back, its ears fall open: the folded ear partly backwards, the upright ear out to the side. The owner accepted this look on 26 December 2026.
+- Pip or Buddy on its back lies on the ground with its head, its whole back from the shoulders to the rump, and its tail to the tip. No part floats or goes through the ground, also while the tail wags (owner's request, 26 December 2026).
+- In the meadow a dog's head points at the nearest animal that is not delivered yet and is within 5 m, at most 45 degrees to either side of its upper body.
+- Past 45 degrees the upper body of Pip and Buddy turns slightly too, and only for a large, lasting move of the animal to that side. The paws stay planted.
+- A dog never looks more than 90 degrees from the way it faces. It looks ahead when the animal is behind it, and its head never flicks from one side to the other.
+- Sitting, lying, barking and the other idle poses keep working. Reduced motion stops the ears' swing and the turn of the shoulders.
+
+## Dog previews without the rollover - 25 December 2026
+
+FLOCK-159, requested by the owner. In the kennel and crew previews no dog rolls over any more. Standing, sitting, play bow, lying down and scratching stay as they are. In the meadow dogs still roll over. This supersedes the rollover in earlier notes on the previews.

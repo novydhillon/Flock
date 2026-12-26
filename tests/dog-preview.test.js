@@ -3,14 +3,13 @@ import { createHash } from 'node:crypto';
 import test, { after, before } from 'node:test';
 import { JSDOM } from 'jsdom';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { bakeModelAssets } from '../scripts/model-assets.mjs';
 import { KENNEL_CATALOG } from '../src/progression/kennel.js';
 import { createDogModel } from '../src/rendering/border-collie.js';
-import { applyDogPose } from '../src/rendering/animation/pip-motion.js';
+import { applyDogPose, createPipMotionState, updatePipMotion } from '../src/rendering/animation/pip-motion.js';
 import { mountDogPreview } from '../src/rendering/dog-preview.js';
 import { WebGLBackend } from 'three/webgpu';
 import { getModelAsset, loadModelAssets } from '../src/rendering/model-assets.js';
+import { loadBakedDogs } from './helpers/dog-models.js';
 
 const pip = { id: 'pip', catalogId: 'pip', model: 'pip', coat: 'black-white' };
 const fern = { ...pip, id: 'fern', coat: 'auburn-white' };
@@ -18,30 +17,7 @@ const buddy = { id: 'buddy', catalogId: 'buddy', model: 'buddy', coat: 'buddy-or
 const scout = { ...buddy, id: 'adoption-6', catalogId: 'dog-6', coat: 'black-blonde' };
 const assetId = (catalogId, variant) => `dog-${catalogId}-${variant}`;
 
-before(async () => {
-  const { models } = await bakeModelAssets();
-  const files = new Map(models.filter(({ id }) => id.startsWith('dog-')).map(({ id, payload }) => [id, payload]));
-  const loader = new GLTFLoader();
-  // The real loader resolves the embedded image blobs. Node has no native image decoder.
-  globalThis.self = globalThis;
-  globalThis.createImageBitmap = async (blob) => {
-    assert.equal(blob.type, 'image/png');
-    const header = Buffer.from(await blob.slice(0, 24).arrayBuffer());
-    assert.equal(header.toString('hex', 0, 8), '89504e470d0a1a0a');
-    return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
-  };
-  try {
-    await loadModelAssets(Object.fromEntries([...files.keys()].map((id) => [id, id])), {
-      loadAsync(id) {
-        const bytes = files.get(id);
-        return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '');
-      },
-    });
-  } finally {
-    delete globalThis.createImageBitmap;
-    delete globalThis.self;
-  }
-});
+before(loadBakedDogs);
 
 after(() => loadModelAssets({}, { loadAsync() {} }));
 
@@ -179,7 +155,7 @@ test('each kennel entry has separate textured gameplay and preview geometry with
   }
 });
 
-test('the starter preview tails have a wider skinned silhouette than their gameplay counterparts', () => {
+test('the starter tails keep one skinned silhouette in both variants', () => {
   for (const selection of [pip, buddy]) {
     const widths = ['gameplay', 'preview'].map((variant) => {
       const dog = createDogModel(selection, { variant });
@@ -188,7 +164,7 @@ test('the starter preview tails have a wider skinned silhouette than their gamep
       assert.ok(!bounds.isEmpty(), `${selection.id} ${variant}`);
       return bounds.max.x - bounds.min.x;
     });
-    assert.ok(widths[1] > widths[0] * 1.2, selection.id);
+    assert.ok(Math.abs(widths[1] / widths[0] - 1) < 0.05, `${selection.id} ${widths}`);
   }
 });
 
@@ -217,8 +193,10 @@ test('both previews show the selected preview skin across aspect ratios with Pip
       dog.updateMatrixWorld(true);
       const { min, max } = new THREE.Box3().setFromObject(dog, true);
       if (catalogId === 'pip' || catalogId === 'buddy') {
-        const head = jointBounds(skin, dog.userData.parts.head);
-        assert.ok(camera.position.y >= head.min.y && camera.position.y <= head.max.y, dog.name);
+        const skull = jointBounds(skin, dog.userData.parts.head);
+        // The camera is level with Pip's head, which puts it 2.5 cm above the skull of the shorter Buddy.
+        const tolerance = 0.05;
+        assert.ok(camera.position.y >= skull.min.y && camera.position.y <= skull.max.y + tolerance, dog.name);
       }
       for (const x of [min.x, max.x]) {
         for (const y of [min.y, max.y]) {
@@ -260,7 +238,6 @@ test('solo preview stands in place before stepping out of each idle pose', async
     ['play bow', 1, buddy, 0.01],
     ['lie down', 2, pip, 0.01],
     ['scratch', 3, pip, 0.99],
-    ['roll over', 4, pip, 0.3],
   ]) {
     const stage = await fixture(true);
     t.after(stage.preview.dispose);
@@ -293,6 +270,49 @@ test('solo preview stands in place before stepping out of each idle pose', async
     assert.ok(dog.position.x > startX, pose);
     assert.ok(motion.speed > 0, pose);
     assert.equal(motion.idleWeight, 0, pose);
+  }
+});
+
+// A repeatable sequence that visits every branch of the idle choice.
+const chances = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+test('no dog rolls over in a preview, solo or crew, and the other idle poses all still play', async (t) => {
+  const catalog = KENNEL_CATALOG.filter(({ model }) => ['pip', 'buddy'].includes(model));
+  assert.equal(catalog.length, 10);
+  const dogs = catalog.map(({ id, model, coat }) => ({ id, catalogId: id, model, coat }));
+  for (const [solo, selections] of [
+    [true, dogs.map((dog) => [dog])],
+    [false, [dogs.slice(0, 4)]],
+  ]) {
+    for (const selection of selections) {
+      const stage = await fixture(solo);
+      t.after(stage.preview.dispose);
+      stage.preview.show(selection);
+      stage.tick();
+      stage.dogs.forEach((dog, i) => (dog.userData.motion.random = chances(101 + i)));
+      const seen = stage.dogs.map(() => new Set());
+      // Five minutes at least, and as long as it takes to see the other five.
+      for (let frame = 0; frame < 9000 || (frame < 40000 && seen.some(({ size }) => size < 5)); frame++) {
+        stage.tick();
+        stage.dogs.forEach(({ userData: { motion } }, i) => {
+          assert.equal(motion.poseWeights[4], 0, `${selection[i].id} rolls over after ${frame} frames`);
+          seen[i].add(motion.poseIndex);
+        });
+      }
+      seen.forEach((poses, i) => assert.deepEqual([...poses].sort(), [-1, 0, 1, 2, 3], selection[i].id));
+    }
+  }
+});
+
+test('a dog that idles in the meadow still rolls over', () => {
+  for (const puppy of [false, true]) {
+    const state = createPipMotionState(puppy, chances(101));
+    let rolled = 0;
+    for (let frame = 0; frame < 12000; frame++) {
+      updatePipMotion(state, { x: 0, z: 0, vx: 0, vz: 0, heading: 0, nearbyAnimals: [1] }, 1 / 30);
+      rolled = Math.max(rolled, state.poseWeights[4]);
+    }
+    assert.equal(rolled, 1);
   }
 });
 

@@ -11,8 +11,10 @@ Run commands from the repository root with Node.js 22+ and locked dependencies i
 | Icon bounds check | `node scripts/icon-bounds-check.mjs [--chrome PATH]` | Every icon in `src/ui/icons.js`; a one-line report per icon that overflows and a count | Starts and closes Chrome with a temporary profile (downloads denied); exits 1 on overflow, 2 if it could not run. No publication |
 | Checked build | `npm run build:checked:dev` or `npm run build:checked:production` | Target selects final artifact mode | Runs docs checks, all tests, release build/guard and (for dev) QA build/guard; replaces `dist/`. No publication |
 | 3D asset validation | `npm run assets:check` | glTF exports, asset catalogs and procedural data | Validates provenance, resource dependencies, named mesh and animation bindings, and budgets. Both Vite builds emit runtime GLBs and manifests. See the [asset runbook](../docs/ASSETS.md). |
-| Starter dog sculptures | `python scripts/generate-dog-models.py [DOG ...] [--variant gameplay\|preview]` | Python 3.12 with NumPy, SciPy, Pillow, scikit-image 0.26.0, xatlas 0.0.11 and fast-simplification 0.2.0 | Rewrites the selected starter GLBs in `art/models/actors/dogs/`. Omit IDs for all ten. Use the normal Blender export for artist replacements. Run `npm run assets:check` after regeneration. |
-| Blender export | `blender --background asset.blend --python-exit-code 1 --python scripts/export-gltf.py -- path/to/asset.gltf` | Active Blender scene | Writes glTF Separate plus sidecars. Supply a `.glb` path and `--no-animations` for dog replacement GLBs. See the [asset runbook](../docs/ASSETS.md). |
+| Starter dog sculptures | `python scripts/generate-dog-models.py [DOG ...] [--variant gameplay\|preview]` | Python 3.12 with NumPy, SciPy, Pillow, scikit-image 0.26.0, xatlas 0.0.11 and fast-simplification 0.2.0 | Rewrites the selected starter GLBs in `art/models/actors/dogs/`. Omit IDs for all eight. Refuses `pip` and `buddy`, which have their own models (next row). Use the normal Blender export for artist replacements. Run `npm run assets:check` after regeneration. |
+| Pip and Buddy models | `blender --background --python-exit-code 1 --python scripts/build-collie-models.py -- [pip] [buddy] [--variant gameplay\|preview] [--step 0.005]` | Blender 5.2 (its bundled Python and NumPy); the sculpts in `scripts/blender/` | Rewrites the chosen GLBs in `art/models/actors/dogs/` and `.blend` files in `art/blender/dogs/`, including any hand edits. See [Pip and Buddy models](#pip-and-buddy-models--25-december-2026) |
+| Dog photographs | `node scripts/dog-turnaround.mjs --help` | Dogs, versions, sheet views, frozen poses, coat and an output folder outside the repository; one PNG per picture | Starts and closes Chrome and optionally local Vite. Read-only for the repository. No publication |
+| Blender export | `blender --background asset.blend --python-exit-code 1 --python scripts/export-gltf.py -- path/to/asset.gltf` | Active Blender scene | Writes glTF Separate plus sidecars. Supply a `.glb` path and `--no-animations` for dog replacement GLBs, and `--compact` to store UVs, weights and indices in smaller types. See the [asset runbook](../docs/ASSETS.md). |
 | Documentation check | `npm run docs:check` | Markdown pages listed in `scripts/docs/pages.mjs` | Read-only: local links and anchors, Mermaid syntax, and well-formed Confluence conversion of every page |
 | Git hook installer | `npm run prepare` (runs on `npm ci`) or `node scripts/install-git-hooks.mjs` | A git checkout at the repository root; not run when `CI` is set | Sets the local `core.hooksPath` to `.githooks/` (shared by linked worktrees). Skips with a message outside git, in CI, in a nested project or when another `core.hooksPath` exists; always exits 0 |
 | Protected-branch hook | `.githooks/pre-commit`, `pre-merge-commit`, `pre-push` call `node scripts/protected-branch.mjs commit|push` | Current branch, or the remote refs git passes to pre-push; optional `ALLOW_PROTECTED_BRANCH=<branch>` | Exits 1 with a message when committing or pushing to `main`, `dev`, `gh-pages` or an epic branch (`EPIC_KEYS` in the script). The variable permits only the branch it names, for the clean `origin/dev` sync of an epic branch. Local only: `--no-verify` skips it, and it does not replace review. Needs `sh` and `node` on the PATH (Git Bash on Windows) |
@@ -140,3 +142,26 @@ node scripts/ui-viewport-check.mjs --screens kennel,results --viewports phone-56
 ## Outer landscape comparison - 22 December 2026
 
 `node scripts/measure-outer-landscape.mjs --base HEAD --levels 1,20,50,100` requires Node 22+, locked dependencies and shell git. It compares all 100 campaign descriptors (excluding the removed decorative field) and 12,100 physical support pairs against the given git ref, then reports median warm mesh construction times over three fresh levels, triangles and independently seeded outer placement times. JSON lines go to stdout; assertions fail on changed physical output. It reads previous modules through data URLs, creates no temporary source files and has no network, publishing or git configuration effects. The baseline uses its original 90 m apron and 2.4 m exterior spacing. Run without competing CPU work. Flat baseline ground was only two triangles; its percentage is not a useful budget for the new mesh. Timing excludes GPU uploads, model construction, shadow bakes and real-device frame time.
+
+## Pip and Buddy models — 25 December 2026
+
+FLOCK-159. `scripts/build-collie-models.py` runs in Blender and makes both versions of each dog from one sculpt. The modules in `scripts/blender/` can be reused for another character; [Making a character model](../docs/agents/model-creation.md) has the workflow around them.
+
+| Module | What it does |
+|---|---|
+| `sdf.py` | Signed-distance shapes (ellipsoids, tubes, smooth unions, carving, dents), meshing, projection and ray casting in NumPy |
+| `dog_rig.py` | The dog skeleton from a sculpt's own joints, the runtime standing pose, skin weights fitted to the folded leg poses, and un-posing the sculpt to the bind pose |
+| `dog_bake.py` | Splits UV islands that fold over themselves and rasterizes the atlas; tangent normals, contact shade, edge padding and palette PNGs |
+| `collies.py` | Pip and Buddy: their shapes in turnaround-sheet pixels, bone regions and paint |
+| `crew.py` | Spreads the slow sculpt evaluation over helper processes |
+
+- **Order.** Sculpt, reduce to the triangle count, unwrap, skin, bake, un-pose, save the `.blend`, export. A default run takes several minutes per dog and most of the processor. `--step` is the meshing grid in metres; a coarser one such as `0.007` is quicker for trials.
+- **Don't edit `collies.py` while a build runs.** The helpers load it separately and would paint a different sculpt from the one that was meshed.
+- **Checks.** Run `npm run assets:check` and `node --test tests/collie-models.test.js`, then photograph the result:
+
+  ```sh
+  node scripts/dog-turnaround.mjs --out ../dog-pictures
+  node scripts/dog-turnaround.mjs --out ../dog-pictures --views isometric --poses gallop,sit,lie,bow,scratch,roll,bark
+  ```
+
+- **Limits.** The photographs use the game's renderer, materials and pose code with the kennel's lights on this computer's GPU. They don't show phone colour or frame rate.

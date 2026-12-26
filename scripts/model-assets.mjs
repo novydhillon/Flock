@@ -128,6 +128,10 @@ const dogSkeleton = {
   ),
 };
 
+// Bones a dog may add. The runtime poses them only when the model has them.
+const optionalDogBones = { Chest: 'Body', TailTip: 'Tail', EarLeftTip: 'EarLeft', EarRightTip: 'EarRight' };
+const earTips = ['EarLeftTip', 'EarRightTip'];
+
 const poseClose = (value, expected) => Math.abs(value - expected) < 1e-5;
 const vectorClose = (value, expected) => expected.every((axis, index) => poseClose(value[index], axis));
 
@@ -170,7 +174,8 @@ function validateDog(model, named, sceneNodes, variant) {
     'DogMesh must be the only mesh and use one skin with inverse bind matrices',
   );
   const nodeIndex = (name) => named.get(name)?.index;
-  const joints = ['Rig', ...Object.values(dogSkeleton).flat()];
+  const extras = Object.keys(optionalDogBones).filter((name) => named.has(name));
+  const joints = ['Rig', ...Object.values(dogSkeleton).flat(), ...extras];
   const unbound = joints.filter((joint) => !skin.joints.includes(nodeIndex(joint)));
   assert(unbound.length === 0, `dog skin must bind the animation joints: ${unbound.join(', ')}`);
   for (const [parent, children] of Object.entries({ Dog: ['DogMesh', 'Rig'], ...dogSkeleton })) {
@@ -179,6 +184,13 @@ function validateDog(model, named, sceneNodes, variant) {
       `"${parent}" must directly contain ${children.join(', ')}`,
     );
   }
+  for (const name of extras) {
+    const parent = optionalDogBones[name];
+    assert(named.get(parent).node.children?.includes(nodeIndex(name)), `"${parent}" must directly contain ${name}`);
+  }
+  // The two ears swing as a pair.
+  for (const [tip, other] of [earTips, [...earTips].reverse()])
+    assert(!named.has(tip) || named.has(other), `${tip} needs ${other}: give both ears a tip or neither`);
   validatePoseBasis(named, joints);
   assert((model.animations ?? []).length === 0, 'dog motion uses the runtime rig; export without animation clips');
   const primitive = model.meshes[mesh.mesh].primitives[0];
@@ -311,13 +323,15 @@ async function bake(entry, projectRoot) {
 
 function expandDogModels(dogs) {
   if (!dogs) return [];
-  const { ids, gameplay, preview, license } = dogs;
+  const { ids, gameplay, preview, overrides = {}, license } = dogs;
   assert(
     Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === 'string' && identifier.test(id)),
     `${catalogFile}: invalid dog model IDs`,
   );
+  const unknown = Object.keys(overrides).filter((id) => !ids.includes(id));
+  assert(unknown.length === 0, `${catalogFile}: dog budget overrides for unknown IDs: ${unknown.join(', ')}`);
   return ids.flatMap((id) =>
-    Object.entries({ gameplay, preview }).map(([dogVariant, limits]) => ({
+    Object.entries({ gameplay, preview, ...overrides[id] }).map(([dogVariant, limits]) => ({
       ...limits,
       id: `dog-${id}-${dogVariant}`,
       source: `art/models/actors/dogs/${id}/${dogVariant}.glb`,

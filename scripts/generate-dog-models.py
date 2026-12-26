@@ -1,4 +1,7 @@
-"""Build Flock's starter dog sculptures as editable, independently replaceable GLBs."""
+"""Build Flock's starter dog sculptures as editable, independently replaceable GLBs.
+
+Pip and Buddy have their own models (scripts/build-collie-models.py) and are refused here.
+"""
 
 import argparse
 from io import BytesIO
@@ -23,8 +26,6 @@ KENNEL = {dog['id']: dog for dog in json.loads((ROOT / 'src/config/kennel.json')
 # Width, chest, haunch, head, snout, ear uprightness, tail length and tail plume.
 # These describe the current kennel characters and can be replaced individually by artists.
 PROPORTIONS = {
-    'buddy':  (0.95, 0.96, 0.91, 1.10, 0.81, 0.49, 0.83, 0.90),
-    'pip':    (1.00, 1.00, 1.00, 1.00, 1.00, 0.87, 1.00, 1.08),
     'dog-3':  (0.94, 1.03, 1.07, 0.98, 0.94, 0.95, 1.08, 1.11),
     'dog-4':  (1.10, 1.07, 1.12, 1.10, 0.92, 0.18, 0.92, 0.92),
     'dog-5':  (0.92, 0.92, 0.97, 0.95, 1.11, 0.69, 1.11, 0.77),
@@ -34,6 +35,9 @@ PROPORTIONS = {
     'dog-9':  (1.01, 1.06, 1.01, 0.97, 1.10, 0.81, 1.10, 0.95),
     'dog-10': (1.13, 1.09, 1.06, 1.15, 0.88, 0.30, 0.85, 1.15),
 }
+
+# Modelled from approved turnaround sheets. This script must never write over them.
+SCULPTED = ('buddy', 'pip')
 
 BODY, TAIL, HEAD, EAR_LEFT, EAR_RIGHT, JAW = range(1, 7)
 
@@ -537,7 +541,10 @@ def main():
     parser.add_argument('dogs', choices=KENNEL, nargs='*', metavar='DOG')
     parser.add_argument('--variant', choices=['gameplay', 'preview'])
     args = parser.parse_args()
-    for dog_id in args.dogs or KENNEL:
+    refused = [dog_id for dog_id in args.dogs if dog_id in SCULPTED]
+    if refused:
+        parser.error(f'{", ".join(refused)}: hand-modelled; use scripts/build-collie-models.py instead')
+    for dog_id in args.dogs or PROPORTIONS:
         for variant in [args.variant] if args.variant else ['gameplay', 'preview']:
             export(dog_id, variant, ROOT / 'art/models/actors/dogs')
 

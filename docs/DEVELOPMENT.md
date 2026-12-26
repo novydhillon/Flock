@@ -61,7 +61,7 @@ FLOCK-68. Pending until observed on a landscape phone (and one desktop browser).
 
 ## Dog asset smoke check — 5 December 2026
 
-Start with Buddy, then select Pip and late catalog dogs from the kennel. Turn through different headings and wait through standing, play bow, scratching and rollover. Inspect the tail silhouette, iris, fur and paw undersides at head-height framing. Check a saved nondefault adoption coat, rapid selections, reduced motion and closing during a pending preview. Start a meadow with a late-catalog lead and two different helpers, then bark, turn at a gallop, release to idle and replay. Compare startup, frame pacing and resource use to the accepted build on iOS and Android in landscape. The browser can verify asset requests and renders. Native-device comparison and approval remain pending.
+Start with Buddy, then select Pip and late catalog dogs from the kennel. Turn through different headings and wait through standing, play bow, lying down and scratching. Inspect the tail silhouette, iris, fur and paw undersides at head-height framing. Check a saved nondefault adoption coat, rapid selections, reduced motion and closing during a pending preview. Start a meadow with a late-catalog lead and two different helpers, then bark, turn at a gallop, release to idle and replay. Compare startup, frame pacing and resource use to the accepted build on iOS and Android in landscape. The browser can verify asset requests and renders. Native-device comparison and approval remain pending.
 
 ## Landscape orientation smoke check — 4 December 2026
 
@@ -75,7 +75,7 @@ Run `npm run assets:check` to validate and bake the DCC exports in memory. Both 
 
 ## Kennel exit animation smoke check — 29 November 2026
 
-On a phone, open the kennel in portrait and landscape. Select another portrait during the play bow, sit, lie down, scratch and roll over. Check that the outgoing dog straightens in place before turning and running to the right. Tap several portraits during the transition to check that the last selected dog enters from the left. Enable reduced motion and check that selections swap directly to a standing dog. Phone observation is pending.
+On a phone, open the kennel in portrait and landscape. Select another portrait during the play bow, sit, lie down and scratch. Check that the outgoing dog straightens in place before turning and running to the right. Tap several portraits during the transition to check that the last selected dog enters from the left. Enable reduced motion and check that selections swap directly to a standing dog. Phone observation is pending.
 
 ## Buddy starter follow-up smoke check — 28 November 2026
 
@@ -373,7 +373,10 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/ui.test.js` | Production controller navigation, rewards, restart, input and continuous soundtrack using real FarmAudio with WebAudio substitutes |
 | `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases, report the staged balance and confirm; locked and unaffordable cards, spoken names, the dog strip and its scroll cue, the Kennel shortcut |
 | `tests/asset-pipeline.test.js` | Catalog, source contracts, dependency failures and packaged asset manifest |
-| `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
+| `tests/collie-models.test.js` | The Pip and Buddy exports: standing size, paws on the ground, one closed surface, no spikes in any pose, lips that part, a roll that lays the head, the whole back and the tail on the floor and never hops, from any pose and back, joints centred in the legs, ears and tail, a smooth, black, flat chest on Buddy, a tail that stays above the floor, legs that walk, start and stop without a jolt, a tail tip that trails, ears that grow out of the head, swing with its motion alike at any frame rate, settle, stay out of the skull, fall open on the back with the head by the floor, and never fold over, whip or sink into the floor on the way, models without tip bones, coat weights, and the preview-only clay patch and its shader graph |
+| `tests/dog-gaze.test.js` | The look at the nearest animal through the real renderer update: the 45 degree head limit, the reluctant shoulders, animals behind, switching and delivered animals, planted paws, poses that take the head over, reduced motion, 30, 60 and 120 Hz, and an unchanged simulation |
+| `tests/dog-tools.test.js` | Dog photograph tool arguments: defaults, choices and rejected folders, sizes and names |
+| `tests/dog-preview.test.js` | 3D rig animation, selection transitions, idle poses without a rollover, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |
 | `tests/modal-accessibility.test.js` | Inert page behind a dialog, dialog labels, Tab trap edge cases (empty, single, hidden, aria-disabled, strays) in jsdom |
@@ -964,3 +967,16 @@ On both WebGPU and WebGL 2, inspect grazing views through bends for visibly floa
 ## FLOCK-148 phone smoke checks — 24 December 2026
 
 Pending device observation: on landing, open and close Kennel, Meadows, the party picker and QA repeatedly; verify the background camera does not move or zoom. In meadow 5, open and close QA and verify the same meadow, flock and real profile remain; finish and reload to verify the real reward saved. Check the Resume label and first-change balance message before editing. Reject an out-of-bounds move (no test session), then make a valid move (test session, real save unchanged). On results, open/close QA and add test bones: the earned reward text must survive. Then explicitly jump to meadows 1 and 100. Repeat in both phone orientations.
+
+## Pip and Buddy phone checks - 25 December 2026
+
+FLOCK-159. Pending device observation, on an iPhone and an Android phone in landscape:
+
+1. **Kennel.** Open the kennel on Pip, then Buddy. Compare each with its sheet in `art/references/dogs/`: ears (one folded, one upright), brows, eyes, Pip's white ruff, socks and tail tip. Buddy's chest differs from his sheet on purpose: chest and neck are smooth and black in every coat, with no white patch, and the front of the chest is flat from the throat to between the front legs. It shows no crease when he turns his head, sits, lies down or (in a meadow) rolls over. The coat reads as hand-worked clay with a soft light edge, without shimmer or crawling dots.
+2. **Movement.** In the kennel, wait through sit, play bow, lie down and scratch for a minute or two: no dog rolls over there. In a meadow, stand still until the dog rolls over. Look for tears, spikes or flattened joints at the shoulders, hips, jaw and tail. The roll is the slowest moment: it must not stutter.
+3. **Coats.** Look at a saved Pip or Buddy with another coat. Fur changes colour; eyes, nose, inner ears and pads don't. No bright lines run round Pip's blaze, brows, eyes or socks.
+4. **Meadow.** Play with both dogs on the team. At game distance each is easy to tell apart, the paws touch the ground, and a gallop, sharp turn and bark look right.
+5. **Tail and ears.** Standing, the tail tip swishes a moment behind the root. Sitting, lying and scratching, the tail rests on the ground and doesn't sink into it. The ears swing with every start, halt, turn, bark and stride, overshoot a little and settle within about a second. They are still while the dog stands still, never look rubbery and never go into the skull, and their base stays put. On its back the dog lies on the ground with its head, its shoulders, its rump and its whole tail, also while it wags. The neck is not stretched, the folded ear falls partly back and the upright one out to the side. Watch it roll over out of a play bow, a lie and a sit, and get up again: the body turns without a hop, and no ear sinks into the ground, folds over or flicks across the head. With reduced motion on, the kennel dog holds still, ears and tail too.
+6. **Legs.** Elbows and knees bend inside the leg in the sit, lie, bow and roll. In a walk and a gallop the shoulders slide without a visible stretch, and the paws don't skate. Walk slowly, start and stop a few times: the knees swing evenly without a hitch, the body stays level, and after a halt the paws step back under the dog. Watch another dog too, because all ten share this motion.
+7. **Looking at animals.** In a meadow, walk past, round and away from an animal. The head follows it, at most halfway to the side. The shoulders join in only when the animal stays well to the side, a little and without a crease in the back, and the paws don't move for it. With the animal behind, the dog looks ahead. Between two animals at about the same distance the head doesn't look to and fro. Run at the flock: the turning head must not make the dog look as if it steers elsewhere. Do the same with Buddy and one other dog on the team.
+8. **Cost.** Compare the first kennel opening and the frame rate, in the kennel and in a full meadow, with the build before this change.

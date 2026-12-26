@@ -1,10 +1,100 @@
 """Export a Blender asset scene as glTF Separate or GLB."""
 
 import argparse
+import json
 from pathlib import Path
+import struct
 import sys
 
 import bpy
+import numpy as np
+
+
+FORMATS = {".gltf": "GLTF_SEPARATE", ".glb": "GLB"}
+
+
+def compact_glb(path):
+    """Store UVs, skin weights and indices in 8- and 16-bit core glTF types."""
+    data = path.read_bytes()
+    json_length = struct.unpack_from("<I", data, 12)[0]
+    model = json.loads(data[20 : 20 + json_length])
+    binary = data[28 + json_length :]
+    views, accessors = model["bufferViews"], model["accessors"]
+    chunks = [
+        binary[view.get("byteOffset", 0) : view.get("byteOffset", 0) + view["byteLength"]] for view in views
+    ]
+
+    def read(accessor, kind):
+        width = {"SCALAR": 1, "VEC2": 2, "VEC4": 4}[accessor["type"]]
+        values = np.frombuffer(chunks[accessor["bufferView"]], kind, accessor["count"] * width, accessor.get("byteOffset", 0))
+        return values.reshape(-1, width)
+
+    def store(accessor, values, component, normalized):
+        chunks[accessor["bufferView"]] = values.tobytes()
+        accessor["componentType"] = component
+        if normalized:
+            accessor["normalized"] = True
+        accessor.pop("min", None)
+        accessor.pop("max", None)
+
+    shared = [accessor.get("bufferView") for accessor in accessors]
+    for mesh in model.get("meshes", []):
+        for primitive in mesh["primitives"]:
+            for name, index in primitive["attributes"].items():
+                accessor = accessors[index]
+                if accessor["componentType"] != 5126 or shared.count(accessor["bufferView"]) != 1:
+                    continue
+                if name.startswith("TEXCOORD_"):
+                    values = read(accessor, "<f4")
+                    if values.min() >= -1e-6 and values.max() <= 1 + 1e-6:
+                        store(accessor, np.round(np.clip(values, 0, 1) * 65535).astype("<u2"), 5123, True)
+                elif name.startswith("WEIGHTS_"):
+                    steps = np.round(read(accessor, "<f4") * 255).astype(int)
+                    steps[np.arange(len(steps)), steps.argmax(axis=1)] += 255 - steps.sum(axis=1)
+                    store(accessor, steps.astype("u1"), 5121, True)
+            accessor = accessors[primitive["indices"]] if "indices" in primitive else None
+            if accessor and accessor["componentType"] == 5125 and shared.count(accessor["bufferView"]) == 1:
+                values = read(accessor, "<u4")
+                if values.max() < 65535:
+                    store(accessor, values.astype("<u2"), 5123, False)
+
+    packed = bytearray()
+    for view, chunk in zip(views, chunks):
+        packed.extend(b"\0" * (-len(packed) % 4))
+        view["byteOffset"], view["byteLength"] = len(packed), len(chunk)
+        packed.extend(chunk)
+    packed.extend(b"\0" * (-len(packed) % 4))
+    model["buffers"] = [{"byteLength": len(packed)}]
+    text = json.dumps(model, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    path.write_bytes(
+        struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(packed))
+        + struct.pack("<I4s", len(text), b"JSON") + text
+        + struct.pack("<I4s", len(packed), b"BIN\0") + bytes(packed)
+    )
+
+
+def export_scene(destination, animations=True, apply_modifiers=False, animation_mode="ACTIONS", compact=False):
+    path = Path(destination).resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    result = bpy.ops.export_scene.gltf(
+        filepath=str(path),
+        export_format=FORMATS[path.suffix],
+        export_yup=True,
+        use_active_scene=True,
+        export_apply=apply_modifiers,
+        export_animations=animations,
+        export_extras=path.suffix == ".glb",
+        export_armature_object_remove=False,
+        export_force_sampling=False,
+        export_animation_mode=animation_mode,
+        export_cameras=False,
+        export_lights=False,
+    )
+    if "FINISHED" not in result:
+        raise RuntimeError(f"Blender could not export {path}")
+    if compact:
+        compact_glb(path)
 
 
 def export_asset():
@@ -24,28 +114,18 @@ def export_asset():
         "--no-animations", action="store_true",
         help="Omit animation clips for assets posed by the runtime, such as the dogs."
     )
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
-    formats = {".gltf": "GLTF_SEPARATE", ".glb": "GLB"}
-    if args.destination.suffix not in formats:
-        parser.error("destination must end in .gltf or .glb")
-    path = args.destination.resolve()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    result = bpy.ops.export_scene.gltf(
-        filepath=str(path),
-        export_format=formats[path.suffix],
-        export_yup=True,
-        use_active_scene=True,
-        export_apply=args.apply_modifiers,
-        export_animations=not args.no_animations,
-        export_extras=path.suffix == ".glb",
-        export_armature_object_remove=False,
-        export_force_sampling=False,
-        export_animation_mode=args.animation_mode,
-        export_cameras=False,
-        export_lights=False,
+    parser.add_argument(
+        "--compact", action="store_true",
+        help="Store UVs, skin weights and indices in smaller core glTF types (.glb only)."
     )
-    if "FINISHED" not in result:
-        raise RuntimeError(f"Blender could not export {path}")
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    if args.destination.suffix not in FORMATS:
+        parser.error("destination must end in .gltf or .glb")
+    if args.compact and args.destination.suffix != ".glb":
+        parser.error("--compact needs a .glb destination")
+    export_scene(
+        args.destination, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact
+    )
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
 {
   "clips": {
     "stand": {
-      "blend": 0.38
+      "blend": 0.38,
+      "gather": 0.085
     },
     "sit": {
       "duration": 3.8,
@@ -9,6 +10,8 @@
       "height": 0.22,
       "pitch": -0.53,
       "tailPitch": 0.55,
+      "tailLift": 0.59,
+      "tailTipPitch": 0.3,
       "foreReach": 0.1,
       "hindReach": 0.18,
       "stanceWidth": 0.035
@@ -31,6 +34,8 @@
       "hold": [3, 8],
       "height": 0.4,
       "headPitch": 0.24,
+      "tailLift": 0.36,
+      "tailTipPitch": 0.15,
       "foreReach": 0.075,
       "hindReach": 0.13,
       "stanceWidth": 0.035
@@ -63,7 +68,12 @@
       "pawDrop": -0.22,
       "foreReach": -0.09,
       "hindReach": 0.17,
-      "pawPitch": 0.6
+      "pawPitch": 0.6,
+      "flatFrom": 0.4,
+      "back": {
+        "adult": { "pitch": -0.09, "chestPitch": 0.28, "headDrop": -0.045, "tailPitch": 0.81, "tailTipPitch": -0.57 },
+        "puppy": { "pitch": -0.115, "chestPitch": -0.1, "headDrop": 0.109, "tailPitch": 0.75, "tailTipPitch": -0.5 }
+      }
     },
     "walk": {
       "stride": 0.97,
@@ -141,9 +151,63 @@
     "tailYaw": 0.17,
     "insideStride": 0.22
   },
+  "tips": {
+    "tailDelay": 0.14,
+    "tailSwing": 1.25,
+    "tailTurnLag": 0.16,
+    "tailBounce": 0.07,
+    "tailPhase": 1.1
+  },
+  "ears": {
+    "gravity": 24,
+    "turn": 1.2,
+    "whip": 0.4,
+    "maxPull": 30,
+    "maxTurn": 150,
+    "skull": [0.15, 0.05, 0.13],
+    "rollover": {
+      "leftSide": { "from": 0, "by": 0.5, "root": [0, 0.37, 0.2], "tip": [-0.45, 0.2, 0.45] },
+      "leftBack": { "from": 0.78, "by": 1, "root": [-0.14, 0.17, -0.32], "tip": [0.5, -0.81, 0.21] },
+      "rightBack": { "from": 0.45, "by": 1, "root": [0.23, -0.12, -0.34], "tip": [-0.24, 0.18, -0.92] }
+    },
+    "root": {
+      "frequency": 20,
+      "damping": 0.28,
+      "reach": 7,
+      "limit": 0.45
+    },
+    "tip": {
+      "frequency": 15,
+      "damping": 0.24,
+      "reach": 9,
+      "limit": 1
+    }
+  },
+  "gaze": {
+    "range": 5,
+    "switchRatio": 0.8,
+    "noticeAngle": 2.09,
+    "loseAngle": 2.44,
+    "headLimit": 0.785,
+    "headFrequency": 8,
+    "chestLimit": 0.436,
+    "chestStart": 1.13,
+    "chestRelease": 0.96,
+    "chestDelay": 0.35,
+    "chestFrequency": 4.5
+  },
+  "reach": {
+    "fullStretch": 0.384,
+    "stance": 0.985,
+    "straighten": 0.99,
+    "straight": 0.9985
+  },
   "contactRecovery": {
     "duration": 0.105,
     "stanceAllowance": 0.23,
+    "trailAllowance": 0.1,
+    "settleFore": 0.05,
+    "settleHind": 0.004,
     "lift": 0.1
   },
   "preview": {
@@ -154,6 +218,7 @@
     "standingHeadingBias": 0.29,
     "standingYawLimit": 0.5235987755982988,
     "turnSmoothing": 12,
-    "walkHeadingThreshold": 0.2
+    "walkHeadingThreshold": 0.2,
+    "rollsOver": false
   }
 }

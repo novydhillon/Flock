@@ -27,6 +27,7 @@ import presentationSettings from '../src/config/presentation.json' with { type: 
 import { resolveConfig } from '../src/config/resolve.js';
 import { updateAnimalTurn, animalGaitSpeed } from '../src/rendering/animation/animal-turn.js';
 import { updateGrazing, grazingAngle } from '../src/rendering/animation/grazing.js';
+import { nearestAnimal } from '../src/rendering/animation/dog-gaze.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -279,6 +280,7 @@ function setup({
     CONFIG_CONTRACTS,
     updateGrazing,
     grazingAngle,
+    nearestAnimal,
     updateAnimalTurn,
     animalGaitSpeed,
     animalScale,
