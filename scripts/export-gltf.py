@@ -88,13 +88,30 @@ def visible_objects():
             if obj in renderable and obj.visible_get() and not obj.hide_render]
 
 
-def export_scene(destination, animations=True, apply_modifiers=False, animation_mode="ACTIONS", compact=False):
+def select_for_export(meshes):
+    """Select the given meshes and every non-mesh object. Hidden meshes stay in the scene,
+    because visible ones may use them as parents or modifier targets."""
+    for obj in bpy.context.view_layer.objects:
+        wanted = obj.type != 'MESH' or obj in meshes
+        if wanted:
+            obj.hide_select = False
+            obj.hide_viewport = False
+            obj.hide_set(False)
+        obj.select_set(wanted)
+        if wanted and not obj.select_get():
+            raise RuntimeError(f'{obj.name}: cannot be selected for export; is its collection hidden?')
+
+
+def export_scene(destination, animations=True, apply_modifiers=False, animation_mode="ACTIONS", compact=False, meshes=None):
     path = Path(destination).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
+    if meshes is not None:
+        select_for_export(meshes)
     result = bpy.ops.export_scene.gltf(
         filepath=str(path),
         export_format=FORMATS[path.suffix],
         export_yup=True,
+        use_selection=meshes is not None,
         use_active_scene=True,
         export_apply=apply_modifiers,
         export_animations=animations,
@@ -141,6 +158,7 @@ def export_asset():
         parser.error("destination must end in .gltf or .glb")
     if args.compact and args.destination.suffix != ".glb":
         parser.error("--compact needs a .glb destination")
+    objects = None
     if args.bake_textures or args.preview:
         if args.destination.suffix != '.glb' or (args.preview and args.preview.suffix != '.glb'):
             parser.error('bake and preview exports require .glb paths')
@@ -157,10 +175,6 @@ def export_asset():
             for obj in objects:
                 if obj.data.shape_keys:
                     parser.error(f'{obj.name}: --preview reduction does not support shape keys')
-        # Drop hidden reference meshes from this unsaved session so they reach neither the bake
-        # nor the export. Rigs and other non-mesh objects stay whatever their visibility.
-        for obj in [obj for obj in bpy.context.scene.objects if obj.type == 'MESH' and obj not in objects]:
-            bpy.data.objects.remove(obj)
         for obj in objects:
             obj.hide_select = False
         # Baking assigns material slots and UVs too, so isolate linked data first.
@@ -172,14 +186,14 @@ def export_asset():
             from material_bake import bake_materials
             bake_materials(objects, args.bake_textures, args.texture_size)
         if args.preview:
-            export_scene(args.preview, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact)
+            export_scene(args.preview, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact, objects)
             for obj in objects:
                 bpy.context.view_layer.objects.active = obj
                 modifier = obj.modifiers.new('Gameplay reduction', 'DECIMATE')
                 modifier.ratio = args.gameplay_ratio
                 bpy.ops.object.modifier_apply(modifier=modifier.name)
     export_scene(
-        args.destination, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact
+        args.destination, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact, objects
     )
 
 
