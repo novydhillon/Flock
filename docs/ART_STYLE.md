@@ -12,33 +12,44 @@ A hand-made clay, stop-motion English countryside: soft rounded forms, matte sur
 - **Light.** The game lights the models. Never paint shadows, highlights or ambient occlusion into a base color map.
 - **Variation.** Seeded per instance (size, coat, lean), so a herd or a wood never looks stamped out.
 
+## Sheep and cow variants
+
+The owner approved four of each on 26 December 2026: [sheep](../art/references/sheep/sheep-variants.png) and [cows](../art/references/cow/cow-variants.png), lettered left to right. The level picks one per animal at random. Size differences are visual only; collision does not change.
+
+| Variant | Sheep                                                    | Cow                                                           |
+| ------- | -------------------------------------------------------- | ------------------------------------------------------------- |
+| A       | Cream wool, chocolate face (the approved design)         | Cream with grey patches, short horns                          |
+| B       | Black-brown, extra fluffy, cream face, slightly larger   | Mostly charcoal, long wide horns, only slightly larger than A |
+| C       | Cream medium coat, black face and legs, slightly smaller | Tan and cream, no horns, small                                |
+| D       | Cream, very fluffy, curled ram horns, largest            | Cream with a saddle patch, stubby horns                       |
+
 ## Palette
 
 [materials.json](../src/assets/environment/materials.json) stays the source of the colors in the game. Reuse its values. A new color starts from a Sanzo Wada color, looked up with the `espectro` MCP server, and is adjusted only as far as the clay look needs. Wada has no off-white, so the creams already in the game are kept.
 
-| Use | Color now in the game | Wada color for new work |
-| --- | --- | --- |
-| Wool, cow cream coat | `#f5ead3`, `#fff8e7` | none, keep the game's |
-| Faces, dark ears, cow patches | `#354b55`, `#20343e` | Black `#111314` only for pupils |
-| Muzzle, udder, inner ears | — | Corinthian Pink `#f8b6ba`, Seashell Pink `#fdd4bd` |
-| Horns, pale wood | `#e1bb87` | Pinkish Cinnamon `#eeb480` |
-| Hooves, deep wood | `#8b7758` | Vandyke Brown `#4b3317` |
-| Leaves and grass | `#8cbd8b`, `#b8d28f`, `#619b84` | Rainette Green `#8fa071`, Chromium Green `#719470` |
-| Barn and roof | `#d9977e`, `#bf755f` | Sudan Brown `#a36752` |
-| Stone | `#abb7a4` | Dark Greenish Glaucous `#b7c2a9` |
+| Use                           | Color now in the game           | Wada color for new work                            |
+| ----------------------------- | ------------------------------- | -------------------------------------------------- |
+| Wool, cow cream coat          | `#f5ead3`, `#fff8e7`            | none, keep the game's                              |
+| Faces, dark ears, cow patches | `#354b55`, `#20343e`            | Black `#111314` only for pupils                    |
+| Muzzle, udder, inner ears     | —                               | Corinthian Pink `#f8b6ba`, Seashell Pink `#fdd4bd` |
+| Horns, pale wood              | `#e1bb87`                       | Pinkish Cinnamon `#eeb480`                         |
+| Hooves, deep wood             | `#8b7758`                       | Vandyke Brown `#4b3317`                            |
+| Leaves and grass              | `#8cbd8b`, `#b8d28f`, `#619b84` | Rainette Green `#8fa071`, Chromium Green `#719470` |
+| Barn and roof                 | `#d9977e`, `#bf755f`            | Sudan Brown `#a36752`                              |
+| Stone                         | `#abb7a4`                       | Dark Greenish Glaucous `#b7c2a9`                   |
 
 ## Materials
 
 All are opaque, one material per asset unless its family budget allows more.
 
-| Type | Roughness | Surface |
-| --- | --- | --- |
-| Clay (skin, coat, foliage) | 0.9 | fingerprints and tool marks, very shallow |
-| Wool | 0.95 | rounded curls, deeper than clay |
-| Wood and bark | 0.9 | grain and grooves along the length |
-| Stone | 0.9 | pitted, with restrained moss |
-| Eyes, nose, wet muzzle | 0.55 | smooth |
-| Metal fittings | 0.48, metalness 0.62 | the `brass` profile |
+| Type                       | Roughness            | Surface                                   |
+| -------------------------- | -------------------- | ----------------------------------------- |
+| Clay (skin, coat, foliage) | 0.9                  | fingerprints and tool marks, very shallow |
+| Wool                       | 0.95                 | rounded curls, deeper than clay           |
+| Wood and bark              | 0.9                  | grain and grooves along the length        |
+| Stone                      | 0.9                  | pitted, with restrained moss              |
+| Eyes, nose, wet muzzle     | 0.55                 | smooth                                    |
+| Metal fittings             | 0.48, metalness 0.62 | the `brass` profile                       |
 
 ## Detail at phone zoom
 
@@ -80,15 +91,15 @@ After generating:
 
 Each asset entry in [art/catalog.json](../art/catalog.json) records `license: "flock-original"` under the repository's existing terms. A generated texture also gets this record next to it:
 
-| Field | Value |
-| --- | --- |
-| File | texture file name |
-| Generator | Google Antigravity (`agy`), coordinating model and image tool |
-| Date | generation date |
-| Prompt | exact text |
-| Inputs | reference images or UV layouts used, or none |
-| Terms | output used under the Google terms that apply to the owner's Antigravity account; no third-party source image |
-| Edits | crops, color changes, hand painting |
+| Field     | Value                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------- |
+| File      | texture file name                                                                                             |
+| Generator | Google Antigravity (`agy`), coordinating model and image tool                                                 |
+| Date      | generation date                                                                                               |
+| Prompt    | exact text                                                                                                    |
+| Inputs    | reference images or UV layouts used, or none                                                                  |
+| Terms     | output used under the Google terms that apply to the owner's Antigravity account; no third-party source image |
+| Edits     | crops, color changes, hand painting                                                                           |
 
 Never use an image of another studio's character as an input.
 
