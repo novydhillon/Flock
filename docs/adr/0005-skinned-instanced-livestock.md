@@ -1,6 +1,6 @@
 # ADR 0005: Skinned, instanced animation for livestock and wildlife
 
-- **Status:** Proposed — needs human approval (FLOCK-158)
+- **Status:** Accepted — approved by the human on 26 December 2026 (FLOCK-158)
 - **Issue:** FLOCK-157
 - **Date:** 2026-12-26
 
