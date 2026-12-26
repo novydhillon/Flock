@@ -626,7 +626,7 @@ class Buddy(Collie):
         self.chin = 0.765
         torso = self.torso([
             (191, 517, 600, 0.235), (212, 512, 615, 0.262), (240, 512, 622, 0.252), (270, 512, 629, 0.256),
-            (300, 510, 633, 0.268), (322, 512, 632, 0.272), (342, 522, 624, 0.235),
+            (290, 510, 633, 0.268), (308, 514, 627, 0.272),
         ])
         fore = [((0.150, 318, 560, 0.115, 0.150), (0.168, 320, 590, 0.124, 0.138), (0.178, 323, 625, 0.106, 0.112)),
                 ((0.180, 324, 628, 0.104, 0.106), (0.182, 324.5, 650, 0.095, 0.098), (0.183, 325, 680, 0.092, 0.092))]
@@ -641,9 +641,10 @@ class Buddy(Collie):
                 parts, foot = self.leg(side, end, 0.186, upper, lower, paw)
                 limbs += parts
                 paws.append(foot)
-        neck = self.tube([(312, 562, 0.225, 0.205), (344, 530, 0.200, 0.190), (362, 505, 0.190, 0.180)])
-        # The owner asked for a smooth black chest without the sheet's white fluff, so nothing covers these.
-        chest = Ellipsoid(s.at(354, 573), [0.205, 0.150, 0.210], mat='coat', bone='Body')
+        neck = self.tube([(308, 562, 0.225, 0.190), (334, 532, 0.200, 0.170), (354, 505, 0.190, 0.165)])
+        # The owner asked for a smooth, black, flat chest instead of the sheet's white fluff: it runs nearly
+        # straight from the throat down to between the front legs, and nothing covers it.
+        chest = self.tube([(349, 536, 0.175, 0.080), (338, 575, 0.190, 0.080), (330, 616, 0.170, 0.085)])
         trunk = Union([torso, neck, chest], 0.10)
         body = Union([trunk, *limbs], 0.055)
 

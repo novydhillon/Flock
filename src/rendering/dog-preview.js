@@ -163,6 +163,7 @@ export function mountDogPreview(container, { solo = false, createRenderer = crea
             nearAnimal: true,
             bowHeading: facing,
             suppressIdlePoses: departing,
+            rollsOver: preview.rollsOver,
           },
           dt,
         );

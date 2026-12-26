@@ -49,6 +49,10 @@ The orthographic camera divides its former portrait view height by the landscape
 
 Gameplay framing tracks the active dog's actual position with exponential follow and a radial lag limit of two body lengths at that dog's model scale. On a reversal, the camera drops any lead along the dog's current direction. The orthographic framing corrects for elevation and body height while retaining the fixed camera tilt, elevation, and zoom. Landing retains its showcase camera. Landscape places the resting joystick at bottom-left, beside the gear in Dev. The joystick still moves to the active movement touch. The minimap and tip sit at upper right, keeping the driving and center lanes clear.
 
+## Preview idle poses — 25 December 2026
+
+FLOCK-159. No dog rolls over in the kennel or crew preview. `preview.rollsOver` in [dog-motion.json](../../src/assets/actors/dog-motion.json) is false, and `dog-preview.js` passes it with each frame's sample, so `nextIdlePose` leaves the roll out of its choices. The other poses, their timing and what follows what are unchanged. The meadow doesn't pass `rollsOver`, so dogs still roll over there.
+
 ## Kennel preview exits — 29 November 2026
 
 The single-dog kennel preview suppresses idle poses while a dog is leaving. During the standing blend, it holds the dog's position and heading. Once the idle pose weights reach zero, the existing run to the right begins. If reduced motion is enabled, the preview swaps directly to the requested standing dog.

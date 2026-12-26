@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom';
 import * as THREE from 'three';
 import { KENNEL_CATALOG } from '../src/progression/kennel.js';
 import { createDogModel } from '../src/rendering/border-collie.js';
-import { applyDogPose } from '../src/rendering/animation/pip-motion.js';
+import { applyDogPose, createPipMotionState, updatePipMotion } from '../src/rendering/animation/pip-motion.js';
 import { mountDogPreview } from '../src/rendering/dog-preview.js';
 import { WebGLBackend } from 'three/webgpu';
 import { getModelAsset, loadModelAssets } from '../src/rendering/model-assets.js';
@@ -238,7 +238,6 @@ test('solo preview stands in place before stepping out of each idle pose', async
     ['play bow', 1, buddy, 0.01],
     ['lie down', 2, pip, 0.01],
     ['scratch', 3, pip, 0.99],
-    ['roll over', 4, pip, 0.3],
   ]) {
     const stage = await fixture(true);
     t.after(stage.preview.dispose);
@@ -271,6 +270,49 @@ test('solo preview stands in place before stepping out of each idle pose', async
     assert.ok(dog.position.x > startX, pose);
     assert.ok(motion.speed > 0, pose);
     assert.equal(motion.idleWeight, 0, pose);
+  }
+});
+
+// A repeatable sequence that visits every branch of the idle choice.
+const chances = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+test('no dog rolls over in a preview, solo or crew, and the other idle poses all still play', async (t) => {
+  const catalog = KENNEL_CATALOG.filter(({ model }) => ['pip', 'buddy'].includes(model));
+  assert.equal(catalog.length, 10);
+  const dogs = catalog.map(({ id, model, coat }) => ({ id, catalogId: id, model, coat }));
+  for (const [solo, selections] of [
+    [true, dogs.map((dog) => [dog])],
+    [false, [dogs.slice(0, 4)]],
+  ]) {
+    for (const selection of selections) {
+      const stage = await fixture(solo);
+      t.after(stage.preview.dispose);
+      stage.preview.show(selection);
+      stage.tick();
+      stage.dogs.forEach((dog, i) => (dog.userData.motion.random = chances(101 + i)));
+      const seen = stage.dogs.map(() => new Set());
+      // Five minutes at least, and as long as it takes to see the other five.
+      for (let frame = 0; frame < 9000 || (frame < 40000 && seen.some(({ size }) => size < 5)); frame++) {
+        stage.tick();
+        stage.dogs.forEach(({ userData: { motion } }, i) => {
+          assert.equal(motion.poseWeights[4], 0, `${selection[i].id} rolls over after ${frame} frames`);
+          seen[i].add(motion.poseIndex);
+        });
+      }
+      seen.forEach((poses, i) => assert.deepEqual([...poses].sort(), [-1, 0, 1, 2, 3], selection[i].id));
+    }
+  }
+});
+
+test('a dog that idles in the meadow still rolls over', () => {
+  for (const puppy of [false, true]) {
+    const state = createPipMotionState(puppy, chances(101));
+    let rolled = 0;
+    for (let frame = 0; frame < 12000; frame++) {
+      updatePipMotion(state, { x: 0, z: 0, vx: 0, vz: 0, heading: 0, nearbyAnimals: [1] }, 1 / 30);
+      rolled = Math.max(rolled, state.poseWeights[4]);
+    }
+    assert.equal(rolled, 1);
   }
 });
 

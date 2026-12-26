@@ -101,10 +101,10 @@ function startPose(state, pose, bowReturn = STAND) {
   state.poseDuration = clip.duration * (state.puppy ? idle.puppyHoldScale : 1) * mix(min, max, idleRandom(state));
 }
 
-function nextIdlePose(state) {
+function nextIdlePose(state, rollsOver = true) {
   if (state.poseIndex === SCRATCH) return SIT;
   if (state.poseIndex === BOW && state.bowReturn !== STAND) return state.bowReturn;
-  const poses = [SIT, LIE, ROLL];
+  const poses = rollsOver ? [SIT, LIE, ROLL] : [SIT, LIE];
   if (state.nearAnimal) poses.push(BOW);
   if (state.poseIndex === SIT) poses.push(SCRATCH);
   const choices = poses.filter((pose) => pose !== state.poseIndex);
@@ -131,7 +131,7 @@ function updateIdle(state, sample, dt, activity) {
     if (state.idle > (state.puppy ? idle.puppyDelay : idle.adultDelay))
       startPose(state, state.puppy && nearAnimal && idleRandom(state) < idle.arrivalBowChance ? BOW : SIT);
   } else if (pose === BOW && !nearAnimal) {
-    startPose(state, nextIdlePose(state));
+    startPose(state, nextIdlePose(state, sample.rollsOver));
   } else if (arrived && (pose === SIT || pose === LIE) && state.poseWeights[SCRATCH] === 0) {
     if (idleRandom(state) < idle.arrivalBowChance) startPose(state, BOW, pose === SIT ? LIE : SIT);
   }
@@ -150,7 +150,7 @@ function updateIdle(state, sample, dt, activity) {
   }
   if (state.poseIndex === STAND) return;
   state.poseTime += dt;
-  if (state.poseTime >= state.poseDuration) startPose(state, nextIdlePose(state));
+  if (state.poseTime >= state.poseDuration) startPose(state, nextIdlePose(state, sample.rollsOver));
 }
 
 export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BUDDY_BODY_SCALE : 1, hasChest = false) {

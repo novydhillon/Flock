@@ -61,7 +61,7 @@ FLOCK-68. Pending until observed on a landscape phone (and one desktop browser).
 
 ## Dog asset smoke check — 5 December 2026
 
-Start with Buddy, then select Pip and late catalog dogs from the kennel. Turn through different headings and wait through standing, play bow, scratching and rollover. Inspect the tail silhouette, iris, fur and paw undersides at head-height framing. Check a saved nondefault adoption coat, rapid selections, reduced motion and closing during a pending preview. Start a meadow with a late-catalog lead and two different helpers, then bark, turn at a gallop, release to idle and replay. Compare startup, frame pacing and resource use to the accepted build on iOS and Android in landscape. The browser can verify asset requests and renders. Native-device comparison and approval remain pending.
+Start with Buddy, then select Pip and late catalog dogs from the kennel. Turn through different headings and wait through standing, play bow, lying down and scratching. Inspect the tail silhouette, iris, fur and paw undersides at head-height framing. Check a saved nondefault adoption coat, rapid selections, reduced motion and closing during a pending preview. Start a meadow with a late-catalog lead and two different helpers, then bark, turn at a gallop, release to idle and replay. Compare startup, frame pacing and resource use to the accepted build on iOS and Android in landscape. The browser can verify asset requests and renders. Native-device comparison and approval remain pending.
 
 ## Landscape orientation smoke check — 4 December 2026
 
@@ -75,7 +75,7 @@ Run `npm run assets:check` to validate and bake the DCC exports in memory. Both 
 
 ## Kennel exit animation smoke check — 29 November 2026
 
-On a phone, open the kennel in portrait and landscape. Select another portrait during the play bow, sit, lie down, scratch and roll over. Check that the outgoing dog straightens in place before turning and running to the right. Tap several portraits during the transition to check that the last selected dog enters from the left. Enable reduced motion and check that selections swap directly to a standing dog. Phone observation is pending.
+On a phone, open the kennel in portrait and landscape. Select another portrait during the play bow, sit, lie down and scratch. Check that the outgoing dog straightens in place before turning and running to the right. Tap several portraits during the transition to check that the last selected dog enters from the left. Enable reduced motion and check that selections swap directly to a standing dog. Phone observation is pending.
 
 ## Buddy starter follow-up smoke check — 28 November 2026
 
@@ -373,10 +373,10 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/ui.test.js` | Production controller navigation, rewards, restart, input and continuous soundtrack using real FarmAudio with WebAudio substitutes |
 | `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases, report the staged balance and confirm; locked and unaffordable cards, spoken names, the dog strip and its scroll cue, the Kennel shortcut |
 | `tests/asset-pipeline.test.js` | Catalog, source contracts, dependency failures and packaged asset manifest |
-| `tests/collie-models.test.js` | The Pip and Buddy exports: standing size, paws on the ground, one closed surface, no spikes in any pose, lips that part, a roll that rests on the ground, joints centred in the legs, ears and tail, a smooth black chest on Buddy, a tail that stays above the floor, legs that walk, start and stop without a jolt, a tail tip that trails, ears that grow out of the head, swing with its motion alike at any frame rate, settle, stay out of the skull and flop back in a rollover, models without tip bones, coat weights, and the preview-only clay patch and its shader graph |
+| `tests/collie-models.test.js` | The Pip and Buddy exports: standing size, paws on the ground, one closed surface, no spikes in any pose, lips that part, a roll that rests on the ground, joints centred in the legs, ears and tail, a smooth, black, flat chest on Buddy, a tail that stays above the floor, legs that walk, start and stop without a jolt, a tail tip that trails, ears that grow out of the head, swing with its motion alike at any frame rate, settle, stay out of the skull and flop back in a rollover, models without tip bones, coat weights, and the preview-only clay patch and its shader graph |
 | `tests/dog-gaze.test.js` | The look at the nearest animal through the real renderer update: the 45 degree head limit, the reluctant shoulders, animals behind, switching and delivered animals, planted paws, poses that take the head over, reduced motion, 30, 60 and 120 Hz, and an unchanged simulation |
 | `tests/dog-tools.test.js` | Dog photograph tool arguments: defaults, choices and rejected folders, sizes and names |
-| `tests/dog-preview.test.js` | 3D rig animation, selection transitions, reduced motion and preview cleanup with a renderer double |
+| `tests/dog-preview.test.js` | 3D rig animation, selection transitions, idle poses without a rollover, reduced motion and preview cleanup with a renderer double |
 | `tests/meadow-lineup.test.js` | Four-dog replay, independent training and CPU control |
 | `tests/kennel-ui.test.js` | Kennel catalog, adoptions and individual training in a DOM substitute |
 | `tests/modal-accessibility.test.js` | Inert page behind a dialog, dialog labels, Tab trap edge cases (empty, single, hidden, aria-disabled, strays) in jsdom |
@@ -972,8 +972,8 @@ Pending device observation: on landing, open and close Kennel, Meadows, the part
 
 FLOCK-159. Pending device observation, on an iPhone and an Android phone in landscape:
 
-1. **Kennel.** Open the kennel on Pip, then Buddy. Compare each with its sheet in `art/references/dogs/`: ears (one folded, one upright), brows, eyes, Pip's white ruff, socks and tail tip. Buddy's chest differs from his sheet on purpose: chest and neck are smooth and black in every coat, with no white patch, and show no crease when he turns his head, sits, lies down or rolls over. The coat reads as hand-worked clay with a soft light edge, without shimmer or crawling dots.
-2. **Movement.** Wait through sit, play bow, lie down, scratch and roll over. Look for tears, spikes or flattened joints at the shoulders, hips, jaw and tail. The roll is the slowest moment: it must not stutter.
+1. **Kennel.** Open the kennel on Pip, then Buddy. Compare each with its sheet in `art/references/dogs/`: ears (one folded, one upright), brows, eyes, Pip's white ruff, socks and tail tip. Buddy's chest differs from his sheet on purpose: chest and neck are smooth and black in every coat, with no white patch, and the front of the chest is flat from the throat to between the front legs. It shows no crease when he turns his head, sits, lies down or (in a meadow) rolls over. The coat reads as hand-worked clay with a soft light edge, without shimmer or crawling dots.
+2. **Movement.** In the kennel, wait through sit, play bow, lie down and scratch for a minute or two: no dog rolls over there. In a meadow, stand still until the dog rolls over. Look for tears, spikes or flattened joints at the shoulders, hips, jaw and tail. The roll is the slowest moment: it must not stutter.
 3. **Coats.** Look at a saved Pip or Buddy with another coat. Fur changes colour; eyes, nose, inner ears and pads don't. No bright lines run round Pip's blaze, brows, eyes or socks.
 4. **Meadow.** Play with both dogs on the team. At game distance each is easy to tell apart, the paws touch the ground, and a gallop, sharp turn and bark look right.
 5. **Tail and ears.** Standing, the tail tip swishes a moment behind the root. Sitting, lying and scratching, the tail rests on the ground and doesn't sink into it. The ears swing with every start, halt, turn, bark and stride, overshoot a little and settle within about a second. They are still while the dog stands still, never look rubbery and never go into the skull, and their base stays put. On its back both ears fall backwards and the dog lies on the ground. With reduced motion on, the kennel dog holds still, ears and tail too.

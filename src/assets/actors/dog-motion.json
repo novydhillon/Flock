@@ -159,7 +159,7 @@
     "whip": 0.4,
     "maxPull": 30,
     "maxTurn": 150,
-    "skull": [0.18, 0.06, 0.16],
+    "skull": [0.15, 0.05, 0.13],
     "rollRoom": 0.13,
     "root": {
       "frequency": 20,
@@ -209,6 +209,7 @@
     "standingHeadingBias": 0.29,
     "standingYawLimit": 0.5235987755982988,
     "turnSmoothing": 12,
-    "walkHeadingThreshold": 0.2
+    "walkHeadingThreshold": 0.2,
+    "rollsOver": false
   }
 }

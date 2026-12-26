@@ -1025,7 +1025,7 @@ FLOCK-147, from the owner's cliff reference photographs. This section supersedes
 FLOCK-159, approved by the owner. For Pip and Buddy this supersedes the shared dog model limits and the earlier look of their sculpts.
 
 - Pip (an adult) and Buddy (between a puppy and an adolescent) each have their own model that matches the approved turnaround sheet in `art/references/dogs/` in shape, markings and hand-worked clay style. Each has a full-detail version for the 3D previews and a reduced version for the meadow.
-- Buddy has no white chest or collar and no tufts there: his chest and neck are smooth, slim and black like the rest of his coat, so that he looks younger. This holds in every coat. The owner asked for it on 25 December 2026, and it supersedes the chest on `buddy-turnaround.png`. His white legs, paws, belly and tail tip stay. Pip keeps his ruff.
+- Buddy has no white chest or collar and no tufts there: his chest and neck are smooth, slim and black like the rest of his coat, so that he looks younger. The front of his chest is flat: it runs nearly straight from the throat down to between the front legs, without a bulge. This holds in every coat. The owner asked for it on 25 December 2026, and it supersedes the chest on `buddy-turnaround.png`. His white legs, paws, belly and tail tip stay. Pip keeps his ruff.
 - Limits for these two dogs only: preview at most 30,000 triangles and 2 MB; gameplay at most 4,000 triangles and 384 KB. The other eight dogs keep their models and limits.
 - Every existing movement, idle pose and bark works unchanged on the new models, at the same height and length as before.
 - Meadow rendering uses baked textures only. The previews add a clay surface and a soft edge light in TSL on the game's renderer, on both backends.
@@ -1042,3 +1042,7 @@ FLOCK-159, from the owner's review of the Pip and Buddy models. Presentation onl
 - Past 45 degrees the upper body of Pip and Buddy turns slightly too, and only for a large, lasting move of the animal to that side. The paws stay planted.
 - A dog never looks more than 90 degrees from the way it faces. It looks ahead when the animal is behind it, and its head never flicks from one side to the other.
 - Sitting, lying, barking and the other idle poses keep working. Reduced motion stops the ears' swing and the turn of the shoulders.
+
+## Dog previews without the rollover - 25 December 2026
+
+FLOCK-159, requested by the owner. In the kennel and crew previews no dog rolls over any more. Standing, sitting, play bow, lying down and scratching stay as they are. In the meadow dogs still roll over. This supersedes the rollover in earlier notes on the previews.

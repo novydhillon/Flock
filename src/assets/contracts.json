@@ -281,7 +281,8 @@
         "standingHeadingBias": "number",
         "standingYawLimit": "number",
         "turnSmoothing": "number",
-        "walkHeadingThreshold": "number"
+        "walkHeadingThreshold": "number",
+        "rollsOver": "boolean"
       }
     },
     "bindings": {

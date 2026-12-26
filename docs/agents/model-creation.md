@@ -22,7 +22,7 @@ Write down before drawing anything:
 
 Stop here until the human approves. The approved files go to `art/references/<kind>/` and are committed with the model. They are the acceptance reference, so don't regenerate them afterwards. When the human later asks for something else, that request wins over the sheet: leave the sheet as it is and write the difference down here.
 
-- **Buddy, 25 December 2026 (FLOCK-159).** The fluffy white chest and collar on the approved `buddy-turnaround.png` are superseded. The owner asked for no white chest at all: chest, neck and nape are smooth and black like the rest of his coat, for a younger look. Everything else on the sheet still holds, including the white legs, paws, belly and tail tip.
+- **Buddy, 25 December 2026 (FLOCK-159).** The fluffy white chest and collar on the approved `buddy-turnaround.png` are superseded. The owner asked for no white chest at all: chest, neck and nape are smooth and black like the rest of his coat, for a younger look, and the front of the chest is flat, without a bulge. Everything else on the sheet still holds, including the white legs, paws, belly and tail tip.
 
 ## 4. High-detail model
 

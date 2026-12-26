@@ -721,16 +721,19 @@ test('Buddy has a younger build than Pip: a larger head for his height and body'
   }
 });
 
-/** The front of the body: vertices that the head and legs hardly move. */
-function chestVertices(dog, vertices) {
-  const body = new Set(verticesOn(dog.userData.skin, /^(Body|Chest)$/, 0.6));
-  return new Set([...body].filter((i) => vertices[i].z > 0.45));
-}
+/** The front of a standing dog between the legs, from their tops to the throat. */
+const chestVertices = (vertices) =>
+  new Set(
+    vertices.keys().filter((i) => {
+      const { x, y, z } = vertices[i];
+      return Math.abs(x) < 0.17 && y > 0.42 && y < 0.78 && z > 0.3;
+    }),
+  );
 
 /** The angle in degrees across the edges between chest triangles that nine in ten edges stay under. */
 function chestCrease(dog) {
   const vertices = skinnedVertices(dog);
-  const chest = chestVertices(dog, vertices);
+  const chest = chestVertices(vertices);
   const index = dog.userData.skin.geometry.index.array;
   const facing = new Map();
   for (let i = 0; i < index.length; i += 3) {
@@ -753,7 +756,7 @@ for (const variant of ['gameplay', 'preview']) {
     const [pip, buddy] = ['pip', 'buddy'].map((catalogId) => chestCrease(posed({ catalogId, variant })));
     assert.ok(buddy < pip / 2, `creases of ${buddy} degrees on Buddy's chest and ${pip} on Pip's`);
     const standing = posed({ catalogId: 'buddy', variant });
-    const chest = chestVertices(standing, skinnedVertices(standing));
+    const chest = chestVertices(skinnedVertices(standing));
     const lying = skinnedVertices(posed({ catalogId: 'buddy', variant }, 'lie'));
     const lowest = Math.min(...[...chest].map((i) => lying[i].y));
     assert.ok(lowest > 0, `the chest lies ${lowest} m from the ground`);
@@ -786,6 +789,23 @@ function albedoOf({ catalogId, variant }) {
 }
 
 for (const variant of ['gameplay', 'preview']) {
+  test(`buddy ${variant}: the front of the chest is nearly straight from the throat to between the front legs`, () => {
+    const dog = posed({ catalogId: 'buddy', variant });
+    const vertices = skinnedVertices(dog);
+    const heights = [0.74, 0.7, 0.66, 0.62, 0.58, 0.54, 0.5, 0.46];
+    const middle = worldOf(dog.userData.parts.body);
+    const front = heights.map((y) => {
+      const { front: ahead } = clearance(dog, middle.clone().setY(y), vertices);
+      return middle.z + ahead;
+    });
+    const [top, bottom] = [front[0], front.at(-1)];
+    assert.ok(top < 0.6 && bottom < top, `the chest reaches ${top} m ahead at the throat and ${bottom} at the legs`);
+    front.forEach((at, i) => {
+      const straight = top + ((bottom - top) * i) / (front.length - 1);
+      assert.ok(Math.abs(at - straight) < 0.02, `${at} m at height ${heights[i]}, ${straight} on a straight line`);
+    });
+  });
+
   test(`buddy ${variant}: the chest, neck and back are all black, in the texture and for alternate coats`, () => {
     const light = (catalogId) => {
       const dog = posed({ catalogId, variant });
