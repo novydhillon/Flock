@@ -7,7 +7,7 @@
       "terms": "Repository-origin content under its existing terms"
     }
   },
-  "bytes": 7771228,
+  "bytes": 7660764,
   "models": [
     {
       "id": "butterfly",
@@ -71,10 +71,10 @@
       "dependencies": [
         "art/models/actors/dogs/buddy/gameplay.glb"
       ],
-      "triangles": 3898,
-      "sha256": "b4915967e8a5e1f68c6f48d1799d56e2965aff57f72a09af8448634c531ae901",
-      "bytes": 342996,
-      "output": "assets/dog-buddy-gameplay-b4915967e8a5.glb"
+      "triangles": 3900,
+      "sha256": "886064b0779249bccd58722f8249dd2c3f44e8813587921dd3f1e0035f819514",
+      "bytes": 334744,
+      "output": "assets/dog-buddy-gameplay-886064b07792.glb"
     },
     {
       "id": "dog-buddy-preview",
@@ -88,9 +88,9 @@
         "art/models/actors/dogs/buddy/preview.glb"
       ],
       "triangles": 28498,
-      "sha256": "6849805ed6f2877bb68a6679970dd07a4e20f5c22645dae3616c80e6d2af705d",
-      "bytes": 1626584,
-      "output": "assets/dog-buddy-preview-6849805ed6f2.glb"
+      "sha256": "e54aa2c9fbe99ec5421ea0cfdd53dded8475f23c4e2418e92d924d42ff81bae3",
+      "bytes": 1524372,
+      "output": "assets/dog-buddy-preview-e54aa2c9fbe9.glb"
     },
     {
       "id": "dog-pip-gameplay",

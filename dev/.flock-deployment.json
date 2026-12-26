@@ -1,7 +1,7 @@
 {
   "environment": "dev",
   "branch": "FLOCK-159-collie-models",
-  "sourceSha": "ee289b7d839449c6fa7a8f4b57b3cfd20c33afa9",
+  "sourceSha": "d29b2913a3714fc9513b63a6f29f9a12a9674f51",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
@@ -14,8 +14,8 @@
       "sha256": "20d4f918e4335291dc011fb738b75177cd47551a82a6ae921e43161234b7fa5a"
     },
     {
-      "path": "dev/assets/_virtual_flock-model-assets-lTzBlW7K.js",
-      "sha256": "0e5e9adbaa902923f28352072652bede58de5cf01d9cac1300b8a98a522d84ef"
+      "path": "dev/assets/_virtual_flock-model-assets-BL7N3bPu.js",
+      "sha256": "59b0e2a4d060365ff47da2a908ffbaf8f459b2e0c4f75003d1b3f5054ec18b80"
     },
     {
       "path": "dev/assets/butterfly-6df89b78208f.glb",
@@ -46,12 +46,12 @@
       "sha256": "35c5efa0e5daa52ee5c6500f5be354bf751fb65c4e49e1d6806c6eb5883e8fe9"
     },
     {
-      "path": "dev/assets/dog-buddy-gameplay-b4915967e8a5.glb",
-      "sha256": "b4915967e8a5e1f68c6f48d1799d56e2965aff57f72a09af8448634c531ae901"
+      "path": "dev/assets/dog-buddy-gameplay-886064b07792.glb",
+      "sha256": "886064b0779249bccd58722f8249dd2c3f44e8813587921dd3f1e0035f819514"
     },
     {
-      "path": "dev/assets/dog-buddy-preview-6849805ed6f2.glb",
-      "sha256": "6849805ed6f2877bb68a6679970dd07a4e20f5c22645dae3616c80e6d2af705d"
+      "path": "dev/assets/dog-buddy-preview-e54aa2c9fbe9.glb",
+      "sha256": "e54aa2c9fbe99ec5421ea0cfdd53dded8475f23c4e2418e92d924d42ff81bae3"
     },
     {
       "path": "dev/assets/dog-dog-10-gameplay-a77ccbe1eed9.glb",
@@ -127,23 +127,23 @@
     },
     {
       "path": "dev/assets/flock-3d-manifest.json",
-      "sha256": "561116ab8b12f7085907c0d9d4432580b4b1ba0d106c849a80d4405d3533f0fc"
+      "sha256": "0a88dcd62eb1b304fbf42e9584b37530b92529b6a7bb404cd35539fc9cd2aff1"
     },
     {
       "path": "dev/assets/flock-model-manifest.json",
-      "sha256": "aef7e97b2514062142f3538e4ad0dc89d6ec555fe17cfe342fc848f2926b7911"
+      "sha256": "63346046d83f047ad36ed457b063fb4262678d3593d07b4d1f74cac0b45bed09"
     },
     {
-      "path": "dev/assets/index-BcWOGOAx.js",
-      "sha256": "2fb648bfcef36acd3508eafde997b68cc17e7407d03c1ffa27e5f5b3d271faa9"
+      "path": "dev/assets/index-DXgc99pi.js",
+      "sha256": "16186dc456e67c97ef11ddd661f1a210fc60c0c376859e771b7a0f672c361eeb"
     },
     {
       "path": "dev/assets/index-bpaqu511.css",
       "sha256": "fe4923d075a94b2081e1f973825ee811ddbb31df0059e9f122498173a93e41e5"
     },
     {
-      "path": "dev/assets/main-CDDwikV7.js",
-      "sha256": "c106a7e66f108421c97e3de236308333a7b7e6f4e70c09d2507b2d1a37ab0f1d"
+      "path": "dev/assets/main-BCptdW5i.js",
+      "sha256": "af71899fa4fbffbb9a626372329e8a79974a81c7f4af564cd5541fff79b17bf2"
     },
     {
       "path": "dev/assets/main-DjAIiTY1.css",
@@ -154,8 +154,8 @@
       "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4"
     },
     {
-      "path": "dev/assets/model-assets-BP7pxdIO.js",
-      "sha256": "ab913ba142538111cadbd55fc9689f0fac30ce465a34811a8ebf939513ea1230"
+      "path": "dev/assets/model-assets-B65p56Cu.js",
+      "sha256": "b41d9812a38c78c8b9200ec25dfdf238c20706c6601e414559571f600b03ddb2"
     },
     {
       "path": "dev/assets/outfit-latin-600-normal-B7SfZ07L.woff2",
@@ -186,8 +186,8 @@
       "sha256": "fd59aba393c0eb3bd5069216972cf5c71f711e84139dfaa264e380dfb85a4292"
     },
     {
-      "path": "dev/assets/qa-CYRYB34d.js",
-      "sha256": "0c771855c9dc5e8740c1cbbfe5582f03fe55ddd26d8316021c2f5d9c7975dc37"
+      "path": "dev/assets/qa-BKYirZzU.js",
+      "sha256": "c99bcf3f3631a9ee69d8b3f547ef1d0c241e7f73ac888a352ee44f7c181122c6"
     },
     {
       "path": "dev/assets/qa-D56ixl3P.css",
@@ -263,7 +263,7 @@
     },
     {
       "path": "dev/index.html",
-      "sha256": "bc6712d8535cbb308317291b24c1e8f2c62d1f86126fa118b1f16f826b498b99"
+      "sha256": "896a3496e4d182c7683bf82ff84c9b290f77c3f44e2b93b776b49983cca3bcf0"
     },
     {
       "path": "dev/site.webmanifest",
