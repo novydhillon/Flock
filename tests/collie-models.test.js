@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test, { after, before } from 'node:test';
+import { inflateSync } from 'node:zlib';
 import * as THREE from 'three';
 import { GLSLNodeBuilder, WGSLNodeBuilder } from 'three/webgpu';
 import rig from '../src/assets/actors/dog-rig.json' with { type: 'json' };
@@ -718,6 +720,90 @@ test('Buddy has a younger build than Pip: a larger head for his height and body'
     assert.ok(buddy > pip * 1.1, `${variant}: head is ${buddy} of Buddy's height and ${pip} of Pip's`);
   }
 });
+
+/** The front of the body: vertices that the head and legs hardly move. */
+function chestVertices(dog, vertices) {
+  const body = new Set(verticesOn(dog.userData.skin, /^(Body|Chest)$/, 0.6));
+  return new Set([...body].filter((i) => vertices[i].z > 0.45));
+}
+
+/** The angle in degrees across the edges between chest triangles that nine in ten edges stay under. */
+function chestCrease(dog) {
+  const vertices = skinnedVertices(dog);
+  const chest = chestVertices(dog, vertices);
+  const index = dog.userData.skin.geometry.index.array;
+  const facing = new Map();
+  for (let i = 0; i < index.length; i += 3) {
+    const corners = [0, 1, 2].map((k) => index[i + k]);
+    if (!corners.every((corner) => chest.has(corner))) continue;
+    const normal = new THREE.Triangle(...corners.map((corner) => vertices[corner])).getNormal(new THREE.Vector3());
+    const places = corners.map((corner) => vertices[corner].toArray().map((v) => Math.round(v * 1e5)));
+    places.forEach((place, k) => {
+      const edge = [place.join(), places[(k + 1) % 3].join()].sort().join('|');
+      facing.set(edge, [...(facing.get(edge) ?? []), normal]);
+    });
+  }
+  const angles = [...facing.values()].filter((pair) => pair.length === 2).map(([a, b]) => a.angleTo(b));
+  assert.ok(angles.length > 20, `only ${angles.length} edges on the chest`);
+  return THREE.MathUtils.radToDeg(angles.sort((a, b) => a - b)[Math.floor(angles.length * 0.9)]);
+}
+
+for (const variant of ['gameplay', 'preview']) {
+  test(`buddy ${variant}: the chest is smooth, unlike Pip's tufted ruff, and clears the ground when he lies down`, () => {
+    const [pip, buddy] = ['pip', 'buddy'].map((catalogId) => chestCrease(posed({ catalogId, variant })));
+    assert.ok(buddy < pip / 2, `creases of ${buddy} degrees on Buddy's chest and ${pip} on Pip's`);
+    const standing = posed({ catalogId: 'buddy', variant });
+    const chest = chestVertices(standing, skinnedVertices(standing));
+    const lying = skinnedVertices(posed({ catalogId: 'buddy', variant }, 'lie'));
+    const lowest = Math.min(...[...chest].map((i) => lying[i].y));
+    assert.ok(lowest > 0, `the chest lies ${lowest} m from the ground`);
+  });
+}
+
+/** Reads the albedo of a dog's export: the brightest channel, 0 to 255, at a texture coordinate. */
+function albedoOf({ catalogId, variant }) {
+  const glb = readFileSync(new URL(`../art/models/actors/dogs/${catalogId}/${variant}.glb`, import.meta.url));
+  const jsonLength = glb.readUInt32LE(12);
+  const model = JSON.parse(glb.toString('utf8', 20, 20 + jsonLength));
+  const { index: texture } = model.materials[0].pbrMetallicRoughness.baseColorTexture;
+  const view = model.bufferViews[model.images[model.textures[texture].source].bufferView];
+  const start = 28 + jsonLength + (view.byteOffset ?? 0);
+  const png = glb.subarray(start, start + view.byteLength);
+  const chunks = {};
+  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) {
+    chunks[png.toString('latin1', at + 4, at + 8)] = png.subarray(at + 8, at + 8 + png.readUInt32BE(at));
+  }
+  const [width, height] = [chunks.IHDR.readUInt32BE(0), chunks.IHDR.readUInt32BE(4)];
+  const rows = inflateSync(chunks.IDAT);
+  // The build writes indexed 8-bit rows without a filter.
+  assert.equal(rows.length, (width + 1) * height);
+  return (u, v) => {
+    const row = Math.min(height - 1, Math.floor(v * height)) * (width + 1);
+    assert.equal(rows[row], 0);
+    const color = 3 * rows[row + 1 + Math.min(width - 1, Math.floor(u * width))];
+    return Math.max(...chunks.PLTE.subarray(color, color + 3));
+  };
+}
+
+for (const variant of ['gameplay', 'preview']) {
+  test(`buddy ${variant}: the chest, neck and back are all black, in the texture and for alternate coats`, () => {
+    const light = (catalogId) => {
+      const dog = posed({ catalogId, variant });
+      const { uv, uv2 } = dog.userData.skin.geometry.attributes;
+      const albedo = albedoOf({ catalogId, variant });
+      const vertices = skinnedVertices(dog);
+      // Above the pale belly.
+      const trunk = verticesOn(dog.userData.skin, /^(Body|Chest)$/, 0.6).filter((i) => vertices[i].y > 0.5);
+      return {
+        texture: Math.max(...trunk.map((i) => albedo(uv.getX(i), uv.getY(i)))),
+        cream: Math.max(...trunk.map((i) => uv2.getX(i))),
+      };
+    };
+    const [pip, buddy] = ['pip', 'buddy'].map(light);
+    assert.ok(pip.texture > 200 && pip.cream > 0.9, `Pip keeps his white ruff: ${JSON.stringify(pip)}`);
+    assert.ok(buddy.texture < 90 && buddy.cream < 0.05, JSON.stringify(buddy));
+  });
+}
 
 test('alternate coats read colour edges from the texture on Pip and Buddy only', () => {
   const painted = (catalogId, variant) => {

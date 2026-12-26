@@ -20,7 +20,9 @@ Write down before drawing anything:
 
 ## 3. The human approves the sheets
 
-Stop here until the human approves. The approved files go to `art/references/<kind>/` and are committed with the model. They are the acceptance reference, so don't regenerate them afterwards.
+Stop here until the human approves. The approved files go to `art/references/<kind>/` and are committed with the model. They are the acceptance reference, so don't regenerate them afterwards. When the human later asks for something else, that request wins over the sheet: leave the sheet as it is and write the difference down here.
+
+- **Buddy, 25 December 2026 (FLOCK-159).** The fluffy white chest and collar on the approved `buddy-turnaround.png` are superseded. The owner asked for no white chest at all: chest, neck and nape are smooth and black like the rest of his coat, for a younger look. Everything else on the sheet still holds, including the white legs, paws, belly and tail tip.
 
 ## 4. High-detail model
 
@@ -28,7 +30,7 @@ Stop here until the human approves. The approved files go to `art/references/<ki
 - **Sculpt in the standing pose, not the bind pose.** Un-pose the mesh through its own skin weights to get the bind mesh. The runtime stand then gives back the approved silhouette exactly.
 - Keep it one closed surface. Separate shells open gaps at the joints.
 - Let the eyeball fill its opening. A gap round it shades like a heavy lid and makes the character look sleepy. Check the eyes from the side too: the iris must show there.
-- For a young character, a bigger, lower face, larger eyes and a shorter muzzle do more than a smaller body.
+- For a young character, a bigger, lower face, larger eyes and a shorter muzzle do more than a smaller body. Smooth, simple forms and a slim neck and chest read as young; tufts and a ruff read as grown up.
 - Big forms first (torso, head, legs), then silhouette features (ears, ruff, tufts, tail locks), then dents. Compare with the sheet after each stage.
 - The dogs are scripted signed-distance sculpts ([`scripts/blender/collies.py`](../../scripts/blender/collies.py)). A hand-made Blender sculpt is just as good if it is exported through the same contract.
 

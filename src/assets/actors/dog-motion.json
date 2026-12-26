@@ -159,7 +159,7 @@
     "whip": 0.4,
     "maxPull": 30,
     "maxTurn": 150,
-    "skull": [0.2, 0.06, 0.18],
+    "skull": [0.18, 0.06, 0.16],
     "rollRoom": 0.13,
     "root": {
       "frequency": 20,

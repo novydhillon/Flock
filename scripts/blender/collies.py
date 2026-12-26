@@ -58,6 +58,7 @@ class Collie:
     """Shared construction. A subclass supplies the measurements and paint."""
 
     def __init__(self):
+        self.collar = None
         self.build()
         self.bones = dog_rig.skeleton(self.joints)
 
@@ -282,12 +283,14 @@ class Collie:
     # Regions -----------------------------------------------------------
 
     def regions(self, points, key, collar):
-        """The label of the nearest shape, or `collar` where the ruff is outermost.
+        """The label of the nearest shape, or `collar` where a ruff is outermost.
 
         Smooth unions swell the coat past its own shapes, so by distance alone a petal
         would also claim a band of the coat around it.
         """
         names, nearest = sdf.labels(self.bare, points, key)
+        if self.collar is None:
+            return np.array(names)[nearest]
         return np.where(sdf.sample(self.collar, points) < sdf.sample(self.bare, points), collar, np.array(names)[nearest])
 
     def part_lips(self, points, weights, head, jaw):
@@ -638,8 +641,9 @@ class Buddy(Collie):
                 parts, foot = self.leg(side, end, 0.186, upper, lower, paw)
                 limbs += parts
                 paws.append(foot)
-        neck = self.tube([(312, 562, 0.24, 0.22), (344, 530, 0.215, 0.205), (362, 505, 0.200, 0.190)])
-        chest = Ellipsoid(s.at(356, 575), [0.225, 0.165, 0.225], mat='coat', bone='Body')
+        neck = self.tube([(312, 562, 0.225, 0.205), (344, 530, 0.200, 0.190), (362, 505, 0.190, 0.180)])
+        # The owner asked for a smooth black chest without the sheet's white fluff, so nothing covers these.
+        chest = Ellipsoid(s.at(354, 573), [0.205, 0.150, 0.210], mat='coat', bone='Body')
         trunk = Union([torso, neck, chest], 0.10)
         body = Union([trunk, *limbs], 0.055)
 
@@ -696,19 +700,13 @@ class Buddy(Collie):
             head = Union([Carve(head, socket, 0.010), *parts], 0.004)
         head = Union([Union([head, *ears], 0.030), *tuft], 0.008)
 
-        base = Union([trunk, *limbs[:1], *limbs[4:5]], 0.05)
-        ruff = self.ruff(base, (336, 562),
-                         [(0, 392, 540), (0.17, 384, 541), (0.24, 360, 530), (0.2, 338, 512), (0, 322, 499)],
-                         [(0, 358, 624), (0.145, 368, 600), (0.265, 346, 562), (0.22, 322, 532), (0, 303, 509)],
-                         (0.110, 0.092), (0.063, 0.140, 0.027))
         tail = self.brush([(164, 535, 0.055, 0.050), (150, 556, 0.084, 0.078), (136, 580, 0.108, 0.112),
                            (124, 602, 0.114, 0.122), (114, 614, 0.106, 0.112)],
                           [(122, 604, 0.090, 0.095), (102, 623, 0.094, 0.094), (82, 629, 0.068, 0.068),
                            (68, 622, 0.032, 0.034), (62, 617, 0.010, 0.010)], 11)
         whole = Union([Union([body, head], 0.045), tail], 0.035)
         whole = Union([whole, *paws], 0.035)
-        self.bare, self.collar = whole, ruff
-        self.form = Union([whole, ruff], 0.0)
+        self.bare = self.form = whole
         self.surface = Displace(self.form, self.dents)
 
     def underside(self, points, normals):
