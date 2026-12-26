@@ -148,21 +148,25 @@ FLOCK-155 adds build-time budgets only. The authoritative limits are `families`,
 | Family | Gameplay / preview triangles | Gameplay / preview bytes | Texture edge gameplay / preview | Texture count gameplay / preview | Materials / draws |
 |---|---|---|---|---|---|
 | dog | 4000 / 30000 | 393216 / 2097152 | 512 / 1024 | 2 / 3 | 1 / 1 |
-| sheep | 2400 / 9000 | 262144 / 524288 | 512 / 1024 | 3 / 3 | 1 / 1 |
-| cow | 3200 / 12000 | 524288 / 1048576 | 512 / 1024 | 6 / 6 | 1 / 1 |
-| butterfly | 600 / 1200 | 32768 / 65536 | 512 / 1024 | 3 / 3 | 2 / 2 |
-| rock | 240 / 480 | 24576 / 49152 | 512 / 1024 | 3 / 3 | 1 / 1 |
-| bush | 2600 / 4000 | 98304 / 196608 | 512 / 1024 | 3 / 3 | 4 / 4 |
-| tree | 2000 / 4000 | 196608 / 393216 | 512 / 1024 | 2 / 2 | 2 / 2 |
-| scenery | 4000 / 8000 | 262144 / 524288 | 512 / 1024 | 2 / 2 | 4 / 4 |
-| wildlife | 1200 / 4000 | 131072 / 262144 | 512 / 512 | 1 / 1 | 1 / 1 |
-| vegetation | 240 / 480 | 32768 / 65536 | 256 / 256 | 1 / 1 | 1 / 1 |
+| sheep | 2400 / 9000 | 1048576 / 2883584 | 512 / 1024 | 3 / 3 | 1 / 1 |
+| cow | 3200 / 12000 | 1572864 / 4456448 | 512 / 1024 | 6 / 6 | 1 / 1 |
+| butterfly | 600 / 1200 | 524288 / 2621440 | 256 / 1024 | 6 / 6 | 2 / 2 |
+| rock | 240 / 480 | 262144 / 262144 | 256 / 256 | 3 / 3 | 1 / 1 |
+| bush | 2600 / 4000 | 2097152 / 5505024 | 512 / 1024 | 12 / 12 | 4 / 4 |
+| tree | 2000 / 4000 | 1310720 / 3145728 | 512 / 1024 | 6 / 6 | 2 / 2 |
+| scenery | 4000 / 8000 | 2359296 / 6291456 | 512 / 1024 | 12 / 12 | 4 / 4 |
+| wildlife | 1200 / 4000 | 786432 / 1310720 | 512 / 512 | 3 / 3 | 1 / 1 |
+| vegetation | 240 / 480 | 262144 / 262144 | 256 / 256 | 3 / 3 | 1 / 1 |
+
+Non-dog counts reserve three maps per mesh object: current butterfly has two mesh nodes, pasture rock one and meadow bush four. Sheep/wildlife/vegetation plan one, cow/tree two and scenery up to four; future exports must verify those replacement units. Match the exporter's `--texture-size` (preview or gameplay-only) and `--gameplay-texture-size` (reduced gameplay) to the family edge cap: rock 256 for both variants, butterfly gameplay 256, vegetation 256 for both. The default 1024 does not fit these families.
+
+Non-dog byte caps use measured embedded PNGs from the checked-in dog GLBs: six 512-square images span 33,663–89,558 bytes and four 1024-square images span 192,503–273,243 bytes. Reserve 128 KiB per 512 map, 384 KiB per 1024 map and an area-scaled 32 KiB per 256 map (an estimate, no 256 sample). Add 160 bytes per allowed triangle for geometry/attributes plus 64 KiB for metadata, skin and animation, then round up to 256 KiB. Entry caps for butterfly, rock and bush match gameplay family caps. These are planning allowances, not compression guarantees; download size is waived for now while the existing whole-set guards and GPU ceiling still apply.
 
 Sheep and cow gameplay exports must be skinned with one primitive/draw per species. Sheep, rock, butterfly and bush allow base color, normal and roughness. Cow allows four coat colors plus one shared normal and one shared roughness: six textures, one material/draw. A 512-square RGBA8 map including mips costs 1,398,100 bytes; three sheep maps plus six cow maps cost 12,582,900 bytes (12 MiB). Current authored assets leave 14.66 MiB of the 64 MiB GPU ceiling; those nine future maps alone leave 2.66 MiB for their buffers, encoded images, transforms and bones. Future assets must pass the actual set check; this does not reserve space or promise simultaneous family caps fit. Sheep/cow have no planned previews. Phone performance remains unmeasured.
 
 ### Placement measurements and triangle ceiling
 
-**The scene triangle ceiling is 2,750,000, exceeding 2,000,000.** Run `node scripts/measure-asset-instances.mjs` from the root with Node 22.12+ and installed dependencies. It reads the real world and placement modules, generates all 100 campaign levels (indexes 0–99, default seeds), and reports counts and the first public level attaining each maximum. It writes nothing. These campaign maxima do not bound arbitrary custom seeds.
+**The scene triangle ceiling is 2,900,000, exceeding 2,000,000.** Run `node scripts/measure-asset-instances.mjs` from the root with Node 22.12+ and installed dependencies. It reads the real world and placement modules, generates all 100 campaign levels (indexes 0–99, default seeds), and reports counts and the first public level attaining each maximum. It writes nothing. These campaign maxima do not bound arbitrary custom seeds.
 
 | Family / component | Maximum | Public level |
 |---|---|---|
@@ -183,11 +187,11 @@ The bush maximum is the maximum of each level's combined total, not the sum of i
 
 Scenery has no registered GLB slot yet. Its count is an upper bound in whole assemblies: candidate interior flower patches + accepted outer flower patches + fence segments + gates + bridges + one destination. A fence assembly includes its posts/rails and subdivisions. Vegetation sums candidate tufts, outer grass, rough pasture clumps (2000 cap), additional rough outer rosettes both interior/exterior bank-reed caps and 30 water clumps per river. Renderer-local rejection/random streams can reduce those two bounds. These definitions must be checked against any future asset's actual replacement unit, especially individual fence components, individual water blades or flowers within a patch; the generic family counts do not claim those are all separate exports today.
 
-The measurement also counts actual wood geometry plus crown and mark triangles using the renderer's sphere tessellation: tree tiers are 1348, 1572 and 1796 triangles. The tree gameplay cap is 2000 (11.4% above the largest tier); bush stays 2600 (6.6% above its measured 2440). At measured counts these family caps charge 698,000 tree and 1,515,800 bush triangles. Existing other exports charge 405,834; together 2,619,634 leaves 130,366 triangles (5%) below 2,750,000. This accounts for a future tree export without shrinking existing bushes. Absent families are still inert, so future models consume remaining capacity and can require an explicit rebudget.
+The measurement also counts actual wood geometry plus crown and mark triangles using the renderer's sphere tessellation: tree tiers are 1348, 1572 and 1796 triangles. The tree gameplay cap is 2000 (11.4% above the largest tier); bush stays 2600 (6.6% above its measured 2440). At measured counts these family caps charge 698,000 tree and 1,515,800 bush triangles. Existing other exports charge 405,834; adding sheep at 48 × 2400 = 115,200 and cow at 17 × 3200 = 54,400 gives 2,789,234, leaving 110,766 triangles (4%) below 2,900,000. This accounts for a future tree export without shrinking existing bushes. Absent families are still inert, so future models consume remaining capacity and can require an explicit rebudget.
 
 ### Accounting and current check
 
-Whole-set ceilings are **33,554,432 uncompressed GLB bytes**, **67,108,864 estimated GPU bytes (64 MiB)** and **2,750,000 instanced triangles**. The owner waived download-size limiting for now on 26 December 2026, to optimise later; the byte ceiling is raised to 32 MiB as a temporary catalog guard, rather than the previous 10,944,512-byte restriction. Both catalog `maxBytes` and `setBudget.maxDownloadBytes` use 33,554,432. Per-family byte caps still apply.
+Whole-set ceilings are **33,554,432 uncompressed GLB bytes**, **67,108,864 estimated GPU bytes (64 MiB)** and **2,900,000 instanced triangles**. The owner waived download-size limiting for now on 26 December 2026, to optimise later; the byte ceiling is raised to 32 MiB as a temporary catalog guard, rather than the previous 10,944,512-byte restriction. Both catalog `maxBytes` and `setBudget.maxDownloadBytes` use 33,554,432. Per-family byte caps still apply.
 
 Sum every registered export including deferred previews, geometry/textures once per export, transforms at 64 bytes and bone matrices at 64 bytes per joint per instance. Every dog export is charged for three dogs, although all exports cannot appear together. Triangles/draws are counted once over active-scene mesh nodes, including repeated mesh instances and excluding detached nodes. GPU estimation charges the whole embedded buffer (including encoded images), plus RGBA8 decoded images with full mip chains per texture object (and unused image). This includes unused images and sampler variants. PNG/JPEG dimensions include both width and height.
 

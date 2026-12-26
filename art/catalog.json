@@ -53,7 +53,7 @@
           }
         ]
       },
-      "maxBytes": 32768,
+      "maxBytes": 524288,
       "maxTriangles": 600,
       "license": "flock-original",
       "family": "butterfly"
@@ -69,7 +69,7 @@
           "COLOR_0"
         ]
       },
-      "maxBytes": 24576,
+      "maxBytes": 262144,
       "maxTriangles": 240,
       "license": "flock-original",
       "family": "rock"
@@ -100,7 +100,7 @@
           "TEXCOORD_0"
         ]
       },
-      "maxBytes": 98304,
+      "maxBytes": 2097152,
       "maxTriangles": 2600,
       "license": "flock-original",
       "family": "bush"
@@ -112,42 +112,42 @@
       "preview": {"maxTriangles": 30000, "maxBytes": 2097152, "maxTextureSize": 1024, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1}
     },
     "sheep": {
-      "gameplay": {"maxTriangles": 2400, "maxBytes": 262144, "maxTextureSize": 512, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1},
-      "preview": {"maxTriangles": 9000, "maxBytes": 524288, "maxTextureSize": 1024, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1}
+      "gameplay": {"maxTriangles": 2400, "maxBytes": 1048576, "maxTextureSize": 512, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1},
+      "preview": {"maxTriangles": 9000, "maxBytes": 2883584, "maxTextureSize": 1024, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1}
     },
     "cow": {
-      "gameplay": {"maxTriangles": 3200, "maxBytes": 524288, "maxTextureSize": 512, "maxTextureCount": 6, "maxMaterials": 1, "maxDrawCalls": 1},
-      "preview": {"maxTriangles": 12000, "maxBytes": 1048576, "maxTextureSize": 1024, "maxTextureCount": 6, "maxMaterials": 1, "maxDrawCalls": 1}
+      "gameplay": {"maxTriangles": 3200, "maxBytes": 1572864, "maxTextureSize": 512, "maxTextureCount": 6, "maxMaterials": 1, "maxDrawCalls": 1},
+      "preview": {"maxTriangles": 12000, "maxBytes": 4456448, "maxTextureSize": 1024, "maxTextureCount": 6, "maxMaterials": 1, "maxDrawCalls": 1}
     },
     "butterfly": {
-      "gameplay": {"maxTriangles": 600, "maxBytes": 32768, "maxTextureSize": 512, "maxTextureCount": 3, "maxMaterials": 2, "maxDrawCalls": 2},
-      "preview": {"maxTriangles": 1200, "maxBytes": 65536, "maxTextureSize": 1024, "maxTextureCount": 3, "maxMaterials": 2, "maxDrawCalls": 2}
+      "gameplay": {"maxTriangles": 600, "maxBytes": 524288, "maxTextureSize": 256, "maxTextureCount": 6, "maxMaterials": 2, "maxDrawCalls": 2},
+      "preview": {"maxTriangles": 1200, "maxBytes": 2621440, "maxTextureSize": 1024, "maxTextureCount": 6, "maxMaterials": 2, "maxDrawCalls": 2}
     },
     "rock": {
-      "gameplay": {"maxTriangles": 240, "maxBytes": 24576, "maxTextureSize": 512, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1},
-      "preview": {"maxTriangles": 480, "maxBytes": 49152, "maxTextureSize": 1024, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1}
+      "gameplay": {"maxTriangles": 240, "maxBytes": 262144, "maxTextureSize": 256, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1},
+      "preview": {"maxTriangles": 480, "maxBytes": 262144, "maxTextureSize": 256, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1}
     },
     "bush": {
-      "gameplay": {"maxTriangles": 2600, "maxBytes": 98304, "maxTextureSize": 512, "maxTextureCount": 3, "maxMaterials": 4, "maxDrawCalls": 4},
-      "preview": {"maxTriangles": 4000, "maxBytes": 196608, "maxTextureSize": 1024, "maxTextureCount": 3, "maxMaterials": 4, "maxDrawCalls": 4}
+      "gameplay": {"maxTriangles": 2600, "maxBytes": 2097152, "maxTextureSize": 512, "maxTextureCount": 12, "maxMaterials": 4, "maxDrawCalls": 4},
+      "preview": {"maxTriangles": 4000, "maxBytes": 5505024, "maxTextureSize": 1024, "maxTextureCount": 12, "maxMaterials": 4, "maxDrawCalls": 4}
     },
     "tree": {
-      "gameplay": {"maxTriangles": 2000, "maxBytes": 196608, "maxTextureSize": 512, "maxTextureCount": 2, "maxMaterials": 2, "maxDrawCalls": 2},
-      "preview": {"maxTriangles": 4000, "maxBytes": 393216, "maxTextureSize": 1024, "maxTextureCount": 2, "maxMaterials": 2, "maxDrawCalls": 2}
+      "gameplay": {"maxTriangles": 2000, "maxBytes": 1310720, "maxTextureSize": 512, "maxTextureCount": 6, "maxMaterials": 2, "maxDrawCalls": 2},
+      "preview": {"maxTriangles": 4000, "maxBytes": 3145728, "maxTextureSize": 1024, "maxTextureCount": 6, "maxMaterials": 2, "maxDrawCalls": 2}
     },
     "scenery": {
-      "gameplay": {"maxTriangles": 4000, "maxBytes": 262144, "maxTextureSize": 512, "maxTextureCount": 2, "maxMaterials": 4, "maxDrawCalls": 4},
-      "preview": {"maxTriangles": 8000, "maxBytes": 524288, "maxTextureSize": 1024, "maxTextureCount": 2, "maxMaterials": 4, "maxDrawCalls": 4}
+      "gameplay": {"maxTriangles": 4000, "maxBytes": 2359296, "maxTextureSize": 512, "maxTextureCount": 12, "maxMaterials": 4, "maxDrawCalls": 4},
+      "preview": {"maxTriangles": 8000, "maxBytes": 6291456, "maxTextureSize": 1024, "maxTextureCount": 12, "maxMaterials": 4, "maxDrawCalls": 4}
     },
     "wildlife": {
-      "gameplay": {"maxTriangles": 1200, "maxBytes": 131072, "maxTextureSize": 512, "maxTextureCount": 1, "maxMaterials": 1, "maxDrawCalls": 1},
-      "preview": {"maxTriangles": 4000, "maxBytes": 262144, "maxTextureSize": 512, "maxTextureCount": 1, "maxMaterials": 1, "maxDrawCalls": 1}
+      "gameplay": {"maxTriangles": 1200, "maxBytes": 786432, "maxTextureSize": 512, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1},
+      "preview": {"maxTriangles": 4000, "maxBytes": 1310720, "maxTextureSize": 512, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1}
     },
     "vegetation": {
-      "gameplay": {"maxTriangles": 240, "maxBytes": 32768, "maxTextureSize": 256, "maxTextureCount": 1, "maxMaterials": 1, "maxDrawCalls": 1},
-      "preview": {"maxTriangles": 480, "maxBytes": 65536, "maxTextureSize": 256, "maxTextureCount": 1, "maxMaterials": 1, "maxDrawCalls": 1}
+      "gameplay": {"maxTriangles": 240, "maxBytes": 262144, "maxTextureSize": 256, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1},
+      "preview": {"maxTriangles": 480, "maxBytes": 262144, "maxTextureSize": 256, "maxTextureCount": 3, "maxMaterials": 1, "maxDrawCalls": 1}
     }
   },
-  "setBudget": {"maxDownloadBytes": 33554432, "maxGpuBytes": 67108864, "maxSceneTriangles": 2750000},
+  "setBudget": {"maxDownloadBytes": 33554432, "maxGpuBytes": 67108864, "maxSceneTriangles": 2900000},
   "instanceCounts": {"dog": 3, "sheep": 48, "cow": 17, "butterfly": 8, "rock": 158, "bush": 583, "tree": 349, "scenery": 284, "wildlife": 18, "vegetation": 3494}
 }

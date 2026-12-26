@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import { createLevel } from '../src/world/world.js';
 import { outerScenerySites } from '../src/world/outer-landscape.js';
 import { generateBushClusters, hasRootHedge } from '../src/rendering/environment/vegetation.js';
@@ -11,7 +12,7 @@ import presentation from '../src/config/presentation.json' with { type: 'json' }
 
 // Campaign seeds, public levels 1–100. Upper bounds are labelled separately
 // where renderer-local random streams prevent measuring accepted placements.
-const maxima = {};
+export const maxima = {};
 for (let index = 0; index < 100; index++) {
   const level = createLevel(index);
   const outer = outerScenerySites(level);
@@ -83,4 +84,12 @@ for (let tier = 0; tier < 3; tier++) {
     scenery.tree.crownCount[tier] * (crown.index.count / 3 + (scenery.tree.marksPerCrown * mark.index.count) / 3);
   treeTriangles.push(triangles);
 }
-console.log(JSON.stringify({ maxima, treeTriangles }, null, 2));
+export const measuredInstanceCounts = Object.fromEntries(
+  ['tree', 'bush', 'rock', 'butterfly', 'wildlife', 'sheep', 'cow', 'scenery', 'vegetation'].map((family) => [
+    family,
+    maxima[family === 'scenery' || family === 'vegetation' ? family + 'UpperBound' : family].count,
+  ]),
+);
+measuredInstanceCounts.dog = 3; // Runtime active-dog allowance, not a placement measurement.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  console.log(JSON.stringify({ maxima, treeTriangles }, null, 2));

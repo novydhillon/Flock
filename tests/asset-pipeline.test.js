@@ -514,7 +514,14 @@ test('texture dimensions read JPEG and reject malformed PNG and JPEG headers', (
 });
 
 test('exporter downscales shared gameplay maps once and preserves preview files and aspect ratio', () => {
-  execFileSync('python', [
+  let python = 'python';
+  try {
+    execFileSync(python, ['--version']);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    python = 'python3';
+  }
+  execFileSync(python, [
     '-c',
     `
 import ast, argparse, sys, io, contextlib
@@ -573,4 +580,36 @@ test('budget geometry counts scene node instances once and ignores detached mesh
   const metrics = measureModelBudget(model, payload);
   assert.equal(metrics.triangles, 2);
   assert.equal(metrics.drawCalls, 2);
+});
+
+test('non-dog budgets admit three baked maps per mesh with encoded payload headroom', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../art/catalog.json', import.meta.url)));
+  for (const [family, objects] of Object.entries({
+    sheep: 1,
+    cow: 2,
+    rock: 1,
+    butterfly: 2,
+    bush: 4,
+    tree: 2,
+    scenery: 4,
+    wildlife: 1,
+    vegetation: 1,
+  })) {
+    for (const [variant, limits] of Object.entries(catalog.families[family])) {
+      assert.ok(limits.maxTextureCount >= objects * 3, family + '/' + variant + ' maps');
+      const mapBytes = limits.maxTextureSize === 1024 ? 393216 : limits.maxTextureSize === 512 ? 131072 : 32768;
+      assert.ok(
+        limits.maxBytes >= objects * 3 * mapBytes + limits.maxTriangles * 160 + 65536,
+        family + '/' + variant + ' bytes',
+      );
+    }
+  }
+});
+
+test('catalog instance allowances cover measured campaign maxima and placement bounds', async () => {
+  const { measuredInstanceCounts } = await import('../scripts/measure-asset-instances.mjs');
+  const catalog = JSON.parse(readFileSync(new URL('../art/catalog.json', import.meta.url)));
+  assert.deepEqual(Object.keys(catalog.instanceCounts).sort(), Object.keys(measuredInstanceCounts).sort());
+  for (const [family, count] of Object.entries(measuredInstanceCounts))
+    assert.ok(catalog.instanceCounts[family] >= count, family + ': allowance below measured ' + count);
 });
