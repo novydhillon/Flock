@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { measureModelBudget, checkModelBudget, checkSetBudget } from '../scripts/model-budgets.mjs';
+import { bakeModelAssets } from '../scripts/model-assets.mjs';
+import { measureTransfer } from '../scripts/asset-pipeline.mjs';
 import { measureRig, checkReference, measureExport } from '../scripts/measure-livestock.mjs';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -264,8 +268,6 @@ test('export measurement composes nested translation, rotation and scale on actu
   assert.ok(Math.abs(result.length - 36) < 1e-10);
 });
 
-import { measureModelBudget, checkModelBudget, checkSetBudget } from '../scripts/model-budgets.mjs';
-
 function budgetFixture(textured = true) {
   // An actual one-pixel PNG, embedded after a three-vertex float position buffer.
   const png = Buffer.from(
@@ -394,4 +396,181 @@ test('texture sampler variants charge a decoded allocation for each texture obje
   const measured = measureModelBudget(model, payload);
   assert.equal(measured.textureCount, 2);
   assert.equal(measured.gpuBytes, original.gpuBytes + 4);
+});
+
+for (const [requested, built] of [
+  ['release', 'production'],
+  ['development', 'qa'],
+]) {
+  test(`transfer ${requested} accepts ${built} and rejects a mismatching manifest`, (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'flock-transfer-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, 'dist/assets'), { recursive: true });
+    const manifest = join(root, 'dist/assets/flock-3d-manifest.json');
+    writeFileSync(manifest, JSON.stringify({ mode: built }));
+    writeFileSync(join(root, 'dist/index.html'), '<html>fixture</html>');
+    assert.ok(measureTransfer(root, requested).gzipBytes > 0);
+    writeFileSync(manifest, JSON.stringify({ mode: 'wrong' }));
+    assert.throws(() => measureTransfer(root, requested), /does not match/);
+    assert.throws(() => measureTransfer(root, 'wrong'), /requires release or development/);
+  });
+}
+
+for (const family of ['sheep', 'cow'])
+  test(`bakeModelAssets enforces ${family} family, set and herd contracts on valid GLB fixtures`, async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'flock-budget-bake-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const folder = join(root, 'art/models/actors/fixture');
+    mkdirSync(folder, { recursive: true });
+    const original = readFileSync(new URL('../art/models/actors/dogs/pip/gameplay.glb', import.meta.url));
+    const jsonLength = original.readUInt32LE(12);
+    const originalModel = JSON.parse(original.toString('utf8', 20, 20 + jsonLength));
+    const writeModel = (edit = () => {}) => {
+      const model = structuredClone(originalModel);
+      edit(model);
+      const text = Buffer.from(JSON.stringify(model));
+      const json = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 32)]);
+      const payload = Buffer.concat([original.subarray(0, 20), json, original.subarray(20 + jsonLength)]);
+      payload.writeUInt32LE(payload.length, 8);
+      payload.writeUInt32LE(json.length, 12);
+      writeFileSync(join(folder, 'gameplay.glb'), payload);
+    };
+    const catalog = {
+      version: 1,
+      maxBytes: 2000000,
+      licenses: { fixture: { rightsHolder: 'Flock', origin: 'Fixture', terms: 'Test only' } },
+      assets: [
+        {
+          id: 'fixture',
+          source: 'art/models/actors/fixture/gameplay.glb',
+          root: 'Dog',
+          license: 'fixture',
+          family,
+          maxBytes: 1000000,
+          maxTriangles: 10000,
+        },
+      ],
+      families: {
+        [family]: {
+          gameplay: {
+            maxTriangles: 10000,
+            maxBytes: 1000000,
+            maxTextureSize: 512,
+            maxTextureCount: 3,
+            maxMaterials: 2,
+            maxDrawCalls: 2,
+          },
+        },
+      },
+      instanceCounts: { [family]: 48 },
+      setBudget: { maxDownloadBytes: 2000000, maxGpuBytes: 67108864, maxSceneTriangles: 1000000 },
+    };
+    const save = () => writeFileSync(join(root, 'art/catalog.json'), JSON.stringify(catalog));
+    writeModel();
+    save();
+    const valid = await bakeModelAssets(root);
+    assert.equal(valid.models[0].drawCalls, 1);
+    assert.ok(valid.models[0].jointCount > 0);
+    catalog.families[family].gameplay.maxTriangles = valid.models[0].triangles - 1;
+    save();
+    await assert.rejects(bakeModelAssets(root), /fixture: maxTriangles/);
+    catalog.families[family].gameplay.maxTriangles = 10000;
+    catalog.setBudget.maxSceneTriangles = valid.budget.sceneTriangles - 1;
+    save();
+    await assert.rejects(bakeModelAssets(root), /whole asset set: maxSceneTriangles/);
+    catalog.setBudget.maxSceneTriangles = 1000000;
+    save();
+    writeModel((model) => {
+      delete model.skins;
+      for (const node of model.nodes) delete node.skin;
+      for (const mesh of model.meshes)
+        for (const p of mesh.primitives) {
+          delete p.attributes.JOINTS_0;
+          delete p.attributes.WEIGHTS_0;
+        }
+    });
+    await assert.rejects(bakeModelAssets(root), /gameplay herd must be skinned/);
+    writeModel((model) => {
+      const mesh = model.nodes.find((n) => n.mesh !== undefined);
+      model.nodes[model.scenes[0].nodes[0]].children.push(model.nodes.length);
+      model.nodes.push({ ...mesh, name: 'SecondMesh' });
+    });
+    await assert.rejects(bakeModelAssets(root), /one draw per species/);
+  });
+
+test('texture dimensions read JPEG and reject malformed PNG and JPEG headers', () => {
+  const { model, payload } = budgetFixture();
+  const view = model.bufferViews[1];
+  const start = 28 + payload.readUInt32LE(12) + view.byteOffset;
+  const jpeg = Buffer.from([255, 216, 255, 192, 0, 17, 8, 0, 2, 0, 3, 3, 1, 17, 0, 2, 17, 0, 3, 17, 0]);
+  jpeg.copy(payload, start);
+  model.images[0].mimeType = 'image/jpeg';
+  assert.equal(measureModelBudget(model, payload).textureSize, 3);
+  for (const mimeType of ['image/png', 'image/jpeg']) {
+    model.images[0].mimeType = mimeType;
+    payload.fill(0, start);
+    assert.throws(() => measureModelBudget(model, payload), /invalid texture dimensions/);
+  }
+});
+
+test('exporter downscales shared gameplay maps once and preserves preview files and aspect ratio', () => {
+  execFileSync('python', [
+    '-c',
+    `
+import ast, argparse, sys, io, contextlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace as N
+source = ast.parse(Path('scripts/export-gltf.py').read_text())
+function = next(n for n in source.body if isinstance(n, ast.FunctionDef) and n.name == 'resize_gameplay_maps')
+exec(compile(ast.Module(body=[function], type_ignores=[]), '<exporter>', 'exec'))
+class Image:
+    def __init__(self, path, size):
+        self.filepath_raw, self.size, self.scales = str(path), size, 0
+    def scale(self, w, h):
+        self.size = (w, h)
+        self.scales += 1
+    def save(self):
+        Path(self.filepath_raw).write_text(str(self.size))
+with TemporaryDirectory() as folder:
+    directory = Path(folder)
+    images = [Image(directory / 'color.png', (1024, 1024)), Image(directory / 'normal.png', (1024, 512)), Image(directory / 'roughness.png', (256, 256))]
+    for image in images: image.save()
+    nodes = [N(type='TEX_IMAGE', image=image) for image in images]
+    objects = [N(material_slots=[N(material=N(node_tree=N(nodes=nodes)))])] * 2
+    resize_gameplay_maps(objects, directory, 512)
+    assert [image.size for image in images] == [(512, 512), (512, 256), (256, 256)]
+    assert [image.scales for image in images] == [1, 1, 0]
+    assert (directory / 'color.png').read_text() == '(1024, 1024)'
+    assert (directory / 'gameplay/color.png').read_text() == '(512, 512)'
+    resize_gameplay_maps([], directory, 512)
+FORMATS = {'.glb': 'GLB', '.gltf': 'GLTF_SEPARATE'}
+function = next(n for n in source.body if isinstance(n, ast.FunctionDef) and n.name == 'export_asset')
+exec(compile(ast.Module(body=[function], type_ignores=[]), '<exporter>', 'exec'))
+for flags in [
+    ['--gameplay-texture-size', '512'],
+    ['--bake-textures', 'textures', '--gameplay-texture-size', '512'],
+    ['--preview', 'preview.glb', '--gameplay-texture-size', '512'],
+    *[['--bake-textures', 'textures', '--preview', 'preview.glb', '--gameplay-texture-size', size] for size in ['0', '-1', '2048']],
+]:
+    sys.argv = ['exporter', '--', 'gameplay.glb', *flags]
+    with contextlib.redirect_stderr(io.StringIO()):
+        try:
+            export_asset()
+        except SystemExit as error:
+            assert error.code == 2
+        else:
+            raise AssertionError('invalid gameplay texture options accepted')
+`,
+  ]);
+});
+
+test('budget geometry counts scene node instances once and ignores detached mesh nodes', () => {
+  const { model, payload } = budgetFixture(false);
+  model.nodes.push({ mesh: 0 });
+  assert.equal(measureModelBudget(model, payload).triangles, 1);
+  model.nodes[0].children = [1];
+  const metrics = measureModelBudget(model, payload);
+  assert.equal(metrics.triangles, 2);
+  assert.equal(metrics.drawCalls, 2);
 });

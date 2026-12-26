@@ -299,18 +299,14 @@ async function bake(entry, projectRoot, catalog) {
       assert(times.count > 1 && times.max?.[0] > times.min?.[0], `clip "${name}" must have a positive duration`);
     }
   }
-  let triangles = 0;
-  for (const node of sceneNodes) {
-    for (const primitive of model.meshes?.[node.mesh]?.primitives ?? []) {
+  for (const node of sceneNodes)
+    for (const primitive of model.meshes?.[node.mesh]?.primitives ?? [])
       assert((primitive.mode ?? 4) === 4, 'only triangle primitives are supported');
-      triangles += model.accessors[primitive.indices ?? primitive.attributes.POSITION].count / 3;
-    }
-  }
+  const metrics = measureModelBudget(model, payload, sceneNodes);
   assert(
-    triangles > 0 && triangles <= maxTriangles,
-    `triangle count ${triangles} exceeds supported range 1–${maxTriangles}`,
+    metrics.triangles > 0 && metrics.triangles <= maxTriangles,
+    `triangle count ${metrics.triangles} exceeds supported range 1-${maxTriangles}`,
   );
-  const metrics = measureModelBudget(model, payload);
   checkModelBudget(entry, metrics, catalog.families);
   if (['sheep', 'cow'].includes(entry.family) && (entry.variant ?? 'gameplay') === 'gameplay') {
     assert(

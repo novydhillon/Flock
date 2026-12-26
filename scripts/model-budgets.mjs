@@ -30,7 +30,16 @@ function dimensions(bytes, mime) {
   }
   throw Error('unsupported or invalid texture dimensions (PNG/JPEG required)');
 }
-export function measureModelBudget(model, payload) {
+export function measureModelBudget(model, payload, sceneNodes) {
+  if (!sceneNodes) {
+    sceneNodes = [];
+    const visit = (index) => {
+      const node = model.nodes[index];
+      sceneNodes.push(node);
+      for (const child of node.children ?? []) visit(child);
+    };
+    for (const index of model.scenes?.[model.scene ?? 0]?.nodes ?? []) visit(index);
+  }
   const binStart = 28 + payload.readUInt32LE(12);
   let textureSize = 0,
     textureBytes = 0;
@@ -53,7 +62,7 @@ export function measureModelBudget(model, payload) {
   }
   let triangles = 0,
     drawCalls = 0;
-  for (const node of model.nodes ?? [])
+  for (const node of sceneNodes)
     for (const p of model.meshes?.[node.mesh]?.primitives ?? []) {
       triangles += model.accessors[p.indices ?? p.attributes.POSITION].count / 3;
       drawCalls++;

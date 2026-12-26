@@ -136,6 +136,22 @@ def export_scene(destination, animations=True, apply_modifiers=False, animation_
         compact_glb(path)
 
 
+def resize_gameplay_maps(objects, directory, size):
+    """Downsample unique baked images after preview export, preserving preview files."""
+    directory = Path(directory) / 'gameplay'
+    directory.mkdir(parents=True, exist_ok=True)
+    images = {node.image for obj in objects for slot in obj.material_slots
+              for node in slot.material.node_tree.nodes
+              if node.type == 'TEX_IMAGE' and node.image}
+    for image in images:
+        width, height = image.size
+        ratio = min(1, size / max(width, height))
+        if ratio < 1:
+            image.scale(max(1, round(width * ratio)), max(1, round(height * ratio)))
+        image.filepath_raw = str(directory / Path(image.filepath_raw).name)
+        image.save()
+
+
 def export_asset():
     parser = argparse.ArgumentParser(
         description="Export the open Blender scene as a versionable glTF 2.0 source."
@@ -159,6 +175,8 @@ def export_asset():
     )
     parser.add_argument('--bake-textures', type=Path, help='Bake shader maps to this folder before exporting GLB')
     parser.add_argument('--texture-size', type=int, default=1024)
+    parser.add_argument('--gameplay-texture-size', type=int,
+                        help='Downsample baked gameplay maps after preview export (e.g. 512)')
     parser.add_argument('--preview', type=Path, help='Optional full-detail GLB; destination becomes reduced gameplay')
     parser.add_argument('--gameplay-ratio', type=float, default=0.5)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
@@ -166,6 +184,10 @@ def export_asset():
         parser.error("destination must end in .gltf or .glb")
     if args.compact and args.destination.suffix != ".glb":
         parser.error("--compact needs a .glb destination")
+    if args.gameplay_texture_size is not None and (
+        not args.bake_textures or not args.preview or not 0 < args.gameplay_texture_size <= args.texture_size
+    ):
+        parser.error('--gameplay-texture-size needs bake, preview and a positive size no larger than --texture-size')
     objects = None
     if args.bake_textures or args.preview:
         if args.destination.suffix != '.glb' or (args.preview and args.preview.suffix != '.glb'):
@@ -196,6 +218,8 @@ def export_asset():
             bake_materials(objects, args.bake_textures, args.texture_size)
         if args.preview:
             export_scene(args.preview, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact, objects)
+            if args.gameplay_texture_size:
+                resize_gameplay_maps(objects, args.bake_textures, args.gameplay_texture_size)
             for obj in objects:
                 bpy.context.view_layer.objects.active = obj
                 modifier = obj.modifiers.new('Gameplay reduction', 'DECIMATE')
