@@ -29,3 +29,4 @@ An ADR records one significant decision: the context, the options considered, th
 | [0001](0001-static-threejs-and-simulation-render-split.md) | Static Three.js game with a renderer-independent simulation | Accepted (records existing practice) |
 | [0002](0002-jira-tracking-and-agent-process.md) | Jira tracking, shell git and the epic branch workflow | Proposed |
 | [0003](0003-webgpu-renderer-and-tsl.md) | WebGPU renderer with WebGL 2 fallback and TSL shaders | Accepted |
+| [0005](0005-skinned-instanced-livestock.md) | Skinned, instanced animation for livestock and wildlife | Proposed |
