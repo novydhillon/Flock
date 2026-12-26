@@ -74,13 +74,52 @@ def compact_glb(path):
     )
 
 
-def export_scene(destination, animations=True, apply_modifiers=False, animation_mode="ACTIONS", compact=False):
+def visible_objects():
+    """Objects seen both in the view layer and in renders."""
+    renderable = set()
+    def visit(collection):
+        if collection.hide_render:
+            return
+        renderable.update(collection.objects)
+        for child in collection.children:
+            visit(child)
+    visit(bpy.context.scene.collection)
+    return [obj for obj in bpy.context.view_layer.objects
+            if obj in renderable and obj.visible_get() and not obj.hide_render]
+
+
+def select_for_export(meshes):
+    """Select the given meshes and every non-mesh object. Hidden meshes stay in the scene,
+    because visible ones may use them as parents or modifier targets. A non-mesh object in a hidden
+    collection is skipped unless a selected mesh needs it."""
+    needed = set(meshes)
+    for mesh in meshes:
+        parent = mesh.parent
+        while parent:
+            needed.add(parent)
+            parent = parent.parent
+        needed.update(m.object for m in mesh.modifiers if m.type == 'ARMATURE' and m.object)
+    for obj in bpy.context.view_layer.objects:
+        wanted = obj.type != 'MESH' or obj in meshes
+        if wanted:
+            obj.hide_select = False
+            obj.hide_viewport = False
+            obj.hide_set(False)
+        obj.select_set(wanted)
+        if obj in needed and obj.type != 'MESH' and not obj.select_get() or obj in meshes and not obj.select_get():
+            raise RuntimeError(f'{obj.name}: cannot be selected for export; is its collection hidden?')
+
+
+def export_scene(destination, animations=True, apply_modifiers=False, animation_mode="ACTIONS", compact=False, meshes=None):
     path = Path(destination).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
+    if meshes is not None:
+        select_for_export(meshes)
     result = bpy.ops.export_scene.gltf(
         filepath=str(path),
         export_format=FORMATS[path.suffix],
         export_yup=True,
+        use_selection=meshes is not None,
         use_active_scene=True,
         export_apply=apply_modifiers,
         export_animations=animations,
@@ -118,13 +157,52 @@ def export_asset():
         "--compact", action="store_true",
         help="Store UVs, skin weights and indices in smaller core glTF types (.glb only)."
     )
+    parser.add_argument('--bake-textures', type=Path, help='Bake shader maps to this folder before exporting GLB')
+    parser.add_argument('--texture-size', type=int, default=1024)
+    parser.add_argument('--preview', type=Path, help='Optional full-detail GLB; destination becomes reduced gameplay')
+    parser.add_argument('--gameplay-ratio', type=float, default=0.5)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if args.destination.suffix not in FORMATS:
         parser.error("destination must end in .gltf or .glb")
     if args.compact and args.destination.suffix != ".glb":
         parser.error("--compact needs a .glb destination")
+    objects = None
+    if args.bake_textures or args.preview:
+        if args.destination.suffix != '.glb' or (args.preview and args.preview.suffix != '.glb'):
+            parser.error('bake and preview exports require .glb paths')
+        if args.preview and args.preview.resolve() == args.destination.resolve():
+            parser.error('preview and gameplay must have different destinations')
+        if not 0 < args.gameplay_ratio < 1 or args.texture_size < 1:
+            parser.error('ratio must be between 0 and 1; texture size must be positive')
+        if bpy.context.object and bpy.context.object.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        objects = [obj for obj in visible_objects() if obj.type == 'MESH']
+        if not objects:
+            parser.error('empty geometry')
+        if args.preview:
+            for obj in objects:
+                if obj.data.shape_keys:
+                    parser.error(f'{obj.name}: --preview reduction does not support shape keys')
+        for obj in objects:
+            obj.hide_select = False
+        select_for_export(objects)  # Fail before any output is written.
+        # Baking assigns material slots and UVs too, so isolate linked data first.
+        for obj in objects:
+            if obj.data.users > 1:
+                obj.data = obj.data.copy()
+        if args.bake_textures:
+            sys.path.insert(0, str(Path(__file__).resolve().parent / 'blender'))
+            from material_bake import bake_materials
+            bake_materials(objects, args.bake_textures, args.texture_size)
+        if args.preview:
+            export_scene(args.preview, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact, objects)
+            for obj in objects:
+                bpy.context.view_layer.objects.active = obj
+                modifier = obj.modifiers.new('Gameplay reduction', 'DECIMATE')
+                modifier.ratio = args.gameplay_ratio
+                bpy.ops.object.modifier_apply(modifier=modifier.name)
     export_scene(
-        args.destination, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact
+        args.destination, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact, objects
     )
 
 

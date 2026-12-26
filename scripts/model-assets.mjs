@@ -1,3 +1,4 @@
+import { measureExport, checkReference } from './measure-livestock.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
@@ -256,6 +257,11 @@ async function bake(entry, projectRoot) {
     );
   }
 
+  if (entry.reference) {
+    const references = JSON.parse(readFileSync(join(projectRoot, 'art/reference-dimensions.json'), 'utf8'));
+    checkReference(id, measureExport(model, payload), entry.reference, references);
+    dependencies.push('art/reference-dimensions.json');
+  }
   const roots = model.scenes?.[model.scene ?? 0]?.nodes ?? [];
   assert(roots.length === 1 && model.nodes[roots[0]].name === root, `expected a single scene root named "${root}"`);
   const named = new Map();

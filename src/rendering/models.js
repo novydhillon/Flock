@@ -1,3 +1,4 @@
+import { sculptSphereVertices, bendHornVertices } from './actor-shaping.js';
 import { getModelAsset, getModelNode } from './model-assets.js';
 import materialAsset from '../assets/environment/materials.json' with { type: 'json' };
 import scenery from '../assets/environment/scenery.json' with { type: 'json' };
@@ -244,15 +245,7 @@ function sculptedSphere(parent, material, pos, scale, amount = 0.025, detail = 1
   const key = `sculpted-sphere:${amount}:${detail}`;
   if (!geometryCache.has(key)) {
     const sculpted = geometry('SphereGeometry', [1, detail, Math.max(3, Math.round(detail * 0.6))]).clone();
-    const vertices = sculpted.attributes.position;
-    for (let i = 0; i < vertices.count; i++) {
-      const x = vertices.getX(i),
-        y = vertices.getY(i),
-        z = vertices.getZ(i);
-      // Continuous surface displacement keeps UV seams and pole vertices joined.
-      const factor = 1 + amount * Math.sin(x * 4.1 + z * 2.8) * Math.cos(y * 3.7 - z * 1.3);
-      vertices.setXYZ(i, x * factor, y * factor, z * factor);
-    }
+    sculptSphereVertices(sculpted.attributes.position, amount);
     sculpted.computeVertexNormals();
     geometryCache.set(key, sculpted);
   }
@@ -330,14 +323,8 @@ const gestureKind = { ear: 1, tail: 2, blink: 3, chew: 4 };
 function bentHorn(parent, material, piece) {
   const [top, bottom] = piece.radii;
   const [radial, vertical] = piece.segments;
-  const [sweep, curve, tip] = piece.bend;
   const geometry = new THREE.CylinderGeometry(top, bottom, piece.height, radial, vertical);
-  const positions = geometry.attributes.position;
-  for (let i = 0; i < positions.count; i++) {
-    const y = positions.getY(i);
-    const t = (y + piece.height / 2) / piece.height;
-    positions.setXYZ(i, positions.getX(i) + (sweep * t + curve * t * t), y, positions.getZ(i) + tip * t * t);
-  }
+  bendHornVertices(geometry.attributes.position, piece.height, piece.bend);
   geometry.computeVertexNormals();
   geometry.userData.temporaryCowHorn = true;
   const horn = new THREE.Mesh(geometry, material);
