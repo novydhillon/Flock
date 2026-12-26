@@ -140,7 +140,24 @@
           "pawDrop": "number",
           "foreReach": "number",
           "hindReach": "number",
-          "pawPitch": "number"
+          "pawPitch": "number",
+          "flatFrom": "number",
+          "back": {
+            "adult": {
+              "pitch": "number",
+              "chestPitch": "number",
+              "headDrop": "number",
+              "tailPitch": "number",
+              "tailTipPitch": "number"
+            },
+            "puppy": {
+              "pitch": "number",
+              "chestPitch": "number",
+              "headDrop": "number",
+              "tailPitch": "number",
+              "tailTipPitch": "number"
+            }
+          }
         },
         "walk": {
           "stride": "number",
@@ -352,6 +369,11 @@
         ["contactRecovery", "trailAllowance"]
       ],
       "limits": [
+        {
+          "path": ["clips", "roll", "flatFrom"],
+          "min": 0,
+          "max": 0.9
+        },
         {
           "path": ["ears", "rollover", "leftSide", "from"],
           "min": 0,

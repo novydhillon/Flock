@@ -68,7 +68,12 @@
       "pawDrop": -0.22,
       "foreReach": -0.09,
       "hindReach": 0.17,
-      "pawPitch": 0.6
+      "pawPitch": 0.6,
+      "flatFrom": 0.4,
+      "back": {
+        "adult": { "pitch": -0.09, "chestPitch": 0.28, "headDrop": -0.045, "tailPitch": 0.81, "tailTipPitch": -0.57 },
+        "puppy": { "pitch": -0.115, "chestPitch": -0.1, "headDrop": 0.109, "tailPitch": 0.75, "tailTipPitch": -0.5 }
+      }
     },
     "walk": {
       "stride": 0.97,

@@ -284,6 +284,37 @@ for (const collie of COLLIES) {
     assert.equal(pieces(posed(collie).userData.skin), 1);
   });
 
+  test(`${collie.name}: on its back the head, the whole back and the tail lie on the floor, wagging or not`, () => {
+    const dog = posed(collie);
+    const { skin, parts, motion } = dog.userData;
+    const standing = skinnedVertices(dog).map((point) => parts.rig.worldToLocal(point));
+    // The top of the trunk between two places along it, measured from the middle of the standing dog.
+    const back = (from, to) =>
+      verticesOn(skin, /^(Body|Chest)$/, 0.5).filter((i) => {
+        const { y, z } = standing[i];
+        return y > 0 && z >= from && z < to;
+      });
+    const regions = {
+      head: verticesOn(skin, /^Head$/, 0.5),
+      shoulders: back(0.15, 0.42),
+      loins: back(-0.25, 0.15),
+      rump: back(-0.55, -0.25),
+      'tail base': verticesOn(skin, /^Tail$/, 0.5),
+      'tail tip': verticesOn(skin, /^TailTip$/, 0.5),
+    };
+    Object.assign(motion, { poseIndex: 4, blendTime: 0, poseDuration: 99 });
+    // The slowest movement, the sway of the head, takes 3.7 seconds.
+    for (let frame = 0; frame < 300; frame++) {
+      updatePipPose(dog, still, 1 / 60);
+      if (frame < 60 || frame % 5) continue;
+      dog.updateMatrixWorld(true);
+      for (const [region, vertices] of Object.entries(regions)) {
+        const height = lowest(dog, vertices);
+        assert.ok(height > -0.01 && height < 0.02, `the ${region} is at ${height} in frame ${frame}`);
+      }
+    }
+  });
+
   test(`${collie.name}: a rollover rests on its lowest skinned point`, () => {
     for (const weight of [0.2, 0.5, 1]) {
       const dog = posed(collie);
@@ -575,10 +606,12 @@ for (const catalogId of ['pip', 'buddy']) {
       }
       earEnds(dog).forEach((end, side) => {
         const { name } = parts.ears[side];
-        assert.ok(
-          Math.abs(end.x) > Math.abs(upright[side].x) + 0.02,
-          `${name} falls to ${end.x} from ${upright[side].x}`,
-        );
+        const from = upright[side];
+        const where = `${name} ends at ${end.toArray()} from ${from.toArray()}`;
+        // The owner accepted this pose: the folded ear falls partly back, the upright one out to the side.
+        assert.ok(Math.abs(end.x) > Math.abs(from.x) + 0.02, where);
+        if (side === 0) assert.ok(end.z < from.z - 0.1 && end.y < 0, where);
+        else assert.ok(Math.abs(end.x) > 1.5 * end.y && end.y < from.y / 2 && end.z < from.z + 0.04, where);
         const ear = lowest(dog, verticesOn(skin, new RegExp(`^${name}`), 0.5));
         assert.ok(ear > -2e-3 && ear < 0.1, `${name} is at ${ear}`);
       });

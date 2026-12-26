@@ -27,6 +27,14 @@ Both models carry matching joint names and inherit the current movement, poses, 
 - Pausing holds them, and the reduced-motion kennel keeps them at rest, as with the other joints.
 - A model without these bones keeps its earlier tail and ear motion. The gait is shared, so changes to it reach all ten dogs.
 
+**On the back, 26 December 2026 (FLOCK-159).** In a rollover Pip and Buddy lie on the floor with the head, the shoulders, the loins, the rump and the tail to its tip. The standing back is not level and the tail droops, so turning them over alone left the rump and the tail in the air. `clips.roll.back` in [dog-motion.json](../../src/assets/actors/dog-motion.json) levels the pose for each build (`adult` is Pip, `puppy` is Buddy):
+
+- `pitch` tips the whole dog, `chestPitch` bends the back at the `Chest` bone and carries the head and the fore shoulders with it, and `headDrop` moves the head towards or away from the floor. The head keeps its angle to the floor.
+- `tailPitch` and `tailTipPitch` stretch the tail out. They bend each bone before it wags, so the wag stays level on the floor.
+- The dog flattens only from `flatFrom` of the way over. Earlier, its hind paw would push it up faster on the way back.
+- The values are fitted to the two models: each of those parts touches within 2 cm. Fit them again when a model's back, head or tail changes shape; `tests/collie-models.test.js` fails until then.
+- The other eight dogs have no `Chest` bone and keep their earlier roll.
+
 **Looking at the nearest animal, 25 December 2026 (FLOCK-159).** In the meadow every dog that `updateDog` draws, the player's dog and the canine helpers, turns its head towards the nearest animal that is not delivered yet and is within 5 m (`gaze.range`); with none that close it looks ahead. [dog-gaze.js](../../src/rendering/animation/dog-gaze.js) only reads the level; steering, herding and the heading of the simulated dog know nothing of it. The values are in `gaze`:
 
 - **Head.** At most 45 degrees (`headLimit`) from the upper body, either way.

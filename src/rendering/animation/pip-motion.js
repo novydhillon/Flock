@@ -479,25 +479,35 @@ function poseTailTip(tail, tip, s, beat, wag, frequency, amplitude) {
 }
 
 const chestTurn = new Quaternion();
-const upward = new Vector3(0, 1, 0);
+const tailBend = new Quaternion();
+const sideways = new Vector3(1, 0, 0);
+// Models without a chest bone can't bend their back.
+const unbent = { pitch: 0, chestPitch: 0, headDrop: 0, tailPitch: 0, tailTipPitch: 0 };
+
+const carry = (position, pivot) => {
+  position.z -= pivot;
+  position.applyQuaternion(chestTurn);
+  position.z += pivot;
+};
 
 // Swing the head and the shoulders round with the chest. The paws stay where the gait puts them.
-function turnChest(chest, yaw, head, legs, backLength) {
+function turnChest(chest, yaw, pitch, head, legs, backLength) {
   if (!chest) return;
-  chest.rotation.y = yaw;
+  chest.rotation.set(pitch, yaw, 0);
   const pivot = chest.position.z * backLength;
-  const sin = Math.sin(yaw),
-    cos = Math.cos(yaw);
-  for (const { fore, upper, restX, restZ } of legs) {
-    if (!fore) continue;
-    const ahead = restZ * backLength - pivot;
-    upper.position.x = restX * cos + ahead * sin;
-    upper.position.z = pivot + ahead * cos - restX * sin;
-  }
-  const ahead = head.position.z - pivot;
-  head.position.x = ahead * sin;
-  head.position.z = pivot + ahead * cos;
-  head.quaternion.premultiply(chestTurn.setFromAxisAngle(upward, yaw));
+  chestTurn.setFromEuler(chest.rotation);
+  for (const { fore, upper, restX, restZ } of legs)
+    if (fore) carry(upper.position.set(restX, 0, restZ * backLength), pivot);
+  carry(head.position, pivot);
+  head.quaternion.premultiply(chestTurn);
+}
+
+// A dog on its back stretches its tail out along the floor. Bending each bone before it wags keeps the wag level there.
+function layTail(tail, tip, { tailPitch, tailTipPitch }, flat) {
+  tail.quaternion.multiply(tailBend.setFromAxisAngle(sideways, tailPitch * flat));
+  tip.quaternion
+    .premultiply(tailBend.invert())
+    .multiply(tailBend.setFromAxisAngle(sideways, (tailPitch + tailTipPitch) * flat));
 }
 
 export function applyDogPose(dog) {
@@ -526,27 +536,33 @@ export function applyDogPose(dog) {
   rig.position.y = ride + bounceAt(s, beat);
   // Shorter hind legs can't raise the rump as far. Lowering the whole dog instead would bury its chest.
   const rump = (legs[2].upperLength + legs[2].lowerLength) / gaitReach;
-  rig.rotation.set(sitPose.pitch * sit + playBow.pitch * rump * bow + rockAt(s, beat), 0, lean + roll * Math.PI);
+  const pitch = sitPose.pitch * sit + playBow.pitch * rump * bow + rockAt(s, beat);
+  const back = chest ? rollPose.back[s.puppy ? 'puppy' : 'adult'] : unbent;
+  const flat = smooth((roll - rollPose.flatFrom) / (1 - rollPose.flatFrom));
+  rig.rotation.set(pitch + back.pitch * flat, 0, lean + roll * Math.PI);
   head.position.set(
     rigSource.head.pivot[0],
     rigSource.head.pivot[1] -
       s.run * (gallop.headDrop + gallop.headDipExtension * extension) -
       roll * rollPose.headDrop -
+      flat * back.headDrop -
       scratch * scratchPose.headDrop,
     rigSource.head.pivot[2] * backLength + gallop.headForward * s.run - scratch * scratchPose.headBack,
   );
   head.rotation.set(
-    -rig.rotation.x * rest.headPitchFollow +
+    -pitch * rest.headPitchFollow +
       gallop.headPitch * s.run +
       bark.headPitch * s.bark +
       lie.headPitch * lay +
-      rollPose.headPitch * fold,
+      rollPose.headPitch * fold +
+      // The head keeps its angle to the floor.
+      (back.pitch - back.chestPitch) * flat,
     gazeYaw(s.look, turn * turning.headYaw) + scratchPose.headYaw * scratch + rollPose.headYaw * roll,
     scratchPose.headRoll * scratch +
       idle.headSwayAmplitude * Math.sin(s.time * idle.headSwayFrequency) * (1 - s.effort),
   );
   for (const leg of legs) leg.upper.position.z = leg.restZ * backLength;
-  turnChest(chest, s.look.chestYaw, head, legs, backLength);
+  turnChest(chest, s.look.chestYaw, back.chestPitch * flat, head, legs, backLength);
   jaw.rotation.x = rest.jawPitch + s.bark * bark.jawPitch + s.run * gallop.jawPitch;
   const wagFrequency = s.puppy ? idle.tailFrequency.puppy : idle.tailFrequency.adult;
   const wagAmplitude = s.puppy ? idle.tailAmplitude.puppy : idle.tailAmplitude.adult;
@@ -561,7 +577,10 @@ export function applyDogPose(dog) {
     0,
   );
   // Only models with bones for the tips have these, so the other dogs pose as before.
-  if (tailTip) poseTailTip(tail, tailTip, s, beat, wag, wagFrequency, wagAmplitude);
+  if (tailTip) {
+    poseTailTip(tail, tailTip, s, beat, wag, wagFrequency, wagAmplitude);
+    layTail(tail, tailTip, back, flat);
+  }
   // One bone per ear can't swing, so it keeps to the beat of the gait.
   if (!earTips?.[0])
     ears.forEach((ear, i) => {

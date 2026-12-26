@@ -1037,7 +1037,8 @@ FLOCK-159, approved by the owner. For Pip and Buddy this supersedes the shared d
 FLOCK-159, from the owner's review of the Pip and Buddy models. Presentation only: movement, herding, rules and saved data are unchanged.
 
 - Pip's and Buddy's ears move as if they had weight. They react to the head and body (turns, starts, halts, the bounce of a walk or gallop) with a swing that settles, and never move by themselves. The ears of a dog that stands still are still.
-- When Pip or Buddy lies on its back, its ears flop backwards a little.
+- When Pip or Buddy lies on its back, its ears fall open: the folded ear partly backwards, the upright ear out to the side. The owner accepted this look on 26 December 2026.
+- Pip or Buddy on its back lies on the ground with its head, its whole back from the shoulders to the rump, and its tail to the tip. No part floats or goes through the ground, also while the tail wags (owner's request, 26 December 2026).
 - In the meadow a dog's head points at the nearest animal that is not delivered yet and is within 5 m, at most 45 degrees to either side of its upper body.
 - Past 45 degrees the upper body of Pip and Buddy turns slightly too, and only for a large, lasting move of the animal to that side. The paws stay planted.
 - A dog never looks more than 90 degrees from the way it faces. It looks ahead when the animal is behind it, and its head never flicks from one side to the other.
