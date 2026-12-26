@@ -1030,3 +1030,14 @@ FLOCK-159, approved by the owner. For Pip and Buddy this supersedes the shared d
 - Meadow rendering uses baked textures only. The previews add a clay surface and a soft edge light in TSL on the game's renderer, on both backends.
 - Saved alternate coats still recolour the fur and leave the eyes, nose, mouth, inner ears and paw pads alone. Saved data is unchanged.
 - The Blender files are kept in the repository, and the starter-dog generator must not write over either dog.
+
+## Dog ears and where dogs look - 25 December 2026
+
+FLOCK-159, from the owner's review of the Pip and Buddy models. Presentation only: movement, herding, rules and saved data are unchanged.
+
+- Pip's and Buddy's ears move as if they had weight. They react to the head and body (turns, starts, halts, the bounce of a walk or gallop) with a swing that settles, and never move by themselves. The ears of a dog that stands still are still.
+- When Pip or Buddy lies on its back, its ears flop backwards a little.
+- In the meadow a dog's head points at the nearest animal that is not delivered yet, at most 45 degrees to either side of its upper body.
+- Past 45 degrees the upper body of Pip and Buddy turns slightly too, and only for a large, lasting move of the animal to that side. The paws stay planted.
+- A dog never looks more than 90 degrees from the way it faces. It looks ahead when the animal is behind it, and its head never flicks from one side to the other.
+- Sitting, lying, barking and the other idle poses keep working. Reduced motion stops the ears' swing and the turn of the shoulders.

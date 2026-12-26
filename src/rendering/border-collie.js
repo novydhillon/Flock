@@ -197,6 +197,7 @@ function legMotion(upper, lower, paw, side, fore) {
     upper,
     lower,
     paw,
+    restX: upper.position.x,
     restZ: upper.position.z,
     upperLength: -lower.position.y,
     lowerLength: -paw.position.y,
@@ -306,7 +307,8 @@ export function createDogModel(dog, { variant = 'gameplay' } = {}) {
     jaw: bone('Jaw'),
     tail: bone('Tail'),
     ears: [bone('EarLeft'), bone('EarRight')],
-    // Optional: `undefined` in models whose tail and ears are one bone each.
+    // Optional: `undefined` in models whose back, tail and ears are one bone each.
+    chest: bone('Chest'),
     tailTip: bone('TailTip'),
     earTips: [bone('EarLeftTip'), bone('EarRightTip')],
     legs,

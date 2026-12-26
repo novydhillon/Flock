@@ -20,6 +20,7 @@ if (PRESENTATION.renderer.fogNear >= PRESENTATION.renderer.fogFar)
 
 import { updateAnimalTurn, animalGaitSpeed } from './animation/animal-turn.js';
 import { updateGrazing, grazingAngle } from './animation/grazing.js';
+import { nearestAnimal } from './animation/dog-gaze.js';
 import * as THREE from 'three';
 import { animalScale } from '../simulation/animal-size.js';
 import { generateBushClusters, hasRootHedge, footprintGround } from './environment/vegetation.js';
@@ -231,6 +232,7 @@ export class MeadowRenderer {
   constructor({ renderer, backend } = {}) {
     if (!renderer) throw new TypeError('MeadowRenderer needs an initialized renderer from createGameRenderer');
     this.frameProbe = null;
+    this.reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
     this.backend = backend;
     this.renderer = renderer;
     this.renderer.setPixelRatio(devicePixelRatio * PRESENTATION.renderer.renderScale);
@@ -1637,7 +1639,9 @@ export class MeadowRenderer {
         }
       }
     }
-    const sample = { ...actor, heading, barking, nearbyAnimals, bowHeading };
+    const sample = { ...actor, heading, barking, nearbyAnimals, bowHeading, calm: this.reducedMotion?.matches };
+    if (dt > 0 && !level.completed)
+      sample.lookAt = nearestAnimal(mesh.userData.motion.look, level.animals ?? [], actor);
     if (level.completed) sample.vx = sample.vz = 0;
     updatePipPose(mesh, sample, dt);
     const visualHeading = heading + (mesh.userData.motion?.bowYaw || 0);

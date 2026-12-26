@@ -199,7 +199,7 @@ test('a dog may leave out the tail and ear tips, but not hang them from the wron
     return bakeModelAssets(directory);
   };
   await bakeWith((node) => {
-    for (const name of ['TailTip', 'EarLeftTip', 'EarRightTip']) node(name).name = `Unused${name}`;
+    for (const name of ['Chest', 'TailTip', 'EarLeftTip', 'EarRightTip']) node(name).name = `Unused${name}`;
   });
   await assert.rejects(
     bakeWith((node, { nodes }) => {

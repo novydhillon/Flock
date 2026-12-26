@@ -23,6 +23,8 @@
       "id": "dog-motion",
       "source": "src/assets/actors/dog-motion.json",
       "consumers": [
+        "src/rendering/animation/dog-ears.js",
+        "src/rendering/animation/dog-gaze.js",
         "src/rendering/animation/pip-motion.js",
         "src/rendering/dog-preview.js"
       ],
@@ -49,6 +51,7 @@
       "id": "dog-rig",
       "source": "src/assets/actors/dog-rig.json",
       "consumers": [
+        "src/rendering/animation/dog-gaze.js",
         "src/rendering/animation/pip-motion.js",
         "src/rendering/border-collie.js"
       ],

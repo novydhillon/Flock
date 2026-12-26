@@ -126,7 +126,7 @@ def skin_weights(dog, crew, bones, points):
         out[i] = share @ weights[corners] / share.sum()
     order = list(bones)
     out = dog_rig.part_ears(dog.part_lips(points, out, order.index('Head'), order.index('Jaw')), bones)
-    return dog_rig.limit_weights(out)
+    return dog_rig.limit_weights(dog_rig.split_chest(points, out, bones))
 
 
 def make_mesh(points, faces):

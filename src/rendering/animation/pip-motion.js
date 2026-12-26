@@ -4,11 +4,13 @@ import rigSource from '../../assets/actors/dog-rig.json' with { type: 'json' };
 import settings from '../../config/gameplay.json' with { type: 'json' };
 import { CONFIG_CONTRACTS } from '../../config/contracts.js';
 import { resolveConfig } from '../../config/resolve.js';
+import { createEars, swingEars } from './dog-ears.js';
+import { createGaze, gazeYaw, updateGaze } from './dog-gaze.js';
 
 const GAMEPLAY = resolveConfig(settings, 'gameplay', CONFIG_CONTRACTS.gameplay);
 export const DOG_SOCIAL_RADIUS = GAMEPLAY.simulation.dogSocialRadius;
 export const BUDDY_BODY_SCALE = GAMEPLAY.simulation.buddyBodyScale;
-const { clips, idle, rig: rest, turn: turning, tips, reach, contactRecovery } = motion;
+const { clips, idle, rig: rest, turn: turning, tips, ears: earSpring, reach, contactRecovery } = motion;
 const { stand, sit: sitPose, playBow, lie, scratch: scratchPose, roll: rollPose, walk, gallop, bark } = clips;
 
 // Animation reads authoritative movement in world units/second; only joint-local
@@ -37,10 +39,6 @@ const stanceAt = (run) => mix(walk.stance, gallop.stance, run);
 const bounceAt = (s, beat) => s.effort * (walk.bounce * Math.cos(2 * beat) + s.run * gallop.bounce * Math.sin(beat));
 const rockAt = (s, beat) => gallop.rockPitch * s.run * Math.sin(beat);
 
-// The head's angles, and the forward speed that carries it along (`surge`).
-const headAxes = ['pitch', 'yaw', 'roll', 'surge'];
-const headState = () => ({ pitch: 0, yaw: 0, roll: 0, surge: 0 });
-
 export function createPipMotionState(puppy = false, random = null) {
   return {
     puppy,
@@ -50,10 +48,13 @@ export function createPipMotionState(puppy = false, random = null) {
     localSpeed: 0,
     turnRate: 0,
     tailTurnRate: 0,
-    head: headState(),
-    headSeen: headState(),
-    earLag: headState(),
-    earTipLag: headState(),
+    // Yaw rate of the drawn dog, with the turn into a play bow.
+    spin: 0,
+    look: createGaze(),
+    ears: createEars(),
+    // The time since the last pose, for the parts that swing.
+    frameTime: 0,
+    calm: false,
     stride: 0,
     effort: 0,
     run: 0,
@@ -152,22 +153,7 @@ function updateIdle(state, sample, dt, activity) {
   if (state.poseTime >= state.poseDuration) startPose(state, nextIdlePose(state));
 }
 
-// How far each ear lags behind the head, and the tip of the ear a moment behind that. This is all that
-// moves the ears: it grows with the rate at which the head turns, tilts or gains speed, and dies away
-// when that stops. A lag behind steady motion has an exact solution, so the frame rate doesn't matter.
-function trailEars(state, dt) {
-  const keep = Math.exp(-dt / tips.earLag);
-  for (const axis of headAxes) {
-    let rate = (state.head[axis] - state.headSeen[axis]) / dt;
-    state.headSeen[axis] = state.head[axis];
-    // The head's yaw is relative to a body that turns as well.
-    if (axis === 'yaw') rate += state.turnRate;
-    state.earLag[axis] = mix(rate * tips.earLag, state.earLag[axis], keep);
-    state.earTipLag[axis] = follow(state.earTipLag[axis], state.earLag[axis], dt, tips.earTipLag);
-  }
-}
-
-export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BUDDY_BODY_SCALE : 1) {
+export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BUDDY_BODY_SCALE : 1, hasChest = false) {
   if (!(dt > 0) || !Number.isFinite(dt)) return state;
   const { x, z, heading = Math.PI / 2 } = sample;
   const speed = Math.hypot(sample.vx || 0, sample.vz || 0);
@@ -183,8 +169,6 @@ export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BU
   state.turnRate = follow(state.turnRate, clamp(rate, -9, 9), dt, 0.075);
   state.tailTurnRate = follow(state.tailTurnRate, state.turnRate, dt, tips.tailTurnLag);
   state.speed = follow(state.speed, speed, dt, 0.085);
-  state.head.surge = state.speed;
-  trailEars(state, dt);
   const pivotSpeed = Math.abs(state.turnRate) * turning.pivotStrideRate;
   // Keep up with the first accelerating step, then ease back to idle on release.
   const gaitSpeed = Math.max(speed, state.speed);
@@ -207,7 +191,23 @@ export function updatePipMotion(state, sample, dt, modelScale = state.puppy ? BU
   const visualTurn = state.poseWeights[BOW] > 0 ? facing * smooth(state.poseWeights[BOW] * playBow.aimGain) : 0;
   // Aim the visual rig without rotating the simulation body or steering input.
   const visualDelta = visualTurn - state.bowYaw;
-  state.bowYaw += Math.atan2(Math.sin(visualDelta), Math.cos(visualDelta)) * -Math.expm1(-dt / playBow.aimSmoothing);
+  const bowTurn = Math.atan2(Math.sin(visualDelta), Math.cos(visualDelta)) * -Math.expm1(-dt / playBow.aimSmoothing);
+  state.bowYaw += bowTurn;
+  state.spin = state.turnRate + bowTurn / dt;
+  state.frameTime = dt;
+  state.calm = sample.calm === true;
+  // A bow, a scratch and a rollover place the head themselves. The chest bends only over standing or walking legs.
+  const [, bow, , scratch, roll] = state.poseWeights;
+  const chestFree = !hasChest || state.calm ? 0 : (1 - Math.min(1, state.idleWeight)) * (1 - state.run);
+  updateGaze(
+    state.look,
+    sample,
+    heading + state.bowYaw,
+    modelScale,
+    1 - Math.min(1, bow + scratch + roll),
+    chestFree,
+    dt,
+  );
   if (sample.barking && !state.barking) state.barkTime = 0;
   if (sample.barking) state.barkTime += dt;
   state.barking = Boolean(sample.barking);
@@ -403,15 +403,20 @@ function hipSlide(leg, ahead, effort) {
 // whole stance. A stance reaches furthest at touchdown and lift-off, so only those two moments
 // count. They depend on the gait and not on the current phase, which keeps the body level: lowering
 // it frame by frame for whichever leg runs out would jerk every knee.
-function gaitCrouch(legs, s, ride, lean, activity) {
+function gaitCrouch(legs, s, ride, lean, backLength, activity) {
   const stance = stanceAt(s.run);
   const placement = (strideLengthAt(s.run) * stance * s.effort) / 2;
   let crouch = 0;
   for (const leg of legs) {
     const { x, z } = leg.upper.position;
+    const restZ = leg.restZ * backLength;
     const ahead = placement * Math.abs(strideRatioOf(leg, s, activity));
-    const along = ahead - hipSlide(leg, ahead, s.effort);
-    const across = Math.abs((placement * z * s.turnRate) / activity) + Math.abs(x) * (1 - Math.cos(lean));
+    // A turned chest carries its shoulder away from the paw.
+    const along = ahead - hipSlide(leg, ahead, s.effort) + Math.abs(z - restZ);
+    const across =
+      Math.abs((placement * restZ * s.turnRate) / activity) +
+      Math.abs(x) * (1 - Math.cos(lean)) +
+      Math.abs(x - leg.restX);
     const span = reach.stance * (leg.upperLength + leg.lowerLength);
     const height = Math.sqrt(Math.max(0, span * span - along * along - across * across));
     const touchdown = -phaseOffset(leg, s.run);
@@ -452,19 +457,31 @@ function poseTailTip(tail, tip, s, beat, wag, frequency, amplitude) {
   );
 }
 
-// Close to `angle` while it is small, and never past the limit.
-const flop = (angle) => tips.earLimit * Math.tanh(angle / tips.earLimit);
+const chestTurn = new Quaternion();
+const upward = new Vector3(0, 1, 0);
 
-// An ear leans back as the head tilts or speeds up, and to the side as the head rolls or turns.
-// `hangs` is -1 for a tip that points down: a push swings it the other way about its joint.
-function poseEar(bone, lag, side, hangs, share) {
-  const push = side * lag.yaw - tips.earSurge * lag.surge;
-  bone.rotation.set(flop(share * (hangs * push - lag.pitch)), 0, flop(-share * lag.roll));
+// Swing the head and the shoulders round with the chest. The paws stay where the gait puts them.
+function turnChest(chest, yaw, head, legs, backLength) {
+  if (!chest) return;
+  chest.rotation.y = yaw;
+  const pivot = chest.position.z * backLength;
+  const sin = Math.sin(yaw),
+    cos = Math.cos(yaw);
+  for (const { fore, upper, restX, restZ } of legs) {
+    if (!fore) continue;
+    const ahead = restZ * backLength - pivot;
+    upper.position.x = restX * cos + ahead * sin;
+    upper.position.z = pivot + ahead * cos - restX * sin;
+  }
+  const ahead = head.position.z - pivot;
+  head.position.x = ahead * sin;
+  head.position.z = pivot + ahead * cos;
+  head.quaternion.premultiply(chestTurn.setFromAxisAngle(upward, yaw));
 }
 
 export function applyDogPose(dog) {
   const s = dog.userData.motion;
-  const { rig, body, head, jaw, tail, tailTip, ears, earTips, legs } = dog.userData.parts;
+  const { rig, body, chest, head, jaw, tail, tailTip, ears, earTips, legs } = dog.userData.parts;
   const [seated, bow, lay, scratch, roll] = s.poseWeights;
   const sit = seated + scratch;
   const fold = smooth(roll / rollPose.foldThreshold);
@@ -493,7 +510,8 @@ export function applyDogPose(dog) {
     rigSource.head.pivot[0],
     rigSource.head.pivot[1] -
       s.run * (gallop.headDrop + gallop.headDipExtension * extension) -
-      roll * rollPose.headDrop -
+      // Loose ears hang below the head on its back, so it is held a little higher.
+      roll * (rollPose.headDrop + (earTips?.[0] ? earSpring.rollRoom : 0)) -
       scratch * scratchPose.headDrop,
     rigSource.head.pivot[2] * backLength + gallop.headForward * s.run - scratch * scratchPose.headBack,
   );
@@ -503,13 +521,12 @@ export function applyDogPose(dog) {
       bark.headPitch * s.bark +
       lie.headPitch * lay +
       rollPose.headPitch * fold,
-    turn * turning.headYaw + scratchPose.headYaw * scratch + rollPose.headYaw * roll,
+    gazeYaw(s.look, turn * turning.headYaw) + scratchPose.headYaw * scratch + rollPose.headYaw * roll,
     scratchPose.headRoll * scratch +
       idle.headSwayAmplitude * Math.sin(s.time * idle.headSwayFrequency) * (1 - s.effort),
   );
-  s.head.pitch = rig.rotation.x + head.rotation.x;
-  s.head.yaw = head.rotation.y + s.bowYaw;
-  s.head.roll = rig.rotation.z + head.rotation.z;
+  for (const leg of legs) leg.upper.position.z = leg.restZ * backLength;
+  turnChest(chest, s.look.chestYaw, head, legs, backLength);
   jaw.rotation.x = rest.jawPitch + s.bark * bark.jawPitch + s.run * gallop.jawPitch;
   const wagFrequency = s.puppy ? idle.tailFrequency.puppy : idle.tailFrequency.adult;
   const wagAmplitude = s.puppy ? idle.tailAmplitude.puppy : idle.tailAmplitude.adult;
@@ -525,23 +542,19 @@ export function applyDogPose(dog) {
   );
   // Only models with bones for the tips have these, so the other dogs pose as before.
   if (tailTip) poseTailTip(tail, tailTip, s, beat, wag, wagFrequency, wagAmplitude);
-  ears.forEach((ear, i) => {
-    const tip = earTips?.[i];
-    if (tip) {
-      const side = i ? 1 : -1;
-      poseEar(ear, s.earLag, side, 1, tips.earRoot);
-      poseEar(tip, s.earTipLag, side, tip.userData.flockBoneEnd?.[1] < 0 ? -1 : 1, tips.earTip);
-      return;
-    }
-    ear.rotation.x =
-      gallop.earPitch * s.run + rest.earBounce * s.effort * Math.sin(beat + i * rest.earPhase) + bark.earPitch * s.bark;
-    ear.rotation.z = (i ? -1 : 1) * (playBow.earRoll * bow + rollPose.earRoll * fold);
-  });
+  // One bone per ear can't swing, so it keeps to the beat of the gait.
+  if (!earTips?.[0])
+    ears.forEach((ear, i) => {
+      ear.rotation.x =
+        gallop.earPitch * s.run +
+        rest.earBounce * s.effort * Math.sin(beat + i * rest.earPhase) +
+        bark.earPitch * s.bark;
+      ear.rotation.z = (i ? -1 : 1) * (playBow.earRoll * bow + rollPose.earRoll * fold);
+    });
 
   inverse.copy(rig.quaternion).invert();
   const activity = Math.max(0.01, s.localSpeed + Math.abs(s.turnRate) * turning.pivotStrideRate);
-  for (const leg of legs) leg.upper.position.z = leg.restZ * backLength;
-  rig.position.y -= gaitCrouch(legs, s, ride, lean, activity);
+  rig.position.y -= gaitCrouch(legs, s, ride, lean, backLength, activity);
   for (const leg of legs) {
     const phase = (s.stride + phaseOffset(leg, s.run) + 2) % 1;
     const stance = stanceAt(s.run);
@@ -550,7 +563,8 @@ export function applyDogPose(dog) {
     const stanceTravel = strideLengthAt(s.run) * stance * s.effort;
     const placement = stanceTravel * (phase < stance ? 0.5 - phase / stance : smooth(swing) - 0.5);
     // Yaw sweeps the fore and hind hips sideways in opposite directions.
-    const footX = leg.upper.position.x + (placement * leg.upper.position.z * s.turnRate) / activity;
+    const restZ = leg.restZ * backLength;
+    const footX = leg.restX + (placement * restZ * s.turnRate) / activity;
     const arc = Math.sin(Math.PI * swing);
     // Follow through after lift-off, then reach past touchdown during swing. At a walk the paw leaves
     // and meets the ground at the speed of the ground, so its motion has no jolt at either moment.
@@ -560,7 +574,7 @@ export function applyDogPose(dog) {
     const poseReach = leg.fore
       ? sitPose.foreReach * sit + lie.foreReach * lay + playBow.foreReach * bow
       : sitPose.hindReach * sit + lie.hindReach * lay + playBow.hindReach * bow;
-    const footZ = leg.upper.position.z + (placement + followThrough) * strideRatio + poseReach;
+    const footZ = restZ + (placement + followThrough) * strideRatio + poseReach;
     const lift = arc * arc * s.effort * mix(walk.lift, leg.fore ? gallop.foreLift : gallop.hindLift, s.run);
     const foot = leg.target.set(
       footX + leg.side * (lie.stanceWidth * lay + sitPose.stanceWidth * sit),
@@ -585,11 +599,14 @@ export function applyDogPose(dog) {
     const { x, y, z } = leg.target;
     plantLeg(leg, x, y, z, rig, fold, scratch, scratchBeat);
   }
+  if (earTips?.[0]) swingEars(s.ears, dog.userData.parts, s.spin, s.speed / dog.scale.x, s.calm, s.frameTime);
+  s.frameTime = 0;
   if (roll > 0) groundRoll(dog, rig);
 }
 
 export function updatePipPose(dog, sample, dt) {
   if (!(dt > 0) || !Number.isFinite(dt)) return;
-  updatePipMotion(dog.userData.motion, sample, dt, dog.scale.x);
+  const { motion, parts } = dog.userData;
+  updatePipMotion(motion, sample, dt, dog.scale.x, Boolean(parts.chest));
   applyDogPose(dog);
 }

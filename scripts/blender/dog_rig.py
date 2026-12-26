@@ -11,10 +11,18 @@ from pathlib import Path
 
 import numpy as np
 
+from sdf import fade
+
 ROOT = Path(__file__).resolve().parents[2]
 ACTORS = ROOT / 'src/assets/actors'
 RIG = json.loads((ACTORS / 'dog-rig.json').read_text())
 MOTION = json.loads((ACTORS / 'dog-motion.json').read_text())
+
+
+# Where the spine bends when the dog looks far to one side, and the stretch of back that
+# shares the bend, in metres ahead of the middle of the body.
+CHEST_JOINT = 0.08
+CHEST_BLEND = (-0.18, 0.32)
 
 
 def blender(pivot):
@@ -38,6 +46,7 @@ def skeleton(joints):
     add('Rig', None, [0, MOTION['rig']['height'], 0])
     for part in ('Body', 'Tail', 'Head'):
         add(part, 'Rig', RIG[part.lower()]['pivot'])
+    add('Chest', 'Body', [0, 0, CHEST_JOINT])
     tail = bones['Tail'][1]
     bones['TailTip'] = ('Tail', tail + turn_x(-MOTION['rig']['tailPitch']) @ (np.asarray(joints['Tail'][0]) - tail))
     for ear in ('EarLeft', 'EarRight'):
@@ -143,7 +152,7 @@ def diffuse_weights(points, edges, owners, ears, bones, limit=4):
             own = owners == names.index(name.removesuffix('Tip'))
             exact = (share == 1) | (own & (share == 0))
             branch[name] = np.where(exact, share, blur(share, SOFTNESS['Ear']))
-        elif name not in ('Rig', 'Body'):
+        elif name not in ('Rig', 'Body', 'Chest'):
             kind = next(k for k in SOFTNESS if name == k or name.endswith(k))
             branch[name] = blur(mask.astype(float), SOFTNESS[kind])
         return mask
@@ -169,6 +178,15 @@ def part_ears(weights, bones):
             moved = np.where(weights[:, lesser] <= weights[:, greater], weights[:, lesser], 0) * (weights[:, tip] > 0)
             weights[:, first] += moved
             weights[:, lesser] -= moved
+    return weights
+
+
+def split_chest(points, weights, bones):
+    """Give the front of the body to the chest bone, gradually along the back."""
+    body, chest = list(bones).index('Body'), list(bones).index('Chest')
+    share = weights[:, body] * fade(-points[:, 1], *CHEST_BLEND)
+    weights[:, chest] += share
+    weights[:, body] -= share
     return weights
 
 

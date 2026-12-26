@@ -129,7 +129,7 @@ const dogSkeleton = {
 };
 
 // Bones a dog may add. The runtime poses them only when the model has them.
-const optionalDogBones = { TailTip: 'Tail', EarLeftTip: 'EarLeft', EarRightTip: 'EarRight' };
+const optionalDogBones = { Chest: 'Body', TailTip: 'Tail', EarLeftTip: 'EarLeft', EarRightTip: 'EarRight' };
 
 const poseClose = (value, expected) => Math.abs(value - expected) < 1e-5;
 const vectorClose = (value, expected) => expected.every((axis, index) => poseClose(value[index], axis));
@@ -173,8 +173,8 @@ function validateDog(model, named, sceneNodes, variant) {
     'DogMesh must be the only mesh and use one skin with inverse bind matrices',
   );
   const nodeIndex = (name) => named.get(name)?.index;
-  const tips = Object.keys(optionalDogBones).filter((name) => named.has(name));
-  const joints = ['Rig', ...Object.values(dogSkeleton).flat(), ...tips];
+  const extras = Object.keys(optionalDogBones).filter((name) => named.has(name));
+  const joints = ['Rig', ...Object.values(dogSkeleton).flat(), ...extras];
   const unbound = joints.filter((joint) => !skin.joints.includes(nodeIndex(joint)));
   assert(unbound.length === 0, `dog skin must bind the animation joints: ${unbound.join(', ')}`);
   for (const [parent, children] of Object.entries({ Dog: ['DogMesh', 'Rig'], ...dogSkeleton })) {
@@ -183,7 +183,7 @@ function validateDog(model, named, sceneNodes, variant) {
       `"${parent}" must directly contain ${children.join(', ')}`,
     );
   }
-  for (const name of tips) {
+  for (const name of extras) {
     const parent = optionalDogBones[name];
     assert(named.get(parent).node.children?.includes(nodeIndex(name)), `"${parent}" must directly contain ${name}`);
   }

@@ -30,4 +30,5 @@ export const POSES = {
   rolling: { weights: [0, 0, 0, 0, 0.5], idleWeight: 0.5 },
   roll: { weights: [0, 0, 0, 0, 1], idleWeight: 1, time: 0.3 },
   bark: { bark: 1, barking: true },
+  look: { look: { attention: 1, headYaw: 0.785, chestYaw: 0.436 } },
 };
