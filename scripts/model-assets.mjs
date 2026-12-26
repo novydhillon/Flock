@@ -1,3 +1,4 @@
+import { measureModelBudget, checkModelBudget, checkSetBudget } from './model-budgets.mjs';
 import { measureExport, checkReference } from './measure-livestock.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
@@ -220,7 +221,7 @@ function validateDog(model, named, sceneNodes, variant) {
   }
 }
 
-async function bake(entry, projectRoot) {
+async function bake(entry, projectRoot, catalog) {
   const {
     id,
     source,
@@ -309,6 +310,18 @@ async function bake(entry, projectRoot) {
     triangles > 0 && triangles <= maxTriangles,
     `triangle count ${triangles} exceeds supported range 1–${maxTriangles}`,
   );
+  const metrics = measureModelBudget(model, payload);
+  checkModelBudget(entry, metrics, catalog.families);
+  if (['sheep', 'cow'].includes(entry.family) && (entry.variant ?? 'gameplay') === 'gameplay') {
+    assert(
+      model.skins?.length === 1 &&
+        sceneNodes.filter((node) => node.mesh !== undefined).every((node) => node.skin === 0) &&
+        metrics.drawCalls === 1,
+      `${id}: gameplay herd must be skinned and instancing-compatible with one draw per species`,
+    );
+  }
+
+  const instanceCount = catalog.instanceCounts?.[entry.family];
   const sha256 = hash(payload);
   return {
     id,
@@ -319,7 +332,10 @@ async function bake(entry, projectRoot) {
     license: entry.license,
     ...(entry.deferred && { deferred: true }),
     dependencies,
-    triangles,
+    ...metrics,
+    family: entry.family,
+    variant: entry.variant ?? entry.dogVariant ?? 'gameplay',
+    instanceCount,
     sha256,
     bytes: payload.length,
     output: `assets/${id}-${sha256.slice(0, 12)}.glb`,
@@ -344,6 +360,7 @@ function expandDogModels(dogs) {
       root: 'Dog',
       meshes: { DogMesh: ['POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0'] },
       dogVariant,
+      family: 'dog',
       deferred: dogVariant === 'preview' || (id !== 'buddy' && id !== 'pip'),
       license,
     })),
@@ -383,7 +400,7 @@ export async function bakeModelAssets(projectRoot = project) {
   const models = await Promise.all(
     entries.map(async (entry) => {
       try {
-        return await bake(entry, projectRoot);
+        return await bake(entry, projectRoot, catalog);
       } catch (error) {
         throw fail(entry.source, error);
       }
@@ -399,7 +416,8 @@ export async function bakeModelAssets(projectRoot = project) {
     bytes <= catalog.maxBytes,
     `${catalogFile}: baked GLBs exceed total byte budget (${bytes}/${catalog.maxBytes})`,
   );
-  return { version: 1, licenses: catalog.licenses, bytes, models };
+  const budget = checkSetBudget(models, catalog.setBudget);
+  return { version: 1, licenses: catalog.licenses, bytes, budget, models };
 }
 
 export function flockModelAssets() {

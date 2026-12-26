@@ -217,3 +217,135 @@ test('tiny runtime rig measures vertices with head pivots and species scale', ()
     /Empty rig geometry/,
   );
 });
+
+import { measureModelBudget, checkModelBudget, checkSetBudget } from '../scripts/model-budgets.mjs';
+
+function budgetFixture(textured = true) {
+  // An actual one-pixel PNG, embedded after a three-vertex float position buffer.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jk1sAAAAASUVORK5CYII=',
+    'base64',
+  );
+  const binary = Buffer.concat([Buffer.alloc(36), ...(textured ? [png] : [])]);
+  const model = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }],
+    buffers: [{ byteLength: binary.length }],
+    materials: [{}],
+  };
+  if (textured) {
+    model.bufferViews.push({ buffer: 0, byteOffset: 36, byteLength: png.length });
+    model.images = [{ bufferView: 1, mimeType: 'image/png' }];
+    model.textures = [{ source: 0 }];
+    model.materials[0].pbrMetallicRoughness = { baseColorTexture: { index: 0 } };
+  }
+  const json = Buffer.from(JSON.stringify(model));
+  const jsonLength = Math.ceil(json.length / 4) * 4;
+  const binLength = Math.ceil(binary.length / 4) * 4;
+  const payload = Buffer.alloc(28 + jsonLength + binLength);
+  payload.write('glTF');
+  payload.writeUInt32LE(2, 4);
+  payload.writeUInt32LE(payload.length, 8);
+  payload.writeUInt32LE(jsonLength, 12);
+  payload.write('JSON', 16);
+  payload.fill(0x20, 20, 20 + jsonLength);
+  json.copy(payload, 20);
+  payload.writeUInt32LE(binLength, 20 + jsonLength);
+  payload.write('BIN\0', 24 + jsonLength);
+  binary.copy(payload, 28 + jsonLength);
+  return { model, payload };
+}
+
+const budgetEntry = { id: 'fixture-sheep', family: 'sheep', variant: 'gameplay' };
+const budgetLimits = {
+  maxTriangles: 2,
+  maxBytes: 4096,
+  maxTextureSize: 2,
+  maxTextureCount: 2,
+  maxMaterials: 2,
+  maxDrawCalls: 2,
+};
+
+test('family budgets accept a measured textured asset under every cap and exactly at each cap', () => {
+  const { model, payload } = budgetFixture();
+  const metrics = measureModelBudget(model, payload);
+  assert.equal(metrics.triangles, 1);
+  assert.equal(metrics.bytes, payload.length);
+  assert.equal(metrics.textureSize, 1);
+  assert.equal(metrics.textureCount, 1);
+  assert.equal(metrics.materials, 1);
+  assert.equal(metrics.drawCalls, 1);
+  assert.ok(metrics.gpuBytes >= 40);
+  assert.doesNotThrow(() => checkModelBudget(budgetEntry, metrics, { sheep: { gameplay: budgetLimits } }));
+  const atCaps = Object.fromEntries(
+    Object.keys(budgetLimits).map((limit) => [limit, metrics[limit[3].toLowerCase() + limit.slice(4)]]),
+  );
+  assert.doesNotThrow(() => checkModelBudget(budgetEntry, metrics, { sheep: { gameplay: atCaps } }));
+});
+
+for (const [metric, limit] of Object.entries({
+  triangles: 'maxTriangles',
+  bytes: 'maxBytes',
+  textureSize: 'maxTextureSize',
+  textureCount: 'maxTextureCount',
+  materials: 'maxMaterials',
+  drawCalls: 'maxDrawCalls',
+})) {
+  test(`exceeding ${limit} identifies the asset and the limit`, () => {
+    const { model, payload } = budgetFixture();
+    const metrics = measureModelBudget(model, payload);
+    const limits = { ...budgetLimits, [limit]: metrics[metric] };
+    assert.throws(
+      () =>
+        checkModelBudget(budgetEntry, { ...metrics, [metric]: metrics[metric] + 1 }, { sheep: { gameplay: limits } }),
+      (error) => error.message.includes('fixture-sheep') && error.message.includes(limit),
+    );
+  });
+}
+
+test('unknown families fail even when the asset is below all numeric caps', () => {
+  const { model, payload } = budgetFixture();
+  assert.throws(
+    () => checkModelBudget({ ...budgetEntry, family: 'missing' }, measureModelBudget(model, payload), {}),
+    /fixture-sheep: .*family.*missing|fixture-sheep: .*missing.*family/,
+  );
+});
+
+test('untextured geometry passes zero texture caps without inventing texture memory', () => {
+  const { model, payload } = budgetFixture(false);
+  const metrics = measureModelBudget(model, payload);
+  assert.equal(metrics.textureCount, 0);
+  assert.equal(metrics.textureSize, 0);
+  assert.doesNotThrow(() =>
+    checkModelBudget(budgetEntry, metrics, {
+      sheep: { gameplay: { ...budgetLimits, maxTextureCount: 0, maxTextureSize: 0 } },
+    }),
+  );
+});
+
+test('set budgets share geometry across herd instances but charge transforms, joints and rendered triangles', () => {
+  const models = [{ id: 'fixture-sheep', triangles: 2, bytes: 100, gpuBytes: 200, instanceCount: 48, jointCount: 3 }];
+  const budget = { maxDownloadBytes: 100, maxGpuBytes: 200 + 48 * (64 + 3 * 64), maxSceneTriangles: 96 };
+  assert.doesNotThrow(() => checkSetBudget(models, budget));
+  for (const limit of Object.keys(budget)) {
+    assert.throws(
+      () => checkSetBudget(models, { ...budget, [limit]: budget[limit] - 1 }),
+      (error) => error.message.includes(limit),
+    );
+  }
+  assert.doesNotThrow(() => checkSetBudget([], { maxDownloadBytes: 0, maxGpuBytes: 0, maxSceneTriangles: 0 }));
+});
+
+test('texture sampler variants charge a decoded allocation for each texture object', () => {
+  const { model, payload } = budgetFixture();
+  const original = measureModelBudget(model, payload);
+  model.textures.push({ source: 0, sampler: 1 });
+  const measured = measureModelBudget(model, payload);
+  assert.equal(measured.textureCount, 2);
+  assert.equal(measured.gpuBytes, original.gpuBytes + 4);
+});

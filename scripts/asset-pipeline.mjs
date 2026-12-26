@@ -276,6 +276,45 @@ export function flockAssets(mode) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { assets, gzipBytes } = validateAssets();
   const baked = await bakeModelAssets();
+  console.table(
+    baked.models.map(
+      ({ id, triangles, bytes, textureSize, textureCount, materials, drawCalls, gpuBytes, instanceCount }) => ({
+        id,
+        triangles,
+        bytes,
+        textureSize,
+        textureCount,
+        materials,
+        drawCalls,
+        gpuBytes,
+        instanceCount,
+      }),
+    ),
+  );
+  console.log(baked.budget);
+  if (process.argv.includes('--transfer')) {
+    const mode = process.argv[process.argv.indexOf('--transfer') + 1];
+    const baseline = { release: 279482, development: 401072 }[mode];
+    if (!baseline) throw Error('--transfer requires release or development and a matching dist build');
+    const builtMode = readJson(root, 'dist/assets/flock-3d-manifest.json').mode;
+    if (builtMode !== (mode === 'release' ? 'production' : 'development'))
+      throw Error(`whole build: dist mode ${builtMode} does not match requested ${mode}`);
+
+    const bytes = filesUnder(join(root, 'dist'))
+      .filter((file) => /\.(html|css|js|glb)$/.test(file))
+      .reduce((sum, file) => sum + gzipSync(readFileSync(file)).length, 0);
+    const limit = Math.floor(baseline * 1.2);
+    console.log({
+      mode,
+      recipeGzipBytes: baseline,
+      gzipBytes: bytes,
+      approvedLimit: limit,
+      percentIncrease: (bytes / baseline - 1) * 100,
+    });
+    if (bytes > limit)
+      throw Error(`whole build: transfer ${bytes} exceeds approved 20% limit ${limit}; human approval required`);
+  }
+
   console.log(
     `Baked ${baked.models.length} models (${baked.bytes} bytes) and validated ${assets.length} procedural sources (${gzipBytes} compressed bytes).`,
   );

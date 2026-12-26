@@ -139,4 +139,39 @@ A catalog asset may name `"reference": "sheep"` or `"reference": "cow"`. `npm ru
 
 Regenerate the recorded dimensions with `node scripts/measure-livestock.mjs`. This reads `src/assets/actors/livestock-rigs.json`, recreates the primitive vertices, sculpt displacement, horn bends, rotations, head/leg pivots and species scale used in `src/rendering/models.js`, and writes `art/reference-dimensions.json`. It measures the neutral pose, including feet, horns and tail; it does not measure animated gestures or a collision footprint. Review reference changes when runtime recipes change.
 
-For this local task the user explicitly waived commit, push, PR and GitHub handoff steps. Device appearance and animation checks remain pending for future model consumers.
+Device appearance and animation checks remain pending for future model consumers.
+
+## Asset budgets — 26 December 2026
+
+FLOCK-155 adds build-time budgets only; no runtime or dependency changes.
+
+The authoritative limits are `families`, `instanceCounts` and `setBudget` in [art/catalog.json](../art/catalog.json). Each export must name a family; omitted variant means gameplay. Unknown families fail. Future families are inert until an asset names them. Existing dog-specific triangle/byte limits remain additional, tighter checks for the starter dogs. Family limits cannot be relaxed by entry overrides.
+
+| Family | Gameplay / preview triangles | Gameplay / preview bytes | Max texture edge, gameplay / preview | Texture count, gameplay / preview | Materials / draws (both variants) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| dog | 4000 / 30000 | 393216 / 2097152 | 512 / 1024 | 2 / 3 | 1 / 1 |
+| sheep | 2400 / 9000 | 262144 / 524288 | 512 / 1024 | 1 / 2 | 1 / 1 |
+| cow | 3200 / 12000 | 524288 / 1048576 | 512 / 1024 | 4 / 4 | 1 / 1 |
+| butterfly | 600 / 1200 | 32768 / 65536 | 256 / 256 | 0 / 1 | 2 / 2 |
+| rock | 240 / 480 | 24576 / 49152 | 256 / 256 | 0 / 1 | 1 / 1 |
+| bush | 2600 / 4000 | 98304 / 196608 | 512 / 512 | 0 / 1 | 4 / 4 |
+| tree | 1800 / 4000 | 196608 / 393216 | 512 / 1024 | 2 / 2 | 2 / 2 |
+| scenery | 4000 / 8000 | 262144 / 524288 | 512 / 1024 | 2 / 2 | 4 / 4 |
+| wildlife | 1200 / 4000 | 131072 / 262144 | 512 / 512 | 1 / 1 | 1 / 1 |
+| vegetation | 240 / 480 | 32768 / 65536 | 256 / 256 | 1 / 1 | 1 / 1 |
+
+Sheep and cow gameplay exports must be skinned, with a single primitive/draw per species, suitable for instancing. The cow's four coat layers share that draw: four embedded images/texture objects maximum, not four materials. These caps allow 115,200 sheep and 54,400 cow triangles at 48 sheep and 17 cows, below the existing bush workload of 312,320 triangles at the planning count. A 512-square RGBA8 layer with mips costs about 1.33 MiB; all four cow layers cost about 5.33 MiB. Keep normal/roughness maps within the same texture count. These are phone planning ceilings, not measured phone frame-rate guarantees. ADR 0003's WebGL 2 fallback remains the limiting target.
+
+Whole-set ceilings: **10,944,512 uncompressed GLB bytes** (the existing catalog ceiling, unchanged), **64 MiB estimated GPU storage**, and **1,500,000 instanced triangles**. Sum every catalog export, including deferred previews: geometry/textures once per export; instance transforms at 64 bytes and bone matrices at 64 bytes per joint per instance. Charge every registered dog export for three dogs even though they cannot all appear together. This deliberately overestimates resident catalog use. Scenery planning counts per export: butterfly 64, rock 256, bush 128, tree 128, scenery 256, wildlife 64, vegetation 2048. New exports consume the remaining total, rather than reserving space while absent. These are explicit planning envelopes, not claims that procedural placements are runtime-clamped to those counts; consumers must check their maximum placements when registering assets.
+
+GPU estimation charges the whole embedded binary buffer (including encoded image bytes, conservatively), plus each texture object (and each unused image) decoded as RGBA8 with a full mip chain. Thus packed images cannot hide texture memory behind compression. Counts include unused embedded images and texture objects; the largest edge includes both width and height. Draws count mesh primitives at every mesh node. GPU driver allocation, shader programs, framebuffers, shadows, terrain and procedural recipe geometry/textures are outside this **authored GLB set** estimate. Runtime peak memory/FPS still need real phone measurement; this is not a whole-process memory measurement.
+
+Repeat baseline with `npm run assets:check` (Node 22.12+ and installed locked dependencies). It reads catalogs and exports, validates, and prints each asset's triangles, bytes, texture edge/count, materials, draws, GPU estimate and instance count; it writes no files. Both builds enforce the same family and set caps and put measurements in the model manifest. On this worktree: 23 GLBs, **7,662,548 bytes**, **51,716,261 estimated GPU bytes**, **741,674 instanced triangles**, and 19 procedural sources at **11,006 gzip bytes**. Current assets leave about 14.7 MiB GPU headroom. Pip/Buddy measure 3,898/3,900 gameplay triangles and 28,500 preview triangles, with 512/1024-square textures (two/three embedded maps); eight starter dogs measure 1,790/6,400 triangles. Existing untextured rock/butterfly/bush measure 80/280/2,440 triangles. The limits preserve those measured assets with modest headroom; they do not justify filling every family cap simultaneously.
+
+### Transfer allowance remains a separate approval gate
+
+The 4 December approval above remains **approximately 20% over recipe revision `8828cb8537f58438b9c29a02bb96266464090dbb`**. It does not approve the catalog's uncompressed capacity. The [source validation record](validation/F-ASSET-005-source-validation.json) gives recipe gzip HTML/CSS/JS baselines of 279,482 release and 401,072 Dev bytes (recipe build had no GLBs). Integer 20% ceilings are 335,378 and 481,286 bytes.
+
+For a reproducible conservative whole-set transfer check, run `npm run build`, then `npm run assets:check -- --transfer release`; use `npm run build:dev` followed by `npm run assets:check -- --transfer development` for Dev. The option requires the matching freshly built `dist/`. It sums per-file gzip of every HTML/CSS/JS/GLB, including deferred downloads, excludes fonts/audio/images/manifests as in the historical comparison, and fails above the unchanged approved ceiling. It reads dist and writes nothing. Ordinary `assets:check` enforces model budgets without requiring a build.
+
+Measured release whole-set transfer here is **6,001,284 gzip bytes**, already above the approved ceiling before new herd exports. This is a full catalog download envelope, not an initial page-load trace. **The current set and any plan to ship additional models need human approval for a larger transfer allowance, or payload reduction/re-scoping to meet the original allowance. No increase is approved by FLOCK-155.** The optional transfer check intentionally fails. Adding caps adds no GLB/network payload. The device comparison and memory criteria above remain pending.
