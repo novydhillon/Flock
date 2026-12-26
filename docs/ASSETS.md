@@ -128,15 +128,77 @@ Run from the repository root with Blender 5.2 (bundled Python/NumPy); no extra d
 ```sh
 blender --background art/blender/example.blend --python-exit-code 1 \
   --python scripts/export-gltf.py -- art/models/actors/example/gameplay.glb \
-  --bake-textures art/textures/example --no-animations
+  --bake-textures art/textures/example --texture-size 512 --no-animations
 ```
 
 With `--bake-textures` or `--preview`, only meshes visible in the active view layer and enabled for render are baked and exported; a plain export keeps every object. Preview reduction rejects shape keys before writing outputs and makes linked mesh data single-user. The active scene's meshes need non-overlapping UVs on the first UV map (smart projection is generated when absent). Shader materials should describe dielectric surfaces with base color, tangent-space normal and roughness; unsupported properties such as transmission, emission, metallic surfaces and displacement are outside this three-map contract. Cycles CPU bakes unlit diffuse color, tangent normals and roughness to PNG, then connects image inputs to glTF-compatible Principled materials. Maps are embedded in the GLB; standalone PNGs remain available for inspection. The command changes only the in-memory scene and writes exports and textures, never the source `.blend`. Skin weights and armatures remain in the export. Bake time depends on mesh and image size; `--texture-size` defaults to 1024.
 
-For an asset with a preview, add `--preview path/to/preview.glb --gameplay-ratio 0.5`. One command bakes once, exports full detail first, then applies mesh decimation for gameplay. Omit `--preview` for gameplay-only assets: no decimation is applied. Inspect reduced skin weights and silhouette before accepting art. Existing dog exports retain their specialized sculpt bake workflow; `scripts/blender/material_bake.py` handles Blender shader graphs separately.
+For an asset with a preview, add `--texture-size 1024 --preview path/to/preview.glb --gameplay-ratio 0.5 --gameplay-texture-size 512`. One command bakes once, exports full detail and 1024 maps first, then downsamples unique maps to 512 and applies mesh decimation for gameplay. Gameplay PNGs are saved under the bake directory's `gameplay/` subfolder, preserving preview PNGs. The gameplay size requires baking and preview and must be positive and no larger than the bake size. Omit `--preview` for gameplay-only assets: no decimation is applied. Inspect reduced skin weights and silhouette before accepting art. Existing dog exports retain their specialized sculpt bake workflow; `scripts/blender/material_bake.py` handles Blender shader graphs separately.
 
 A catalog asset may name `"reference": "sheep"` or `"reference": "cow"`. `npm run assets:check` then compares exported rest-scene height (Y) and length (Z), including node transforms, against [recorded dimensions](../art/reference-dimensions.json), with a relative tolerance of 10% on each dimension. Empty geometry and unknown references fail with the asset ID. Entries without a reference are unaffected; add the reference when the new livestock exports exist. Use identity mesh/rest transforms for skinned sources; animated poses are not measured.
 
 Regenerate the recorded dimensions with `node scripts/measure-livestock.mjs`. This reads `src/assets/actors/livestock-rigs.json`, recreates the primitive vertices, sculpt displacement, horn bends, rotations, head/leg pivots and species scale used in `src/rendering/models.js`, and writes `art/reference-dimensions.json`. It measures the neutral pose, including feet, horns and tail; it does not measure animated gestures or a collision footprint. Review reference changes when runtime recipes change.
 
 Device appearance and animation checks remain pending for future model consumers.
+
+## Asset budgets — 26 December 2026
+
+FLOCK-155 adds build-time budgets only. The authoritative limits are `families`, `instanceCounts` and `setBudget` in [art/catalog.json](../art/catalog.json). Each export names a family; omitted variant means gameplay. Unknown families fail. Families without exports consume no budget. Entry caps remain additional checks and cannot relax family caps.
+
+| Family | Gameplay / preview triangles | Gameplay / preview bytes | Texture edge gameplay / preview | Texture count gameplay / preview | Materials / draws |
+|---|---|---|---|---|---|
+| dog | 4000 / 30000 | 393216 / 2097152 | 512 / 1024 | 2 / 3 | 1 / 1 |
+| sheep | 2400 / 9000 | 1048576 / 2883584 | 512 / 1024 | 3 / 3 | 1 / 1 |
+| cow | 3200 / 12000 | 1572864 / 4456448 | 512 / 1024 | 6 / 6 | 1 / 1 |
+| butterfly | 600 / 1200 | 524288 / 2621440 | 256 / 1024 | 6 / 6 | 2 / 2 |
+| rock | 240 / 480 | 262144 / 262144 | 256 / 256 | 3 / 3 | 1 / 1 |
+| bush | 2600 / 4000 | 2097152 / 5505024 | 512 / 1024 | 12 / 12 | 4 / 4 |
+| tree | 2000 / 4000 | 1310720 / 3145728 | 512 / 1024 | 6 / 6 | 2 / 2 |
+| scenery | 4000 / 8000 | 2359296 / 6291456 | 512 / 1024 | 12 / 12 | 4 / 4 |
+| wildlife | 1200 / 4000 | 786432 / 1310720 | 512 / 512 | 3 / 3 | 1 / 1 |
+| vegetation | 240 / 480 | 262144 / 262144 | 256 / 256 | 3 / 3 | 1 / 1 |
+
+Non-dog counts reserve three maps per mesh object: current butterfly has two mesh nodes, pasture rock one and meadow bush four. Sheep/wildlife/vegetation plan one, cow/tree two and scenery up to four; future exports must verify those replacement units. Match the exporter's `--texture-size` (preview or gameplay-only) and `--gameplay-texture-size` (reduced gameplay) to the family edge cap: rock 256 for both variants, butterfly gameplay 256, vegetation 256 for both. The default 1024 does not fit these families.
+
+Non-dog byte caps use measured embedded PNGs from the checked-in dog GLBs: six 512-square images span 33,663–89,558 bytes and four 1024-square images span 192,503–273,243 bytes. Reserve 128 KiB per 512 map, 384 KiB per 1024 map and an area-scaled 32 KiB per 256 map (an estimate, no 256 sample). Add 160 bytes per allowed triangle for geometry/attributes plus 64 KiB for metadata, skin and animation, then round up to 256 KiB. Entry caps for butterfly, rock and bush match gameplay family caps. These are planning allowances, not compression guarantees; download size is waived for now while the existing whole-set guards and GPU ceiling still apply.
+
+Sheep and cow gameplay exports must be skinned with one primitive/draw per species. Sheep, rock, butterfly and bush allow base color, normal and roughness. Cow allows four coat colors plus one shared normal and one shared roughness: six textures, one material/draw. A 512-square RGBA8 map including mips costs 1,398,100 bytes; three sheep maps plus six cow maps cost 12,582,900 bytes (12 MiB). Current authored assets leave 14.66 MiB of the 64 MiB GPU ceiling; those nine future maps alone leave 2.66 MiB for their buffers, encoded images, transforms and bones. Future assets must pass the actual set check; this does not reserve space or promise simultaneous family caps fit. Sheep/cow have no planned previews. Phone performance remains unmeasured.
+
+### Placement measurements and triangle ceiling
+
+**The scene triangle ceiling is 2,900,000, exceeding 2,000,000.** Run `node scripts/measure-asset-instances.mjs` from the root with Node 22.12+ and installed dependencies. It reads the real world and placement modules, generates all 100 campaign levels (indexes 0–99, default seeds), and reports counts and the first public level attaining each maximum. It writes nothing. These campaign maxima do not bound arbitrary custom seeds.
+
+| Family / component | Maximum | Public level |
+|---|---|---|
+| tree: interior non-rock obstacles plus outer tree sites | 349 | 80 |
+| bush: root hedges + field hedges + outer sites + meadow clusters | 583 | 80 |
+| root hedge bushes alone (four per selected interior tree) | 372 | 80 |
+| field hedge bushes alone | 44 | 23 |
+| outer bushes alone | 75 | 6 |
+| cluster bushes alone | 106 | 52 |
+| rock: physical pasture rocks plus outer sites | 158 | 6 |
+| butterfly population | 8 | 6 |
+| other wildlife: bird + rabbit + squirrel | 18 | 46 |
+| sheep / cow | 48 / 17 | 21 |
+| scenery assembly upper bound | 284 | 91 |
+| vegetation clump upper bound | 3494 | 16 |
+
+The bush maximum is the maximum of each level's combined total, not the sum of independent component maxima. Field hedges follow the renderer's non-stone target segments and `ceil(segment length / hedgeSpacing)`. Root selection uses `hasRootHedge`; meadow clusters use `generateBushClusters`; exterior sites use `outerScenerySites`. Wildlife counts use `wildlifePopulation`, including storm suppression; invisible failed placements still allocate slots. Dogs retain the three-active-dog allowance per export.
+
+Scenery has no registered GLB slot yet. Its count is an upper bound in whole assemblies: candidate interior flower patches + accepted outer flower patches + fence segments + gates + bridges + one destination. A fence assembly includes its posts/rails and subdivisions. Vegetation sums candidate tufts, outer grass, rough pasture clumps (2000 cap), additional rough outer rosettes both interior/exterior bank-reed caps and 30 water clumps per river. Renderer-local rejection/random streams can reduce those two bounds. These definitions must be checked against any future asset's actual replacement unit, especially individual fence components, individual water blades or flowers within a patch; the generic family counts do not claim those are all separate exports today.
+
+The measurement also counts actual wood geometry plus crown and mark triangles using the renderer's sphere tessellation: tree tiers are 1348, 1572 and 1796 triangles. The tree gameplay cap is 2000 (11.4% above the largest tier); bush stays 2600 (6.6% above its measured 2440). At measured counts these family caps charge 698,000 tree and 1,515,800 bush triangles. Existing other exports charge 405,834; adding sheep at 48 × 2400 = 115,200 and cow at 17 × 3200 = 54,400 gives 2,789,234, leaving 110,766 triangles (4%) below 2,900,000. This accounts for a future tree export without shrinking existing bushes. Absent families are still inert, so future models consume remaining capacity and can require an explicit rebudget.
+
+### Accounting and current check
+
+Whole-set ceilings are **33,554,432 uncompressed GLB bytes**, **67,108,864 estimated GPU bytes (64 MiB)** and **2,900,000 instanced triangles**. The owner waived download-size limiting for now on 26 December 2026, to optimise later; the byte ceiling is raised to 32 MiB as a temporary catalog guard, rather than the previous 10,944,512-byte restriction. Both catalog `maxBytes` and `setBudget.maxDownloadBytes` use 33,554,432. Per-family byte caps still apply.
+
+Sum every registered export including deferred previews, geometry/textures once per export, transforms at 64 bytes and bone matrices at 64 bytes per joint per instance. Every dog export is charged for three dogs, although all exports cannot appear together. Triangles/draws are counted once over active-scene mesh nodes, including repeated mesh instances and excluding detached nodes. GPU estimation charges the whole embedded buffer (including encoded images), plus RGBA8 decoded images with full mip chains per texture object (and unused image). This includes unused images and sampler variants. PNG/JPEG dimensions include both width and height.
+
+`npm run assets:check` validates and reports without writing files. Both Vite builds enforce the same caps. Current result: **23 GLBs, 7,662,548 bytes, 51,735,525 estimated GPU bytes, 1,828,354 instanced triangles**; 19 procedural sources total 11,006 gzip bytes. The larger bush count is included. Driver allocation, shaders, framebuffers, shadows, terrain and procedural resources are outside the authored GLB GPU estimate. Device memory/FPS checks remain pending.
+
+### Transfer size is reported, not capped
+
+The owner's 26 December waiver supersedes the 4 December 20% transfer ceiling above. To measure, run `npm run build`, then `npm run assets:check -- --transfer release`; use `npm run build:dev` and `--transfer development` for Dev. Release requires manifest mode `production`, development requires `qa`; a mismatch fails.
+
+The report sums per-file gzip of HTML, CSS, JS and GLB in fresh `dist/`, including deferred downloads, excluding fonts/audio/images/manifests. Recipe baselines are 279,482 release and 401,072 Dev bytes from the [source validation record](validation/F-ASSET-005-source-validation.json). It never fails on transfer size. Earlier release evidence was 6,001,284 gzip bytes on 26 December 2026; this rework did not repeat that build measurement. This is a full catalog envelope, not an initial load trace.

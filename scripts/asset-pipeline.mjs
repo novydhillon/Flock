@@ -273,9 +273,49 @@ export function flockAssets(mode) {
   };
 }
 
+export function measureTransfer(root, mode) {
+  const baseline = { release: 279482, development: 401072 }[mode];
+  if (!baseline) throw Error('--transfer requires release or development and a matching dist build');
+  const builtMode = readJson(root, 'dist/assets/flock-3d-manifest.json').mode;
+  if (builtMode !== (mode === 'release' ? 'production' : 'qa'))
+    throw Error(`whole build: dist mode ${builtMode} does not match requested ${mode}`);
+
+  const bytes = filesUnder(join(root, 'dist'))
+    .filter((file) => /\.(html|css|js|glb)$/.test(file))
+    .reduce((sum, file) => sum + gzipSync(readFileSync(file)).length, 0);
+  // Report only: the owner waived the 20% transfer ceiling on 26 December 2026 until payload is optimised.
+  return {
+    mode,
+    recipeGzipBytes: baseline,
+    gzipBytes: bytes,
+    percentIncrease: (bytes / baseline - 1) * 100,
+  };
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { assets, gzipBytes } = validateAssets();
   const baked = await bakeModelAssets();
+  console.table(
+    baked.models.map(
+      ({ id, triangles, bytes, textureSize, textureCount, materials, drawCalls, gpuBytes, instanceCount }) => ({
+        id,
+        triangles,
+        bytes,
+        textureSize,
+        textureCount,
+        materials,
+        drawCalls,
+        gpuBytes,
+        instanceCount,
+      }),
+    ),
+  );
+  console.log(baked.budget);
+  if (process.argv.includes('--transfer')) {
+    const mode = process.argv[process.argv.indexOf('--transfer') + 1];
+    console.log(measureTransfer(root, mode));
+  }
+
   console.log(
     `Baked ${baked.models.length} models (${baked.bytes} bytes) and validated ${assets.length} procedural sources (${gzipBytes} compressed bytes).`,
   );
