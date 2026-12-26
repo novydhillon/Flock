@@ -157,9 +157,9 @@ test('game recipes reject edits that exceed rendering budgets or lose a bound ma
       area: 'actors',
       asset: 'dog-motion',
       edit: (data) => {
-        data.ears.tuck.until = 1;
+        data.ears.rollover.leftBack.from = 1;
       },
-      error: /dog-motion\.json: ears\.tuck\.until must be a number between/,
+      error: /dog-motion\.json: ears\.rollover\.leftBack\.from must be a number between/,
     },
     {
       area: 'environment',

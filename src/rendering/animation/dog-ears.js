@@ -112,17 +112,25 @@ const turnBy = (vector) => {
   const size = Math.hypot(...vector);
   return new Quaternion().setFromAxisAngle(new Vector3(...vector).divideScalar(size), size);
 };
-const tuckedRoot = turnBy(spring.tuck.root);
-const tuckedTip = turnBy(spring.tuck.tip);
+const placeOf = ({ from, by, root, tip }) => ({ from, by, root: turnBy(root), tip: turnBy(tip) });
+const leftSide = placeOf(spring.rollover.leftSide);
+const leftBack = placeOf(spring.rollover.leftBack);
+const rightBack = placeOf(spring.rollover.rightBack);
 
-// Every rollover goes over the left side, where the ear under the head has no room to hang. It lies along the head
-// there, clear of the skull and the floor, and the springs take over again before and after.
-function tuckIn(ear, tip, roll) {
-  const { from, until } = spring.tuck;
-  const weight = smooth(roll / from) * smooth((1 - roll) / (1 - until));
+function lay(ear, tip, place, roll) {
+  const weight = smooth((roll - place.from) / (place.by - place.from));
   if (weight === 0) return;
-  ear.quaternion.slerp(tuckedRoot, weight);
-  tip.quaternion.slerp(tuckedTip, weight);
+  ear.quaternion.slerp(place.root, weight);
+  tip.quaternion.slerp(place.tip, weight);
+}
+
+// The ground leaves the ears of a dog on its side or back no room to hang, so there each has a fixed place, clear of
+// the skull and the floor. Every rollover goes over the left side, where that ear lies along the head. On the back
+// both fall open to the sides. The springs move the ears before and after.
+function layEars([left, right], [leftTip, rightTip], roll) {
+  lay(left, leftTip, leftSide, roll);
+  lay(left, leftTip, leftBack, roll);
+  lay(right, rightTip, rightBack, roll);
 }
 
 function swingEar(side, tip, spin, share, calm, dt) {
@@ -211,5 +219,5 @@ export function swingEars(state, { rig, head, ears, earTips }, spin, ahead, roll
     bend(ears[i], rootAngle, spring.root.limit);
     bend(earTips[i], tipAngle, spring.tip.limit);
   }
-  tuckIn(ears[0], earTips[0], roll);
+  layEars(ears, earTips, roll);
 }

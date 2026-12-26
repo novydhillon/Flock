@@ -10,7 +10,7 @@ import { createGaze, gazeYaw, updateGaze } from './dog-gaze.js';
 const GAMEPLAY = resolveConfig(settings, 'gameplay', CONFIG_CONTRACTS.gameplay);
 export const DOG_SOCIAL_RADIUS = GAMEPLAY.simulation.dogSocialRadius;
 export const BUDDY_BODY_SCALE = GAMEPLAY.simulation.buddyBodyScale;
-const { clips, idle, rig: rest, turn: turning, tips, ears: earSpring, reach, contactRecovery } = motion;
+const { clips, idle, rig: rest, turn: turning, tips, reach, contactRecovery } = motion;
 const { stand, sit: sitPose, playBow, lie, scratch: scratchPose, roll: rollPose, walk, gallop, bark } = clips;
 
 // Animation reads authoritative movement in world units/second; only joint-local
@@ -532,8 +532,6 @@ export function applyDogPose(dog) {
     rigSource.head.pivot[1] -
       s.run * (gallop.headDrop + gallop.headDipExtension * extension) -
       roll * rollPose.headDrop -
-      // Loose ears hang below the head on its back, so it is held a little higher.
-      (earTips?.[0] ? roll * roll * earSpring.rollRoom : 0) -
       scratch * scratchPose.headDrop,
     rigSource.head.pivot[2] * backLength + gallop.headForward * s.run - scratch * scratchPose.headBack,
   );
