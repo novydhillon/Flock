@@ -74,14 +74,32 @@ def compact_glb(path):
     )
 
 
+def visible_objects():
+    """Use the same view-layer and render visibility for baking and export."""
+    renderable = set()
+    def visit(collection):
+        if collection.hide_render:
+            return
+        renderable.update(collection.objects)
+        for child in collection.children:
+            visit(child)
+    visit(bpy.context.scene.collection)
+    return [obj for obj in bpy.context.view_layer.objects
+            if obj in renderable and obj.visible_get() and not obj.hide_render]
+
+
 def export_scene(destination, animations=True, apply_modifiers=False, animation_mode="ACTIONS", compact=False):
     path = Path(destination).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in visible_objects():
+        obj.select_set(True)
     result = bpy.ops.export_scene.gltf(
         filepath=str(path),
         export_format=FORMATS[path.suffix],
         export_yup=True,
         use_active_scene=True,
+        use_selection=True,
         export_apply=apply_modifiers,
         export_animations=animations,
         export_extras=path.suffix == ".glb",
@@ -134,12 +152,20 @@ def export_asset():
             parser.error('preview and gameplay must have different destinations')
         if not 0 < args.gameplay_ratio < 1 or args.texture_size < 1:
             parser.error('ratio must be between 0 and 1; texture size must be positive')
-        objects = [obj for obj in bpy.context.scene.objects if obj.type == 'MESH']
+        objects = [obj for obj in visible_objects() if obj.type == 'MESH']
         if not objects:
             parser.error('empty geometry')
+        if args.preview:
+            for obj in objects:
+                if obj.data.shape_keys:
+                    parser.error(f'{obj.name}: --preview reduction does not support shape keys')
+        # Baking assigns material slots and UVs too, so isolate linked data first.
+        for obj in objects:
+            if obj.data.users > 1:
+                obj.data = obj.data.copy()
         if args.bake_textures:
             sys.path.insert(0, str(Path(__file__).resolve().parent / 'blender'))
-            from dog_bake import bake_materials
+            from material_bake import bake_materials
             bake_materials(objects, args.bake_textures, args.texture_size)
         if args.preview:
             export_scene(args.preview, not args.no_animations, args.apply_modifiers, args.animation_mode, args.compact)

@@ -1,3 +1,4 @@
+import { sculptSphereVertices, bendHornVertices } from '../src/rendering/actor-shaping.js';
 import {
   Box3,
   CylinderGeometry,
@@ -25,24 +26,12 @@ export function measureRig(recipe) {
         const detail = p.detail ?? 10;
         geometry = new SphereGeometry(1, detail, p.sculpt === undefined ? 6 : Math.max(3, Math.round(detail * 0.6)));
         if (p.sculpt !== undefined) {
-          const a = geometry.attributes.position;
-          for (let i = 0; i < a.count; i++) {
-            const x = a.getX(i),
-              y = a.getY(i),
-              z = a.getZ(i);
-            const f = 1 + p.sculpt * Math.sin(x * 4.1 + z * 2.8) * Math.cos(y * 3.7 - z * 1.3);
-            a.setXYZ(i, x * f, y * f, z * f);
-          }
+          sculptSphereVertices(geometry.attributes.position, p.sculpt);
         }
       } else if (p.primitive === 'cylinder') geometry = new CylinderGeometry(p.radius, p.radius, p.height, 10);
       else if (p.primitive === 'bentHorn') {
         geometry = new CylinderGeometry(...p.radii, p.height, ...p.segments);
-        const a = geometry.attributes.position;
-        for (let i = 0; i < a.count; i++) {
-          const y = a.getY(i),
-            t = (y + p.height / 2) / p.height;
-          a.setXYZ(i, a.getX(i) + p.bend[0] * t + p.bend[1] * t * t, y, a.getZ(i) + p.bend[2] * t * t);
-        }
+        bendHornVertices(geometry.attributes.position, p.height, p.bend);
       } else throw new Error(`Unknown primitive ${p.primitive}`);
       const mesh = new Mesh(geometry, new MeshBasicMaterial());
       mesh.position.fromArray(p.at);
