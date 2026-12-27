@@ -1,3 +1,4 @@
+import { DOG_MODEL_SCALE } from './dog-model-scale.js';
 import { TREE_FOOTPRINT, INTERIOR_TREE_SCALE } from '../world/solid-footprints.js';
 import { visibleGroundHeight, outerScenerySites, outerHillSections, OUTER } from '../world/outer-landscape.js';
 import { buildOuterCliffs, outerRockPose } from './environment/outer-cliffs.js';
@@ -83,7 +84,6 @@ const {
   clips: { walk },
 } = actorMotion.livestock;
 const { hover, rotor } = actorMotion.drone.clips;
-const DOG_MODEL_SCALE = 1.35 * 0.75;
 const DOG_BODY_LENGTH = 1.8;
 const DOG_BODY_CENTER_HEIGHT = 0.65;
 // Ground radius, per unit of scale, that a bush must sit on.

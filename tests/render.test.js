@@ -18,6 +18,7 @@ import {
   drapeGroundGuide,
   alignGroundProp,
 } from '../src/rendering/terrain-view.js';
+import { DOG_MODEL_SCALE } from '../src/rendering/dog-model-scale.js';
 import { plantClumpGeometry, bankClumpSites } from '../src/rendering/environment/plant-clumps.js';
 import { createShowcase } from '../src/ui/landing-ui.js';
 import { defaultProfile } from '../src/progression/profile.js';
@@ -244,6 +245,7 @@ function setup({
     treeYaw ? 'tree.rotation.y=treeRotation()*Math.PI*2;' : 'tree.rotation.y=0;',
   );
   const context = {
+    DOG_MODEL_SCALE,
     TREE_FOOTPRINT,
     INTERIOR_TREE_SCALE,
     meadowAsset,

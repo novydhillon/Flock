@@ -408,6 +408,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/weather.test.js` | Seeded weather episodes, shared severity, lightning and atmosphere resources |
 | `tests/wandering.test.js` | Seeded straggler cohorts, five-second opportunities and conditional bolts |
 | `tests/water-effects.test.js` | Wetness/drying, pause/reset, safe puddles, bounded splashes, weather-driven ripple flow and clipped rock/footing wakes |
+| `tests/current-model-references.test.js` | World-space reference measurement/export, malformed and empty geometry; no Blender |
 | `tests/audio.test.js` | Audio activation races, idempotent soundtrack transport, scene-only pause, scheduling, ambience and disposal; shared WebAudio fixture in `tests/audio-fixture.js` |
 
 ```sh

@@ -182,6 +182,25 @@ The exporter reads the visible/renderable active-scene meshes and uses `scripts/
 
 `measure-livestock.mjs` needs Node 22.12+ and installed repository dependencies. It reads the runtime livestock recipe and writes `art/reference-dimensions.json` (metres, height Y and length Z, neutral pose including species scale, 10% tolerance). It exports `measureRig` for tiny-rig verification. Review regenerated measurements before replacing the baseline. Catalog assets opt into the check with `reference`; assets without it are unaffected. No rendering or Blender is needed for the reference measurement or check.
 
+## Current model references — 26 December 2026
+
+Prerequisites: Node 22+, locked dependencies installed (`npm ci`), and Blender 5.2.
+Run from the repository root:
+
+```powershell
+node scripts/capture-current-models.mjs --blender "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"
+```
+
+Alternatively set `BLENDER` to the executable path and omit `--blender`. No executable path is built into the tool. No npm packages are added.
+
+Outputs: `art/references/current/<id>.png` (900 × 340 contact images with front (+Z), side (+X), three-quarter, and a true 1 m mark) and `measurements.json` (world-space vertex bounds: height Y, length Z, width X, metres). All views are orthographic and use the same plain background. Each sheet fits its model independently; use the metre mark when comparing sheets. The tool rejects PNGs at or above 300,000 bytes and checks sheep/cow height and length against `art/reference-dimensions.json` within 0.00001 m. Catalog dogs include gameplay and preview exports, both at their gameplay placement scale; procedural livestock already include their recipe scale. Measurements use the exact triangles handed to Blender, including neutral skinning and all nested transforms.
+
+The [inventory](current-model-inventory.md) lists code sources, variable-size representatives and exclusions. Each measurement also records its source and assumptions. A model family with continuous level-dependent dimensions uses a documented representative rather than every possible placement. No animation or level terrain pose is applied.
+
+Side effects: validates and bakes catalog exports in memory; starts background Blender; creates temporary geometry files under the OS temporary directory and removes them on completion/failure; creates/overwrites the reference PNGs and JSON. Existing unrelated files are retained. Nothing is published, and no source assets are modified. Failed runs can leave some replaced PNGs; measurements are written only after all renders succeed.
+
+Limits: procedural canvas textures are replaced by material base colour in Node; vertex colours and embedded catalog albedo images/UVs are retained. Catalog normal, roughness and emissive maps are omitted. Blender lighting approximates the game's materials but does not execute Three.js shader patches, wind, animation, cutaways, shadows or emissive effects. These references establish neutral geometry comparisons, not observed game appearance or device performance. The inventory adapter must be updated when builders or placement rules change. Run `node --test tests/current-model-references.test.js` to test the measurement/export boundary without Blender.
+
 ## Authored model budgets — 26 December 2026
 
 `npm run assets:check` now prints per-export geometry, PNG/JPEG texture, material, draw and GPU estimates plus whole-set totals. Requires Node 22.12+ and locked dependencies; reads art/catalog.json, exports and procedural sources; writes nothing. Families without exports are inert. Both Vite builds enforce the same caps. See [asset budgets](../docs/ASSETS.md#asset-budgets--26-december-2026) for accounting and limits.
