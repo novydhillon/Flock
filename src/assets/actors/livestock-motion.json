@@ -123,7 +123,6 @@
           "base": 0.3,
           "perSpeed": 0.3,
           "maxReach": 0.24,
-          "toe": 0.08,
           "blendRate": 6,
           "easeRate": 9,
           "hysteresis": 0.3
@@ -209,7 +208,6 @@
           "base": 0.45,
           "perSpeed": 0.4,
           "maxReach": 0.32,
-          "toe": 0.08,
           "blendRate": 5,
           "easeRate": 7,
           "hysteresis": 0.3

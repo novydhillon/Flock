@@ -10,8 +10,8 @@ import { loadBakedModels } from './helpers/baked-models.js';
 
 const { sampleRate, skinned } = motion.livestock;
 const LEGS = ['FL', 'FR', 'BL', 'BR'];
-// What the two exports differ in: a point on the nose and on the crown at rest (metres), the look a cow and a sheep
-// take of their eyelids, and the drawn sizes and fastest ordinary speed of the species.
+// What the two exports differ in: a point on the nose and on the crown at rest (metres), and the drawn sizes and
+// fastest ordinary speed of the species.
 const SPECIES = {
   sheep: { nose: [0, 0.66, 0.6], crown: [0, 0.9, 0.36], speed: gameplay.simulation.sheepSpeed.value, sizes: [0.95] },
   cow: {
@@ -38,7 +38,7 @@ function each(title, body) {
     test(`${name}: ${title}`, () => {
       type = name;
       mesh = models[name];
-      rig = createLivestockRig(name, mesh.skeleton);
+      rig = createLivestockRig(name, mesh);
       pose = new Float32Array(rig.count * BONE_TEXELS * 4);
       body(SPECIES[name], skinned[name]);
     });
@@ -85,6 +85,25 @@ const vertices = (...bones) => {
       if (skinWeight.getComponent(i, k) > 0.9 && bones.includes(names[skinIndex.getComponent(i, k)])) found.push(i);
   return found;
 };
+
+/** The height of the lowest point of each hoof, from every vertex that mostly follows the leg's last bone. */
+const soles = (() => {
+  const cache = new Map();
+  return () => {
+    if (!cache.has(type)) {
+      const { skinIndex, skinWeight } = mesh.geometry.attributes,
+        follows = (bone, i) =>
+          [0, 1, 2, 3].some((k) => skinIndex.getComponent(i, k) === bone && skinWeight.getComponent(i, k) > 0.5);
+      cache.set(
+        type,
+        LEGS.map((name) =>
+          Array.from({ length: skinIndex.count }, (_, i) => i).filter((i) => follows(rig.index.get(name + 'Lower'), i)),
+        ),
+      );
+    }
+    return cache.get(type).map((hoof) => Math.min(...hoof.map((i) => skinned3(i).y)));
+  };
+})();
 
 each('a resting animal keeps the modelled pose, breathing by millimetres', () => {
   const state = walk({}, animal());
@@ -139,6 +158,30 @@ each(
       assert.ok(planted > 50);
       assert.ok(highest > 0.03, 'swinging hooves clear the ground');
     }
+  },
+);
+
+each(
+  'hooves stand on the grass through every stance and never sink into it',
+  ({ speed: ordinary, sizes }, { gaits }) => {
+    const bolt = gameplay.simulation.boltSpeed.value;
+    let deepest = Infinity,
+      highest = -Infinity;
+    for (const speed of [0.6, 1.4, 2.6, ordinary, 4.2, bolt, ...sizes.map((size) => bolt / size)]) {
+      const state = walk({}, animal(speed)),
+        gait = gaits[state.gait.blend];
+      for (let i = 0; i < 60; i++) {
+        state.gait.step.phase = i / 60;
+        write(state);
+        soles().forEach((sole, leg) => {
+          deepest = Math.min(deepest, sole);
+          if (!footCycle(i / 60 - gait.offsets[leg], gait.duty).lift) highest = Math.max(highest, sole);
+        });
+      }
+    }
+    const message = `soles from ${(deepest * 100).toFixed(1)} to ${(highest * 100).toFixed(1)} cm`;
+    assert.ok(deepest > -0.01, message);
+    assert.ok(highest < 0.01, message);
   },
 );
 
@@ -213,7 +256,11 @@ each('grazing brings the muzzle into the grass with every hoof on the ground', (
   write(state);
   const muzzle = Math.min(...vertices('Head', 'Jaw').map((i) => skinned3(i).y));
   assert.ok(muzzle > 0 && muzzle < 0.1, `muzzle ${muzzle} m up`);
-  feet().forEach((foot, i) => assert.ok(foot.distanceTo(rig.legs[i].rest) < 0.01));
+  feet().forEach((foot, i) => {
+    const { x, z } = rig.legs[i].rest;
+    assert.ok(Math.hypot(foot.x - x, foot.z - z) < 0.01, 'no hoof slides away');
+  });
+  soles().forEach((sole) => assert.ok(Math.abs(sole) < 0.01, `a sole is ${(sole * 100).toFixed(1)} cm off the grass`));
   write({ ...state, graze: 0 });
   assert.ok(Math.min(...vertices('Head', 'Jaw').map((i) => skinned3(i).y)) > 0.5);
 });

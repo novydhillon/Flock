@@ -1317,7 +1317,6 @@
               "base": "number",
               "perSpeed": "number",
               "maxReach": "number",
-              "toe": "number",
               "blendRate": "number",
               "easeRate": "number",
               "hysteresis": "number"
@@ -1403,7 +1402,6 @@
               "base": "number",
               "perSpeed": "number",
               "maxReach": "number",
-              "toe": "number",
               "blendRate": "number",
               "easeRate": "number",
               "hysteresis": "number"
