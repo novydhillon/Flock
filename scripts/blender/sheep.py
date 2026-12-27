@@ -52,8 +52,12 @@ class Sheep:
     }
     curl_radius = 0.034
     coats = COATS
+    coat_pictures = ()
+    # The image tiles of wool and of skin, each with the metres it covers.
+    tiles = (('sheep/sheep-wool', 0.42), ('sheep/sheep-clay', 0.55))
+    triangles, face_share, step = 2050, 2.0, 0.005
     # A horn turns from the first colour to the second towards its tip and in its rings.
-    horn, horn_ring = HORN, HORN_RING
+    horn, horn_ring, horn_rings, horn_rows, horn_sets = HORN, HORN_RING, 17, 11, 1
 
     def __init__(self):
         self.ears = {}
@@ -254,7 +258,7 @@ class Sheep:
         level /= np.linalg.norm(level)
         return np.cos(roll) * level + np.sin(roll) * np.cross(look, level)
 
-    def horn_line(self, side, count):
+    def horn_line(self, side, count, _kind=0):
         """Centres, radii and rings (0..1 along the horn) of a ram's horn curled round the ear."""
         t = np.linspace(0, 1, count)
         turn = np.radians(48 + 335 * t)

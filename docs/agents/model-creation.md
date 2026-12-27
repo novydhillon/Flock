@@ -73,12 +73,13 @@ Stop here until the human approves. The approved files go to `art/references/<ki
 
 ## Herd animals
 
-Sheep follow the same steps, with these differences. `scripts/blender/sheep.py` and `scripts/build-livestock-models.py` are the worked example, and the cow can reuse the build script, `herd_rig.py` and all of the runtime.
+Sheep follow the same steps, with these differences. `scripts/blender/sheep.py` and `cow.py` with `scripts/build-livestock-models.py` are the worked examples. They share the build script, `herd_rig.py` and all of the runtime.
 
 - There is one reduced version. It must keep [the herd contract](../ASSETS.md#sheep--27-december-2026): the 20 bones of ADR 0005, one mesh, one material and one draw.
 - Look at each variant, not only the first: swollen wool can open a ledge at the edge of the face, and a coat can bleed along a seam.
 - `node scripts/herd-turnaround.mjs` photographs the variants, the sheet's views and every pose. Run it once with `--webgl` too.
 - Check that the muzzle reaches the grass, that an eyelid covers the whole pupil, and that hooves stay put through a stride. The tests measure these on the real export.
+- For a patterned coat, draw the patch layout from the sheet, export it with `--hide-guides` and give it to the image tool as the input. Patches then stay where the sheet has them on every side.
 - Let islands follow a few hand-picked seams. Smart UV Project cut the sheep into many small islands, which added 700 vertices along seams and let the background show through in distant mipmaps.
 
 ## 9. Blind review and device acceptance
