@@ -471,12 +471,14 @@ class Cow:
             eyes[here] = EYE_WHITE + (PUPIL - EYE_WHITE) * (1 - fade(angle, 20, 23))[:, None]
         limbs = np.array([str(name)[-5:] == 'Lower' for name in bone])
         body = ~np.isin(bone, ['Head', 'Tail1', 'Tail2']) & ~limbs
+        # The hide pictures end above the knees; the belly at the same height keeps its patches.
+        thighs = np.array([str(name)[-5:] == 'Upper' for name in bone])
+        covered = body * (1 - thighs * fade(py, 258, 270))
         coats = {}
         for coat, tones in self.coats.items():
             tone = {name: rgb(value) for name, value in tones.items()}
             share, mottle = self.body_patches(coat, points)
-            # The hide pictures end above the knees and at the throat.
-            share = np.where(body, share * (1 - fade(py, 258, 270)), 0)
+            share = share * covered
             share = np.where(bone == 'Head', self.head_patches(coat, points), share)
             mottle = np.where(body, mottle, 1)
             color = (tone['base'] + (tone['patch'] - tone['base']) * share[:, None]) * mottle[:, None]
