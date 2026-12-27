@@ -326,7 +326,8 @@ async function bake(entry, projectRoot, catalog) {
     sockets,
     clips,
     license: entry.license,
-    ...(entry.deferred && { deferred: true }),
+    ...((entry.deferred || entry.variant === 'preview') && { deferred: true }),
+    slot: entry.slot ?? id,
     dependencies,
     ...metrics,
     family: entry.family,
@@ -352,6 +353,8 @@ function expandDogModels(dogs) {
     Object.entries({ gameplay, preview, ...overrides[id] }).map(([dogVariant, limits]) => ({
       ...limits,
       id: `dog-${id}-${dogVariant}`,
+      slot: `dog-${id}`,
+      variant: dogVariant,
       source: `art/models/actors/dogs/${id}/${dogVariant}.glb`,
       root: 'Dog',
       meshes: { DogMesh: ['POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0'] },
@@ -376,12 +379,17 @@ export async function bakeModelAssets(projectRoot = project) {
   const entries = [...catalog.assets, ...expandDogModels(catalog.dogs)];
   const ids = new Set();
   const sources = new Set();
-  for (const { id, source, root, license, maxBytes, maxTriangles } of entries) {
+  const slots = Object.create(null);
+  for (const { id, source, root, license, maxBytes, maxTriangles, slot = id, variant = 'gameplay' } of entries) {
     const rights = catalog.licenses?.[license];
     assert(
       typeof id === 'string' &&
         identifier.test(id) &&
         !ids.has(id) &&
+        typeof slot === 'string' &&
+        identifier.test(slot) &&
+        ['gameplay', 'preview'].includes(variant) &&
+        !slots[slot]?.[variant] &&
         /^art\/models\/(?:[a-z0-9-]+\/)+[a-z0-9-]+\.(?:gltf|glb)$/.test(source) &&
         !sources.has(source) &&
         typeof root === 'string' &&
@@ -390,8 +398,13 @@ export async function bakeModelAssets(projectRoot = project) {
         [maxBytes, maxTriangles].every((value) => Number.isSafeInteger(value) && value > 0),
       `${catalogFile}: invalid declaration for ${id}`,
     );
+    (slots[slot] ??= {})[variant] = id;
     ids.add(id);
     sources.add(source);
+  }
+  for (const [slot, details] of Object.entries(slots)) {
+    assert(details.gameplay, `${catalogFile}: slot ${slot} needs gameplay detail`);
+    assert(!ids.has(slot) || details.gameplay === slot, `${catalogFile}: slot ${slot} shadows an asset ID`);
   }
   const models = await Promise.all(
     entries.map(async (entry) => {
@@ -413,7 +426,7 @@ export async function bakeModelAssets(projectRoot = project) {
     `${catalogFile}: baked GLBs exceed total byte budget (${bytes}/${catalog.maxBytes})`,
   );
   const budget = checkSetBudget(models, catalog.setBudget);
-  return { version: 1, licenses: catalog.licenses, bytes, budget, models };
+  return { version: 1, licenses: catalog.licenses, bytes, budget, slots, models };
 }
 
 export function flockModelAssets() {
@@ -452,7 +465,7 @@ export function flockModelAssets() {
       };
       const eager = baked.models.filter((model) => !model.deferred).map(urls);
       const deferred = baked.models.filter((model) => model.deferred).map(urls);
-      return `export default { ${eager.join(', ')} }; export const deferred = { ${deferred.join(', ')} };`;
+      return `export default { ${eager.join(', ')} }; export const deferred = { ${deferred.join(', ')} }; export const slots = ${JSON.stringify(baked.slots)};`;
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {

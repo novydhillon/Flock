@@ -7,7 +7,7 @@ import feedback from '../src/assets/environment/feedback.json' with { type: 'jso
 import meadowAsset from '../src/assets/environment/meadow.json' with { type: 'json' };
 import sceneryAsset from '../src/assets/environment/scenery.json' with { type: 'json' };
 import { pastureGrassSites, PASTURE } from '../src/world/pasture.js';
-import { pastureClumpGeometry, pastureRockGeometry } from '../src/rendering/pasture-view.js';
+import { pastureClumpGeometry, pastureRockGeometry, pastureRockMaterial } from '../src/rendering/pasture-view.js';
 import {
   installSlopeSoil,
   installTerrainRelief,
@@ -263,6 +263,7 @@ function setup({
     outerRockPose,
     pastureClumpGeometry,
     pastureRockGeometry,
+    pastureRockMaterial,
     alignGroundProp,
     drapeGroundGuide,
     conformSurface,

@@ -1,6 +1,6 @@
 import { bakeModelAssets } from '../scripts/model-assets.mjs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Scene, Matrix4 } from 'three';
+import { Scene, Matrix4, SkinnedMesh } from 'three';
 import { MeadowNature } from '../src/rendering/environment/nature.js';
 import { pastureRockGeometry } from '../src/rendering/pasture-view.js';
 import { createLevel } from '../src/world/world.js';
@@ -272,4 +272,218 @@ test('catalog references check actual exported geometry during asset compilation
   }
   writeFileSync(join(directory, 'art/reference-dimensions.json'), '{}');
   await assert.rejects(bakeModelAssets(directory), /pasture-rock: unknown reference fixture/);
+});
+
+// Real glTF parsing and materials; only browser fetch/image decoding are replaced.
+test('textured detail slots share downloads and maps across clones and batches', async (t) => {
+  const { cloneModelAsset, instanceModelAsset } = await import('../src/rendering/model-assets.js');
+  const { pastureRockMaterial } = await import('../src/rendering/pasture-view.js');
+  const { StaticShadows } = await import('../src/rendering/static-shadows.js');
+  const { FlockStandardNodeMaterial } = await import('../src/rendering/tsl/flock-node-materials.js');
+  const directory = mkdtempSync(join(tmpdir(), 'flock-texture-slots-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  cpSync(new URL('../art/', import.meta.url), join(directory, 'art'), { recursive: true });
+  const catalogPath = join(directory, 'art/catalog.json');
+  const catalog = JSON.parse(readFileSync(catalogPath));
+  const original = catalog.assets.find(({ id }) => id === 'meadow-bush');
+  catalog.assets = [];
+  delete catalog.dogs;
+  const folder = join(directory, 'art/models/environment/meadow-bush');
+  const model = JSON.parse(readFileSync(join(folder, 'meadow-bush.gltf')));
+  // A one-pixel test image is not a replacement art asset.
+  writeFileSync(
+    join(folder, 'fixture.png'),
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1cAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  );
+  model.images = [{ uri: 'fixture.png' }];
+  model.textures = [{ source: 0 }];
+  for (const material of model.materials) {
+    material.pbrMetallicRoughness.baseColorTexture = { index: 0 };
+    material.pbrMetallicRoughness.metallicRoughnessTexture = { index: 0 };
+    material.normalTexture = { index: 0 };
+  }
+  for (const variant of ['gameplay', 'preview']) {
+    const source = original.source.replace('meadow-bush.gltf', `fixture-${variant}.gltf`);
+    writeFileSync(join(directory, source), JSON.stringify(model));
+    catalog.assets.push({ ...original, id: `fixture-${variant}`, slot: 'fixture', variant, source });
+  }
+  writeFileSync(catalogPath, JSON.stringify(catalog));
+  const baked = await bakeModelAssets(directory);
+  const payloads = new Map(baked.models.map(({ id, payload }) => [id, payload]));
+  const originalFetch = globalThis.fetch;
+  const oldSelf = globalThis.self;
+  const oldBitmap = globalThis.createImageBitmap;
+  const oldProgress = globalThis.ProgressEvent;
+  globalThis.self = globalThis;
+  globalThis.ProgressEvent = class {
+    constructor(type, init) {
+      Object.assign(this, { type }, init);
+    }
+  };
+  globalThis.createImageBitmap = async () => ({ width: 1, height: 1 });
+  let requests = 0;
+  let release;
+  const slow = new Promise((resolve) => (release = resolve));
+  globalThis.fetch = async (request) => {
+    if (request.url?.startsWith('https://flock.invalid/')) {
+      requests++;
+      await slow;
+      const id = request.url.split('/').at(-1);
+      return new Response(payloads.get(id), { headers: { 'Content-Type': 'model/gltf-binary' } });
+    }
+    return originalFetch(request);
+  };
+  t.after(async () => {
+    globalThis.fetch = originalFetch;
+    globalThis.self = oldSelf;
+    globalThis.createImageBitmap = oldBitmap;
+    globalThis.ProgressEvent = oldProgress;
+    await loadModelAssets({}, new GLTFLoader());
+  });
+  const gameplayUrl = 'https://flock.invalid/fixture-gameplay';
+  let ready = false;
+  const loading = loadModelAssets(
+    { 'fixture-gameplay': gameplayUrl, alias: gameplayUrl },
+    new GLTFLoader(),
+    { 'fixture-preview': 'https://flock.invalid/fixture-preview' },
+    baked.slots,
+  ).then(() => {
+    ready = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ready, false);
+  assert.equal(getModelAsset('fixture'), undefined);
+  assert.equal(requests, 1);
+  release();
+  await loading;
+  assert.equal(getModelAsset('alias'), getModelAsset('fixture'));
+  assert.equal(getModelAsset('fixture', 'preview'), undefined);
+  await Promise.all([ensureModelAsset('fixture', 'preview'), ensureModelAsset('fixture', 'preview')]);
+  assert.equal(requests, 2);
+  assert.notEqual(getModelAsset('fixture'), getModelAsset('fixture', 'preview'));
+  for (const detail of ['gameplay', 'preview']) {
+    const template = getModelNode(getModelAsset('fixture', detail), 'BushBark');
+    const first = cloneModelAsset('fixture', detail);
+    const second = cloneModelAsset('fixture', detail);
+    const part = first.getObjectByName(template.name);
+    assert.equal(part.geometry, second.getObjectByName(template.name).geometry);
+    assert.equal(part.material, template.material);
+    assert.equal(part.castShadow, true);
+    assert.equal(part.receiveShadow, true);
+    assert.ok(part.material.map.isTexture);
+    assert.ok(part.material.normalMap.isTexture);
+    assert.ok(part.material.roughnessMap.isTexture);
+    const batch = instanceModelAsset('fixture', 48, detail);
+    assert.equal(batch.children.length, 4);
+    assert.equal(batch.children[0].count, 48);
+    assert.equal(batch.children[0].material.map, part.material.map);
+    let textureDisposals = 0,
+      geometryDisposals = 0;
+    part.material.map.addEventListener('dispose', () => textureDisposals++);
+    const geometry = batch.children[0].geometry;
+    geometry.addEventListener('dispose', () => geometryDisposals++);
+    const scene = new Scene();
+    scene.add(batch);
+    const shadows = new StaticShadows();
+    shadows.prepare(scene, batch);
+    assert.ok(shadows.staticCasters.has(batch.children[0]));
+    assert.equal(batch.children[0].receiveShadow, true);
+    const node = new FlockStandardNodeMaterial();
+    node.copy(part.material);
+    assert.equal(node.map, part.material.map);
+    assert.equal(node.normalMap, part.material.normalMap);
+    assert.equal(node.roughnessMap, part.material.roughnessMap);
+    batch.traverse((object) => {
+      if (object.userData.ownedGeometry) object.geometry.dispose();
+      if (object.isInstancedMesh) object.dispose();
+    });
+    shadows.dispose();
+    assert.equal(geometryDisposals, 1);
+    assert.equal(textureDisposals, 0);
+    assert.equal(cloneModelAsset('fixture', detail).getObjectByName(template.name).material.map, part.material.map);
+    const empty = instanceModelAsset('fixture', 0, detail);
+    assert.equal(empty.children[0].count, 0);
+    for (const batch of empty.children) {
+      batch.geometry.dispose();
+      batch.dispose();
+    }
+  }
+  for (const count of [-1, NaN, Infinity, 1.5])
+    assert.throws(() => instanceModelAsset('fixture', count), /instance count/);
+  const mirroredSource = getModelNode(getModelAsset('fixture'), 'BushBark');
+  mirroredSource.scale.x = -1;
+  const mirrored = instanceModelAsset('fixture', 1);
+  const mirroredMesh = mirrored.children.find(({ name }) => name === mirroredSource.name);
+  const sourceIndex = mirroredSource.geometry.index;
+  assert.deepEqual(Array.from(mirroredMesh.geometry.index.array.slice(0, 3)), [
+    sourceIndex?.getX(0) ?? 0,
+    sourceIndex?.getX(2) ?? 2,
+    sourceIndex?.getX(1) ?? 1,
+  ]);
+  for (const batch of mirrored.children) {
+    batch.geometry.dispose();
+    batch.dispose();
+  }
+  mirroredSource.scale.x = 1;
+  const scene = getModelAsset('fixture').scene;
+  const skin = new SkinnedMesh();
+  scene.add(skin);
+  assert.throws(() => instanceModelAsset('fixture', 48), /ADR 0005 skinned instance path/);
+  scene.remove(skin);
+  skin.geometry.dispose();
+  skin.material.dispose();
+  assert.throws(() => cloneModelAsset('absent'), /absent.*not loaded/);
+  assert.throws(() => getModelAsset('fixture', 'ultra'), /Unknown model detail/);
+  // Textured rock consumers clone the material but retain the shared maps.
+  await loadModelAssets({ 'pasture-rock': gameplayUrl }, new GLTFLoader());
+  const rock = getModelAsset('pasture-rock');
+  rock.parser.json.nodes.find((node) => node.name === 'BushBark').name = 'PastureRock';
+  const material = pastureRockMaterial();
+  assert.equal(material.map, getModelNode(rock, 'PastureRock').material.map);
+  material.dispose();
+  globalThis.createImageBitmap = async () => {
+    throw new Error('image decode failed');
+  };
+  await assert.rejects(
+    loadModelAssets({ broken: gameplayUrl }, new GLTFLoader()),
+    (error) => /broken/.test(error.message) && /Missing decoded/.test(error.cause.message),
+  );
+  // Catalog shape errors fail before attempting exports.
+  const saveCatalog = (change) => {
+    const copy = structuredClone(catalog);
+    change(copy);
+    writeFileSync(catalogPath, JSON.stringify(copy));
+    return bakeModelAssets(directory);
+  };
+  await assert.rejects(
+    saveCatalog((copy) => (copy.assets[1].slot = null)),
+    /invalid declaration for fixture-preview/,
+  );
+  await assert.rejects(
+    saveCatalog((copy) => (copy.assets[1].variant = 'ultra')),
+    /invalid declaration for fixture-preview/,
+  );
+  await assert.rejects(
+    saveCatalog((copy) => (copy.assets[1].variant = 'gameplay')),
+    /invalid declaration for fixture-preview/,
+  );
+  await assert.rejects(
+    saveCatalog((copy) => copy.assets.shift()),
+    /slot fixture needs gameplay/,
+  );
+  writeFileSync(catalogPath, JSON.stringify(catalog));
+  // Every invalid or missing new export must fail the same build-time compiler.
+  const badSource = join(folder, 'fixture-gameplay.gltf');
+  writeFileSync(badSource, '{}');
+  await assert.rejects(bakeModelAssets(directory), /fixture-gameplay.gltf:.*expected glTF/);
+  rmSync(badSource);
+  await assert.rejects(bakeModelAssets(directory), /fixture-gameplay.gltf:.*ENOENT/);
+  writeFileSync(badSource, JSON.stringify(model));
+  rmSync(join(folder, 'fixture.png'));
+  await assert.rejects(bakeModelAssets(directory), /fixture-gameplay.gltf:.*fixture.png:.*ENOENT/);
+  writeFileSync(join(folder, 'fixture.png'), 'invalid image');
+  await assert.rejects(bakeModelAssets(directory), /fixture-gameplay.gltf:.*(image|texture|Image|PNG)/);
 });
