@@ -29,3 +29,7 @@ Changes asked afterwards:
 > Sheep B: change only its face, ears' skin to a light tan (wool stays black-brown). Sheep C: replace it with a sheep with a matte black face and ears, black legs, and a cream wool coat of medium thickness (same curl style as A), size slightly smaller than A.
 > Cow B: scale it down so it is only slightly larger than cow A (about 8 percent taller), feet on the same ground line. Nothing else changes.
 > Sheep B: make its face and ear skin a warm cream colour, close to the wool of sheep A, keeping eyes, pink nose and mouth clearly visible.
+
+## Splash — 27 December 2026
+
+`art/splash/splash-source.png` is the owner-approved master (27 December 2026), generated with Antigravity (Gemini image tool) from the repo's reference sheets, PiP layer composited at 80% height. `art/splash/splash.webp` is its WebP q0.82 export.

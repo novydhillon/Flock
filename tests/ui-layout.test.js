@@ -313,11 +313,36 @@ test('press feedback excludes Woof, disabled buttons and hold-to-steer surfaces'
   }
 });
 
-test('landscape splash grid overrides the fallback display on the real markup', () => {
+test('splash layout and art override the fallback on the real markup', () => {
   const css = readFileSync(new URL('../src/ui/loading.css', import.meta.url), 'utf8');
-  const landscape = css.slice(css.indexOf('@media (orientation: landscape) and (min-width: 560px)'));
-  const rule = landscape.match(/body\s*>\s*#loading\s*\{([^}]+)\}/)[1];
+  const rule = css.match(/body\s*>\s*#loading\s*\{([^}]+)\}/)[1];
   const dom = new JSDOM(`<style>body > #loading {${rule}}</style>` + document.body.outerHTML);
-  assert.equal(dom.window.getComputedStyle(dom.window.document.getElementById('loading')).display, 'grid');
+  const computed = dom.window.getComputedStyle(dom.window.document.getElementById('loading'));
+  assert.equal(computed.display, 'flex');
+  assert.equal(computed.justifyContent, 'space-between');
+  assert.match(computed.backgroundImage, /splash\.webp/);
   dom.window.close();
+});
+
+test('splash art is a Vite CSS asset with readable fallback and no old vignette', () => {
+  const css = readFileSync(new URL('../src/ui/loading.css', import.meta.url), 'utf8');
+  const splash = document.getElementById('loading');
+  assert.match(css, /url\(["']?\.\.\/\.\.\/art\/splash\/splash\.webp/);
+  assert.match(css, /background-size:\s*cover/);
+  assert.match(css, /background-position:\s*center/);
+  assert.match(css, /background-color:\s*var\(--cream\)/);
+  assert.doesNotMatch(css, /loading-(vignette|wag|graze|tail|sheep)/);
+  assert.equal(splash.querySelector('.loading-vignette'), null);
+  assert.ok(splash.querySelector('.brand').textContent.includes('FLOCK'));
+  const card = splash.querySelector('.loading-card');
+  for (const id of ['loading-status', 'loading-detail', 'loading-headline', 'loading-retry'])
+    assert.ok(card.contains(document.getElementById(id)), `${id} has the cream backing`);
+  assert.ok(card.querySelector('.loading-dots'));
+  assert.equal(splash.querySelector('img'), null, 'art never supplies a broken-image icon or load gate');
+});
+
+test('the game stylesheet leaves the splash to loading.css', () => {
+  // main.js loads style.css after the splash is up, so any rule here would restyle it mid-load.
+  const css = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /#loading(?![-\w])/);
 });

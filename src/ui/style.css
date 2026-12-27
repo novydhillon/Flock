@@ -722,7 +722,6 @@ body:has(.modal:not(.hidden)) .toast {
   background: var(--cta);
   color: var(--on-cta);
 }
-#loading .brand{font-size:50px}
 @media(max-width:700px){:root{--hud-left:max(12px,var(--safe-left, env(safe-area-inset-left)));--hud-right:max(12px,var(--safe-right, env(safe-area-inset-right)));--control-bottom:max(20px,var(--safe-bottom, env(safe-area-inset-bottom)))}.brand{font-size:25px}.brand span{font-size:6px;letter-spacing:1.9px}.top-actions{gap:5px}.top-actions button{padding:0 11px;font-size:12px}.map-box{padding:3px;width:132px}.map-box canvas{width:124px}.controls{left:max(20px,var(--safe-left, env(safe-area-inset-left)));right:max(20px,var(--safe-right, env(safe-area-inset-right)))}.modal-card{padding:26px 22px;border-radius:var(--radius-lg)}.modal-card h2{font-size:29px}.upgrade{padding:12px 8px;grid-template-columns:35px 1fr 68px;gap:8px}.upgrade-icon{width:34px;height:34px}.upgrade h3{font-size:14px}}
 /* Short landscape keeps guidance between, rather than above, the thumb areas. */
 @media(max-height:480px) and (min-width:480px){:root{--hud-top:max(8px,var(--safe-top, env(safe-area-inset-top)));--control-bottom:max(12px,var(--safe-bottom, env(safe-area-inset-bottom)));--tip-bottom:var(--control-bottom)}.map-box{width:132px}.map-box canvas{width:124px}.controls{left:max(20px,var(--safe-left, env(safe-area-inset-left)));right:max(20px,var(--safe-right, env(safe-area-inset-right)))}}

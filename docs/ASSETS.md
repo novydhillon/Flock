@@ -216,3 +216,7 @@ The Vite virtual module exports the detail mapping alongside eager and deferred 
 The instancing helper explicitly rejects skinned meshes. FLOCK-162/163 still own the authored sheep/cow exports and their integration with the ADR 0005 bone-texture animation path; neither new art nor that animation is implemented here. Its largest-herd phone benchmark remains pending with those assets. Simulation and collision continue to use their own data and never inspect model resources.
 
 `tests/model-asset-runtime.test.js` exercises real glTF parsing of temporary textured gameplay/preview fixtures, deferred retries, slow loading, map sharing, tagged disposal, shadow preparation, node-material map retention, zero/invalid counts and catalog/export/image failures. Browser fetch, image decoding and Canvas are the only substitutes in those fixtures. These checks establish resource and material contracts, not observed GPU rendering.
+
+## Loading splash — 27 December 2026
+
+FLOCK-211: `art/splash/splash.webp` is a 1344 × 672, 144 KB WebP q0.82 export of the owner-approved master. Vite emits a hashed relative URL from loading.css; the image is decorative and does not gate boot. See [provenance](../art/references/provenance.md). Transfer mode currently excludes images, so its gzip total does not include this 144 KB download. The owner accepts app size increases for now; budget caps are unchanged.
