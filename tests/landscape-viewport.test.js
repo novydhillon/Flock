@@ -3,25 +3,15 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { landscapeViewport, mountLandscapeViewport } from '../src/ui/landscape-viewport.js';
 
-test('landscape, portrait and square use landscape dimensions and inverse coordinates', () => {
-  for (const [width, height] of [
-    [800, 400],
-    [400, 800],
-    [400, 400],
+test('landscape, portrait and square use logical landscape dimensions', () => {
+  for (const [width, height, expected] of [
+    [800, 400, [800, 400, false]],
+    [400, 800, [800, 400, true]],
+    [400, 400, [400, 400, false]],
   ]) {
     const view = landscapeViewport(width, height);
-    assert.ok(view.width >= view.height);
-    for (const point of [
-      { x: 0, y: 0 },
-      { x: width, y: height },
-      { x: 72.5, y: 139.25 },
-      { x: -20, y: height + 20 },
-    ])
-      assert.deepEqual(view.toPhysical(view.toLogical(point)), point);
+    assert.deepEqual([view.width, view.height, view.rotated], expected);
   }
-  assert.deepEqual(landscapeViewport(400, 800).toLogical({ x: 300, y: 60 }), { x: 60, y: 100 });
-  assert.deepEqual(landscapeViewport(800, 400).toLogical({ x: 300, y: 60 }), { x: 300, y: 60 });
-  assert.equal(landscapeViewport(400, 400).rotated, false);
 });
 
 test('invalid and transient empty viewports are rejected without invalid geometry', () => {
@@ -75,5 +65,40 @@ test('host keeps one native viewport through both turns, square and zero-size re
   assert.equal(resizes, 5, 'a half turn refreshes insets and clears held input even without a size change');
   assert.equal(frame.style.transform, 'none');
   assert.equal(frame.style.width, '800px');
+  dom.window.close();
+});
+
+test('pinch zoom and a visual-only keyboard resize preserve the layout viewport', () => {
+  const dom = new JSDOM('<body></body>', { url: 'https://example.test' });
+  const win = dom.window;
+  win.innerWidth = 400;
+  win.innerHeight = 800;
+  const visual = new win.EventTarget();
+  visual.width = 200;
+  visual.height = 400;
+  visual.scale = 2;
+  Object.defineProperty(win, 'visualViewport', { value: visual });
+  mountLandscapeViewport(win);
+  const frame = win.document.querySelector('iframe');
+  assert.equal(frame.style.width, '800px');
+  assert.equal(frame.style.height, '400px');
+  visual.width = 400;
+  visual.height = 260;
+  visual.scale = 1;
+  visual.dispatchEvent(new win.Event('resize'));
+  win.dispatchEvent(new win.Event('resize'));
+  assert.equal(frame.style.width, '800px');
+  assert.equal(frame.style.height, '400px');
+  assert.match(frame.style.transform, /rotate/);
+  dom.window.close();
+});
+
+test('a loaded game frame receives desktop keyboard focus without a pointer', () => {
+  const dom = new JSDOM('<body></body>', { url: 'https://example.test' });
+  const win = dom.window;
+  mountLandscapeViewport(win);
+  const frame = win.document.querySelector('iframe');
+  frame.dispatchEvent(new win.Event('load'));
+  assert.equal(win.document.activeElement, frame);
   dom.window.close();
 });

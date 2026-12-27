@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { parseArgs, formatReport, describeRenderer, gameReady } from '../scripts/frame-baseline.mjs';
+import { gameExpression } from '../scripts/lib/chrome-session.mjs';
 import { createLoading } from '../src/ui/loading.js';
 import { createFrameProfile } from '../src/qa/frame-profile.js';
 
@@ -155,4 +156,31 @@ test('the capture waits for the QA hooks and a visible Play button as well', () 
   Object.defineProperty(page.document.getElementById('play'), 'offsetParent', { value: null, configurable: true });
   assert.equal(gameReady(page), false);
   page.dom.window.close();
+});
+
+test('capture expressions find the child game realm and QA readiness, preserving standalone pages', async () => {
+  for (const hosted of [false, true]) {
+    const dom = new JSDOM(hosted ? '<iframe id="landscape-game"></iframe>' : '<body></body>', {
+      runScripts: 'outside-only',
+    });
+    const top = dom.window;
+    const win = hosted ? top.document.querySelector('iframe').contentWindow : top;
+    const doc = win.document;
+    doc.body.innerHTML = '<button id="play"></button><button id="qa-toggle"></button><div id="loading"></div>';
+    Object.defineProperty(doc.getElementById('play'), 'offsetParent', { value: doc.body });
+    win.flockFrameProfile = { summary: () => ({ frames: 24 }) };
+    assert.equal(gameReady({ document: top.document, window: top }), false);
+    doc.getElementById('loading').remove();
+    assert.equal(gameReady({ document: top.document, window: top }), true);
+    assert.equal(top.eval(gameExpression('document.querySelector("#play").id')), 'play');
+    assert.equal(top.eval(gameExpression('window.flockFrameProfile.summary().frames')), 24);
+    assert.equal(
+      await top.eval(gameExpression('Promise.resolve(document.querySelector("#qa-toggle").id)')),
+      'qa-toggle',
+    );
+    delete win.flockFrameProfile;
+    assert.equal(gameReady({ document: top.document, window: top }), false);
+    dom.window.close();
+  }
+  assert.equal(gameReady({ document: null, window: null }), false);
 });

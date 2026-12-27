@@ -11,9 +11,6 @@ export function landscapeViewport(width, height) {
     width: Math.max(width, height),
     height: Math.min(width, height),
     rotated,
-    // These inverse transforms describe the frame's native event/rectangle mapping.
-    toLogical: ({ x, y }) => (rotated ? { x: y, y: width - x } : { x, y }),
-    toPhysical: ({ x, y }) => (rotated ? { x: width - y, y: x } : { x, y }),
     insets: (physical) =>
       Object.fromEntries(SIDES.map((side, i) => [side, physical[SIDES[(i + (rotated ? 1 : 0)) % 4]] ?? 0])),
   };
@@ -48,8 +45,8 @@ export function mountLandscapeViewport(win = window, doc = win.document) {
   };
   let previousSize;
   function resize(event) {
-    const width = win.visualViewport?.width || win.innerWidth;
-    const height = win.visualViewport?.height || win.innerHeight;
+    const width = win.innerWidth;
+    const height = win.innerHeight;
     if (!(width > 0 && height > 0)) return;
     viewport = landscapeViewport(width, height);
     frame.style.width = `${viewport.width}px`;
@@ -66,11 +63,11 @@ export function mountLandscapeViewport(win = window, doc = win.document) {
   }
   frame.addEventListener('load', () => {
     resize();
+    frame.focus();
   });
   win.addEventListener('resize', resize);
   win.addEventListener('orientationchange', resize);
   win.screen?.orientation?.addEventListener('change', resize);
-  win.visualViewport?.addEventListener('resize', resize);
   resize();
   frame.src = win.location.href;
   doc.body.replaceChildren(frame);

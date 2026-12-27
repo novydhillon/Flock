@@ -43,7 +43,6 @@ const root = process.env.FLOCK_UI_TEST_ROOT || fileURLToPath(new URL('../', impo
 function launch({
   deniedStorage = false,
   reducedMotion = false,
-  portrait = false,
   hover = false,
   points = 0,
   highestLevel = 0,
@@ -65,10 +64,6 @@ function launch({
   const timers = [];
   const documentEvents = new Map(),
     windowEvents = new Map();
-  const orientation = {
-    matches: portrait,
-    addEventListener: (event, handler) => windowEvents.set(`orientation-${event}`, handler),
-  };
   // A mouse-driven desktop matches (hover: hover) and (pointer: fine); a phone does not.
   const hoverInput = {
     matches: hover,
@@ -284,7 +279,7 @@ function launch({
           ? { matches: reducedMotion }
           : query.includes('hover')
             ? hoverInput
-            : orientation,
+            : { matches: false },
       // Like the real thing, several listeners may watch one event (the controller and the tooltips both do).
       addEventListener: (event, handler) => {
         const earlier = windowEvents.get(event);
@@ -400,11 +395,6 @@ function launch({
     timers,
     hoverInput,
     resize: () => windowEvents.get('resize')?.(),
-    rotate: (portrait) => {
-      orientation.matches = portrait;
-      windowEvents.get('orientation-change')?.(orientation);
-      windowEvents.get('resize')?.();
-    },
     storage,
     document,
     settleAudioStart: () => resolveAudioStart?.(),
@@ -470,8 +460,8 @@ test('a pending or failed dog model load leaves the staged lineup uncommitted un
   assert.equal(JSON.parse(ui.storage.get('flock-foundry-v1')).kennel.lineup[0], 'daisy-copy');
 });
 
-test('portrait keeps play, sound and bark active; resize releases held input without replacing state', async () => {
-  const ui = launch({ portrait: true });
+test('resize preserves play, sound and bark and releases held input without replacing state', async () => {
+  const ui = launch();
   await ui.enter();
   const { level, dog } = ui.app.state();
   ui.emit('pointerdown', { pointerId: 1, clientX: 50, clientY: 100 });
@@ -483,8 +473,8 @@ test('portrait keeps play, sound and bark active; resize releases held input wit
   ui.emit('keydown', { key: ' ' });
   assert.ok(ui.audioEvents.includes('bark'));
   const time = level.time;
-  ui.rotate(false);
-  ui.rotate(true);
+  ui.resize();
+  ui.resize();
   ui.advance(0.1);
   assert.equal(ui.app.state().level, level);
   assert.equal(ui.app.state().dog, dog);

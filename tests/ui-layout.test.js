@@ -312,3 +312,12 @@ test('press feedback excludes Woof, disabled buttons and hold-to-steer surfaces'
     assert.equal(button.matches(selector), attrs === '');
   }
 });
+
+test('landscape splash grid overrides the fallback display on the real markup', () => {
+  const css = readFileSync(new URL('../src/ui/loading.css', import.meta.url), 'utf8');
+  const landscape = css.slice(css.indexOf('@media (orientation: landscape)'));
+  const rule = landscape.match(/body\s*>\s*#loading\s*\{([^}]+)\}/)[1];
+  const dom = new JSDOM(`<style>body > #loading {${rule}}</style>` + document.body.outerHTML);
+  assert.equal(dom.window.getComputedStyle(dom.window.document.getElementById('loading')).display, 'grid');
+  dom.window.close();
+});
