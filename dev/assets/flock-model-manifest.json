@@ -8,6 +8,62 @@
     }
   },
   "bytes": 7662548,
+  "budget": {
+    "downloadBytes": 7662548,
+    "gpuBytes": 51735525,
+    "sceneTriangles": 1828354
+  },
+  "slots": {
+    "butterfly": {
+      "gameplay": "butterfly"
+    },
+    "pasture-rock": {
+      "gameplay": "pasture-rock"
+    },
+    "meadow-bush": {
+      "gameplay": "meadow-bush"
+    },
+    "dog-buddy": {
+      "gameplay": "dog-buddy-gameplay",
+      "preview": "dog-buddy-preview"
+    },
+    "dog-pip": {
+      "gameplay": "dog-pip-gameplay",
+      "preview": "dog-pip-preview"
+    },
+    "dog-dog-3": {
+      "gameplay": "dog-dog-3-gameplay",
+      "preview": "dog-dog-3-preview"
+    },
+    "dog-dog-4": {
+      "gameplay": "dog-dog-4-gameplay",
+      "preview": "dog-dog-4-preview"
+    },
+    "dog-dog-5": {
+      "gameplay": "dog-dog-5-gameplay",
+      "preview": "dog-dog-5-preview"
+    },
+    "dog-dog-6": {
+      "gameplay": "dog-dog-6-gameplay",
+      "preview": "dog-dog-6-preview"
+    },
+    "dog-dog-7": {
+      "gameplay": "dog-dog-7-gameplay",
+      "preview": "dog-dog-7-preview"
+    },
+    "dog-dog-8": {
+      "gameplay": "dog-dog-8-gameplay",
+      "preview": "dog-dog-8-preview"
+    },
+    "dog-dog-9": {
+      "gameplay": "dog-dog-9-gameplay",
+      "preview": "dog-dog-9-preview"
+    },
+    "dog-dog-10": {
+      "gameplay": "dog-dog-10-gameplay",
+      "preview": "dog-dog-10-preview"
+    }
+  },
   "models": [
     {
       "id": "butterfly",
@@ -20,13 +76,23 @@
         "Flutter"
       ],
       "license": "flock-original",
+      "slot": "butterfly",
       "dependencies": [
         "art/models/actors/butterfly/butterfly.gltf",
         "art/models/actors/butterfly/butterfly.bin"
       ],
       "triangles": 280,
-      "sha256": "6df89b78208f479d9e6ee2e32bf18e268263403e90449d3d8c99af3147c006da",
       "bytes": 14760,
+      "textureSize": 0,
+      "textureCount": 0,
+      "materials": 2,
+      "drawCalls": 2,
+      "gpuBytes": 12188,
+      "jointCount": 0,
+      "family": "butterfly",
+      "variant": "gameplay",
+      "instanceCount": 8,
+      "sha256": "6df89b78208f479d9e6ee2e32bf18e268263403e90449d3d8c99af3147c006da",
       "output": "assets/butterfly-6df89b78208f.glb"
     },
     {
@@ -36,13 +102,23 @@
       "sockets": [],
       "clips": [],
       "license": "flock-original",
+      "slot": "pasture-rock",
       "dependencies": [
         "art/models/environment/pasture-rock/pasture-rock.gltf",
         "art/models/environment/pasture-rock/pasture-rock.bin"
       ],
       "triangles": 80,
-      "sha256": "fd59aba393c0eb3bd5069216972cf5c71f711e84139dfaa264e380dfb85a4292",
       "bytes": 12252,
+      "textureSize": 0,
+      "textureCount": 0,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 11040,
+      "jointCount": 0,
+      "family": "rock",
+      "variant": "gameplay",
+      "instanceCount": 158,
+      "sha256": "fd59aba393c0eb3bd5069216972cf5c71f711e84139dfaa264e380dfb85a4292",
       "output": "assets/pasture-rock-fd59aba393c0.glb"
     },
     {
@@ -52,13 +128,23 @@
       "sockets": [],
       "clips": [],
       "license": "flock-original",
+      "slot": "meadow-bush",
       "dependencies": [
         "art/models/environment/meadow-bush/meadow-bush.gltf",
         "art/models/environment/meadow-bush/meadow-bush.bin"
       ],
       "triangles": 2440,
-      "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4",
       "bytes": 68640,
+      "textureSize": 0,
+      "textureCount": 0,
+      "materials": 4,
+      "drawCalls": 4,
+      "gpuBytes": 64688,
+      "jointCount": 0,
+      "family": "bush",
+      "variant": "gameplay",
+      "instanceCount": 583,
+      "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4",
       "output": "assets/meadow-bush-a2eb29122591.glb"
     },
     {
@@ -68,12 +154,22 @@
       "sockets": [],
       "clips": [],
       "license": "flock-original",
+      "slot": "dog-buddy",
       "dependencies": [
         "art/models/actors/dogs/buddy/gameplay.glb"
       ],
       "triangles": 3898,
-      "sha256": "ced2d4c6228aa18ba69f37e775b1df8f1709ab2801c1c612a9443dfb7a825f05",
       "bytes": 341076,
+      "textureSize": 512,
+      "textureCount": 2,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 3131728,
+      "jointCount": 23,
+      "family": "dog",
+      "variant": "gameplay",
+      "instanceCount": 3,
+      "sha256": "ced2d4c6228aa18ba69f37e775b1df8f1709ab2801c1c612a9443dfb7a825f05",
       "output": "assets/dog-buddy-gameplay-ced2d4c6228a.glb"
     },
     {
@@ -84,12 +180,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-buddy",
       "dependencies": [
         "art/models/actors/dogs/buddy/preview.glb"
       ],
       "triangles": 28500,
-      "sha256": "000dafba0da1213b47add37b72f291563dc35524353d0679a2b45071f05b99eb",
       "bytes": 1519824,
+      "textureSize": 1024,
+      "textureCount": 3,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 14097016,
+      "jointCount": 23,
+      "family": "dog",
+      "variant": "preview",
+      "instanceCount": 3,
+      "sha256": "000dafba0da1213b47add37b72f291563dc35524353d0679a2b45071f05b99eb",
       "output": "assets/dog-buddy-preview-000dafba0da1.glb"
     },
     {
@@ -99,12 +205,22 @@
       "sockets": [],
       "clips": [],
       "license": "flock-original",
+      "slot": "dog-pip",
       "dependencies": [
         "art/models/actors/dogs/pip/gameplay.glb"
       ],
       "triangles": 3900,
-      "sha256": "7ad219a4eba5a762a2b40c7487c9f71fab0d0271a6089ce7ad303dae2ac6c443",
       "bytes": 364640,
+      "textureSize": 512,
+      "textureCount": 2,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 3155280,
+      "jointCount": 23,
+      "family": "dog",
+      "variant": "gameplay",
+      "instanceCount": 3,
+      "sha256": "7ad219a4eba5a762a2b40c7487c9f71fab0d0271a6089ce7ad303dae2ac6c443",
       "output": "assets/dog-pip-gameplay-7ad219a4eba5.glb"
     },
     {
@@ -115,12 +231,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-pip",
       "dependencies": [
         "art/models/actors/dogs/pip/preview.glb"
       ],
       "triangles": 28500,
-      "sha256": "f9d498d9353c0a44bc7622d77502876cbf0de117d7cac61bfcb521fb6d9eed79",
       "bytes": 1669448,
+      "textureSize": 1024,
+      "textureCount": 3,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 14246636,
+      "jointCount": 23,
+      "family": "dog",
+      "variant": "preview",
+      "instanceCount": 3,
+      "sha256": "f9d498d9353c0a44bc7622d77502876cbf0de117d7cac61bfcb521fb6d9eed79",
       "output": "assets/dog-pip-preview-f9d498d9353c.glb"
     },
     {
@@ -131,12 +257,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-3",
       "dependencies": [
         "art/models/actors/dogs/dog-3/gameplay.glb"
       ],
       "triangles": 1790,
-      "sha256": "c5e5dcca4ebf0da1f19c09e42f1f859d5e2aa4addefdbc61339c341a62d78b3b",
       "bytes": 83804,
+      "textureSize": 128,
+      "textureCount": 1,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 167247,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "gameplay",
+      "instanceCount": 3,
+      "sha256": "c5e5dcca4ebf0da1f19c09e42f1f859d5e2aa4addefdbc61339c341a62d78b3b",
       "output": "assets/dog-dog-3-gameplay-c5e5dcca4ebf.glb"
     },
     {
@@ -147,12 +283,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-3",
       "dependencies": [
         "art/models/actors/dogs/dog-3/preview.glb"
       ],
       "triangles": 6400,
-      "sha256": "417c4a9b04a1aef342cb434ec6aefc779c4cdb32ddb7631239012e0024610e61",
       "bytes": 380604,
+      "textureSize": 384,
+      "textureCount": 2,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 1949316,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "preview",
+      "instanceCount": 3,
+      "sha256": "417c4a9b04a1aef342cb434ec6aefc779c4cdb32ddb7631239012e0024610e61",
       "output": "assets/dog-dog-3-preview-417c4a9b04a1.glb"
     },
     {
@@ -163,12 +309,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-4",
       "dependencies": [
         "art/models/actors/dogs/dog-4/gameplay.glb"
       ],
       "triangles": 1790,
-      "sha256": "8b761fd89b19cf20757fc92b4d3d4392e9134d5f0364ddecce71c9eb1237683d",
       "bytes": 86020,
+      "textureSize": 128,
+      "textureCount": 1,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 169458,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "gameplay",
+      "instanceCount": 3,
+      "sha256": "8b761fd89b19cf20757fc92b4d3d4392e9134d5f0364ddecce71c9eb1237683d",
       "output": "assets/dog-dog-4-gameplay-8b761fd89b19.glb"
     },
     {
@@ -179,12 +335,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-4",
       "dependencies": [
         "art/models/actors/dogs/dog-4/preview.glb"
       ],
       "triangles": 6400,
-      "sha256": "090287d66701150a4b07e7144f1751cf8195ddafbd54c894a3b8561042fab4dc",
       "bytes": 385504,
+      "textureSize": 384,
+      "textureCount": 2,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 1954216,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "preview",
+      "instanceCount": 3,
+      "sha256": "090287d66701150a4b07e7144f1751cf8195ddafbd54c894a3b8561042fab4dc",
       "output": "assets/dog-dog-4-preview-090287d66701.glb"
     },
     {
@@ -195,12 +361,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-5",
       "dependencies": [
         "art/models/actors/dogs/dog-5/gameplay.glb"
       ],
       "triangles": 1790,
-      "sha256": "688e5f85003761d2cdc67a98a49557d90ea1c5e88aea5fcdcdce35054ed01cac",
       "bytes": 84060,
+      "textureSize": 128,
+      "textureCount": 1,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 167502,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "gameplay",
+      "instanceCount": 3,
+      "sha256": "688e5f85003761d2cdc67a98a49557d90ea1c5e88aea5fcdcdce35054ed01cac",
       "output": "assets/dog-dog-5-gameplay-688e5f850037.glb"
     },
     {
@@ -211,12 +387,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-5",
       "dependencies": [
         "art/models/actors/dogs/dog-5/preview.glb"
       ],
       "triangles": 6400,
-      "sha256": "6df97f81e472dd492129c5b100cb798def63ccc1a54b26b8566cb1b42fab2d5e",
       "bytes": 376004,
+      "textureSize": 384,
+      "textureCount": 2,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 1944715,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "preview",
+      "instanceCount": 3,
+      "sha256": "6df97f81e472dd492129c5b100cb798def63ccc1a54b26b8566cb1b42fab2d5e",
       "output": "assets/dog-dog-5-preview-6df97f81e472.glb"
     },
     {
@@ -227,12 +413,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-6",
       "dependencies": [
         "art/models/actors/dogs/dog-6/gameplay.glb"
       ],
       "triangles": 1790,
-      "sha256": "34d003bb4ac1eafa31077bcfc7a64682a349a8fc86ca61a7b7b2a05814fdb96c",
       "bytes": 83572,
+      "textureSize": 128,
+      "textureCount": 1,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 167014,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "gameplay",
+      "instanceCount": 3,
+      "sha256": "34d003bb4ac1eafa31077bcfc7a64682a349a8fc86ca61a7b7b2a05814fdb96c",
       "output": "assets/dog-dog-6-gameplay-34d003bb4ac1.glb"
     },
     {
@@ -243,12 +439,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-6",
       "dependencies": [
         "art/models/actors/dogs/dog-6/preview.glb"
       ],
       "triangles": 6400,
-      "sha256": "de39c510e840a72aba347009bcf4e30c0f3682b312b7e812b5dc4a2f7abb80d8",
       "bytes": 364400,
+      "textureSize": 384,
+      "textureCount": 2,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 1933110,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "preview",
+      "instanceCount": 3,
+      "sha256": "de39c510e840a72aba347009bcf4e30c0f3682b312b7e812b5dc4a2f7abb80d8",
       "output": "assets/dog-dog-6-preview-de39c510e840.glb"
     },
     {
@@ -259,12 +465,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-7",
       "dependencies": [
         "art/models/actors/dogs/dog-7/gameplay.glb"
       ],
       "triangles": 1790,
-      "sha256": "d0f7acfddb76f15de43f9faf25740c971efac3cb6dc696b76e0b2e4cc8d74991",
       "bytes": 82488,
+      "textureSize": 128,
+      "textureCount": 1,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 165926,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "gameplay",
+      "instanceCount": 3,
+      "sha256": "d0f7acfddb76f15de43f9faf25740c971efac3cb6dc696b76e0b2e4cc8d74991",
       "output": "assets/dog-dog-7-gameplay-d0f7acfddb76.glb"
     },
     {
@@ -275,12 +491,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-7",
       "dependencies": [
         "art/models/actors/dogs/dog-7/preview.glb"
       ],
       "triangles": 6400,
-      "sha256": "92f2d1512d55766e3c09422cffae1d2f0d8fe1d84f39f452273db59fbea93a06",
       "bytes": 375580,
+      "textureSize": 384,
+      "textureCount": 2,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 1944291,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "preview",
+      "instanceCount": 3,
+      "sha256": "92f2d1512d55766e3c09422cffae1d2f0d8fe1d84f39f452273db59fbea93a06",
       "output": "assets/dog-dog-7-preview-92f2d1512d55.glb"
     },
     {
@@ -291,12 +517,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-8",
       "dependencies": [
         "art/models/actors/dogs/dog-8/gameplay.glb"
       ],
       "triangles": 1790,
-      "sha256": "7db24e243562871ada7243679fb9a5743f3b49260fafaf6dd61f828ba280717f",
       "bytes": 85228,
+      "textureSize": 128,
+      "textureCount": 1,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 168671,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "gameplay",
+      "instanceCount": 3,
+      "sha256": "7db24e243562871ada7243679fb9a5743f3b49260fafaf6dd61f828ba280717f",
       "output": "assets/dog-dog-8-gameplay-7db24e243562.glb"
     },
     {
@@ -307,12 +543,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-8",
       "dependencies": [
         "art/models/actors/dogs/dog-8/preview.glb"
       ],
       "triangles": 6400,
-      "sha256": "07c799e2f4314b38ee1fe870563e3989a5b27126f55273a730af6be188b16ace",
       "bytes": 376140,
+      "textureSize": 384,
+      "textureCount": 2,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 1944850,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "preview",
+      "instanceCount": 3,
+      "sha256": "07c799e2f4314b38ee1fe870563e3989a5b27126f55273a730af6be188b16ace",
       "output": "assets/dog-dog-8-preview-07c799e2f431.glb"
     },
     {
@@ -323,12 +569,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-9",
       "dependencies": [
         "art/models/actors/dogs/dog-9/gameplay.glb"
       ],
       "triangles": 1790,
-      "sha256": "d0b18c77914fefe0003cd153f78dc13c921cdd31437243ad83a0cc05d0571b83",
       "bytes": 85232,
+      "textureSize": 128,
+      "textureCount": 1,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 168679,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "gameplay",
+      "instanceCount": 3,
+      "sha256": "d0b18c77914fefe0003cd153f78dc13c921cdd31437243ad83a0cc05d0571b83",
       "output": "assets/dog-dog-9-gameplay-d0b18c77914f.glb"
     },
     {
@@ -339,12 +595,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-9",
       "dependencies": [
         "art/models/actors/dogs/dog-9/preview.glb"
       ],
       "triangles": 6400,
-      "sha256": "f5bc0211077b07b0fec6cc108981d3c82183126ab43f959a5472b1bbfd0a580c",
       "bytes": 375660,
+      "textureSize": 384,
+      "textureCount": 2,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 1944375,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "preview",
+      "instanceCount": 3,
+      "sha256": "f5bc0211077b07b0fec6cc108981d3c82183126ab43f959a5472b1bbfd0a580c",
       "output": "assets/dog-dog-9-preview-f5bc0211077b.glb"
     },
     {
@@ -355,12 +621,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-10",
       "dependencies": [
         "art/models/actors/dogs/dog-10/gameplay.glb"
       ],
       "triangles": 1790,
-      "sha256": "a77ccbe1eed99adc6b14cf3a071894900304d1ac6b4f12994bf2af8634a93859",
       "bytes": 82232,
+      "textureSize": 128,
+      "textureCount": 1,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 165680,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "gameplay",
+      "instanceCount": 3,
+      "sha256": "a77ccbe1eed99adc6b14cf3a071894900304d1ac6b4f12994bf2af8634a93859",
       "output": "assets/dog-dog-10-gameplay-a77ccbe1eed9.glb"
     },
     {
@@ -371,12 +647,22 @@
       "clips": [],
       "license": "flock-original",
       "deferred": true,
+      "slot": "dog-dog-10",
       "dependencies": [
         "art/models/actors/dogs/dog-10/preview.glb"
       ],
       "triangles": 6400,
-      "sha256": "8f7fff1b7e3eea5a2a26189a9ccd7a7a1cfaa5e0b86bb7634df1afdc3921d38d",
       "bytes": 365380,
+      "textureSize": 384,
+      "textureCount": 2,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 1934091,
+      "jointCount": 19,
+      "family": "dog",
+      "variant": "preview",
+      "instanceCount": 3,
+      "sha256": "8f7fff1b7e3eea5a2a26189a9ccd7a7a1cfaa5e0b86bb7634df1afdc3921d38d",
       "output": "assets/dog-dog-10-preview-8f7fff1b7e3e.glb"
     }
   ]
