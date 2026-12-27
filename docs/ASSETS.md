@@ -63,15 +63,35 @@ FLOCK-159. Both dogs are modelled from the turnaround sheets the owner approved,
 - **Known limits.** In a gathered gallop the fore paws pass through the thighs, because the body is short for the stride. Buddy's belly dips 3 to 4 cm into the ground when he lies down. The upright ear and the wall of the tipped one are thin, so their bones have only 2 to 3 cm of clay on either side.
 - **Editing.** A change made by hand in a `.blend` is exported with `export-gltf.py --no-animations --compact`. Running `build-collie-models.py` afterwards replaces both files, so carry lasting changes into the script or stop using it for that dog. `generate-dog-models.py` refuses Pip and Buddy.
 
+## Sheep — 27 December 2026
+
+FLOCK-162, with the black sheep's colours (FLOCK-214) and the cream sheep (FLOCK-215). Modelled from the approved [turnaround](../art/references/sheep/) and variants sheet. There is one gameplay version and no preview.
+
+| Item | Where |
+|---|---|
+| Blender file | `art/blender/sheep.blend`, with packed textures. The hidden collection `Full sculpt` holds the sculpt with its shader materials |
+| Export | `art/models/actors/sheep/gameplay.glb`: one skinned mesh, one material, 2,398 triangles |
+| Maps | `art/textures/sheep/`: the four coats, normal and roughness at 512 px, baked from the sculpt and embedded in the GLB. [Provenance](../art/textures/sheep/provenance.md) covers the Antigravity wool and clay tiles behind them |
+| Sculpt source | [scripts/blender/sheep.py](../scripts/blender/sheep.py), built by [scripts/build-livestock-models.py](../scripts/build-livestock-models.py) |
+| Limits | `families.sheep` in the [model catalog](../art/catalog.json) |
+
+A replacement of any herd species must keep this contract:
+
+- **Skeleton.** The 20 bones of [ADR 0005](adr/0005-skinned-instanced-livestock.md) with neutral rest axes, at most four weights per vertex, hooves on the ground at `y = 0` and the nose towards +Z. Bone custom properties give what a glTF bone lacks: `flockBoneEnd`, the end of each `Lower` leg bone from its joint, in glTF axes, and `flockBoneAxis`, the hinge of each eyelid.
+- **Coats.** The base color map is a grid of equal cells, one coat each, read left to right and then down. The mesh custom property `flockCoatGrid` gives its columns and rows. The normal and roughness maps are shared by all coats and use the whole UV square. The exported material shows the whole grid; Blender shows the first coat.
+- **Variants.** The second UV map marks the skin: U is how much wool swells there, V is 1 on the horns. `skinned.<species>.variants` in `livestock-motion.json` gives each variant its coat, visual scale, wool swell in metres and whether the horns show. The five sheep share one mesh and one draw call.
+- **Size.** Without the horns the model keeps the recorded height and length of the recipe sheep (`"reference": "sheep"`). Variant size and swell are visual only.
+
 ## Inventory
 
-The inventory below tracks the full migration. The registered DCC slots above are active in the game. The dogs use the GLBs above with the existing motion data. Livestock, the remaining wildlife, and the other scenery and effects still use legacy recipe data or procedural generation.
+The inventory below tracks the full migration. The registered DCC slots above are active in the game. The dogs use the GLBs above with the existing motion data. The sheep uses its GLB with [the skinned herd path](#sheep--27-december-2026). Cows, the remaining wildlife, and the other scenery and effects still use legacy recipe data or procedural generation.
 
 | Catalog ID or existing source | Content | Main consumers | Ticket |
 |---|---|---|---|
 | `dog-rig` | Named pivot reference, coat palette and legacy standalone sculpt parameters | Dog pose evaluator, coat variants and standalone tooling | F-ASSET-003 |
 | `dog-motion`, `dog-preview` | Stand, sit, play bow, lie, scratch, roll, walk, gallop and bark curves and durations. Idle and turn controls, foot-contact recovery, preview entrance/exit, framing, lighting and contact shadow | Meadow dog poses, kennel and crew previews | F-ASSET-003 |
-| `livestock-rigs`, `livestock-motion` | Sheep, cow, drone, generated cow coat maps and horn/profile controls. Leg/head pivots, stepping, turn, grazing, blink, ear, chew, tail, drone hover and rotor curves | Instanced herd, gesture and shadow materials, helper renderer | F-ASSET-003 |
+| `sheep` | The skinned sheep: mesh, 20 bones, four painted coats and ram horns | Instanced herd | FLOCK-162 |
+| `livestock-rigs`, `livestock-motion` | Recipe sheep (drawn only when the GLB is not loaded), cow, drone, generated cow coat maps and horn/profile controls. Leg/head pivots, stepping, turn, grazing, blink, ear, chew, tail, drone hover and rotor curves | Instanced herd, gesture and shadow materials, helper renderer | F-ASSET-003 |
 | `wildlife-rigs`, `wildlife-motion` | Birds, butterflies, squirrels and rabbits. Body pieces and wing shapes, color variants, flight, landing, hops, foraging, flap and gait controls | MeadowNature, wildlife movement and instancing | F-ASSET-003 |
 | `materials` | Enamel, clay, cyan and brass profiles, palettes, clay/wood/bark/foliage texture recipes | Animals, drone, scenery and vegetation meshes | F-ASSET-004 |
 | `scenery`, `tree-wood` | Reusable barn and fence prefabs, active post/rail fence pieces, bridges and supports, flowers, bushes, trees with trunk and branch profiles and canopy variants | Scenery batching, cutaway structures, deck-conforming surfaces and shadow casters | F-ASSET-004 |
@@ -213,7 +233,7 @@ The Vite virtual module exports the detail mapping alongside eager and deferred 
 
 `getModelAsset(slot, detail)` reads the application-owned template. `cloneModelAsset` shares geometry/materials/maps and clones skeleton state. `instanceModelAsset(slot, count, detail)` builds one rigid batch per primitive, bakes node transforms into level-owned geometry, shares materials/maps and enables shadow casting/receiving. Use the same instance transforms on each batch. The existing level cleanup disposes tagged geometry and instance buffers, retaining cached resources. Existing butterfly batches already retain maps when cloning their materials; textured bush and rock replacements now retain authored maps too, while current untextured exports keep their procedural material choices. Both renderer backends use the existing standard-to-TSL material route.
 
-The instancing helper explicitly rejects skinned meshes. FLOCK-162/163 still own the authored sheep/cow exports and their integration with the ADR 0005 bone-texture animation path; neither new art nor that animation is implemented here. Its largest-herd phone benchmark remains pending with those assets. Simulation and collision continue to use their own data and never inspect model resources.
+The instancing helper explicitly rejects skinned meshes. The sheep export and the ADR 0005 bone-texture path arrived later with [FLOCK-162](#sheep--27-december-2026); FLOCK-163 still owns the cow export. Its largest-herd phone benchmark remains pending with those assets. Simulation and collision continue to use their own data and never inspect model resources.
 
 `tests/model-asset-runtime.test.js` exercises real glTF parsing of temporary textured gameplay/preview fixtures, deferred retries, slow loading, map sharing, tagged disposal, shadow preparation, node-material map retention, zero/invalid counts and catalog/export/image failures. Browser fetch, image decoding and Canvas are the only substitutes in those fixtures. These checks establish resource and material contracts, not observed GPU rendering.
 

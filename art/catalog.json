@@ -59,6 +59,23 @@
       "family": "butterfly"
     },
     {
+      "id": "sheep",
+      "source": "art/models/actors/sheep/gameplay.glb",
+      "root": "Sheep",
+      "reference": "sheep",
+      "sockets": [
+        "Root", "Body", "Chest", "Neck", "Head", "Jaw", "EarL", "EarR", "LidL", "LidR", "Tail1", "Tail2",
+        "FLUpper", "FLLower", "FRUpper", "FRLower", "BLUpper", "BLLower", "BRUpper", "BRLower"
+      ],
+      "meshes": {
+        "SheepMesh": ["POSITION", "NORMAL", "TEXCOORD_0", "TEXCOORD_1", "JOINTS_0", "WEIGHTS_0"]
+      },
+      "maxBytes": 1048576,
+      "maxTriangles": 2400,
+      "license": "flock-original",
+      "family": "sheep"
+    },
+    {
       "id": "pasture-rock",
       "source": "art/models/environment/pasture-rock/pasture-rock.gltf",
       "root": "PastureRock",

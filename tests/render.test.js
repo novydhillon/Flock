@@ -28,6 +28,10 @@ import presentationSettings from '../src/config/presentation.json' with { type: 
 import { resolveConfig } from '../src/config/resolve.js';
 import { updateAnimalTurn, animalGaitSpeed } from '../src/rendering/animation/animal-turn.js';
 import { updateGrazing, grazingAngle } from '../src/rendering/animation/grazing.js';
+import { updateGait, livestockVariant } from '../src/rendering/animation/livestock-gait.js';
+import { createLivestockHerd } from '../src/rendering/livestock-herd.js';
+import { loadModelAssets } from '../src/rendering/model-assets.js';
+import { loadBakedModels } from './helpers/baked-models.js';
 import { nearestAnimal } from '../src/rendering/animation/dog-gaze.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -283,6 +287,8 @@ function setup({
     CONFIG_CONTRACTS,
     updateGrazing,
     grazingAngle,
+    updateGait,
+    createLivestockHerd,
     nearestAnimal,
     updateAnimalTurn,
     animalGaitSpeed,
@@ -2747,4 +2753,61 @@ test('setLevel enables cliffShadingEnabled on cliff levels and resets it to 0 on
   assert.equal(outerHillSections(greenLevel).bareSections.length, 0, 'level 2 has no cliffs');
   renderer.setLevel(greenLevel);
   assert.equal(renderer.cliffShadingEnabled.value, 0);
+});
+
+test('a loaded skinned sheep draws the whole flock in one batch and leaves cows on the recipe model', async (t) => {
+  await loadBakedModels((id) => id === 'sheep');
+  t.after(() => loadModelAssets({}, {}));
+  const renderer = setup(),
+    level = createLevel(23),
+    dog = { x: level.spawn.x, z: level.spawn.z, vx: 0, vz: 0, heading: 0 };
+  renderer.setLevel(level);
+  const [flock, ...cows] = renderer.animalBatches,
+    sheep = level.animals.filter(({ type }) => type === 'sheep');
+  assert.equal(sheep.length, 48);
+  assert.equal(flock.meshes.length, 1, 'one draw for the visible pass and one for the shadow pass');
+  assert.ok(cows.length > 0 && cows.every(({ herd }) => !herd));
+
+  const before = level.animals.map(({ x, z, heading }) => ({ x, z, heading }));
+  sheep[0].vz = 1.5;
+  renderer.update(level, dog, 1 / 60);
+  const [mesh] = flock.meshes,
+    moving = level.animals.indexOf(sheep[0]),
+    pose = renderer.animalMeshes[moving];
+  assert.equal(mesh.count, flock.visibleIndices.length);
+  assert.ok(pose.userData.gait.phase >= 0);
+  assert.equal(pose.rotation.x === 0 && pose.rotation.z === 0, !level.terrain?.enabled, 'only terrain tilts the body');
+  assert.deepEqual(
+    level.animals.map(({ x, z, heading }) => ({ x, z, heading })),
+    before,
+    'drawing never moves an animal',
+  );
+  const visible = new Set(flock.visibleIndices);
+  for (const [slot, index] of flock.visibleIndices.entries()) {
+    const matrix = new THREE.Matrix4(),
+      scale = new THREE.Vector3();
+    mesh.getMatrixAt(slot, matrix);
+    matrix.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale);
+    const { scale: drawn } =
+      actorMotion.livestock.skinned.sheep.variants[
+        livestockVariant('sheep', level.seed, level.animals[index].id ?? index)
+      ];
+    assert.ok(Math.abs(scale.x - animalScale(level.animals[index]) * drawn) < 1e-5);
+  }
+  assert.ok(visible.size > 0);
+
+  const frozen = structuredClone(pose.userData.gait);
+  renderer.update(level, dog, 0);
+  assert.deepEqual(pose.userData.gait, frozen, 'pausing freezes the gait');
+
+  let textures = 0;
+  const { material, geometry } = mesh;
+  mesh.userData.herdTexture.addEventListener('dispose', () => textures++);
+  for (const shared of [material, geometry])
+    shared.addEventListener('dispose', () => assert.fail('the model cache owns the geometry and the material'));
+  renderer.setLevel(createLevel(2));
+  assert.equal(textures, 1, 'the level owns the herd texture');
+  const next = renderer.animalBatches.find(({ herd }) => herd);
+  assert.equal(next.meshes[0].material, material);
+  assert.equal(materialPatches(material).filter(({ name }) => name === 'herdBones').length, 1);
 });

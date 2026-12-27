@@ -21,6 +21,8 @@ if (PRESENTATION.renderer.fogNear >= PRESENTATION.renderer.fogFar)
 
 import { updateAnimalTurn, animalGaitSpeed } from './animation/animal-turn.js';
 import { updateGrazing, grazingAngle } from './animation/grazing.js';
+import { updateGait } from './animation/livestock-gait.js';
+import { createLivestockHerd } from './livestock-herd.js';
 import { nearestAnimal } from './animation/dog-gaze.js';
 import * as THREE from 'three';
 import { animalScale } from '../simulation/animal-size.js';
@@ -998,6 +1000,13 @@ export class MeadowRenderer {
     for (const type of ['sheep', 'cow']) {
       const indices = level.animals.flatMap((a, i) => (a.type === type ? [i] : []));
       if (!indices.length) continue;
+      const herd = createLivestockHerd(type, level, indices);
+      if (herd) {
+        this.actors.add(herd.mesh);
+        this.animalBatches.push({ indices, meshes: [herd.mesh], radius: herd.radius, visibleIndices: [], herd });
+        for (const index of indices) this.animalMeshes[index].userData.variantScale = herd.variantOf(index).scale;
+        continue;
+      }
       const prototype = createAnimal(type),
         meshes = [];
       let radius = 0;
@@ -1307,46 +1316,51 @@ export class MeadowRenderer {
       }
       // All body and limb materials share one compacted ordering. Gait phases
       // still use the original animal index, including saved and distant animals.
-      visible.forEach((index, i) =>
-        batch.meshes.forEach((m) => {
-          const gesture = m.geometry.attributes.animalGesture,
-            poseState = this.animalMeshes[index].userData,
-            herdPose = poseState.herdPose || {};
-          if (gesture)
-            gesture.setXYZW(i, herdPose.ear || 0, herdPose.tail || 0, herdPose.blink || 0, herdPose.chew || 0);
-          if (m.userData.headPart) {
-            const state = this.animalMeshes[index].userData,
-              pivot = m.userData.pivot;
-            limbTransform.makeTranslation(
-              pivot[0],
-              pivot[1] - (state.graze || 0) * m.userData.grazeDrop + (herdPose.headLift || 0),
-              pivot[2],
-            );
-            limbRotation.makeRotationY(herdPose.headYaw || 0);
-            limbTransform.multiply(limbRotation);
-            limbRotation.makeRotationX(grazingAngle(state, index));
+      if (batch.herd) batch.herd.write(visible, this.animalMeshes);
+      else
+        visible.forEach((index, i) =>
+          batch.meshes.forEach((m) => {
+            const gesture = m.geometry.attributes.animalGesture,
+              poseState = this.animalMeshes[index].userData,
+              herdPose = poseState.herdPose || {};
+            if (gesture)
+              gesture.setXYZW(i, herdPose.ear || 0, herdPose.tail || 0, herdPose.blink || 0, herdPose.chew || 0);
+            if (m.userData.headPart) {
+              const state = this.animalMeshes[index].userData,
+                pivot = m.userData.pivot;
+              limbTransform.makeTranslation(
+                pivot[0],
+                pivot[1] - (state.graze || 0) * m.userData.grazeDrop + (herdPose.headLift || 0),
+                pivot[2],
+              );
+              limbRotation.makeRotationY(herdPose.headYaw || 0);
+              limbTransform.multiply(limbRotation);
+              limbRotation.makeRotationX(grazingAngle(state, index));
+              limbTransform.multiply(limbRotation);
+              worldTransform.multiplyMatrices(this.animalMeshes[index].matrix, limbTransform);
+              m.setMatrixAt(i, worldTransform);
+              return;
+            }
+            if (m.userData.limbIndex === undefined) {
+              m.setMatrixAt(i, this.animalMeshes[index].matrix);
+              return;
+            }
+            const a = level.animals[index],
+              limb = m.userData.limbIndex,
+              phase = walk.limbPhase[limb],
+              gait =
+                Math.sin(poseTime * walk.frequency + index * walk.phasePerAnimal + phase) *
+                Math.min(
+                  walk.maxPitch,
+                  animalGaitSpeed(a, this.animalMeshes[index].userData.turnSpeed) * walk.amplitude,
+                );
+            limbTransform.makeTranslation(...m.userData.pivot);
+            limbRotation.makeRotationX(gait);
             limbTransform.multiply(limbRotation);
             worldTransform.multiplyMatrices(this.animalMeshes[index].matrix, limbTransform);
             m.setMatrixAt(i, worldTransform);
-            return;
-          }
-          if (m.userData.limbIndex === undefined) {
-            m.setMatrixAt(i, this.animalMeshes[index].matrix);
-            return;
-          }
-          const a = level.animals[index],
-            limb = m.userData.limbIndex,
-            phase = walk.limbPhase[limb],
-            gait =
-              Math.sin(poseTime * walk.frequency + index * walk.phasePerAnimal + phase) *
-              Math.min(walk.maxPitch, animalGaitSpeed(a, this.animalMeshes[index].userData.turnSpeed) * walk.amplitude);
-          limbTransform.makeTranslation(...m.userData.pivot);
-          limbRotation.makeRotationX(gait);
-          limbTransform.multiply(limbRotation);
-          worldTransform.multiplyMatrices(this.animalMeshes[index].matrix, limbTransform);
-          m.setMatrixAt(i, worldTransform);
-        }),
-      );
+          }),
+        );
       for (const mesh of batch.meshes) {
         if (mesh.geometry.attributes.animalGesture) {
           mesh.geometry.attributes.animalGesture.needsUpdate = true;
@@ -1498,10 +1512,13 @@ export class MeadowRenderer {
       const m = this.animalMeshes[i];
       m.scale.setScalar(animalScale(a));
       // Rolling hoof support owns vertical placement; keep the legacy gait bob on flat meadows.
-      const walkBob = level.terrain?.enabled
-        ? 0
-        : Math.sin(poseTime * walk.bobFrequency + i) *
-          Math.min(walk.bobCap, Math.hypot(a.vx, a.vz) * walk.bobAmplitude);
+      // A skinned animal walks, rolls and leans in its own skeleton, so its body matrix keeps the hooves in place.
+      const { variantScale } = m.userData;
+      const walkBob =
+        level.terrain?.enabled || variantScale
+          ? 0
+          : Math.sin(poseTime * walk.bobFrequency + i) *
+            Math.min(walk.bobCap, Math.hypot(a.vx, a.vz) * walk.bobAmplitude);
       m.position.set(a.x, terrainHeight(level, a.x, a.z) + walkBob, a.z);
       if (showcase && !m.userData.showcaseGrazing) {
         m.rotation.y = a.heading || 0;
@@ -1514,10 +1531,15 @@ export class MeadowRenderer {
       }
       updateAnimalTurn(m, a, dt);
       updateGrazing(m, a, level, dt);
-      m.rotation.z =
-        Math.sin(poseTime * walk.rollFrequency + i) *
-        Math.min(walk.rollCap, Math.hypot(a.vx, a.vz) * walk.rollAmplitude);
-      m.rotation.x = m.userData.herdPose?.weightShift || 0;
+      if (variantScale) {
+        updateGait(m.userData, a, m.rotation.y, dt, i, m.scale.x * variantScale);
+        m.rotation.x = m.rotation.z = 0;
+      } else {
+        m.rotation.z =
+          Math.sin(poseTime * walk.rollFrequency + i) *
+          Math.min(walk.rollCap, Math.hypot(a.vx, a.vz) * walk.rollAmplitude);
+        m.rotation.x = m.userData.herdPose?.weightShift || 0;
+      }
       alignAnimalToTerrain(m, a, level);
       m.updateMatrix();
     });

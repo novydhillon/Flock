@@ -22,6 +22,7 @@ Write down before drawing anything:
 
 Stop here until the human approves. The approved files go to `art/references/<kind>/` and are committed with the model. They are the acceptance reference, so don't regenerate them afterwards. When the human later asks for something else, that request wins over the sheet: leave the sheet as it is and write the difference down here.
 
+- **Sheep, 27 December 2026 (FLOCK-214, FLOCK-215).** The owner recoloured the black sheep and added a cream one after approving four variants, and asked for the reference to show it. `sheep-variants.png` was therefore regenerated once; [its provenance](../../art/references/provenance.md) says what changed. The turnaround sheet stands.
 - **Buddy, 25 December 2026 (FLOCK-159).** The fluffy white chest and collar on the approved `buddy-turnaround.png` are superseded. The owner asked for no white chest at all: chest, neck and nape are smooth and black like the rest of his coat, for a younger look, and the front of the chest is flat, without a bulge. Everything else on the sheet still holds, including the white legs, paws, belly and tail tip.
 
 ## 4. High-detail model
@@ -69,6 +70,16 @@ Stop here until the human approves. The approved files go to `art/references/<ki
 - Put each view beside the same crop of the sheet. List the differences, fix the largest first and repeat. Look at the face at full size; most of the character is there.
 - Then look at every pose for tears, spikes, collapsed joints and texture seams, and at one alternate coat.
 - Keep comparison pictures out of the repository and link them for the reviewer.
+
+## Herd animals
+
+Sheep follow the same steps, with these differences. `scripts/blender/sheep.py` and `scripts/build-livestock-models.py` are the worked example, and the cow can reuse the build script, `herd_rig.py` and all of the runtime.
+
+- There is one reduced version. It must keep [the herd contract](../ASSETS.md#sheep--27-december-2026): the 20 bones of ADR 0005, one mesh, one material and one draw.
+- Look at each variant, not only the first: swollen wool can open a ledge at the edge of the face, and a coat can bleed along a seam.
+- `node scripts/herd-turnaround.mjs` photographs the variants, the sheet's views and every pose. Run it once with `--webgl` too.
+- Check that the muzzle reaches the grass, that an eyelid covers the whole pupil, and that hooves stay put through a stride. The tests measure these on the real export.
+- Let islands follow a few hand-picked seams. Smart UV Project cut the sheep into many small islands, which added 700 vertices along seams and let the background show through in distant mipmaps.
 
 ## 9. Blind review and device acceptance
 

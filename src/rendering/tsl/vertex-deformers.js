@@ -8,7 +8,9 @@ import {
   mat4,
   attribute,
   cos,
+  dot,
   float,
+  int,
   normalGeometry,
   normalLocal,
   normalize,
@@ -23,6 +25,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import { herdTexel, herdVariant } from './herd-texture.js';
 import { materialPatches } from './patch-registry.js';
 
 // Deformers move vertices in the object's own space. three applies the instance
@@ -92,6 +95,28 @@ const DEFORMERS = {
         n = normalGeometry,
         rotated = vec3(c.mul(n.x).sub(s.mul(n.y)), s.mul(n.x).add(c.mul(n.y)), n.z);
       return applyDeformation(builder, to.sub(from), select(swings, rotated, n));
+    })(),
+  // Skins a herd (ADR 0005): each instance reads its own bones, then its variant's wool and horns, from one texture.
+  // uv1 marks the skin: x is how much wool grows there, y is 1 on the horns.
+  herdBones: ({ bones }) =>
+    Fn((builder) => {
+      if (!builder.object.userData.herdTexture) return positionLocal;
+      const { swell, accessory } = herdVariant(builder, bones),
+        wool = attribute('uv1', 'vec2'),
+        indices = attribute('skinIndex', 'uvec4'),
+        weights = attribute('skinWeight', 'vec4'),
+        // Hidden horns shrink to a point.
+        shown = select(wool.y.greaterThan(0.5).and(accessory.lessThan(0.5)), float(0), float(1)),
+        rest = vec4(positionGeometry.add(normalGeometry.mul(wool.x.mul(swell))).mul(shown), 1).toVar(),
+        rows = [0, 1, 2].map((row) =>
+          ['x', 'y', 'z', 'w']
+            .map((k) => herdTexel(builder, int(indices[k]).mul(3).add(row)).mul(weights[k]))
+            .reduce((sum, texel) => sum.add(texel))
+            .toVar(),
+        ),
+        posed = vec3(...rows.map((row) => dot(row, rest))),
+        normal = vec3(...rows.map((row) => dot(row.xyz, normalGeometry)));
+      return applyDeformation(builder, posed.sub(positionGeometry), normal);
     })(),
   // Trunk and branch width scale about each tree's own center. Batched trees
   // read a per-instance width; a lone tree reads the material's shared value.

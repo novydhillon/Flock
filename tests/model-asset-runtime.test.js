@@ -295,6 +295,7 @@ test('catalog references check actual exported geometry during asset compilation
   const dimensions = measureExport(model, rock.payload);
   const catalogPath = join(directory, 'art/catalog.json');
   const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
+  for (const asset of catalog.assets) delete asset.reference;
   catalog.assets.find(({ id }) => id === 'pasture-rock').reference = 'fixture';
   writeFileSync(catalogPath, JSON.stringify(catalog));
   const saveReference = (dimensions) =>

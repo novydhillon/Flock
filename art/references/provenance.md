@@ -30,6 +30,12 @@ Changes asked afterwards:
 > Cow B: scale it down so it is only slightly larger than cow A (about 8 percent taller), feet on the same ground line. Nothing else changes.
 > Sheep B: make its face and ear skin a warm cream colour, close to the wool of sheep A, keeping eyes, pink nose and mouth clearly visible.
 
+## sheep/sheep-variants.png, colours of 27 December 2026
+
+FLOCK-214 and FLOCK-215. The owner asked for a black face with a white blaze on sheep B and for a fifth, cream-faced sheep E. The approved four-sheep picture was the only input; sheep A, C and D were kept. Converted from the generated JPEG to PNG, otherwise unedited. Prompt:
+
+> The same photograph of original plasticine clay sheep puppets, same camera, same plain light grey background, same thin horizontal height lines, same clay style, same lighting. Now FIVE sheep side by side on one ground line, evenly spaced, labelled A B C D E. A, C and D are exactly as in the input: do not change their design, size or colours. Sheep B keeps its black-brown curly wool, size and pose, but its face, ears and legs are now BLACK clay in the same tone as each other (almost the tone of its wool), and it has one narrow WHITE BLAZE stripe running down the middle of the forehead and nose to the nose tip, like a Balwen or Zwartbles sheep: the face is primarily black, the blaze is a stripe only. Its amber eyes, small dark pink nose and mouth stay clearly visible. Sheep E is a new sheep: the same shape, pose and size as sheep A, but with cream white wool AND a cream white face, ears and legs, pink inner ears, pink nose, amber eyes, small brown hooves, no horns. No other text, no people.
+
 ## Splash — 27 December 2026
 
 `art/splash/splash-source.png` is the owner-approved master (27 December 2026), generated with Antigravity (Gemini image tool) from the repo's reference sheets, PiP layer composited at 80% height. `art/splash/splash.webp` is its WebP q0.82 export.

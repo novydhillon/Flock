@@ -51,6 +51,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { BAKE_MAP_SIZE, bakeDepthTexture, bakeStaticDepth } from './depth-bake.js';
+import { herdVariant } from './herd-texture.js';
 import { getShared, materialPatches, registerShared } from './patch-registry.js';
 import { installShadowDeformers, vertexDeformer } from './vertex-deformers.js';
 
@@ -372,6 +373,13 @@ const BUILDERS = {
       tint = recolor(vec3(coat.mul(float(1).sub(patch)), coat.mul(patch), pale));
     } else tint = recolor(mask.div(max(coverage, 0.00001)));
     chain.tint = mix(vec3(1), tint, fur);
+  },
+  // One of the painted coats in the base color map, a grid of equal cells, picked per animal of a herd.
+  coatGrid(chain, material, { columns, rows, bones }, builder) {
+    if (!builder.object.userData.herdTexture) return;
+    const { coat } = herdVariant(builder, bones),
+      cell = vec2(coat.mod(columns), floor(coat.div(columns))).toVarying();
+    chain.color = vec4(texture(material.map, uv().add(cell).div(vec2(columns, rows))).rgb, 1);
   },
   // Hand-worked clay for the kennel previews (FLOCK-159). The relief is noise over the bind pose, so
   // it stays put on the skin while the dog moves. `layers` holds [features per metre, height in metres].
