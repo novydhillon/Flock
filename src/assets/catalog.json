@@ -94,11 +94,14 @@
         "src/rendering/animation/animal-turn.js",
         "src/rendering/animation/grazing.js",
         "src/rendering/animation/herd-pose.js",
+        "src/rendering/animation/livestock-gait.js",
+        "src/rendering/animation/livestock-rig.js",
+        "src/rendering/livestock-herd.js",
         "src/rendering/models.js",
         "src/rendering/render.js"
       ],
       "license": "flock-original",
-      "maxBytes": 2048,
+      "maxBytes": 4096,
       "dependencies": [
         "livestock-rigs"
       ]

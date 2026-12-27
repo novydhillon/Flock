@@ -234,7 +234,7 @@ class Sheep:
         up = np.cross(look, across)
         points = []
         for around in np.linspace(0, np.pi, sectors):
-            for lift in np.radians(np.linspace(50, 130, rings)):
+            for lift in np.radians(np.linspace(50, 150, rings)):
                 turned = np.cos(lift) * look + np.sin(lift) * up
                 points.append(self.eyes[side] + radius * (np.cos(around) * across * side + np.sin(around) * turned))
         faces = []

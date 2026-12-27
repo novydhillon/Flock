@@ -470,7 +470,15 @@ def build(species, triangles, step):
     skin.data.materials.append(game_material(species, textures))
 
     # How far wool swells and which vertices are horns, for the variants (second UV map).
-    swell = np.concatenate([(material == 'wool').astype(float), np.zeros(len(all_points) - len(body_points))])
+    # The hood and the tail swell less, and wool thins towards bare skin, so it never opens a ledge there.
+    fleece = (material == 'wool').astype(float)
+    puff = fleece * np.where(np.isin(animal.owners(body_points), ['Head', 'Tail1', 'Tail2']), 0.55, 1.0)
+    a, b = herd_rig.edge_list(body_faces).T
+    total, count = puff.copy(), np.ones(len(puff))
+    for one, other in ((a, b), (b, a)):
+        np.add.at(total, one, puff[other])
+        np.add.at(count, one, 1)
+    swell = np.concatenate([fleece * total / count, np.zeros(len(all_points) - len(body_points))])
     horn = np.concatenate([np.full(len(part[2]), float(part[0].startswith('Horn'))) for part in parts])
     loops = np.empty(len(skin.data.loops), dtype=np.int64)
     skin.data.loops.foreach_get('vertex_index', loops)
