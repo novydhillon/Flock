@@ -6,7 +6,6 @@ let deferredUrls = {};
 let slots = {};
 let pending = new Map();
 let modelLoader;
-let urlCache = new Map();
 
 function resolveSlot(id, detail) {
   if (!['gameplay', 'preview'].includes(detail)) throw new Error(`Unknown model detail "${detail}".`);
@@ -81,14 +80,9 @@ export function instanceModelAsset(id, count, detail = 'gameplay') {
   return root;
 }
 
-async function loadAsset(id, url, loader, cache) {
-  let request = cache.get(url);
-  if (!request) {
-    request = Promise.resolve().then(() => loader.loadAsync(url));
-    cache.set(url, request);
-  }
+async function loadAsset(id, url, loader) {
   try {
-    const asset = await request;
+    const asset = await loader.loadAsync(url);
     // GLTFLoader reports an image failure to its manager but can still resolve
     // with a missing map. Keep that failure on the splash recovery path.
     if (asset.parser?.json.materials)
@@ -111,7 +105,6 @@ async function loadAsset(id, url, loader, cache) {
       });
     return asset;
   } catch (cause) {
-    cache.delete(url);
     throw new Error(`Could not load the 3D asset "${id}" (${url}).`, { cause });
   }
 }
@@ -124,7 +117,7 @@ export function ensureModelAsset(id, detail = 'gameplay') {
   if (current) return current;
   const batch = models;
   const requests = pending;
-  const request = loadAsset(id, url, modelLoader, urlCache)
+  const request = loadAsset(id, url, modelLoader)
     .then((asset) => {
       batch.set(id, asset);
       return asset;
@@ -139,14 +132,12 @@ export async function loadModelAssets(urls, loader, deferred = {}, detailSlots =
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
     loader = new GLTFLoader();
   }
-  const cache = new Map();
   const loaded = await Promise.all(
-    Object.entries(urls).map(async ([id, url]) => [id, await loadAsset(id, url, loader, cache)]),
+    Object.entries(urls).map(async ([id, url]) => [id, await loadAsset(id, url, loader)]),
   );
   models = new Map(loaded);
   deferredUrls = deferred;
   slots = detailSlots;
   pending = new Map();
   modelLoader = loader;
-  urlCache = cache;
 }

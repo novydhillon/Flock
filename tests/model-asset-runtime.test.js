@@ -12,6 +12,28 @@ import { measureExport } from '../scripts/measure-livestock.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ensureModelAsset, getModelAsset, loadModelAssets } from '../src/rendering/model-assets.js';
+import sceneryAsset from '../src/assets/environment/scenery.json' with { type: 'json' };
+
+function installCanvas(t) {
+  const original = globalThis.document;
+  globalThis.document = {
+    createElement(name) {
+      assert.equal(name, 'canvas');
+      return {
+        getContext() {
+          return {
+            createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+            putImageData() {},
+          };
+        },
+      };
+    },
+  };
+  t.after(() => {
+    if (original === undefined) delete globalThis.document;
+    else globalThis.document = original;
+  });
+}
 
 test('the scene cache publishes a complete batch and names the asset on a failed load', async () => {
   const original = { scene: {}, animations: [] };
@@ -74,7 +96,7 @@ test('deferred previews are fetched only on demand, deduplicated and retryable',
   assert.equal(previewFetches, 2);
 });
 
-test('the baked Blender exports drive live batch geometry and wing motion', async (t) => {
+test('the baked Blender exports drive live batch geometry, procedural bush materials and wing motion', async (t) => {
   const { models } = await bakeModelAssets();
   const scenery = models.filter(({ id }) => ['butterfly', 'pasture-rock', 'meadow-bush'].includes(id));
   const files = new Map(scenery.map(({ id, payload }) => [id, payload]));
@@ -86,6 +108,26 @@ test('the baked Blender exports drive live batch geometry and wing motion', asyn
     },
   });
   t.after(() => loadModelAssets({}, { loadAsync() {} }));
+  installCanvas(t);
+  const { createBush, createMaterials } = await import('../src/rendering/models.js?untextured-bush-fixture');
+  const bushAsset = getModelAsset('meadow-bush');
+  const materials = createMaterials();
+  for (let variant = 0; variant < sceneryAsset.bush.materialVariants.length; variant++) {
+    const bush = createBush(variant);
+    const expected = [
+      materials[sceneryAsset.bush.stem.material],
+      materials[sceneryAsset.bush.materialVariants[variant]],
+    ];
+    assert.equal(bush.children.length, expected.length);
+    for (const [index, name] of ['BushBark', `BushLeaves${variant}`].entries()) {
+      const authored = getModelNode(bushAsset, name).material;
+      assert.equal(authored.map, null);
+      assert.equal(authored.normalMap, null);
+      assert.equal(authored.roughnessMap, null);
+      assert.equal(bush.children[index].material, expected[index]);
+      assert.ok(bush.children[index].material.map.isCanvasTexture);
+    }
+  }
   const rock = pastureRockGeometry();
   assert.equal((rock.index?.count ?? rock.attributes.position.count) / 3, 80);
   assert.ok(rock.hasAttribute('color'));
@@ -275,7 +317,7 @@ test('catalog references check actual exported geometry during asset compilation
 });
 
 // Real glTF parsing and materials; only browser fetch/image decoding are replaced.
-test('textured detail slots share downloads and maps across clones and batches', async (t) => {
+test('textured detail slots share maps across clones, bushes and batches', async (t) => {
   const { cloneModelAsset, instanceModelAsset } = await import('../src/rendering/model-assets.js');
   const { pastureRockMaterial } = await import('../src/rendering/pasture-view.js');
   const { StaticShadows } = await import('../src/rendering/static-shadows.js');
@@ -346,7 +388,7 @@ test('textured detail slots share downloads and maps across clones and batches',
   const gameplayUrl = 'https://flock.invalid/fixture-gameplay';
   let ready = false;
   const loading = loadModelAssets(
-    { 'fixture-gameplay': gameplayUrl, alias: gameplayUrl },
+    { 'fixture-gameplay': gameplayUrl },
     new GLTFLoader(),
     { 'fixture-preview': 'https://flock.invalid/fixture-preview' },
     baked.slots,
@@ -359,7 +401,6 @@ test('textured detail slots share downloads and maps across clones and batches',
   assert.equal(requests, 1);
   release();
   await loading;
-  assert.equal(getModelAsset('alias'), getModelAsset('fixture'));
   assert.equal(getModelAsset('fixture', 'preview'), undefined);
   await Promise.all([ensureModelAsset('fixture', 'preview'), ensureModelAsset('fixture', 'preview')]);
   assert.equal(requests, 2);
@@ -437,6 +478,22 @@ test('textured detail slots share downloads and maps across clones and batches',
   skin.material.dispose();
   assert.throws(() => cloneModelAsset('absent'), /absent.*not loaded/);
   assert.throws(() => getModelAsset('fixture', 'ultra'), /Unknown model detail/);
+  await loadModelAssets({ 'meadow-bush': gameplayUrl }, new GLTFLoader());
+  installCanvas(t);
+  const { createBush } = await import('../src/rendering/models.js?textured-bush-fixture');
+  for (let variant = 0; variant < sceneryAsset.bush.materialVariants.length; variant++) {
+    const bush = createBush(variant);
+    assert.equal(bush.children.length, 2);
+    for (const [index, name] of ['BushBark', `BushLeaves${variant}`].entries()) {
+      const authored = getModelNode(getModelAsset('meadow-bush'), name).material;
+      const material = bush.children[index].material;
+      assert.equal(material, authored);
+      for (const map of ['map', 'normalMap', 'roughnessMap']) {
+        assert.ok(authored[map].isTexture);
+        assert.equal(material[map], authored[map]);
+      }
+    }
+  }
   // Textured rock consumers clone the material but retain the shared maps.
   await loadModelAssets({ 'pasture-rock': gameplayUrl }, new GLTFLoader());
   const rock = getModelAsset('pasture-rock');

@@ -205,7 +205,7 @@ The report sums per-file gzip of HTML, CSS, JS and GLB in fresh `dist/`, includi
 
 ## Runtime detail slots — 26 December 2026
 
-FLOCK-156 extends the existing catalog and loader; no asset exports or procedural appearances change. The user requested local implementation only: no commit, push, PR or GitHub write. Deployment and publication are outside this handoff.
+FLOCK-156 extends the existing catalog and loader; no asset exports or procedural appearances change.
 
 An entry in `art/catalog.json` can declare `slot` (a logical asset ID) and `variant` (`gameplay` or `preview`). Omitted values mean its own ID and gameplay. Use distinct entry IDs and source paths for each detail, the same slot for the pair, and the existing family budgets. A slot must have gameplay, can omit preview, and cannot shadow a different export ID. Duplicate details, missing files, malformed glTF, missing image sidecars and invalid texture headers fail both builds with the source path. Preview entries are always deferred. Dog expansion exposes the existing exports under `dog-<id>` slots as well as their original IDs.
 
@@ -215,4 +215,4 @@ The Vite virtual module exports the detail mapping alongside eager and deferred 
 
 The instancing helper explicitly rejects skinned meshes. FLOCK-162/163 still own the authored sheep/cow exports and their integration with the ADR 0005 bone-texture animation path; neither new art nor that animation is implemented here. Its largest-herd phone benchmark remains pending with those assets. Simulation and collision continue to use their own data and never inspect model resources.
 
-`tests/model-asset-runtime.test.js` exercises real glTF parsing of temporary textured gameplay/preview fixtures, deduplicated URL loads, deferred retries, slow loading, map sharing, tagged disposal, shadow preparation, node-material map retention, zero/invalid counts and catalog/export/image failures. Browser fetch and image decoding are the only substitutes in that fixture. These checks establish resource and material contracts, not observed GPU rendering.
+`tests/model-asset-runtime.test.js` exercises real glTF parsing of temporary textured gameplay/preview fixtures, deferred retries, slow loading, map sharing, tagged disposal, shadow preparation, node-material map retention, zero/invalid counts and catalog/export/image failures. Browser fetch, image decoding and Canvas are the only substitutes in those fixtures. These checks establish resource and material contracts, not observed GPU rendering.
