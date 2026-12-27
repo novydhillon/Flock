@@ -455,8 +455,8 @@ for (const lossAt of ['before first render', 'after first render', 'during revea
   });
 }
 
-test('missing splash image does not prevent stages, failure recovery or Retry', () => {
-  const run = launch(); // jsdom downloads no CSS background images.
+test('recovery controls work inside the splash card', () => {
+  const run = launch();
   run.loading.stage('Opening the meadow');
   assert.equal(run.document.getElementById('loading-status').textContent, 'Opening the meadow');
   run.loading.fail(new Error('offline'));

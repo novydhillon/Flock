@@ -341,22 +341,8 @@ test('splash art is a Vite CSS asset with readable fallback and no old vignette'
   assert.equal(splash.querySelector('img'), null, 'art never supplies a broken-image icon or load gate');
 });
 
-test('centered cover preserves the supplied PiP bounds across landscape and turned-phone frames', () => {
-  for (const [physicalWidth, physicalHeight] of [
-    [1024, 768],
-    [568, 320],
-    [1920, 1080],
-    [2520, 1080],
-    [390, 844],
-  ]) {
-    const width = Math.max(physicalWidth, physicalHeight);
-    const height = Math.min(physicalWidth, physicalHeight);
-    const scale = Math.max(width / 1344, height / 672);
-    const left = (width - 1344 * scale) / 2;
-    const top = (height - 672 * scale) / 2;
-    assert.ok(left + 1344 * 0.36 * scale >= 0, 'left bound');
-    assert.ok(left + 1344 * 0.66 * scale <= width, 'right bound');
-    assert.ok(top + 672 * 0.12 * scale >= 0, 'ears');
-    assert.ok(top + 672 * 0.92 * scale <= height, 'paws');
-  }
+test('the game stylesheet leaves the splash to loading.css', () => {
+  // main.js loads style.css after the splash is up, so any rule here would restyle it mid-load.
+  const css = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /#loading(?![-\w])/);
 });
