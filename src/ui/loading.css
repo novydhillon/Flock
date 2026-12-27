@@ -25,9 +25,10 @@ body>#loading{position:fixed;inset:0;z-index:var(--z-loading);display:flex;align
 .loading-failed .loading-dots{display:none}
 .loading-paused .loading-dots i{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){#loading .loading-dots i{animation:none!important}}
-@media(max-height:420px){body>#loading .brand{font-size:28px}body>#loading{padding-top:max(12px,var(--safe-top, env(safe-area-inset-top)));padding-bottom:max(12px,var(--safe-bottom, env(safe-area-inset-bottom)))}.loading-vignette{height:70px}#loading #loading-detail{max-width:440px}}
+/* The portrait clauses style the host's turned splash, whose logical height is the viewport width. */
+@media (max-height:420px), (orientation: portrait) and (max-width:420px){body>#loading .brand{font-size:28px}body>#loading{padding-top:max(12px,var(--safe-top, env(safe-area-inset-top)));padding-bottom:max(12px,var(--safe-bottom, env(safe-area-inset-bottom)))}.loading-vignette{height:70px}#loading #loading-detail{max-width:440px}}
 
-@media (orientation: landscape) and (min-width: 560px) {
+@media (orientation: landscape) and (min-width: 560px), (orientation: portrait) and (min-height: 560px) {
   body > #loading { display:grid; grid-template-columns:minmax(220px, 1fr) minmax(220px, 290px); column-gap:24px; align-content:center; justify-items:center; padding-left:max(32px,var(--safe-left,env(safe-area-inset-left))); padding-right:max(32px,var(--safe-right,env(safe-area-inset-right))) }
   #loading .brand { grid-column:1; grid-row:1 }
   #loading .loading-vignette { grid-column:2; grid-row:1 / span 5; width:100%; max-width:290px }

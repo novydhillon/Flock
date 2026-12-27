@@ -159,7 +159,7 @@ test('the tip cue and the controls card sit in the top slot between the status p
   const column = Number(style.match(/--hud-cluster-width:\s*(\d+)px/)[1]);
   const map = px(
     style,
-    /orientation: landscape\) and \(max-height: 360px\)\s*\{\s*:root\s*\{\s*--map-diameter:\s*(\d+)px/,
+    /min-aspect-ratio: 1\/1\) and \(max-height: 360px\)\s*\{\s*:root\s*\{\s*--map-diameter:\s*(\d+)px/,
   );
   const slot = 568 - (12 + reserve + 8) - (12 + column + 12 + map + 16);
   const card = 3 * 52 + 2 * 8 + 2 * 12 + 2;
@@ -315,7 +315,7 @@ test('press feedback excludes Woof, disabled buttons and hold-to-steer surfaces'
 
 test('landscape splash grid overrides the fallback display on the real markup', () => {
   const css = readFileSync(new URL('../src/ui/loading.css', import.meta.url), 'utf8');
-  const landscape = css.slice(css.indexOf('@media (orientation: landscape)'));
+  const landscape = css.slice(css.indexOf('@media (orientation: landscape) and (min-width: 560px)'));
   const rule = landscape.match(/body\s*>\s*#loading\s*\{([^}]+)\}/)[1];
   const dom = new JSDOM(`<style>body > #loading {${rule}}</style>` + document.body.outerHTML);
   assert.equal(dom.window.getComputedStyle(dom.window.document.getElementById('loading')).display, 'grid');

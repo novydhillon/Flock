@@ -61,6 +61,9 @@ export function mountLandscapeViewport(win = window, doc = win.document) {
     }
     previousSize = size;
   }
+  // The notch insets can settle after the resize that turned the screen.
+  if (win.ResizeObserver)
+    new win.ResizeObserver(() => frame.syncLandscapeInsets()).observe(probe, { box: 'border-box' });
   frame.addEventListener('load', () => {
     resize();
     frame.focus();
@@ -69,6 +72,7 @@ export function mountLandscapeViewport(win = window, doc = win.document) {
   win.addEventListener('orientationchange', resize);
   win.screen?.orientation?.addEventListener('change', resize);
   resize();
+  // Same URL as the host: browsers allow one level of self-embedding, and only the child boots the game.
   frame.src = win.location.href;
   doc.body.replaceChildren(frame);
   return true;

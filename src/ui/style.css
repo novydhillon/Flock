@@ -782,14 +782,14 @@ button[data-icon],
   mask: url('/icons/bone.svg') center / contain no-repeat;
 }
 
-@media (orientation: landscape) and (max-height: 360px) {
+@media (min-aspect-ratio: 1/1) and (max-height: 360px) {
   :root {
     --map-diameter: 88px;
   }
 }
 
 /* The landscape map sits beside the Pause and Help column. */
-@media (orientation: landscape) {
+@media (min-aspect-ratio: 1/1) {
   :root {
     --landscape-map-diameter: clamp(64px, calc(50vw - var(--hud-right) - 122px), var(--map-diameter));
   }

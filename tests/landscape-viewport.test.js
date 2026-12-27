@@ -102,3 +102,32 @@ test('a loaded game frame receives desktop keyboard focus without a pointer', ()
   assert.equal(win.document.activeElement, frame);
   dom.window.close();
 });
+
+test('an inset change with no resize still reaches the game', () => {
+  const dom = new JSDOM('<body></body>', { url: 'https://example.test' });
+  const win = dom.window;
+  win.innerWidth = 400;
+  win.innerHeight = 800;
+  let observed, notify;
+  win.ResizeObserver = class {
+    constructor(callback) {
+      notify = callback;
+    }
+    observe(target) {
+      observed = target;
+    }
+  };
+  let top = 0;
+  win.getComputedStyle = () => ({ getPropertyValue: (name) => (name === 'padding-top' ? `${top}px` : '0px') });
+  mountLandscapeViewport(win);
+  const game = new JSDOM('<body></body>').window.document;
+  Object.defineProperty(win.document.querySelector('iframe'), 'contentDocument', { value: game });
+  const root = game.documentElement;
+  notify();
+  assert.equal(root.style.getPropertyValue('--safe-left'), '0px');
+  top = 44;
+  notify();
+  assert.equal(root.style.getPropertyValue('--safe-left'), '44px');
+  assert.equal(observed.parentElement, win.document.documentElement);
+  dom.window.close();
+});
