@@ -234,11 +234,15 @@ for (const failure of ['error event', 'wait', 'connect']) {
     const options = {
       acquire: () => f.acquire(),
       spawn: () => {
-        if (failure === 'error event')
+        if (failure === 'error event') {
+          // A real failed spawn has a negative exit code, cannot be killed and never emits 'exit'.
+          browser.kill = () => false;
           queueMicrotask(() => {
             browser.pid = undefined;
+            browser.exitCode = -4058;
             browser.emit('error', Error('async spawn failed'));
           });
+        }
         return browser;
       },
       wait: async (check) => {
