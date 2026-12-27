@@ -13,7 +13,7 @@ const assetId = (dog, variant) => `dog-${dog.catalogId ?? dog.model ?? 'pip'}-${
 // An undefined return lets a cached team enter the meadow without an async transition.
 export function loadDogModels(dogs, variant = 'gameplay') {
   const ids = new Set(dogs.map((dog) => assetId(dog, variant)));
-  const requests = [...ids].map(ensureModelAsset).filter(Boolean);
+  const requests = [...ids].map((id) => ensureModelAsset(id)).filter(Boolean);
   if (requests.length) return Promise.all(requests);
 }
 

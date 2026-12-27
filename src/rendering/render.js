@@ -8,7 +8,7 @@ import feedback from '../assets/environment/feedback.json' with { type: 'json' }
 import actorMotion from '../assets/actors/livestock-motion.json' with { type: 'json' };
 import { pastureGrassSites } from '../world/pasture.js';
 import { TERRAIN } from '../world/terrain.js';
-import { pastureClumpGeometry, pastureRockGeometry } from './pasture-view.js';
+import { pastureClumpGeometry, pastureRockGeometry, pastureRockMaterial } from './pasture-view.js';
 import { plantClumpGeometry, bankClumpSites } from './environment/plant-clumps.js';
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
 import settings from '../config/presentation.json' with { type: 'json' };
@@ -841,7 +841,7 @@ export class MeadowRenderer {
     }
     if (outerRocks.length) {
       const geometry = pastureRockGeometry();
-      const material = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1 });
+      const material = pastureRockMaterial();
       const batch = new THREE.InstancedMesh(geometry, material, outerRocks.length);
       const pose = new THREE.Object3D();
       outerRocks.forEach((site, i) => {
@@ -1149,7 +1149,7 @@ export class MeadowRenderer {
     const rocks = this.level.obstacles.filter((obstacle) => obstacle.kind === 'rock');
     if (!rocks.length) return;
     const geometry = pastureRockGeometry(),
-      material = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1 });
+      material = pastureRockMaterial();
     const batch = new THREE.InstancedMesh(geometry, material, rocks.length),
       pose = new THREE.Object3D();
     rocks.forEach((rock, i) => {

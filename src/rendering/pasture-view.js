@@ -87,3 +87,12 @@ export function pastureRockGeometry() {
   geometry.computeVertexNormals();
   return geometry;
 }
+
+// Preserve the existing vertex-colour look until a textured export replaces it.
+export function pastureRockMaterial() {
+  const model = getModelAsset('pasture-rock');
+  const material = model && getModelNode(model, 'PastureRock').material;
+  return material?.map || material?.normalMap || material?.roughnessMap
+    ? material.clone()
+    : new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1 });
+}

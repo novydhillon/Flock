@@ -778,7 +778,10 @@ export function createBush(variant = 0) {
     ];
     for (const [name, material] of materialParts) {
       const source = getModelNode(model, name);
-      const piece = new THREE.Mesh(source.geometry, material);
+      const piece = new THREE.Mesh(
+        source.geometry,
+        source.material.map || source.material.normalMap || source.material.roughnessMap ? source.material : material,
+      );
       piece.applyMatrix4(source.matrixWorld);
       bush.add(piece);
     }
