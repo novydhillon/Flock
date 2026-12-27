@@ -95,7 +95,7 @@ FLOCK-163. Modelled from the approved [turnaround and variants sheet](../art/ref
 | Limits | `families.cow` in the [model catalog](../art/catalog.json) |
 
 - **Horn sets.** 1 is short and curved (A), 2 long and wide (B), 3 stubby (D). The tan cow (C) has none. The other sets shrink to a point in the vertex shader, which costs a few hidden triangles and no extra draw.
-- **Coats in a grid, not a texture array.** [ADR 0005](adr/0005-skinned-instanced-livestock.md) planned the coats as array layers. They are cells of one 512 px map, as for the sheep: a core glTF material can't hold a texture array, so the game would have to decode, copy and upload the coats again while loading, and both species would need their own shader path. A coat has 256 px, about 100 texels a metre, which is more than the screen shows at play distance. The coat is still picked by a per-instance number from the same seeded choice.
+- **Coats in a grid, not a texture array.** [ADR 0005](adr/0005-skinned-instanced-livestock.md) planned array layers and was amended on 27 December 2026. The coats are cells of one 512 px map, as for the sheep: a core glTF material can't hold a texture array, so the game would have to decode, copy and upload the coats again while loading, and both species would need their own shader path. A coat has 256 px, about 100 texels a metre, which is more than the screen shows at play distance. The coat is still picked by a per-instance number from the same seeded choice.
 - **Shared relief.** The coats share one normal map, so the patches are colour only and all four cows have the same locks on the forehead.
 
 ## Inventory
