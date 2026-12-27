@@ -399,6 +399,7 @@ function launch({
     accessPage,
     timers,
     hoverInput,
+    resize: () => windowEvents.get('resize')?.(),
     rotate: (portrait) => {
       orientation.matches = portrait;
       windowEvents.get('orientation-change')?.(orientation);
@@ -469,55 +470,30 @@ test('a pending or failed dog model load leaves the staged lineup uncommitted un
   assert.equal(JSON.parse(ui.storage.get('flock-foundry-v1')).kennel.lineup[0], 'daisy-copy');
 });
 
-test('portrait freezes the meadow, cancels held input and resumes the same session in landscape', async () => {
+test('portrait keeps play, sound and bark active; resize releases held input without replacing state', async () => {
   const ui = launch({ portrait: true });
-  const intro = ui.app.state().level;
-  const landingTime = intro.time;
-  ui.tick();
-  ui.emit('keydown', { key: 'Escape' });
-  assert.equal(ui.app.state().mode, 'intro');
-  assert.equal(intro.time, landingTime);
-  assert.ok(!ui.audioEvents.includes('start'));
-
-  ui.rotate(false);
   await ui.enter();
+  const { level, dog } = ui.app.state();
   ui.emit('pointerdown', { pointerId: 1, clientX: 50, clientY: 100 });
   ui.emit('pointermove', { pointerId: 1, clientX: 110, clientY: 100 });
-  ui.emit('keydown', { key: 'd' });
   ui.tick();
-  const { level, dog } = ui.app.state();
-  const time = level.time;
-  const audioFrameCount = ui.audioFrames.length;
   assert.equal(ui.app.state().pointer, 1);
-  assert.equal(ui.app.state().keyCount, 1);
-
-  ui.rotate(true);
-  assert.equal(ui.audioEvents.at(-1), 'pause');
-  assert.equal(ui.app.state().pointer, null);
-  assert.equal(ui.app.state().input.x, 0);
-  assert.equal(ui.app.state().keyCount, 0);
-  ui.emit('pointerup', { pointerId: 1, clientX: 110, clientY: 100 });
+  assert.ok(level.time > 0);
+  assert.ok(ui.audioEvents.includes('start'));
   ui.emit('keydown', { key: ' ' });
-  ui.emit('keydown', { key: 'Escape' });
-  ui.advance(2);
-  assert.equal(level.time, time);
-  assert.equal(ui.audioFrames.length, audioFrameCount);
-  assert.equal(ui.app.state().mode, 'playing');
-
+  assert.ok(ui.audioEvents.includes('bark'));
+  const time = level.time;
   ui.rotate(false);
-  assert.equal(ui.audioEvents.at(-1), 'start');
-  ui.emit('keydown', { key: 'd', repeat: true });
-  assert.equal(ui.app.state().keyCount, 0);
-  ui.tick();
+  ui.rotate(true);
+  ui.advance(0.1);
   assert.equal(ui.app.state().level, level);
   assert.equal(ui.app.state().dog, dog);
-  assert.ok(level.time > time && level.time - time < 0.02);
-
-  ui.app.menu();
-  ui.rotate(true);
-  ui.rotate(false);
-  ui.tick();
-  assert.equal(ui.app.state().mode, 'paused');
+  assert.ok(level.time > time);
+  ui.resize();
+  assert.equal(ui.app.state().pointer, null);
+  assert.equal(ui.app.state().input.x, 0);
+  ui.emit('pointermove', { pointerId: 1, clientX: 210, clientY: 100 });
+  assert.equal(ui.app.state().input.x, 0);
 });
 
 test('party purchases and role swaps reach gameplay and storage only when confirmed', async () => {

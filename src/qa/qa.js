@@ -463,7 +463,7 @@ export function installQA(bridge, doc = document) {
     });
   };
   const keydown = (event) => {
-    if (!open || bridge.isPortrait?.()) return;
+    if (!open) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();

@@ -7,10 +7,10 @@
  */
 .modal {
   --modal-gutter: var(--space-5);
-  --modal-top: max(var(--modal-gutter), env(safe-area-inset-top));
-  --modal-bottom: max(var(--modal-gutter), env(safe-area-inset-bottom));
-  padding: var(--modal-top) max(var(--modal-gutter), env(safe-area-inset-right)) var(--modal-bottom)
-    max(var(--modal-gutter), env(safe-area-inset-left));
+  --modal-top: max(var(--modal-gutter), var(--safe-top, env(safe-area-inset-top)));
+  --modal-bottom: max(var(--modal-gutter), var(--safe-bottom, env(safe-area-inset-bottom)));
+  padding: var(--modal-top) max(var(--modal-gutter), var(--safe-right, env(safe-area-inset-right))) var(--modal-bottom)
+    max(var(--modal-gutter), var(--safe-left, env(safe-area-inset-left)));
 }
 .modal .modal-card {
   --modal-pad: var(--space-5);

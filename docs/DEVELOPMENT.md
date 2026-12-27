@@ -370,6 +370,7 @@ Superseded 7 December 2026: see "Documentation on Confluence — 7 December 2026
 | `tests/map-generation.test.js` | Seeded gate distribution/alternatives, late-map growth/angular boundaries, largest-body route walks and stone-wall distribution |
 | `tests/herding-journey.test.js` | Entire flocks delivered with ordinary simulated dog inputs in selected levels |
 | `tests/progression.test.js` | Tier cost/unlock/activation and legacy data validation |
+| `tests/landscape-viewport.test.js` | Logical dimensions, inverse coordinates, safe areas, invalid and square sizes, persistent frame through both turns |
 | `tests/ui.test.js` | Production controller navigation, rewards, restart, input and continuous soundtrack using real FarmAudio with WebAudio substitutes |
 | `tests/meadow-party.test.js` | Select roles and dogs, swap partners, stage purchases, report the staged balance and confirm; locked and unaffordable cards, spoken names, the dog strip and its scroll cue, the Kennel shortcut |
 | `tests/asset-pipeline.test.js` | Catalog, source contracts, dependency failures and packaged asset manifest |
@@ -981,3 +982,12 @@ FLOCK-159. Pending device observation, on an iPhone and an Android phone in land
 6. **Legs.** Elbows and knees bend inside the leg in the sit, lie, bow and roll. In a walk and a gallop the shoulders slide without a visible stretch, and the paws don't skate. Walk slowly, start and stop a few times: the knees swing evenly without a hitch, the body stays level, and after a halt the paws step back under the dog. Watch another dog too, because all ten share this motion.
 7. **Looking at animals.** In a meadow, walk past, round and away from an animal. The head follows it, at most halfway to the side. The shoulders join in only when the animal stays well to the side, a little and without a crease in the back, and the paws don't move for it. With the animal behind, the dog looks ahead. Between two animals at about the same distance the head doesn't look to and fro. Run at the flock: the turning head must not make the dog look as if it steers elsewhere. Do the same with Buddy and one other dog on the team.
 8. **Cost.** Compare the first kennel opening and the frame rate, in the kennel and in a full meadow, with the build before this change.
+
+
+## Landscape phone smoke checks — 26 December 2026
+
+FLOCK-210: pending real iOS Safari and Android Chrome observation. Start upright and check the landscape splash, loading recovery/Retry, HUD and 3D framing. Play without rotating: drag the floating joystick at every edge, bark by touch and double tap, and confirm continuous music, effects and rendering. Turn left and right mid-drag and mid-play; movement releases without a jump, extra bark, pause or lost progress. Repeat from landing, Pause, kennel, results and meadow selection, including rapid turns and browser toolbar expansion/collapse. Check notch and home-indicator clearance on every edge.
+
+While upright, check dialog touch scrolling, sideways team/kennel/meadow strips, range controls and preview gestures, backdrop taps and tooltip placement at all corners. Repeat in physical landscape, square/resizable windows and installed standalone mode. Test sound after background/foreground and graphics-loss recovery. Observe frame rate; DOM and headless checks cannot establish appearance, audio quality, touch feel or phone performance. DevTools and browser scripts must select `#landscape-game` for game elements and QA globals.
+
+Local delivery waiver: the owner explicitly requested no commits, pushes, PRs or GitHub writes for this task. These steps and deployment are intentionally not performed; local completion is not acceptance. Documentation is now Markdown published to Confluence; `docs:build` is absent from package.json. Current validation uses `npm run docs:check` through the checked builds. No publication is authorized here.

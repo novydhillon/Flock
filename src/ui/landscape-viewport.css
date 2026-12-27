@@ -1,0 +1,12 @@
+/* Keep the first paint landscape while the viewport host module downloads.
+   The game frame has a landscape viewport, so this fallback never applies there. */
+@media (aspect-ratio < 1/1) {
+  body > #loading {
+    width: 100dvh;
+    height: 100vw;
+    right: auto;
+    bottom: auto;
+    transform-origin: 0 0;
+    transform: translateX(100vw) rotate(90deg);
+  }
+}

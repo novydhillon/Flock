@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+import { landscapeViewport, mountLandscapeViewport } from '../src/ui/landscape-viewport.js';
+
+test('landscape, portrait and square use landscape dimensions and inverse coordinates', () => {
+  for (const [width, height] of [
+    [800, 400],
+    [400, 800],
+    [400, 400],
+  ]) {
+    const view = landscapeViewport(width, height);
+    assert.ok(view.width >= view.height);
+    for (const point of [
+      { x: 0, y: 0 },
+      { x: width, y: height },
+      { x: 72.5, y: 139.25 },
+      { x: -20, y: height + 20 },
+    ])
+      assert.deepEqual(view.toPhysical(view.toLogical(point)), point);
+  }
+  assert.deepEqual(landscapeViewport(400, 800).toLogical({ x: 300, y: 60 }), { x: 60, y: 100 });
+  assert.deepEqual(landscapeViewport(800, 400).toLogical({ x: 300, y: 60 }), { x: 300, y: 60 });
+  assert.equal(landscapeViewport(400, 400).rotated, false);
+});
+
+test('invalid and transient empty viewports are rejected without invalid geometry', () => {
+  for (const size of [
+    [0, 800],
+    [-1, 400],
+    [NaN, 1],
+    [1, Infinity],
+    ['400', 800],
+  ])
+    assert.throws(() => landscapeViewport(...size), RangeError);
+});
+
+test('notch and home-indicator insets rotate clockwise with all four edges', () => {
+  const insets = { top: 44, right: 3, bottom: 21, left: 2 };
+  assert.deepEqual(landscapeViewport(400, 800).insets(insets), { top: 3, right: 21, bottom: 2, left: 44 });
+  assert.deepEqual(landscapeViewport(800, 400).insets(insets), insets);
+  assert.deepEqual(landscapeViewport(400, 800).insets({}), { top: 0, right: 0, bottom: 0, left: 0 });
+});
+
+test('host keeps one native viewport through both turns, square and zero-size resize', () => {
+  const dom = new JSDOM('<body><div id="loading">Loading</div></body>', {
+    url: 'https://example.test/Flock/?renderer=webgl#meadow',
+  });
+  const win = dom.window;
+  win.innerWidth = 400;
+  win.innerHeight = 800;
+  assert.equal(mountLandscapeViewport(win), true);
+  const frame = win.document.querySelector('iframe');
+  assert.equal(frame.src, win.location.href);
+  assert.equal(frame.style.width, '800px');
+  assert.equal(frame.style.height, '400px');
+  assert.match(frame.style.transform, /rotate\(90deg\)/);
+  assert.equal(mountLandscapeViewport(frame.contentWindow), false, 'child boots the game instead of nesting again');
+  let resizes = 0;
+  frame.contentWindow.addEventListener('resize', () => resizes++);
+  for (const [width, height] of [
+    [800, 400],
+    [400, 800],
+    [400, 400],
+    [0, 0],
+    [800, 400],
+  ]) {
+    win.innerWidth = width;
+    win.innerHeight = height;
+    win.dispatchEvent(new win.Event('resize'));
+    assert.equal(win.document.querySelector('iframe'), frame, 'session is never reloaded');
+  }
+  assert.equal(resizes, 4, 'physical turns notify held-input consumers even with unchanged logical dimensions');
+  win.dispatchEvent(new win.Event('orientationchange'));
+  assert.equal(resizes, 5, 'a half turn refreshes insets and clears held input even without a size change');
+  assert.equal(frame.style.transform, 'none');
+  assert.equal(frame.style.width, '800px');
+  dom.window.close();
+});

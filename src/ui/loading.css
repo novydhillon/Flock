@@ -1,4 +1,4 @@
-body>#loading{position:fixed;inset:0;z-index:var(--z-loading);display:flex;align-items:center;justify-content:center;justify-content:safe center;flex-direction:column;box-sizing:border-box;gap:8px;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:var(--cream);color:var(--text-leaf);text-align:center;font-family:var(--font-body);transition:opacity .3s ease;touch-action:pan-y;overflow:auto}
+body>#loading{position:fixed;inset:0;z-index:var(--z-loading);display:flex;align-items:center;justify-content:center;justify-content:safe center;flex-direction:column;box-sizing:border-box;gap:8px;padding:max(24px,var(--safe-top, env(safe-area-inset-top))) max(20px,var(--safe-right, env(safe-area-inset-right))) max(24px,var(--safe-bottom, env(safe-area-inset-bottom))) max(20px,var(--safe-left, env(safe-area-inset-left)));background:var(--cream);color:var(--text-leaf);text-align:center;font-family:var(--font-body);transition:opacity .3s ease;touch-action:pan-y;overflow:auto}
 #loading.loading-ready{opacity:0;pointer-events:auto}
 #loading .brand{max-width:100%;font-size:42px;font-weight:900;letter-spacing:-2px;line-height:1;font-family:var(--font-display)}
 #loading .brand span{display:block;font-size:12px;letter-spacing:.5px;margin-top:9px}
@@ -25,4 +25,11 @@ body>#loading{position:fixed;inset:0;z-index:var(--z-loading);display:flex;align
 .loading-failed .loading-dots{display:none}
 .loading-paused .loading-dots i{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){#loading .loading-dots i{animation:none!important}}
-@media(max-height:420px){body>#loading .brand{font-size:28px}body>#loading{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}.loading-vignette{height:70px}#loading #loading-detail{max-width:440px}}
+@media(max-height:420px){body>#loading .brand{font-size:28px}body>#loading{padding-top:max(12px,var(--safe-top, env(safe-area-inset-top)));padding-bottom:max(12px,var(--safe-bottom, env(safe-area-inset-bottom)))}.loading-vignette{height:70px}#loading #loading-detail{max-width:440px}}
+
+@media (orientation: landscape) and (min-width: 560px) {
+  body > #loading { display:grid; grid-template-columns:minmax(220px, 1fr) minmax(220px, 290px); column-gap:24px; align-content:center; justify-items:center; padding-left:max(32px,var(--safe-left,env(safe-area-inset-left))); padding-right:max(32px,var(--safe-right,env(safe-area-inset-right))) }
+  #loading .brand { grid-column:1; grid-row:1 }
+  #loading .loading-vignette { grid-column:2; grid-row:1 / span 5; width:100%; max-width:290px }
+  #loading > :not(.brand, .loading-vignette) { grid-column:1 }
+}

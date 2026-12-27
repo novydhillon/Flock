@@ -288,7 +288,7 @@ test('toast geometry uses the tip slot and leaves its tallest card and the play 
   const landing = bodyOf('body:not(.in-game) .toast');
   for (const rule of [modal, landing]) {
     assert.match(rule, /top:\s*auto/);
-    assert.match(rule, /bottom:\s*max\(var\(--space-2\), env\(safe-area-inset-bottom\)\)/);
+    assert.match(rule, /bottom:\s*max\(var\(--space-2\), var\(--safe-bottom, env\(safe-area-inset-bottom\)\)\)/);
   }
   assert.match(toast, /z-index:\s*var\(--z-tooltip\)/);
   assert.match(tokens, /--z-tooltip: 6/);

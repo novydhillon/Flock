@@ -312,7 +312,7 @@ test('on the real page every control outside the dialog is inert or inside an in
     );
   }
   // Every interactive element in the page, except the dialog and the overlays that manage themselves.
-  const own = '#modal, #loading, #error, #rotate-device, #toast, #flock-tooltip';
+  const own = '#modal, #loading, #error, #toast, #flock-tooltip';
   const stray = [...document.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
     .filter((element) => !element.closest(own))
     .filter((element) => !isInert(element));
