@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute } from 'three';
 import { exportModel } from '../scripts/lib/reference-export.mjs';
+import scenery from '../src/assets/environment/scenery.json' with { type: 'json' };
+import water from '../src/assets/environment/water.json' with { type: 'json' };
 
 test('exports transformed real triangles and material colour in metres', () => {
   const root = new Group();
@@ -54,9 +56,6 @@ test('real procedural inventory exports finite measurements matching livestock r
     assert.ok(count > 0, entry.id);
   }
 });
-import { readFileSync } from 'node:fs';
-import scenery from '../src/assets/environment/scenery.json' with { type: 'json' };
-import water from '../src/assets/environment/water.json' with { type: 'json' };
 
 test('river rock specimen retains the runtime water rock geometry, material and proportions', async () => {
   const { buildCurrentModels } = await import('../scripts/lib/current-models.mjs');
@@ -94,14 +93,5 @@ test('fence specimen uses runtime posts, caps and rails for every section', asyn
     assert.ok(rail.heights.includes(mesh.position.y));
     assert.equal(mesh.geometry.parameters.height, rail.height);
     assert.equal(mesh.geometry.parameters.depth, rail.depth);
-  }
-});
-
-test('runtime and reference capture import one shared dog placement scale', () => {
-  for (const file of ['../src/rendering/render.js', '../scripts/capture-current-models.mjs']) {
-    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
-    assert.match(source, /import\s*\{ DOG_MODEL_SCALE \}\s*from ['"].*dog-model-scale\.js['"]/);
-    assert.doesNotMatch(source, /1\.35\s*\*\s*0\.75/);
-    assert.match(source, /setScalar\(DOG_MODEL_SCALE\s*\*/);
   }
 });

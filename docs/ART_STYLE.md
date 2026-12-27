@@ -57,7 +57,7 @@ All are opaque, one material per asset unless its family budget allows more.
 
 Animals are small on a phone, so gameplay models carry shape first and texture second.
 
-- The play camera shows 39 m of ground across the screen height in portrait (`presentation.camera.playPortraitHeight`), so on a phone 800 CSS pixels tall 1 m is about 20 pixels. Anything that must read in play is at least 15 cm (about 3 pixels) wide.
+- The play camera shows 39 m of ground across the screen width in landscape (`presentation.camera.playPortraitHeight`, kept at the same scale after rotation), so on a phone 800 CSS pixels wide 1 m is about 20 pixels. Anything that must read in play is at least 15 cm (about 3 pixels) wide.
 - Model anything that changes the silhouette: ears, horns, udder, tail, wool clumps at the outline.
 - Paint what must read from the play camera (face, patches, hooves) as large flat areas with a clear value difference from the coat.
 - Keep fingerprints, fine curls and grain for the close preview. They may vanish at game size.
@@ -79,7 +79,7 @@ The command runs `gemini-4-neon-medium`, which calls agy's built-in image tool.
 
 Tileable prompt:
 
-> Seamless tileable square texture, flat top-down orthographic view, no perspective, no lighting direction and no cast shadows: hand-rolled modelling clay `<surface, colors>`, `<feature size>`, stop-motion animation look, matte, even exposure edge to edge. Base colour map only.
+> Seamless tileable square albedo texture, flat top-down orthographic view. Flat unlit colour only: no lighting, no shading, no highlights, no shadows, no ambient occlusion, no bevel. `<surface>` in modelling clay, `<colors>`, `<feature size>`, faint fingerprint speckle, stop-motion style, matte, identical exposure edge to edge. No text.
 
 `<feature size>` states how large the largest repeated shape is compared with the tile, for example "about five curls across the image". Size it so the shape is at least 15 cm on the model.
 
