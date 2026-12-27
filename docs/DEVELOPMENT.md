@@ -334,7 +334,7 @@ Use the GitHub connector for all repository operations (read/compare, branches, 
 
 ## Local setup
 
-Use Node.js 22 or newer and the locked dependencies. Run commands from the repository root.
+Use Node.js 22.12 or newer and the locked dependencies. Tests also require Python 3 on PATH as `python` or `python3` for the exporter image-boundary check. Run commands from the repository root.
 
 ```sh
 npm ci
