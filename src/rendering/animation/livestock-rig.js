@@ -33,15 +33,17 @@ const BLENDED = ['duty', 'lift', 'bob', 'drop', 'pitch', 'roll', 'nod', 'ears', 
 const linkAngle = (vector) => Math.atan2(vector.z, -vector.y);
 
 // How far below the end of the leg the hoof reaches when the shin has turned by `angle` from rest.
-function hoofDrop(hoof, angle) {
+function hoofDrop(hoof, angle, sideways) {
   const cosine = Math.cos(angle),
-    sine = Math.sin(angle);
+    sine = Math.sin(angle),
+    rollCosine = Math.cos(sideways),
+    rollSine = Math.sin(sideways);
   let lowest = 0;
-  for (const { y, z } of hoof) lowest = Math.min(lowest, y * cosine - z * sine);
+  for (const { x, y, z } of hoof) lowest = Math.min(lowest, x * rollSine + (y * cosine - z * sine) * rollCosine);
   return -lowest;
 }
 
-// The side view of a leg's hoof about the end of the leg: only the points that can touch the ground.
+// The hoof about the end of the leg: retain the supporting points for pitch and sideways lean.
 function hoofProfile({ attributes }, bone, end) {
   const { position, skinIndex, skinWeight } = attributes,
     points = [],
@@ -49,10 +51,13 @@ function hoofProfile({ attributes }, bone, end) {
   for (let i = 0; i < position.count; i++)
     for (let k = 0; k < 4; k++)
       if (skinIndex.getComponent(i, k) === bone && skinWeight.getComponent(i, k) > 0.5)
-        points.push({ y: position.getY(i) - end.y, z: position.getZ(i) - end.z });
+        points.push({ x: position.getX(i) - end.x, y: position.getY(i) - end.y, z: position.getZ(i) - end.z });
   for (let angle = -Math.PI / 2; points.length && angle <= Math.PI / 2; angle += 0.05) {
-    const height = ({ y, z }) => y * Math.cos(angle) - z * Math.sin(angle);
-    edge.add(points.reduce((low, point) => (height(point) < height(low) ? point : low)));
+    for (const sideways of [-0.5, 0, 0.5]) {
+      const height = ({ x, y, z }) =>
+        x * Math.sin(sideways) + (y * Math.cos(angle) - z * Math.sin(angle)) * Math.cos(sideways);
+      edge.add(points.reduce((low, point) => (height(point) < height(low) ? point : low)));
+    }
   }
   return [...edge];
 }
@@ -191,6 +196,7 @@ function bendLeg(rig, leg) {
     open = Math.acos(clamp((leg.thigh ** 2 + span ** 2 - leg.shin ** 2) / (2 * leg.thigh * span), -1, 1)),
     thighAngle = toFoot + leg.bends * open;
   tilt.setFromAxisAngle(Z, sideways);
+  leg.sideways = sideways;
   turn.setFromAxisAngle(X, leg.thighAngle - thighAngle).premultiply(tilt);
   rig.world[leg.upper].compose(hip, turn, ONE);
   knee
@@ -213,7 +219,9 @@ function placeLeg(rig, leg, lift) {
   for (let pass = 0; pass <= HOOF_PASSES; pass++) {
     height = needed;
     foot.y = leg.rest.y + height;
-    needed = Math.max(lift, hoofDrop(leg.hoof, bendLeg(rig, leg)));
+    needed = Math.max(lift, hoofDrop(leg.hoof, bendLeg(rig, leg), leg.sideways));
+    // Near a straight knee, re-solving even a tiny correction causes a large bend. Shift the residual below instead.
+    if (Math.abs(needed - height) < 0.001) break;
   }
   rig.world[leg.upper].elements[13] += needed - height;
   rig.world[leg.lower].elements[13] += needed - height;

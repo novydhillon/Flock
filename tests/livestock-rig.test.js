@@ -165,10 +165,16 @@ each(
   'hooves stand on the grass through every stance and never sink into it',
   ({ speed: ordinary, sizes }, { gaits }) => {
     const bolt = gameplay.simulation.boltSpeed.value;
-    let deepest = Infinity,
-      highest = -Infinity;
-    for (const speed of [0.6, 1.4, 2.6, ordinary, 4.2, bolt, ...sizes.map((size) => bolt / size)]) {
-      const state = walk({}, animal(speed)),
+    const results = [];
+    const cases = [0.6, 1.4, 2.6, ordinary, 4.2, bolt, ...sizes.map((size) => bolt / size)].map((speed) => ({
+      speed,
+      turning: 0,
+    }));
+    for (const turning of [-2, 2]) cases.push({ speed: 0, turning }, { speed: 1.4, turning });
+    for (const { speed, turning } of cases) {
+      let deepest = Infinity,
+        highest = -Infinity;
+      const state = walk({}, animal(speed), { turning }),
         gait = gaits[state.gait.blend];
       for (let i = 0; i < 60; i++) {
         state.gait.step.phase = i / 60;
@@ -178,10 +184,13 @@ each(
           if (!footCycle(i / 60 - gait.offsets[leg], gait.duty).lift) highest = Math.max(highest, sole);
         });
       }
+      const message = `${speed} m/s, ${turning} rad/s: soles from ${(deepest * 100).toFixed(1)} to ${(highest * 100).toFixed(1)} cm`;
+      results.push({ deepest, highest, message });
     }
-    const message = `soles from ${(deepest * 100).toFixed(1)} to ${(highest * 100).toFixed(1)} cm`;
-    assert.ok(deepest > -0.01, message);
-    assert.ok(highest < 0.01, message);
+    assert.ok(
+      results.every(({ deepest, highest }) => deepest > -0.01 && highest < 0.01),
+      results.map(({ message }) => message).join('\n'),
+    );
   },
 );
 
