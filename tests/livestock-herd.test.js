@@ -12,18 +12,31 @@ import { buildNodeGraph } from './helpers/node-builder.js';
 
 const BONES = 20,
   WIDTH = BONES * 3 + 1;
-const { variants } = motion.livestock.skinned.sheep;
-let mesh;
+const SPECIES = ['sheep', 'cow'];
+const models = {};
+let type, mesh, variants;
 
 before(async () => {
-  await loadBakedModels((id) => id === 'sheep');
-  getModelAsset('sheep').scene.traverse((object) => {
-    if (object.isSkinnedMesh) mesh = object;
-  });
+  await loadBakedModels((id) => SPECIES.includes(id));
+  for (const name of SPECIES)
+    getModelAsset(name).scene.traverse((object) => {
+      if (object.isSkinnedMesh) models[name] = object;
+    });
 });
 
+/** One test per species, on its own export. */
+function each(title, body) {
+  for (const name of SPECIES)
+    test(`${name}: ${title}`, () => {
+      type = name;
+      mesh = models[name];
+      ({ variants } = motion.livestock.skinned[name]);
+      body();
+    });
+}
+
 function flock(count = 6) {
-  const level = { seed: 5, animals: Array.from({ length: count }, (_, id) => ({ id, type: 'sheep', vx: 0, vz: 0 })) },
+  const level = { seed: 5, animals: Array.from({ length: count }, (_, id) => ({ id, type, vx: 0, vz: 0 })) },
     indices = level.animals.map((_, i) => i),
     poses = level.animals.map((animal, i) => {
       const pose = new Object3D();
@@ -32,30 +45,64 @@ function flock(count = 6) {
       updateGait(pose.userData, animal, 0, 1 / 60, i);
       return pose;
     });
-  return { level, indices, poses, herd: createLivestockHerd('sheep', level, indices) };
+  return { level, indices, poses, herd: createLivestockHerd(type, level, indices) };
 }
 
-test('the sheep keeps the size of the model it replaces, without its horns', () => {
+/** The model's bounds with one horn set, or without horns. */
+function bounds(set = 0) {
   const { position, uv1 } = mesh.geometry.attributes,
     box = new Box3(),
     point = new Vector3();
-  let horns = 0,
-    wool = 0;
-  for (let i = 0; i < position.count; i++) {
-    const horn = uv1.getY(i) > 0.5;
-    assert.ok(!horn || uv1.getX(i) < 0.01, 'horns do not swell');
-    horns += horn;
-    wool += uv1.getX(i) > 0.4;
-    if (!horn) box.expandByPoint(point.fromBufferAttribute(position, i));
-  }
-  const size = box.getSize(new Vector3()),
-    { height, length, tolerance } = reference.sheep;
-  assert.ok(Math.abs(size.y / height - 1) < tolerance && Math.abs(size.z / length - 1) < tolerance);
+  for (let i = 0; i < position.count; i++)
+    if ([0, set].includes(Math.round(uv1.getY(i)))) box.expandByPoint(point.fromBufferAttribute(position, i));
+  return box;
+}
+
+each('the model keeps the size of the one it replaces', () => {
+  // The recipe sheep has no horns; the recipe cow's height includes its own.
+  const box = bounds(type === 'cow' ? 1 : 0),
+    size = box.getSize(new Vector3()),
+    { height, length, tolerance } = reference[type];
+  assert.ok(Math.abs(size.y / height - 1) < tolerance, `${size.y} m high`);
+  assert.ok(Math.abs(size.z / length - 1) < tolerance, `${size.z} m long`);
   assert.ok(Math.abs(box.min.y) < 0.01, 'the hooves stand on the ground');
-  assert.ok(horns > 60 && wool > 300);
 });
 
-test('no two triangles share a texel, so no part wears the paint of another', () => {
+each('every horn set a variant names is in the model, and only the sheep grows wool', () => {
+  const { position, uv1 } = mesh.geometry.attributes,
+    horns = {};
+  let wool = 0;
+  for (let i = 0; i < position.count; i++) {
+    const set = uv1.getY(i);
+    assert.ok(Math.abs(set - Math.round(set)) < 0.01, `horn set ${set} is a whole number`);
+    if (set < 0.5) wool += uv1.getX(i) > 0.4;
+    else {
+      assert.ok(uv1.getX(i) < 0.01, 'horns do not swell');
+      horns[Math.round(set)] = (horns[Math.round(set)] ?? 0) + 1;
+    }
+  }
+  const named = [...new Set(variants.map(({ accessory }) => accessory))].filter(Boolean).sort();
+  assert.deepEqual(Object.keys(horns).map(Number), named);
+  assert.ok(Object.values(horns).every((count) => count > 60));
+  assert.equal(wool > 300, type === 'sheep');
+});
+
+test('the cow has short, long and stubby horns', () => {
+  const { position, uv1 } = models.cow.geometry.attributes;
+  // How far the tips stand from the middle of the head, and how high they reach.
+  const reach = [1, 2, 3].map((set) => {
+    const box = new Box3(),
+      point = new Vector3();
+    for (let i = 0; i < position.count; i++)
+      if (Math.round(uv1.getY(i)) === set) box.expandByPoint(point.fromBufferAttribute(position, i));
+    return box.max;
+  });
+  const [short, long, stubs] = reach;
+  assert.ok(long.x > short.x * 1.2, `the long pair spreads ${long.x} m against ${short.x} m`);
+  assert.ok(stubs.y < short.y - 0.05, `the stubs reach ${stubs.y} m against ${short.y} m`);
+});
+
+each('no two triangles share a texel, so no part wears the paint of another', () => {
   const { index } = mesh.geometry,
     { uv } = mesh.geometry.attributes,
     size = 512,
@@ -83,7 +130,7 @@ test('no two triangles share a texel, so no part wears the paint of another', ()
   assert.ok(shared < used * 0.001, `${shared} texels are shared`);
 });
 
-test('every joint sits inside the body it moves', () => {
+each('every joint sits inside the body it moves', () => {
   const box = new Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
   for (const [i, inverse] of mesh.skeleton.boneInverses.entries()) {
     const joint = new Vector3().setFromMatrixPosition(inverse).negate();
@@ -91,14 +138,14 @@ test('every joint sits inside the body it moves', () => {
   }
 });
 
-test('a herd draws only its visible animals, compacted, each with its own bones and look', () => {
+each('a herd draws only its visible animals, compacted, each with its own bones and look', () => {
   const { level, poses, herd } = flock(),
     { data } = herd.mesh.userData.herdTexture.image;
   poses[4].userData.graze = 1;
   herd.write([4, 1], poses);
   const look = (slot) => [...data.slice((slot * WIDTH + BONES * 3) * 4, (slot * WIDTH + WIDTH) * 4 - 1)];
   for (const [slot, index] of [4, 1].entries()) {
-    const { coat, swell, accessory } = variants[livestockVariant('sheep', level.seed, index)];
+    const { coat, swell, accessory } = variants[livestockVariant(type, level.seed, index)];
     assert.deepEqual(look(slot), [coat, Math.fround(swell), accessory]);
   }
   const bones = (slot) => data.slice(slot * WIDTH * 4, (slot * WIDTH + BONES * 3) * 4);
@@ -113,7 +160,7 @@ test('a herd draws only its visible animals, compacted, each with its own bones 
   assert.equal(herd.mesh.instanceMatrix.array[12], 8, 'the first row belongs to animal 4');
 });
 
-test('the culling radius covers every variant in a full run', () => {
+each('the culling radius covers every variant in a full run', () => {
   const { herd } = flock();
   const { position } = mesh.geometry.attributes,
     point = new Vector3();
@@ -123,7 +170,7 @@ test('the culling radius covers every variant in a full run', () => {
   for (const { scale, swell } of variants) assert.ok(herd.radius >= (farthest + swell) * scale);
 });
 
-test('the herd texture goes with the herd while the model stays cached', () => {
+each('the herd texture goes with the herd while the model stays cached', () => {
   const { herd } = flock();
   let gone = 0;
   herd.mesh.userData.herdTexture.addEventListener('dispose', () => gone++);
@@ -136,16 +183,17 @@ for (const [name, Builder] of [
   ['WGSL', WGSLNodeBuilder],
   ['GLSL', GLSLNodeBuilder],
 ])
-  test(`the ${name} program skins from the herd texture and picks a coat cell`, () => {
+  each(`the ${name} program skins from the herd texture and picks a coat cell`, () => {
     const { herd } = flock(),
       { vertexShader, fragmentShader } = buildNodeGraph(Builder, herd.mesh);
     const reads = vertexShader.match(name === 'WGSL' ? /textureLoad\(/g : /texelFetch\(/g) ?? [];
     assert.ok(reads.length >= 13, `${reads.length} reads: three rows of four bones and the look`);
     for (const attribute of ['skinIndex', 'skinWeight', 'uv1']) assert.match(vertexShader, new RegExp(attribute));
+    assert.match(vertexShader, /abs\(/, 'a horn shows only when its set is the one of its animal');
     assert.match(fragmentShader, name === 'WGSL' ? /textureSample/ : /texture\(/);
   });
 
-test('a program built for one level reads the herd texture of the next', () => {
+each('a program built for one level reads the herd texture of the next', () => {
   const first = flock().herd.mesh,
     second = flock(3).herd.mesh;
   for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
@@ -170,7 +218,6 @@ test('a program built for one level reads the herd texture of the next', () => {
 
 test('without the skinned model there is no herd, so the recipe model draws', async () => {
   const level = { seed: 1, animals: [{ id: 0, type: 'sheep' }] };
-  assert.equal(createLivestockHerd('cow', level, [0]), undefined, 'cows have no skinned model yet');
   await loadModelAssets({}, {});
-  assert.equal(createLivestockHerd('sheep', level, [0]), undefined);
+  for (const name of SPECIES) assert.equal(createLivestockHerd(name, level, [0]), undefined);
 });

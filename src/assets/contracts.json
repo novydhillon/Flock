@@ -1350,6 +1350,92 @@
               "jaw": "number",
               "grind": "number"
             }
+          },
+          "cow": {
+            "variants": [
+              { "coat": "number", "scale": "number", "swell": "number", "accessory": "number" },
+              { "coat": "number", "scale": "number", "swell": "number", "accessory": "number" },
+              { "coat": "number", "scale": "number", "swell": "number", "accessory": "number" },
+              { "coat": "number", "scale": "number", "swell": "number", "accessory": "number" }
+            ],
+            "gaits": [
+              {
+                "from": "number",
+                "offsets": ["number", "number", "number", "number"],
+                "duty": "number",
+                "lift": "number",
+                "bob": "number",
+                "drop": "number",
+                "pitch": "number",
+                "roll": "number",
+                "nod": "number",
+                "ears": "number",
+                "tail": "number"
+              },
+              {
+                "from": "number",
+                "offsets": ["number", "number", "number", "number"],
+                "duty": "number",
+                "lift": "number",
+                "bob": "number",
+                "drop": "number",
+                "pitch": "number",
+                "roll": "number",
+                "nod": "number",
+                "ears": "number",
+                "tail": "number"
+              },
+              {
+                "from": "number",
+                "offsets": ["number", "number", "number", "number"],
+                "duty": "number",
+                "lift": "number",
+                "bob": "number",
+                "drop": "number",
+                "pitch": "number",
+                "roll": "number",
+                "nod": "number",
+                "ears": "number",
+                "tail": "number"
+              }
+            ],
+            "stride": {
+              "base": "number",
+              "perSpeed": "number",
+              "maxReach": "number",
+              "toe": "number",
+              "blendRate": "number",
+              "easeRate": "number",
+              "hysteresis": "number"
+            },
+            "lean": { "perSpeed": "number", "max": "number" },
+            "bend": { "rate": "number", "chest": "number", "neck": "number", "tail": "number", "max": "number" },
+            "rest": {
+              "breath": "number",
+              "breathHeight": "number",
+              "breathPitch": "number",
+              "settle": "number",
+              "settleShift": "number",
+              "settleRoll": "number"
+            },
+            "alert": { "neckShare": "number", "neckLift": "number", "headLevel": "number", "ears": "number" },
+            "graze": {
+              "bodyPitch": "number",
+              "chestDrop": "number",
+              "chestPitch": "number",
+              "neckPitch": "number",
+              "headPitch": "number",
+              "neckReach": "number"
+            },
+            "gestures": {
+              "earRoll": "number",
+              "earBack": "number",
+              "tailYaw": "number",
+              "tailTip": "number",
+              "lid": "number",
+              "jaw": "number",
+              "grind": "number"
+            }
           }
         }
       },
@@ -1378,6 +1464,15 @@
         ["livestock", "skinned", "sheep", "variants", 2, "scale"],
         ["livestock", "skinned", "sheep", "variants", 3, "scale"],
         ["livestock", "skinned", "sheep", "variants", 4, "scale"],
+        ["livestock", "skinned", "cow", "stride", "base"],
+        ["livestock", "skinned", "cow", "stride", "maxReach"],
+        ["livestock", "skinned", "cow", "gaits", 0, "duty"],
+        ["livestock", "skinned", "cow", "gaits", 1, "duty"],
+        ["livestock", "skinned", "cow", "gaits", 2, "duty"],
+        ["livestock", "skinned", "cow", "variants", 0, "scale"],
+        ["livestock", "skinned", "cow", "variants", 1, "scale"],
+        ["livestock", "skinned", "cow", "variants", 2, "scale"],
+        ["livestock", "skinned", "cow", "variants", 3, "scale"],
         ["livestock", "clips", "walk", "frequency"],
         ["livestock", "clips", "earFlick", "duration"],
         ["livestock", "clips", "tailSwish", "duration"],

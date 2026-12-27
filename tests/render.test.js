@@ -28,7 +28,7 @@ import presentationSettings from '../src/config/presentation.json' with { type: 
 import { resolveConfig } from '../src/config/resolve.js';
 import { updateAnimalTurn, animalGaitSpeed } from '../src/rendering/animation/animal-turn.js';
 import { updateGrazing, grazingAngle } from '../src/rendering/animation/grazing.js';
-import { updateGait, livestockVariant } from '../src/rendering/animation/livestock-gait.js';
+import { cowCoatVariant, updateGait, livestockVariant } from '../src/rendering/animation/livestock-gait.js';
 import { createLivestockHerd } from '../src/rendering/livestock-herd.js';
 import { loadModelAssets } from '../src/rendering/model-assets.js';
 import { loadBakedModels } from './helpers/baked-models.js';
@@ -287,6 +287,7 @@ function setup({
     CONFIG_CONTRACTS,
     updateGrazing,
     grazingAngle,
+    cowCoatVariant,
     updateGait,
     createLivestockHerd,
     nearestAnimal,
@@ -2810,4 +2811,31 @@ test('a loaded skinned sheep draws the whole flock in one batch and leaves cows 
   const next = renderer.animalBatches.find(({ herd }) => herd);
   assert.equal(next.meshes[0].material, material);
   assert.equal(materialPatches(material).filter(({ name }) => name === 'herdBones').length, 1);
+});
+
+test('a mixed herd draws in one batch per species and each cow keeps its seeded coat', async (t) => {
+  await loadBakedModels((id) => id === 'sheep' || id === 'cow');
+  t.after(() => loadModelAssets({}, {}));
+  const renderer = setup(),
+    level = createLevel(23),
+    dog = { x: level.spawn.x, z: level.spawn.z, vx: 0, vz: 0, heading: 0 };
+  renderer.setLevel(level);
+  assert.equal(renderer.animalBatches.length, 2);
+  assert.ok(renderer.animalBatches.every(({ herd, meshes }) => herd && meshes.length === 1));
+  renderer.update(level, dog, 1 / 60);
+  const cows = renderer.animalBatches.find(({ indices }) => level.animals[indices[0]].type === 'cow'),
+    [mesh] = cows.meshes,
+    { data, width } = mesh.userData.herdTexture.image;
+  assert.equal(cows.indices.length, level.animals.filter(({ type }) => type === 'cow').length);
+  assert.ok(cows.visibleIndices.length > 0);
+  for (const [slot, index] of cows.visibleIndices.entries()) {
+    const cow = level.animals[index],
+      coat = cowCoatVariant(level.seed, cow.id ?? index),
+      scale = new THREE.Vector3().setFromMatrixScale(
+        new THREE.Matrix4().fromArray(mesh.instanceMatrix.array, slot * 16),
+      ),
+      variant = actorMotion.livestock.skinned.cow.variants[coat];
+    assert.equal(data[(slot * width + width - 1) * 4], coat, 'the same coat as the recipe cow');
+    assert.ok(Math.abs(scale.x - animalScale(cow) * variant.scale) < 1e-5, 'the seeded size stays');
+  }
 });

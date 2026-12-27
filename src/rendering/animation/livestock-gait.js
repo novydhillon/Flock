@@ -85,8 +85,20 @@ export function updateGait(state, animal, heading, dt, index, scale = 1) {
   return gait;
 }
 
+/** One of the four cow coats, the same choice for the recipe cow and the skinned one. */
+export function cowCoatVariant(seed, index) {
+  // Separate from the size RNG and immutable under visible-instance compaction.
+  let identity = 0;
+  for (const char of String(index)) identity = Math.imul(identity ^ char.charCodeAt(0), 16777619);
+  let value = (seed ^ identity ^ 0x434f4154) >>> 0;
+  value = Math.imul(value ^ (value >>> 16), 0x85ebca6b);
+  value = Math.imul(value ^ (value >>> 13), 0xc2b2ae35);
+  return (value ^ (value >>> 16)) >>> 30;
+}
+
 /** Which model variant an animal is: seeded per level, stable while the herd moves and is culled. */
 export function livestockVariant(type, seed, id) {
+  if (type === 'cow') return cowCoatVariant(seed, id);
   let value = seed ^ 0x57_4f_4f_4c;
   for (const char of String(id)) value = Math.imul(value ^ char.charCodeAt(0), 16777619);
   value = Math.imul(value ^ (value >>> 16), 0x85ebca6b);

@@ -21,7 +21,7 @@ if (PRESENTATION.renderer.fogNear >= PRESENTATION.renderer.fogFar)
 
 import { updateAnimalTurn, animalGaitSpeed } from './animation/animal-turn.js';
 import { updateGrazing, grazingAngle } from './animation/grazing.js';
-import { updateGait } from './animation/livestock-gait.js';
+import { cowCoatVariant, updateGait } from './animation/livestock-gait.js';
 import { createLivestockHerd } from './livestock-herd.js';
 import { nearestAnimal } from './animation/dog-gaze.js';
 import * as THREE from 'three';
@@ -71,7 +71,6 @@ import {
   DOG_SOCIAL_RADIUS,
   createAnimal,
   createCowCoatMaterial,
-  cowCoatVariant,
   createDrone,
   createTree,
   treeTrunkFactor,

@@ -266,15 +266,6 @@ function cylinder(parent, material, pos, radius, height, rotation) {
 }
 const cowCoat = actorAssets.cowCoat;
 const cowCoatMaterials = [];
-export function cowCoatVariant(seed, index) {
-  // Separate from the size RNG and immutable under visible-instance compaction.
-  let identity = 0;
-  for (const char of String(index)) identity = Math.imul(identity ^ char.charCodeAt(0), 16777619);
-  let value = (seed ^ identity ^ 0x434f4154) >>> 0;
-  value = Math.imul(value ^ (value >>> 16), 0x85ebca6b);
-  value = Math.imul(value ^ (value >>> 13), 0xc2b2ae35);
-  return (value ^ (value >>> 16)) >>> 30;
-}
 export function createCowCoatMaterial(variant = 0) {
   if (!Number.isInteger(variant) || variant < 0 || variant >= cowCoat.patches.length)
     throw new RangeError('Unknown cow coat variant');
