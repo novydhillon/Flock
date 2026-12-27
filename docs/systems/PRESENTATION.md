@@ -899,3 +899,15 @@ DevTools must select the `landscape-game` frame for game DOM or QA globals; the 
 ## Splash art — 27 December 2026
 
 FLOCK-211 supersedes the clay vignette and its animations above. loading.css references splash.webp through Vite as a centered cover background, with cream fallback, upper-left branding and a bottom-left cream card for dots and recovery. The rotated host fallback and landscape game frame use the same layout. No image promise or event gates boot; failed art leaves readable controls. Reduced motion stops the dots independently of the main stylesheet. Existing stage, Retry, failure and reveal behavior is unchanged.
+
+## Skinned herds — 27 December 2026
+
+FLOCK-162 implements [ADR 0005](../adr/0005-skinned-instanced-livestock.md) for sheep. It supersedes the limb-matrix contract and the root bob and roll above for a species whose model is loaded and has a `skinned` entry in `livestock-motion.json`. Cows, and sheep without a loaded model, keep the recipe path.
+
+- **Batch.** `createLivestockHerd` in [livestock-herd.js](../../src/rendering/livestock-herd.js) makes one `InstancedMesh` per species: one draw in the visible pass and one in the shadow pass. Culling and compaction are unchanged. The geometry, material and maps stay in the model cache. The instance buffer and the herd texture belong to the level and go with `mesh.dispose()`.
+- **Herd texture.** RGBA32F, one row per drawn animal: three texels (the rows of an affine matrix) for each bone, then one with the coat number, wool swell and horn switch. For 48 sheep it is 61 × 48 texels, 47 KB, written once a frame.
+- **Shader.** `herdBones` in `vertex-deformers.js` swells the wool along its normal, shrinks hidden horns to a point and applies up to four bones, for lighting and shadows alike. `coatGrid` in `flock-node-materials.js` picks the coat cell. Programs outlive levels, so [herd-texture.js](../../src/rendering/tsl/herd-texture.js) looks up the texture of the herd being drawn on every draw.
+- **Gait.** [livestock-gait.js](../../src/rendering/animation/livestock-gait.js) turns speed, turn rate and `wander.bolting` into a stride: a four-beat walk, a diagonal trot and a bounding run, blended by speed. The phase advances with the ground covered, so stride length and rate match the speed at any size. Legs, bob and roll read a copy taken 12 times a second; bends, gestures, head and grazing update every frame.
+- **Pose.** [livestock-rig.js](../../src/rendering/animation/livestock-rig.js) places each hoof on its spot and bends the leg to reach it, sliding the shoulder or hip inside the wool when the leg is too short. The body matrix of a skinned animal has only its position, heading, scale and terrain tilt.
+- **Variants.** `livestockVariant` hashes the level seed and the animal's ID, apart from the simulation's random sequence. The culling radius covers the largest variant with its horns.
+- **Adding a species.** Export a model that keeps [the herd contract](../ASSETS.md#sheep--27-december-2026), add its catalog entry and its `skinned` numbers. No code names the sheep.

@@ -133,6 +133,7 @@ The current game is a static browser application: Vite bundles JavaScript, CSS a
 | `src/progression/progression.js` | Upgrade catalog, gates, costs, validation and effects | Ownership is separate from activation in the selected level |
 | `src/simulation/wandering.js` | Seeded straggler opportunity cohort and conditional bolt selection | Simulation-time cadence; normal world collision remains authoritative |
 | `src/simulation/gates.js`, `src/rendering/gate-view.js` | Nearby gate action/state and owned gate/stone-wall meshes | Gate panel state follows `level.gates`; collision/map read the same geometry |
+| `src/rendering/livestock-herd.js` | One skinned, instanced draw per herd species: per-level instance buffer and herd texture, variants (ADR 0005). Poses come from `animation/livestock-gait.js` and `animation/livestock-rig.js` | Must stay species-agnostic: a species adds a model and numbers, not code |
 | `src/rendering/models.js` | Dog, livestock and scenery model construction and shared model resources | Shared material changes may affect many objects |
 | `src/rendering/animation/tail-light.js` | Pip's bark-state tail-light color/emission | Mutates only the dedicated light material; restore after the bark window |
 | `src/rendering/goal-view.js` | Shared-footprint highlight, border, barn floor and minimap polygon | Consumes world corners; does not define admission |

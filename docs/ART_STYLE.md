@@ -14,14 +14,15 @@ A hand-made clay, stop-motion English countryside: soft rounded forms, matte sur
 
 ## Sheep and cow variants
 
-The owner approved four of each on 26 December 2026: [sheep](../art/references/sheep/sheep-variants.png) and [cows](../art/references/cow/cow-variants.png), lettered left to right. The level picks one per animal at random. Size differences are visual only; collision does not change.
+The owner approved four of each on 26 December 2026, then a new black sheep (FLOCK-214) and a fifth sheep (FLOCK-215): [sheep](../art/references/sheep/sheep-variants.png) and [cows](../art/references/cow/cow-variants.png), lettered left to right. The level picks one per animal at random. Size differences are visual only; collision does not change.
 
-| Variant | Sheep                                                    | Cow                                                           |
-| ------- | -------------------------------------------------------- | ------------------------------------------------------------- |
-| A       | Cream wool, chocolate face (the approved design)         | Cream with grey patches, short horns                          |
-| B       | Black-brown, extra fluffy, cream face, slightly larger   | Mostly charcoal, long wide horns, only slightly larger than A |
-| C       | Cream medium coat, black face and legs, slightly smaller | Tan and cream, no horns, small                                |
-| D       | Cream, very fluffy, curled ram horns, largest            | Cream with a saddle patch, stubby horns                       |
+| Variant | Sheep                                                                                                               | Cow                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| A       | Cream wool, chocolate face (the approved design)                                                                    | Cream with grey patches, short horns                          |
+| B       | Black, extra fluffy, black face with a white blaze down the forehead and nose, black ears and legs, slightly larger | Mostly charcoal, long wide horns, only slightly larger than A |
+| C       | Cream medium coat, black face and legs, slightly smaller                                                            | Tan and cream, no horns, small                                |
+| D       | Cream, very fluffy, curled ram horns, largest                                                                       | Cream with a saddle patch, stubby horns                       |
+| E       | Cream wool, cream face, ears and legs, brown hooves; A's shape with its own coat                                    | None                                                          |
 
 ## Palette
 
@@ -37,6 +38,8 @@ The owner approved four of each on 26 December 2026: [sheep](../art/references/s
 | Leaves and grass              | `#8cbd8b`, `#b8d28f`, `#619b84` | Rainette Green `#8fa071`, Chromium Green `#719470` |
 | Barn and roof                 | `#d9977e`, `#bf755f`            | Sudan Brown `#a36752`                              |
 | Stone                         | `#abb7a4`                       | Dark Greenish Glaucous `#b7c2a9`                   |
+
+The sheep's coats use the wool cream above with colours sampled from its approved sheets, and `COATS` in `scripts/blender/sheep.py` holds all of them: chocolate skin `#694638`, black skin `#313234` (the same for face, ears and legs), black wool `#37312c`, blaze `#f1ebe0`, cream skin `#f4e8d5` with hooves `#6a4e3c`.
 
 The cow's muzzle, nostril and horn colours come from `src/assets/actors/livestock-rigs.json`.
 
