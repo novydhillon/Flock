@@ -1,5 +1,9 @@
 # Development, QA and release context
 
+## Status bar smoke check - 27 December 2026
+
+FLOCK-216: pending real iPhone observation. Remove the home-screen icon and add it again. Upright and turned, the meadow reaches the screen edge behind the clock and battery, no cream strip shows, every control clears the notch, and no gap appears at the bottom edge.
+
 ## Documentation on Confluence — 7 December 2026
 
 FLOCK-57. The generated HTML site (`docs/html/`, `npm run docs:build`) is retired. The Markdown in `docs/` and the root README stays the source; readable copies are published under the _Flock documentation_ page in the [Confluence Flock space](https://novyd.atlassian.net/wiki/spaces/Flock).

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
-test('installed app requests an opaque status bar with consistent flat launch chrome', () => {
+test('installed app draws the meadow behind the status bar with consistent flat launch chrome', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const document = new JSDOM(html).window.document;
   const manifest = JSON.parse(readFileSync(new URL('../public/site.webmanifest', import.meta.url), 'utf8'));
@@ -14,7 +14,7 @@ test('installed app requests an opaque status bar with consistent flat launch ch
   };
 
   assert.equal(meta('apple-mobile-web-app-capable'), 'yes');
-  assert.equal(meta('apple-mobile-web-app-status-bar-style'), 'default');
+  assert.equal(meta('apple-mobile-web-app-status-bar-style'), 'black-translucent');
   assert.equal(meta('theme-color'), manifest.theme_color);
   assert.equal(manifest.theme_color, manifest.background_color);
   assert.equal(manifest.display, 'standalone');
