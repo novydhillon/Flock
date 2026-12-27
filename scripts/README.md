@@ -173,11 +173,21 @@ Use Blender 5.2 and its bundled Python/NumPy from the repository root:
 ```sh
 blender --background source.blend --python-exit-code 1 \
   --python scripts/export-gltf.py -- output/gameplay.glb \
-  --bake-textures output/textures --no-animations
+  --bake-textures output/textures --texture-size 512 --no-animations
 node scripts/measure-livestock.mjs
 npm run assets:check
 ```
 
-The exporter reads the visible/renderable active-scene meshes and uses `scripts/blender/material_bake.py` (separate from the dog SDF baker). It bakes base color, normal and roughness PNGs, and embeds maps in the GLB. `--texture-size 1024` controls bake resolution. Optional `--preview output/preview.glb --gameplay-ratio 0.5` exports full detail then decimates gameplay from the same source. Without preview, only gameplay is written at source detail. Output directories are created; existing outputs are overwritten. The `.blend` is never saved. Use a temporary output directory to verify without replacing art. See [source layout and shader limitations](../docs/ASSETS.md#non-dog-blender-pipeline--26-december-2026).
+The exporter reads the visible/renderable active-scene meshes and uses `scripts/blender/material_bake.py` (separate from the dog SDF baker). It bakes base color, normal and roughness PNGs, and embeds maps in the GLB. `--texture-size 1024` controls bake resolution. Optional `--preview output/preview.glb --gameplay-ratio 0.5 --gameplay-texture-size 512` (with `--texture-size 1024`) exports full detail then decimates gameplay from the same source. Without preview, only gameplay is written at source detail. Output directories are created; existing outputs are overwritten. The `.blend` is never saved. Use a temporary output directory to verify without replacing art. See [source layout and shader limitations](../docs/ASSETS.md#non-dog-blender-pipeline--26-december-2026).
 
 `measure-livestock.mjs` needs Node 22.12+ and installed repository dependencies. It reads the runtime livestock recipe and writes `art/reference-dimensions.json` (metres, height Y and length Z, neutral pose including species scale, 10% tolerance). It exports `measureRig` for tiny-rig verification. Review regenerated measurements before replacing the baseline. Catalog assets opt into the check with `reference`; assets without it are unaffected. No rendering or Blender is needed for the reference measurement or check.
+
+## Authored model budgets — 26 December 2026
+
+`npm run assets:check` now prints per-export geometry, PNG/JPEG texture, material, draw and GPU estimates plus whole-set totals. Requires Node 22.12+ and locked dependencies; reads art/catalog.json, exports and procedural sources; writes nothing. Families without exports are inert. Both Vite builds enforce the same caps. See [asset budgets](../docs/ASSETS.md#asset-budgets--26-december-2026) for accounting and limits.
+
+After a fresh matching build, `npm run assets:check -- --transfer release` or `--transfer development` also reads dist and reports the gzip size of HTML/CSS/JS/GLB against the recipe baseline. Includes deferred downloads; excludes fonts/audio/images/manifests. It never fails on size (the 20% ceiling was waived on 26 December 2026); a mismatch between the requested mode and dist still fails.
+
+`node scripts/measure-asset-instances.mjs` requires Node 22.12+ and locked dependencies. It reads all 100 default-seeded campaign levels and real placement functions, prints per-family maxima with public level numbers and procedural tree triangle counts, and writes nothing. It exports `maxima` and `measuredInstanceCounts` (including the three-dog runtime allowance) for catalog regression tests; importing it measures without printing. Scenery assemblies and vegetation clumps use labelled upper bounds where the renderer rejects candidates using local random streams. No device, network or publishing effects; custom seeds and future replacement units need separate measurement. See [placement accounting](../docs/ASSETS.md#placement-measurements-and-triangle-ceiling).
+
+The exporter downsamples shared baked images once after the preview is written; gameplay PNGs go under `textures/gameplay/`, leaving the preview maps intact. `--gameplay-texture-size` requires baking and preview, and a positive size no greater than the bake size. Run `node --test tests/asset-pipeline.test.js` (Python 3 on PATH for the exporter image-boundary test); this checks resizing and file preservation without Blender or GPU rendering. Transfer checks expect `production` for release and `qa` for development.
