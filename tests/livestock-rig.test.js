@@ -1,6 +1,6 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import gameplay from '../src/config/gameplay.json' with { type: 'json' };
 import motion from '../src/assets/actors/livestock-motion.json' with { type: 'json' };
 import { livestockVariant, updateGait } from '../src/rendering/animation/livestock-gait.js';
@@ -35,12 +35,12 @@ before(async () => {
 /** One test per species, on its own export. */
 function each(title, body) {
   for (const name of Object.keys(SPECIES))
-    test(`${name}: ${title}`, () => {
+    test(`${name}: ${title}`, (t) => {
       type = name;
       mesh = models[name];
       rig = createLivestockRig(name, mesh);
       pose = new Float32Array(rig.count * BONE_TEXELS * 4);
-      body(SPECIES[name], skinned[name]);
+      body(SPECIES[name], skinned[name], t);
     });
 }
 
@@ -121,6 +121,48 @@ each('a resting animal keeps the modelled pose, breathing by millimetres', () =>
   );
 });
 
+each('idle and lowering the head to graze keep every leg link continuous', (_, __, t) => {
+  const state = walk({}, animal()),
+    bones = rig.legs.flatMap(({ upper, lower }) => [upper, lower]);
+  const results = [];
+  for (const [action, seconds, bound] of [
+    ['idle', 30, 0.5],
+    ['graze', 1, 3.5],
+  ]) {
+    let last,
+      worst = 0,
+      deepest = Infinity,
+      highest = -Infinity,
+      slip = 0;
+    for (let frame = 0; frame <= seconds * 60; frame++) {
+      updateGait(state, animal(), 0, 1 / 60, 0);
+      state.herdPoseTime = (action === 'idle' ? 0 : 30) + frame / 60;
+      state.graze = action === 'graze' ? frame / 60 : 0;
+      state.grazeTime = 0;
+      write(state);
+      const now = bones.map((bone) => new Quaternion().setFromRotationMatrix(rig.world[bone]));
+      if (last) now.forEach((rotation, i) => (worst = Math.max(worst, (rotation.angleTo(last[i]) * 180) / Math.PI)));
+      last = now;
+      soles().forEach((sole) => {
+        deepest = Math.min(deepest, sole);
+        highest = Math.max(highest, sole);
+      });
+      feet().forEach((foot, i) => {
+        const { x, z } = rig.legs[i].rest;
+        slip = Math.max(slip, Math.hypot(foot.x - x, foot.z - z));
+      });
+    }
+    const message = `${action}: worst link step ${worst.toFixed(3)} degrees (limit ${bound}), soles ${(deepest * 100).toFixed(3)} to ${(highest * 100).toFixed(3)} cm, hoof drift ${(slip * 100).toFixed(4)} cm`;
+    t.diagnostic(message);
+    results.push({ worst, bound, deepest, highest, slip, message });
+  }
+  for (const { worst, bound, deepest, highest, slip, message } of results) {
+    assert.ok(worst < bound, message);
+    assert.ok(deepest > -0.01 && highest < 0.01, message);
+    assert.ok(slip < 0.001, message);
+  }
+});
+
 each(
   'planted hooves stay where they were put down in the walk, the trot and the run',
   ({ speed: ordinary, sizes }, { gaits }) => {
@@ -163,7 +205,7 @@ each(
 
 each(
   'hooves stand on the grass through every stance and never sink into it',
-  ({ speed: ordinary, sizes }, { gaits }) => {
+  ({ speed: ordinary, sizes }, { gaits }, t) => {
     const bolt = gameplay.simulation.boltSpeed.value;
     const results = [];
     const cases = [0.6, 1.4, 2.6, ordinary, 4.2, bolt, ...sizes.map((size) => bolt / size)].map((speed) => ({
@@ -187,6 +229,9 @@ each(
       const message = `${speed} m/s, ${turning} rad/s: soles from ${(deepest * 100).toFixed(1)} to ${(highest * 100).toFixed(1)} cm`;
       results.push({ deepest, highest, message });
     }
+    t.diagnostic(
+      `stance soles: ${(Math.min(...results.map(({ deepest }) => deepest)) * 100).toFixed(3)} to ${(Math.max(...results.map(({ highest }) => highest)) * 100).toFixed(3)} cm`,
+    );
     assert.ok(
       results.every(({ deepest, highest }) => deepest > -0.01 && highest < 0.01),
       results.map(({ message }) => message).join('\n'),

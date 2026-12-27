@@ -12,7 +12,6 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const mix = (a, b, t) => a + (b - a) * t;
 const wave = (cycles) => Math.sin(cycles * TAU);
 
-const HOOF_PASSES = 3;
 const X = new Vector3(1, 0, 0),
   Z = new Vector3(0, 0, 1),
   ONE = new Vector3(1, 1, 1),
@@ -211,20 +210,13 @@ function bendLeg(rig, leg) {
   return shinTurn;
 }
 
-// The hoof is stiff on the shin, so on a slanted shin it stands on its toe or heel with the ankle higher. Raising the
-// ankle bends the leg and slants the shin again, so this repeats, and the little that is left lifts the whole leg.
+// Solve from the continuous ankle target, then lift the whole leg to clear its stiff hoof. Feeding the hoof drop
+// back into the solve amplifies tiny body shifts near a straight knee and makes the leg snap.
 function placeLeg(rig, leg, lift) {
-  let height = lift,
-    needed = lift;
-  for (let pass = 0; pass <= HOOF_PASSES; pass++) {
-    height = needed;
-    foot.y = leg.rest.y + height;
-    needed = Math.max(lift, hoofDrop(leg.hoof, bendLeg(rig, leg), leg.sideways));
-    // Near a straight knee, re-solving even a tiny correction causes a large bend. Shift the residual below instead.
-    if (Math.abs(needed - height) < 0.001) break;
-  }
-  rig.world[leg.upper].elements[13] += needed - height;
-  rig.world[leg.lower].elements[13] += needed - height;
+  foot.y = leg.rest.y + lift;
+  const drop = Math.max(0, hoofDrop(leg.hoof, bendLeg(rig, leg), leg.sideways) - lift);
+  rig.world[leg.upper].elements[13] += drop;
+  rig.world[leg.lower].elements[13] += drop;
 }
 
 /**
