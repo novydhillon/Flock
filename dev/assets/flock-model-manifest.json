@@ -7,15 +7,18 @@
       "terms": "Repository-origin content under its existing terms"
     }
   },
-  "bytes": 7662548,
+  "bytes": 7995820,
   "budget": {
-    "downloadBytes": 7662548,
-    "gpuBytes": 51735525,
-    "sceneTriangles": 1828354
+    "downloadBytes": 7995820,
+    "gpuBytes": 56322217,
+    "sceneTriangles": 1943458
   },
   "slots": {
     "butterfly": {
       "gameplay": "butterfly"
+    },
+    "sheep": {
+      "gameplay": "sheep"
     },
     "pasture-rock": {
       "gameplay": "pasture-rock"
@@ -94,6 +97,53 @@
       "instanceCount": 8,
       "sha256": "6df89b78208f479d9e6ee2e32bf18e268263403e90449d3d8c99af3147c006da",
       "output": "assets/butterfly-6df89b78208f.glb"
+    },
+    {
+      "id": "sheep",
+      "source": "art/models/actors/sheep/gameplay.glb",
+      "root": "Sheep",
+      "sockets": [
+        "Root",
+        "Body",
+        "Chest",
+        "Neck",
+        "Head",
+        "Jaw",
+        "EarL",
+        "EarR",
+        "LidL",
+        "LidR",
+        "Tail1",
+        "Tail2",
+        "FLUpper",
+        "FLLower",
+        "FRUpper",
+        "FRLower",
+        "BLUpper",
+        "BLLower",
+        "BRUpper",
+        "BRLower"
+      ],
+      "clips": [],
+      "license": "flock-original",
+      "slot": "sheep",
+      "dependencies": [
+        "art/models/actors/sheep/gameplay.glb",
+        "art/reference-dimensions.json"
+      ],
+      "triangles": 2398,
+      "bytes": 333272,
+      "textureSize": 512,
+      "textureCount": 3,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 4522180,
+      "jointCount": 20,
+      "family": "sheep",
+      "variant": "gameplay",
+      "instanceCount": 48,
+      "sha256": "383f7bc98088ef7eaa4e31cb063fcfa299de94ba099fd440261eaf24f409f24c",
+      "output": "assets/sheep-383f7bc98088.glb"
     },
     {
       "id": "pasture-rock",

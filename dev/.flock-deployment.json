@@ -1,21 +1,21 @@
 {
   "environment": "dev",
   "branch": "FLOCK-150-art-replacement",
-  "sourceSha": "7264deee04973aeca8bbb0145359d9246b61372c",
+  "sourceSha": "ad63cc05f8a61c1ac7696f3ef9869196ebd9653b",
   "prefix": "dev/",
   "url": "https://novydhillon.github.io/Flock/dev/",
   "files": [
     {
-      "path": "dev/assets/BufferGeometryUtils-BFGJWPgj.js",
-      "sha256": "f3f80bed6ad4eb970769e2fb5ffe7c983a985e4741323d318857df42fb443961"
+      "path": "dev/assets/BufferGeometryUtils-B_qM7g34.js",
+      "sha256": "721c35a882eb3545e81b3ad677508b8d6fee7ffdb278b5327f2e74a4cd2959e3"
     },
     {
-      "path": "dev/assets/GLTFLoader-CcpXm1By.js",
-      "sha256": "8d6e0486f7d7c08abf444d7d7e0919e70f3986fd5b804417ce810d6c86a017dc"
+      "path": "dev/assets/GLTFLoader-4Y6R-BOf.js",
+      "sha256": "75b1f9991dd95fca1692b3f95d9fbd2959d3b5bf4a524fcb7d17e328b38a9116"
     },
     {
-      "path": "dev/assets/_virtual_flock-model-assets-qZ7kR9V9.js",
-      "sha256": "c864ef1fd8e4bcc6afcc6e26762b12d8b493fb18cc85ba6c074ec824998c9269"
+      "path": "dev/assets/_virtual_flock-model-assets-BGk9rkZy.js",
+      "sha256": "344d1e67705ff4167bcaad3d60d697c23d8b02990db2c14dcb4670168db7dc6c"
     },
     {
       "path": "dev/assets/butterfly-6df89b78208f.glb",
@@ -127,35 +127,35 @@
     },
     {
       "path": "dev/assets/flock-3d-manifest.json",
-      "sha256": "4cf7a5f3a07f2e0fb150c3c0d9ee240638e7360410d2084f24ad02bfe6166d0e"
+      "sha256": "f74ae11514e4546b745cfdbd7226f5040484c5293f109dbf68ec2948057e1fd8"
     },
     {
       "path": "dev/assets/flock-model-manifest.json",
-      "sha256": "f6b8e7267487a5da2a847e766b278a29aad88e86e2b2bccd7063d2eb1f5d3b9c"
-    },
-    {
-      "path": "dev/assets/index-9DHjRldr.js",
-      "sha256": "6908804344698b47f43ad13cc03ae0dd6c55319c15ea3b9a6a9267dbdcffd860"
+      "sha256": "555f6372485eb9fc8f6bb2d3bd84d24955bf3e039e8e1eaa2a16e06db01d9ce4"
     },
     {
       "path": "dev/assets/index-BDDopVkM.css",
       "sha256": "73204740e9c5fcd4b18390cb8c6f362c2cee96a6f176dca9f38ad2abe1152015"
     },
     {
-      "path": "dev/assets/main-Bek-GWzy.js",
-      "sha256": "17d17721317547946bd171611f47d1d9cf438964840ca15df9718144a5fb6652"
+      "path": "dev/assets/index-DGdAkt9F.js",
+      "sha256": "a3b972317d9f5cc45d22ec031a518fc8b1914eb47c3dae6873df220b32e4b452"
     },
     {
       "path": "dev/assets/main-CXwLlIdl.css",
       "sha256": "1946eea6db912bbdca80b5f79bcb6e1f3831a39a27bf252ef02f0f96cd76e584"
     },
     {
+      "path": "dev/assets/main-sDNNYjVh.js",
+      "sha256": "e4ccd66d6816d8d6d7cefa84687f4816c7a12f449070477d42ac269e789885b0"
+    },
+    {
       "path": "dev/assets/meadow-bush-a2eb29122591.glb",
       "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4"
     },
     {
-      "path": "dev/assets/model-assets-CrlvP5qz.js",
-      "sha256": "28183b6a4c8a356fa482f5e5e9e9cf6f76e1b438b43e8a1bba12ddba6bceec34"
+      "path": "dev/assets/model-assets-C3Q4hGmV.js",
+      "sha256": "23d173f6ec872052e66d810f086929b8302e87cd2e751d479b0d242f3fff2d36"
     },
     {
       "path": "dev/assets/outfit-latin-600-normal-B7SfZ07L.woff2",
@@ -190,12 +190,16 @@
       "sha256": "cd4f20eee1a2a599895926194398d42f924fb3ba7a8fb76391b3a7d1ca53cf11"
     },
     {
-      "path": "dev/assets/qa-DCSW01Tn.js",
-      "sha256": "70871dc407f24018c58ac95c4c36f545a9322e3b8632eeda72e9d3306ad1a966"
+      "path": "dev/assets/qa-fBpBnaZe.js",
+      "sha256": "33261f2be5d224fe8f7bd2a74a1f1c97a92d0afb2939505a398aa3613c9bc721"
     },
     {
       "path": "dev/assets/renderer-switch-BvsEjsMQ.js",
       "sha256": "50fb07090301746d9a53aef646a102e8e048da366cf1e7585701da9d81b56ec9"
+    },
+    {
+      "path": "dev/assets/sheep-383f7bc98088.glb",
+      "sha256": "383f7bc98088ef7eaa4e31cb063fcfa299de94ba099fd440261eaf24f409f24c"
     },
     {
       "path": "dev/assets/splash-B6lBWrsc.webp",
@@ -267,7 +271,7 @@
     },
     {
       "path": "dev/index.html",
-      "sha256": "d40bdd0f97d7ed1e80b021677090959c45769e5fcfad0da8aab711695a78295c"
+      "sha256": "b0995a7920269a908e95c5fed025a5c9ab1ba2793a8afc73f108b185a84ee86c"
     },
     {
       "path": "dev/site.webmanifest",
