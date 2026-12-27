@@ -55,6 +55,34 @@ test('the sheep keeps the size of the model it replaces, without its horns', () 
   assert.ok(horns > 60 && wool > 300);
 });
 
+test('no two triangles share a texel, so no part wears the paint of another', () => {
+  const { index } = mesh.geometry,
+    { uv } = mesh.geometry.attributes,
+    size = 512,
+    owner = new Int32Array(size * size).fill(-1);
+  let shared = 0,
+    used = 0;
+  for (let face = 0; face < index.count / 3; face++) {
+    const [a, b, c] = [0, 1, 2].map((k) => {
+        const i = index.getX(face * 3 + k);
+        return [uv.getX(i) * size, uv.getY(i) * size];
+      }),
+      side = (p, q, x, y) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]),
+      area = side(a, b, ...c);
+    for (const point of [a, b, c]) assert.ok(point.every((value) => value >= 0 && value <= size));
+    for (let y = Math.floor(Math.min(a[1], b[1], c[1])); y < Math.max(a[1], b[1], c[1]); y++)
+      for (let x = Math.floor(Math.min(a[0], b[0], c[0])); x < Math.max(a[0], b[0], c[0]); x++) {
+        const at = [x + 0.5, y + 0.5];
+        if ([side(a, b, ...at), side(b, c, ...at), side(c, a, ...at)].some((value) => value * area <= 0)) continue;
+        used++;
+        if (owner[y * size + x] >= 0) shared++;
+        owner[y * size + x] = face;
+      }
+  }
+  assert.ok(used > size * size * 0.5, `the skin fills ${used} texels`);
+  assert.ok(shared < used * 0.001, `${shared} texels are shared`);
+});
+
 test('every joint sits inside the body it moves', () => {
   const box = new Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
   for (const [i, inverse] of mesh.skeleton.boneInverses.entries()) {
