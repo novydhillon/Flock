@@ -108,13 +108,14 @@ test('an inset change with no resize still reaches the game', () => {
   const win = dom.window;
   win.innerWidth = 400;
   win.innerHeight = 800;
-  let observed, notify;
+  const observed = [];
+  let notify;
   win.ResizeObserver = class {
     constructor(callback) {
       notify = callback;
     }
     observe(target) {
-      observed = target;
+      observed.push(target);
     }
   };
   let top = 0;
@@ -128,6 +129,11 @@ test('an inset change with no resize still reaches the game', () => {
   top = 44;
   notify();
   assert.equal(root.style.getPropertyValue('--safe-left'), '44px');
-  assert.equal(observed.parentElement, win.document.documentElement);
+  // A left/right swap keeps the total, so every side needs its own observed box.
+  assert.deepEqual(
+    observed.map((box) => box.dataset.inset),
+    ['top', 'right', 'bottom', 'left'],
+  );
+  for (const box of observed) assert.equal(box.parentElement, win.document.documentElement);
   dom.window.close();
 });

@@ -62,8 +62,18 @@ export function mountLandscapeViewport(win = window, doc = win.document) {
     previousSize = size;
   }
   // The notch insets can settle after the resize that turned the screen.
-  if (win.ResizeObserver)
-    new win.ResizeObserver(() => frame.syncLandscapeInsets()).observe(probe, { box: 'border-box' });
+  // One box per side: a half turn can swap left and right without changing their sum.
+  if (win.ResizeObserver) {
+    const observer = new win.ResizeObserver(() => frame.syncLandscapeInsets());
+    for (const side of SIDES) {
+      const edge = doc.createElement('div');
+      const inset = `env(safe-area-inset-${side}, 0px)`;
+      edge.dataset.inset = side;
+      edge.style.cssText = `position:fixed;visibility:hidden;pointer-events:none;width:${inset};height:${inset}`;
+      doc.documentElement.append(edge);
+      observer.observe(edge);
+    }
+  }
   frame.addEventListener('load', () => {
     resize();
     frame.focus();
