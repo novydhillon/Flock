@@ -1052,3 +1052,7 @@ FLOCK-159, from the owner's review of the Pip and Buddy models. Presentation onl
 ## Dog previews without the rollover - 25 December 2026
 
 FLOCK-159, requested by the owner. In the kennel and crew previews no dog rolls over any more. Standing, sitting, play bow, lying down and scratching stay as they are. In the meadow dogs still roll over. This supersedes the rollover in earlier notes on the previews.
+
+## Splash artwork — 27 December 2026
+
+FLOCK-211 supersedes the FLOCK-73 vignette above: use the owner-approved splash.webp as a full-bleed centered cover background. Preserve PiP and the upper-left title from 4:3 through 21:9 and in the rotated upright-phone frame. Bottom-corner cream recovery controls remain readable; image loading or failure never gates first paint or boot. Loading stages remain polite screen-reader announcements with decorative dots.

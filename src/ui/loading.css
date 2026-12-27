@@ -1,18 +1,11 @@
-body>#loading{position:fixed;inset:0;z-index:var(--z-loading);display:flex;align-items:center;justify-content:center;justify-content:safe center;flex-direction:column;box-sizing:border-box;gap:8px;padding:max(24px,var(--safe-top, env(safe-area-inset-top))) max(20px,var(--safe-right, env(safe-area-inset-right))) max(24px,var(--safe-bottom, env(safe-area-inset-bottom))) max(20px,var(--safe-left, env(safe-area-inset-left)));background:var(--cream);color:var(--text-leaf);text-align:center;font-family:var(--font-body);transition:opacity .3s ease;touch-action:pan-y;overflow:auto}
+body>#loading{position:fixed;inset:0;z-index:var(--z-loading);display:flex;align-items:flex-start;justify-content:space-between;flex-direction:column;box-sizing:border-box;gap:8px;padding:max(24px,var(--safe-top, env(safe-area-inset-top))) max(20px,var(--safe-right, env(safe-area-inset-right))) max(24px,var(--safe-bottom, env(safe-area-inset-bottom))) max(20px,var(--safe-left, env(safe-area-inset-left)));background-color:var(--cream);background-image:url("../../art/splash/splash.webp");background-size:cover;background-position:center;background-repeat:no-repeat;color:var(--text-leaf);text-align:left;font-family:var(--font-body);transition:opacity .3s ease;touch-action:pan-y;overflow:auto}
 #loading.loading-ready{opacity:0;pointer-events:auto}
-#loading .brand{max-width:100%;font-size:42px;font-weight:900;letter-spacing:-2px;line-height:1;font-family:var(--font-display)}
+#loading .brand{max-width:34%;font-size:clamp(28px,5vh,54px);font-weight:900;letter-spacing:-2px;line-height:1;font-family:var(--font-display)}
 #loading .brand span{display:block;font-size:12px;letter-spacing:.5px;margin-top:9px}
 #loading #loading-detail{font-size:12px;line-height:1.35;max-width:320px;margin:0;color:var(--text-soft);min-height:0}
 #loading-retry{border:0;border-radius:var(--radius-sm);padding:10px 24px;min-height:48px;background:var(--cta);color:var(--on-cta);font:600 14px var(--font-body);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
 #loading-retry[hidden]{display:none}
-.loading-vignette{width:min(290px,76vw);height:145px;flex-shrink:0;overflow:visible}
-.loading-tail{animation:loading-wag .8s ease-in-out infinite alternate;transform-origin:56px 84px}
-.loading-sheep{animation:loading-graze 3.6s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
-.loading-sheep:last-child{animation-delay:-1.5s}
-.loading-paused .loading-vignette *, .loading-failed .loading-vignette *{animation-play-state:paused}
-@keyframes loading-wag{to{transform:rotate(16deg)}}
-@keyframes loading-graze{50%{transform:rotate(2deg) translateY(1px)}}
-@media(prefers-reduced-motion:reduce){body>#loading{transition:none}.loading-vignette *{animation:none!important}}
+@media(prefers-reduced-motion:reduce){body>#loading{transition:none}}
 #loading .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 #loading-recovery[hidden]{display:none}
 #loading-recovery{display:flex;align-items:center;justify-content:center;gap:8px}
@@ -25,12 +18,19 @@ body>#loading{position:fixed;inset:0;z-index:var(--z-loading);display:flex;align
 .loading-failed .loading-dots{display:none}
 .loading-paused .loading-dots i{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){#loading .loading-dots i{animation:none!important}}
-/* The portrait clauses style the host's turned splash, whose logical height is the viewport width. */
-@media (max-height:420px), (orientation: portrait) and (max-width:420px){body>#loading .brand{font-size:28px}body>#loading{padding-top:max(12px,var(--safe-top, env(safe-area-inset-top)));padding-bottom:max(12px,var(--safe-bottom, env(safe-area-inset-bottom)))}.loading-vignette{height:70px}#loading #loading-detail{max-width:440px}}
 
-@media (orientation: landscape) and (min-width: 560px), (orientation: portrait) and (min-height: 560px) {
-  body > #loading { display:grid; grid-template-columns:minmax(220px, 1fr) minmax(220px, 290px); column-gap:24px; align-content:center; justify-items:center; padding-left:max(32px,var(--safe-left,env(safe-area-inset-left))); padding-right:max(32px,var(--safe-right,env(safe-area-inset-right))) }
-  #loading .brand { grid-column:1; grid-row:1 }
-  #loading .loading-vignette { grid-column:2; grid-row:1 / span 5; width:100%; max-width:290px }
-  #loading > :not(.brand, .loading-vignette) { grid-column:1 }
+#loading .brand{color:var(--text-leaf);text-shadow:0 1px 2px var(--cream)}
+#loading .brand span{font-size:clamp(9px,1.6vh,12px);line-height:1.3;letter-spacing:0}
+.loading-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;box-sizing:border-box;width:fit-content;max-width:fit-content;max-width:min(32%,320px);padding:12px;border-radius:var(--radius-sm);background:var(--cream);color:var(--text-leaf)}
+#loading-recovery{justify-content:flex-start}
+#loading-recovery svg{flex-shrink:0}
+#loading #loading-detail:empty{display:none}
+/* The host fallback turns the splash before the landscape iframe is ready. */
+@media (max-height:420px), (orientation:portrait) and (max-width:420px){
+ body>#loading{padding-top:max(12px,var(--safe-top,env(safe-area-inset-top)));padding-bottom:max(12px,var(--safe-bottom,env(safe-area-inset-bottom)))}
+ #loading .brand{font-size:28px}
+ #loading .brand span{font-size:9px;margin-top:4px}
+ .loading-card{padding:8px;gap:6px}
+ #loading-headline{font-size:12px}
+ #loading #loading-detail{font-size:12px}
 }

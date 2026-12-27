@@ -313,11 +313,50 @@ test('press feedback excludes Woof, disabled buttons and hold-to-steer surfaces'
   }
 });
 
-test('landscape splash grid overrides the fallback display on the real markup', () => {
+test('splash layout and art override the fallback on the real markup', () => {
   const css = readFileSync(new URL('../src/ui/loading.css', import.meta.url), 'utf8');
-  const landscape = css.slice(css.indexOf('@media (orientation: landscape) and (min-width: 560px)'));
-  const rule = landscape.match(/body\s*>\s*#loading\s*\{([^}]+)\}/)[1];
+  const rule = css.match(/body\s*>\s*#loading\s*\{([^}]+)\}/)[1];
   const dom = new JSDOM(`<style>body > #loading {${rule}}</style>` + document.body.outerHTML);
-  assert.equal(dom.window.getComputedStyle(dom.window.document.getElementById('loading')).display, 'grid');
+  const computed = dom.window.getComputedStyle(dom.window.document.getElementById('loading'));
+  assert.equal(computed.display, 'flex');
+  assert.equal(computed.justifyContent, 'space-between');
+  assert.match(computed.backgroundImage, /splash\.webp/);
   dom.window.close();
+});
+
+test('splash art is a Vite CSS asset with readable fallback and no old vignette', () => {
+  const css = readFileSync(new URL('../src/ui/loading.css', import.meta.url), 'utf8');
+  const splash = document.getElementById('loading');
+  assert.match(css, /url\(["']?\.\.\/\.\.\/art\/splash\/splash\.webp/);
+  assert.match(css, /background-size:\s*cover/);
+  assert.match(css, /background-position:\s*center/);
+  assert.match(css, /background-color:\s*var\(--cream\)/);
+  assert.doesNotMatch(css, /loading-(vignette|wag|graze|tail|sheep)/);
+  assert.equal(splash.querySelector('.loading-vignette'), null);
+  assert.ok(splash.querySelector('.brand').textContent.includes('FLOCK'));
+  const card = splash.querySelector('.loading-card');
+  for (const id of ['loading-status', 'loading-detail', 'loading-headline', 'loading-retry'])
+    assert.ok(card.contains(document.getElementById(id)), `${id} has the cream backing`);
+  assert.ok(card.querySelector('.loading-dots'));
+  assert.equal(splash.querySelector('img'), null, 'art never supplies a broken-image icon or load gate');
+});
+
+test('centered cover preserves the supplied PiP bounds across landscape and turned-phone frames', () => {
+  for (const [physicalWidth, physicalHeight] of [
+    [1024, 768],
+    [568, 320],
+    [1920, 1080],
+    [2520, 1080],
+    [390, 844],
+  ]) {
+    const width = Math.max(physicalWidth, physicalHeight);
+    const height = Math.min(physicalWidth, physicalHeight);
+    const scale = Math.max(width / 1344, height / 672);
+    const left = (width - 1344 * scale) / 2;
+    const top = (height - 672 * scale) / 2;
+    assert.ok(left + 1344 * 0.36 * scale >= 0, 'left bound');
+    assert.ok(left + 1344 * 0.66 * scale <= width, 'right bound');
+    assert.ok(top + 672 * 0.12 * scale >= 0, 'ears');
+    assert.ok(top + 672 * 0.92 * scale <= height, 'paws');
+  }
 });

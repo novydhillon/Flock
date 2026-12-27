@@ -895,3 +895,7 @@ FLOCK-210. `src/ui/landscape-viewport.js` owns the logical viewport and coordina
 The host samples native safe-area environment values and maps top/right/bottom/left to right/bottom/left/top while rotated. Styles consume `--safe-*` with native env fallbacks for standalone document fixtures. Host resize notifies the child even when logical dimensions stay identical, ending held movement via the existing controller reset without pausing or replacing the session. Canvas resolution, aspect and camera framing use the existing renderer resize path. The launch splash has two landscape columns and the original SVG artwork. Portrait suspension and the rotate-device overlay are removed, including the QA gate. Simulation and saved profiles are unchanged.
 
 DevTools must select the `landscape-game` frame for game DOM or QA globals; the shared Chrome tooling selects it automatically; the top document is the viewport host. Native scroll and pointer conversion require real Safari and Chrome phone verification.
+
+## Splash art — 27 December 2026
+
+FLOCK-211 supersedes the clay vignette and its animations above. loading.css references splash.webp through Vite as a centered cover background, with cream fallback, upper-left branding and a bottom-left cream card for dots and recovery. The rotated host fallback and landscape game frame use the same layout. No image promise or event gates boot; failed art leaves readable controls. Reduced motion stops the dots independently of the main stylesheet. Existing stage, Retry, failure and reveal behavior is unchanged.

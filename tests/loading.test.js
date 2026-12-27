@@ -454,3 +454,19 @@ for (const lossAt of ['before first render', 'after first render', 'during revea
     }
   });
 }
+
+test('missing splash image does not prevent stages, failure recovery or Retry', () => {
+  const run = launch(); // jsdom downloads no CSS background images.
+  run.loading.stage('Opening the meadow');
+  assert.equal(run.document.getElementById('loading-status').textContent, 'Opening the meadow');
+  run.loading.fail(new Error('offline'));
+  const card = run.document.querySelector('.loading-card');
+  assert.equal(card.querySelector('#loading-recovery').hidden, false);
+  assert.match(card.querySelector('#loading-detail').textContent, /connection/);
+  const retry = card.querySelector('#loading-retry');
+  assert.equal(retry.hidden, false);
+  retry.click();
+  assert.equal(run.reloads, 1);
+  run.loading.dispose();
+  run.dom.window.close();
+});
