@@ -7,7 +7,7 @@ import { livestockVariant, updateGait } from '../../src/rendering/animation/live
 import { backendName, createWebGPURenderer } from '../../src/rendering/game-renderer.js';
 import { createLivestockHerd } from '../../src/rendering/livestock-herd.js';
 import { loadModelAssets } from '../../src/rendering/model-assets.js';
-import { POSES, VIEWS } from './herd-views.mjs';
+import { POSES, viewOf } from './herd-views.mjs';
 
 const STEP = 1 / 60;
 let renderer;
@@ -44,13 +44,13 @@ export async function drawAnimal({ type, variant, view, pose, size }) {
   body.updateMatrix();
   herd.write([0], [body]);
 
-  const { from, target, span, aspect = 1 } = VIEWS[view];
+  const { from, target, span, aspect = 1 } = viewOf(type, view);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#a9b0b4');
   const sun = new THREE.DirectionalLight(staging.sun.color, staging.sun.intensity);
   sun.position.set(...staging.sun.position);
   sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.1, far: 30 });
+  Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -1.6, near: 0.1, far: 30 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshStandardMaterial({ color: '#8f9a80' }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;

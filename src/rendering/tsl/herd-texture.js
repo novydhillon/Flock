@@ -15,7 +15,7 @@ function herdTexture(builder) {
 /** One texel of this instance's row in its herd's texture (see livestock-herd.js). */
 export const herdTexel = (builder, column) => herdTexture(builder).load(ivec2(column, int(instanceIndex)));
 
-/** The variant texel that follows the bones: coat number, wool swell in metres and whether the horns show. */
+/** The variant texel that follows the bones: coat number, wool swell in metres and the number of its horn set. */
 export function herdVariant(builder, bones) {
   const texel = herdTexel(builder, int(bones * 3));
   return { coat: texel.x, swell: texel.y, accessory: texel.z };

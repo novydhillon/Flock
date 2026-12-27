@@ -123,7 +123,6 @@
           "base": 0.3,
           "perSpeed": 0.3,
           "maxReach": 0.24,
-          "toe": 0.08,
           "blendRate": 6,
           "easeRate": 9,
           "hysteresis": 0.3
@@ -154,6 +153,91 @@
           "tailTip": 1.6,
           "lid": 1.5,
           "jaw": 12,
+          "grind": 5
+        }
+      },
+      "cow": {
+        "variants": [
+          { "coat": 0, "scale": 1, "swell": 0, "accessory": 1 },
+          { "coat": 1, "scale": 1.08, "swell": 0, "accessory": 2 },
+          { "coat": 2, "scale": 0.92, "swell": 0, "accessory": 0 },
+          { "coat": 3, "scale": 1, "swell": 0, "accessory": 3 }
+        ],
+        "gaits": [
+          {
+            "from": 0,
+            "offsets": [0.25, 0.75, 0, 0.5],
+            "duty": 0.68,
+            "lift": 0.06,
+            "bob": 0.008,
+            "drop": 0.006,
+            "pitch": 0,
+            "roll": 0.018,
+            "nod": 0.06,
+            "ears": 0,
+            "tail": 0
+          },
+          {
+            "from": 1.7,
+            "offsets": [0, 0.5, 0.5, 0],
+            "duty": 0.5,
+            "lift": 0.085,
+            "bob": 0.022,
+            "drop": 0.02,
+            "pitch": 0,
+            "roll": 0.012,
+            "nod": 0.03,
+            "ears": 0.2,
+            "tail": 0.12
+          },
+          {
+            "from": 3.7,
+            "offsets": [0.5, 0.58, 0, 0.08],
+            "duty": 0.34,
+            "lift": 0.13,
+            "bob": 0.05,
+            "drop": 0.045,
+            "pitch": 0.09,
+            "roll": 0,
+            "nod": 0.08,
+            "ears": 0.6,
+            "tail": 0.5
+          }
+        ],
+        "stride": {
+          "base": 0.45,
+          "perSpeed": 0.4,
+          "maxReach": 0.32,
+          "blendRate": 5,
+          "easeRate": 7,
+          "hysteresis": 0.3
+        },
+        "lean": { "perSpeed": 0.04, "max": 0.06 },
+        "bend": { "rate": 6, "chest": 0.09, "neck": 0.12, "tail": 0.1, "max": 2.1 },
+        "rest": {
+          "breath": 0.28,
+          "breathHeight": 0.005,
+          "breathPitch": 0.005,
+          "settle": 0.09,
+          "settleShift": 0.014,
+          "settleRoll": 0.01
+        },
+        "alert": { "neckShare": 0.45, "neckLift": 5, "headLevel": 2.5, "ears": 0.4 },
+        "graze": {
+          "bodyPitch": 0.09,
+          "chestDrop": 0.07,
+          "chestPitch": 0.3,
+          "neckPitch": 0.9,
+          "headPitch": -0.5,
+          "neckReach": 0.16
+        },
+        "gestures": {
+          "earRoll": 2.2,
+          "earBack": 0.7,
+          "tailYaw": 1.6,
+          "tailTip": 1.4,
+          "lid": 0.95,
+          "jaw": 11,
           "grind": 5
         }
       }

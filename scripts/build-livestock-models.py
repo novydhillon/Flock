@@ -2,6 +2,8 @@
 
     blender --background --python-exit-code 1 --python scripts/build-livestock-models.py -- sheep
 
+Add --hide-guides FOLDER to write the patch layouts for the coat pictures and stop.
+
 Writes art/blender/<species>.blend (rig, reduced skin and the hidden full sculpt with its shader
 materials), art/textures/<species>/ and art/models/actors/<species>/gameplay.glb.
 """
@@ -23,6 +25,7 @@ sys.path.insert(0, str(SCRIPTS / 'blender'))
 import dog_bake  # noqa: E402
 import herd_rig  # noqa: E402
 import sdf  # noqa: E402
+from cow import Cow  # noqa: E402
 from sheep import Sheep, rgb  # noqa: E402
 
 spec = importlib.util.spec_from_file_location('export_gltf', SCRIPTS / 'export-gltf.py')
@@ -33,7 +36,7 @@ BAKE, SIZE = 1024, 512
 # The base color map holds the painted coats in a grid; the other maps cover the whole UV square once.
 GRID = 2
 HORN_SIDES = 6
-SPECIES = {'sheep': Sheep}
+SPECIES = {'sheep': Sheep, 'cow': Cow}
 
 
 def log(message, start=time.time()):
@@ -161,10 +164,33 @@ def tube(centers, radii, sides, rings=None):
 
 # Shader materials -----------------------------------------------------------
 
-def tile(species, kind):
-    image = bpy.data.images.load(str(ROOT / f'art/textures/{species}/{species}-{kind}-base-color.png'), check_existing=True)
-    image.name = f'{species}-{kind}-tile'
+def tile(name):
+    image = bpy.data.images.load(str(ROOT / f'art/textures/{name}-base-color.png'), check_existing=True)
+    image.name = Path(name).name + '-tile'
     return image
+
+
+def picture(species, coat):
+    """The sRGB pixels of a coat's hide picture, top row first."""
+    image = bpy.data.images.load(str(ROOT / f'art/textures/{species}/{species}-hide-{coat}-base-color.png'))
+    pixels = np.empty(len(image.pixels), dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(image.size[1], image.size[0], 4)[::-1, :, :3]
+    bpy.data.images.remove(image)
+    return pixels
+
+
+def write_hide_guides(animal, folder):
+    """The flat patch layout of each coat, as the input image for Antigravity."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for coat in animal.coat_pictures:
+        deep = animal.patch_layout(coat, 96, 168)
+        rows, columns = (np.clip((np.arange(count * 8) + 0.5) / 8 - 0.5, 0, count - 1.001) for count in deep.shape)
+        r, c = rows.astype(int), columns.astype(int)
+        y, x = (rows - r)[:, None], (columns - c)[None]
+        fine = (deep[r][:, c] * (1 - x) + deep[r][:, c + 1] * x) * (1 - y) + (deep[r + 1][:, c] * (1 - x) + deep[r + 1][:, c + 1] * x) * y
+        tones = [rgb(animal.coats[coat][name]) for name in ('base', 'patch')]
+        (folder / f'{coat}.png').write_bytes(dog_bake.palette_png(np.where(fine[..., None] < 0, tones[1], tones[0]) * 255))
 
 
 def shader_material(name, image, metres):
@@ -364,15 +390,21 @@ def game_material(species, folder):
 
 # Build ----------------------------------------------------------------------
 
+def horn_ridges(animal, along):
+    """How deep in a growth ring each place along a horn lies, 0..1."""
+    return np.exp(-(((along * animal.horn_rings) % 1 - 0.5) / 0.16) ** 2) if animal.horn_rings else np.zeros(len(along))
+
+
 def shells(animal):
-    """The lids and horns: [(name, bone, sculpt arrays, reduced arrays, color name)]."""
+    """The lids and horns: [(name, bone, sculpt arrays, reduced arrays)]. A horn's name ends in the number of its set."""
     found = []
     for side, letter in ((1, 'L'), (-1, 'R')):
         outward = lambda points, faces: (points, faces if side > 0 else faces[:, ::-1])
         found.append(('Lid' + letter, 'Lid' + letter, outward(*animal.lid(side, 16, 40)), outward(*animal.lid(side))))
-        centers, radii, along = animal.horn_line(side, 260)
-        rings = 0.0032 * np.exp(-(((along * 17) % 1 - 0.5) / 0.16) ** 2) * (1 - along)
-        found.append(('Horn' + letter, 'Head', tube(centers, radii, 40, rings), tube(*animal.horn_line(side, 11)[:2], HORN_SIDES)))
+        for kind in range(animal.horn_sets):
+            centers, radii, along = animal.horn_line(side, 260, kind)
+            rings = 0.0032 * horn_ridges(animal, along) * (1 - along)
+            found.append((f'Horn{letter}{kind + 1}', 'Head', tube(centers, radii, 40, rings), tube(*animal.horn_line(side, animal.horn_rows, kind)[:2], HORN_SIDES)))
     return found
 
 
@@ -382,7 +414,7 @@ def shell_paint(animal, name, points):
         return {coat: np.tile(rgb(tones['lid']), (count, 1)) for coat, tones in animal.coats.items()}, np.full(count, 0.9)
     along = np.repeat(np.linspace(0, 1, 260), 40)
     along = np.append(along, 1)[:count]
-    ring = np.exp(-(((along * 17) % 1 - 0.5) / 0.16) ** 2)[:, None]
+    ring = horn_ridges(animal, along)[:, None]
     color = animal.horn + (animal.horn_ring - animal.horn) * np.clip(0.75 * ring + 0.25 * along[:, None], 0, 1)
     return {coat: color for coat in animal.coats}, np.full(count, 0.8)
 
@@ -400,14 +432,16 @@ def part_seam(part):
 def build(species, triangles, step):
     animal = SPECIES[species]()
     coats = list(animal.coats)
+    triangles, step = triangles or animal.triangles, step or animal.step
     bpy.ops.wm.read_factory_settings(use_empty=True)
     base, faces = surface(animal.surface, step)
     smooth = sdf.gradient(animal.surface, base)
     log(f'{species}: sculpt has {len(faces):,} triangles')
-    points, grooves = add_curls(animal, base, faces, smooth)
+    animal.pictures = {coat: picture(species, coat) for coat in animal.coat_pictures}
+    points, grooves = add_curls(animal, base, faces, smooth) if animal.curl_radius else (base, np.zeros(len(base)))
     painted, rough = animal.paint(base, smooth, grooves)
     wool = material_at(animal, base) == 'wool'
-    clay = [shader_material(f'{species}-wool', tile(species, 'wool'), 0.42), shader_material(f'{species}-clay', tile(species, 'clay'), 0.55)]
+    clay = [shader_material(Path(name).name, tile(name), metres) for name, metres in animal.tiles]
     sculpt = make_object(animal.name + 'Sculpt', points, faces)
     paint_sculpt(sculpt, painted, rough, wool, clay)
 
@@ -428,7 +462,7 @@ def build(species, triangles, step):
     sculpts = [sculpt]
     for name, bone, (fine_points, fine_faces), (low_points, low_faces) in shells(animal):
         fine = make_object(name + 'Sculpt', fine_points, fine_faces)
-        paint_sculpt(fine, *shell_paint(animal, name, fine_points), np.zeros(len(fine_points), dtype=bool), [clay[1], clay[1]])
+        paint_sculpt(fine, *shell_paint(animal, name, fine_points), np.zeros(len(fine_points), dtype=bool), [clay[-1], clay[-1]])
         sculpts.append(fine)
         weights = np.zeros((len(low_points), len(order)))
         weights[:, order.index(bone)] = 1
@@ -448,7 +482,7 @@ def build(species, triangles, step):
     charts = [animal.charts(body_points, body_faces)]
     for index, part in enumerate(parts[1:]):
         charts.append(1000 + index * 10 + part_seam(part))
-    unwrap(skin, np.concatenate(charts), facial, 2.0)
+    unwrap(skin, np.concatenate(charts), facial, animal.face_share)
 
     # Each part is baked from its own sculpt, or the hood would pick up the horns lying over it.
     pairs = []
@@ -458,7 +492,7 @@ def build(species, triangles, step):
         uv = np.empty(len(skin.data.loops) * 2, dtype=np.float32)
         skin.data.uv_layers['Atlas'].data.foreach_get('uv', uv)
         piece.data.uv_layers.new(name='Atlas').data.foreach_set('uv', uv.reshape(-1, 6)[count : count + len(part[3])].ravel())
-        pairs.append((part[5] or sculpt, piece, {'Body': 0.022, 'Lid': 0.008, 'Horn': 0.030}[part[0].rstrip('LR')]))
+        pairs.append((part[5] or sculpt, piece, {'Body': 0.022, 'Lid': 0.008, 'Horn': 0.030}[part[0].rstrip('LR123')]))
     images = bake(pairs, coats)
     for _, piece, _ in pairs:
         bpy.data.objects.remove(piece)
@@ -470,7 +504,7 @@ def build(species, triangles, step):
         (textures / f'{species}-{name}.png').write_bytes(data)
     skin.data.materials.append(game_material(species, textures))
 
-    # How far wool swells and which vertices are horns, for the variants (second UV map).
+    # How far wool swells and which set of horns a vertex belongs to, for the variants (second UV map).
     # The hood and the tail swell less, and wool thins towards bare skin, so it never opens a ledge there.
     fleece = (material == 'wool').astype(float)
     puff = fleece * np.where(np.isin(animal.owners(body_points), ['Head', 'Tail1', 'Tail2']), 0.55, 1.0)
@@ -480,7 +514,7 @@ def build(species, triangles, step):
         np.add.at(total, one, puff[other])
         np.add.at(count, one, 1)
     swell = np.concatenate([fleece * total / count, np.zeros(len(all_points) - len(body_points))])
-    horn = np.concatenate([np.full(len(part[2]), float(part[0].startswith('Horn'))) for part in parts])
+    horn = np.concatenate([np.full(len(part[2]), float(part[0][-1]) if part[0].startswith('Horn') else 0.0) for part in parts])
     loops = np.empty(len(skin.data.loops), dtype=np.int64)
     skin.data.loops.foreach_get('vertex_index', loops)
     # The glTF exporter flips V, so store it flipped.
@@ -520,11 +554,15 @@ def build(species, triangles, step):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('species', nargs='*', default=list(SPECIES), choices=[*SPECIES, []])
-    parser.add_argument('--triangles', type=int, default=2050, help='Triangles of the body, without lids and horns')
-    parser.add_argument('--step', type=float, default=0.005, help='Sculpt resolution in metres')
+    parser.add_argument('--triangles', type=int, help='Triangles of the body, without lids and horns (default: the species\' own)')
+    parser.add_argument('--step', type=float, help='Sculpt resolution in metres (default: the species\' own)')
+    parser.add_argument('--hide-guides', type=Path, help='Only write the patch layout of each coat picture to this folder')
     args = parser.parse_args(sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else [])
     for species in args.species:
-        build(species, args.triangles, args.step)
+        if args.hide_guides:
+            write_hide_guides(SPECIES[species](), args.hide_guides)
+        else:
+            build(species, args.triangles, args.step)
 
 
 if __name__ == '__main__':

@@ -11,6 +11,18 @@ export const VIEWS = {
   face: { from: [0.45, 0.15, 1.1], target: [0, 0.76, 0.4], span: 0.65 },
 };
 
+// A cow is larger than the sheep that the views above frame, and carries its head further forward.
+const COW = 1.68;
+const COW_FACE = { ...VIEWS.face, target: [0, 1.12, 0.85], span: 1.15 };
+
+/** The view that frames a species. */
+export function viewOf(type, name) {
+  if (type !== 'cow') return VIEWS[name];
+  if (name === 'face') return COW_FACE;
+  const { target, span, ...view } = VIEWS[name];
+  return { ...view, target: target.map((value) => value * COW), span: span * COW };
+}
+
 export const SHEET_VIEWS = Object.keys(VIEWS).slice(0, 6);
 
 /**

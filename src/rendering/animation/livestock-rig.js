@@ -31,11 +31,42 @@ const BLENDED = ['duty', 'lift', 'bob', 'drop', 'pitch', 'roll', 'nod', 'ears', 
 // Angle of a leg link from straight down towards the front, in the animal's side view.
 const linkAngle = (vector) => Math.atan2(vector.z, -vector.y);
 
+// How far below the end of the leg the hoof reaches when the shin has turned by `angle` from rest.
+function hoofDrop(hoof, angle, sideways) {
+  const cosine = Math.cos(angle),
+    sine = Math.sin(angle),
+    rollCosine = Math.cos(sideways),
+    rollSine = Math.sin(sideways);
+  let lowest = 0;
+  for (const { x, y, z } of hoof) lowest = Math.min(lowest, x * rollSine + (y * cosine - z * sine) * rollCosine);
+  return -lowest;
+}
+
+// The hoof about the end of the leg: retain the supporting points for pitch and sideways lean.
+function hoofProfile({ attributes }, bone, end) {
+  const { position, skinIndex, skinWeight } = attributes,
+    points = [],
+    edge = new Set();
+  for (let i = 0; i < position.count; i++)
+    for (let k = 0; k < 4; k++)
+      if (skinIndex.getComponent(i, k) === bone && skinWeight.getComponent(i, k) > 0.5)
+        points.push({ x: position.getX(i) - end.x, y: position.getY(i) - end.y, z: position.getZ(i) - end.z });
+  for (let angle = -Math.PI / 2; points.length && angle <= Math.PI / 2; angle += 0.05) {
+    for (const sideways of [-0.5, 0, 0.5]) {
+      const height = ({ x, y, z }) =>
+        x * Math.sin(sideways) + (y * Math.cos(angle) - z * Math.sin(angle)) * Math.cos(sideways);
+      edge.add(points.reduce((low, point) => (height(point) < height(low) ? point : low)));
+    }
+  }
+  return [...edge];
+}
+
 /**
- * Reads the ADR 0005 skeleton from a loaded model. Bones have neutral rest axes, so a bone is its parent, its offset
- * and its joint. `flockBoneEnd` gives the end of the last bone in a chain and `flockBoneAxis` the hinge of an eyelid.
+ * Reads the ADR 0005 skeleton and the hooves from a loaded skinned mesh. Bones have neutral rest axes, so a bone is
+ * its parent, its offset and its joint. `flockBoneEnd` gives the end of the last bone in a chain and `flockBoneAxis`
+ * the hinge of an eyelid.
  */
-export function createLivestockRig(type, skeleton) {
+export function createLivestockRig(type, { skeleton, geometry }) {
   const { bones } = skeleton,
     index = new Map(bones.map((bone, i) => [bone.name, i])),
     joints = skeleton.boneInverses.map((inverse) => new Vector3().setFromMatrixPosition(inverse).negate()),
@@ -58,6 +89,7 @@ export function createLivestockRig(type, skeleton) {
       parent: index.get(bones[upper].parent.name),
       offset: joints[upper].clone().sub(joints[index.get(bones[upper].parent.name)]),
       rest: end,
+      hoof: hoofProfile(geometry, lower, end),
       thigh: thigh.length(),
       shin: shin.length(),
       thighAngle: linkAngle(thigh),
@@ -148,9 +180,9 @@ function turnBone(rig, part) {
   if (part.parent >= 0) world.premultiply(rig.world[part.parent]);
 }
 
-// Bends a leg's two links so that its hoof lands on the target. A target out of reach pulls the shoulder or hip
-// towards it, hidden in the wool, instead of leaving the hoof behind.
-function placeLeg(rig, leg) {
+// Bends a leg's two links so that it ends on the target. A target out of reach pulls the shoulder or hip towards it,
+// hidden in the body, instead of leaving the hoof behind. Returns how far the shin turned from rest.
+function bendLeg(rig, leg) {
   hip.copy(leg.offset).applyMatrix4(rig.world[leg.parent]);
   reach.subVectors(foot, hip);
   const distance = Math.max(reach.length(), 1e-6),
@@ -163,6 +195,7 @@ function placeLeg(rig, leg) {
     open = Math.acos(clamp((leg.thigh ** 2 + span ** 2 - leg.shin ** 2) / (2 * leg.thigh * span), -1, 1)),
     thighAngle = toFoot + leg.bends * open;
   tilt.setFromAxisAngle(Z, sideways);
+  leg.sideways = sideways;
   turn.setFromAxisAngle(X, leg.thighAngle - thighAngle).premultiply(tilt);
   rig.world[leg.upper].compose(hip, turn, ONE);
   knee
@@ -171,8 +204,19 @@ function placeLeg(rig, leg) {
     .add(hip);
   reach.subVectors(foot, knee).applyQuaternion(tilt.invert());
   tilt.invert();
-  turn.setFromAxisAngle(X, leg.shinAngle - Math.atan2(reach.z, -reach.y)).premultiply(tilt);
+  const shinTurn = leg.shinAngle - Math.atan2(reach.z, -reach.y);
+  turn.setFromAxisAngle(X, shinTurn).premultiply(tilt);
   rig.world[leg.lower].compose(knee, turn, ONE);
+  return shinTurn;
+}
+
+// Solve from the continuous ankle target, then lift the whole leg to clear its stiff hoof. Feeding the hoof drop
+// back into the solve amplifies tiny body shifts near a straight knee and makes the leg snap.
+function placeLeg(rig, leg, lift) {
+  foot.y = leg.rest.y + lift;
+  const drop = Math.max(0, hoofDrop(leg.hoof, bendLeg(rig, leg), leg.sideways) - lift);
+  rig.world[leg.upper].elements[13] += drop;
+  rig.world[leg.lower].elements[13] += drop;
 }
 
 /**
@@ -268,13 +312,8 @@ export function poseLivestock(rig, state, index, out, offset) {
       second = footCycle(beat - cycle.high.offsets[number], duty, farStep),
       along = mix(first.along, second.along, cycle.share) * moving,
       swept = clamp(step.sweep * duty, -0.7, 0.7) * along;
-    foot.set(
-      leg.rest.x + leg.rest.z * swept,
-      // A slanted leg stands on the toe or the heel, so the ankle is a little higher.
-      mix(first.lift, second.lift, cycle.share) * lift * moving + Math.abs(along) * travel * config.stride.toe,
-      leg.rest.z + along * travel - leg.rest.x * swept,
-    );
-    placeLeg(rig, leg);
+    foot.set(leg.rest.x + leg.rest.z * swept, 0, leg.rest.z + along * travel - leg.rest.x * swept);
+    placeLeg(rig, leg, mix(first.lift, second.lift, cycle.share) * lift * moving);
   }
 
   for (let bone = 0; bone < rig.count; bone++) {

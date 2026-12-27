@@ -76,6 +76,23 @@
       "family": "sheep"
     },
     {
+      "id": "cow",
+      "source": "art/models/actors/cow/gameplay.glb",
+      "root": "Cow",
+      "reference": "cow",
+      "sockets": [
+        "Root", "Body", "Chest", "Neck", "Head", "Jaw", "EarL", "EarR", "LidL", "LidR", "Tail1", "Tail2",
+        "FLUpper", "FLLower", "FRUpper", "FRLower", "BLUpper", "BLLower", "BRUpper", "BRLower"
+      ],
+      "meshes": {
+        "CowMesh": ["POSITION", "NORMAL", "TEXCOORD_0", "TEXCOORD_1", "JOINTS_0", "WEIGHTS_0"]
+      },
+      "maxBytes": 1572864,
+      "maxTriangles": 3200,
+      "license": "flock-original",
+      "family": "cow"
+    },
+    {
       "id": "pasture-rock",
       "source": "art/models/environment/pasture-rock/pasture-rock.gltf",
       "root": "PastureRock",

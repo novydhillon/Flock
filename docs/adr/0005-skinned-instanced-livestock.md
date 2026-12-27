@@ -56,7 +56,7 @@ Lying down, sleeping and jumping are not in the list: gameplay has no such state
 
 ### Variants, QA colors and shadows
 
-- **Coats:** the four cow coats are layers of one texture array, picked by a per-instance index from the same seeded choice as today.
+- **Coats:** the four cow coats are layers of one texture array, picked by a per-instance index from the same seeded choice as today. *Amended below, 27 December 2026.*
 - **Size:** instance matrix scale, as today.
 - **QA instance colors:** instance color attribute, unchanged.
 - **Shadows:** the same skinning node in the shadow material, so shadows match the pose.
@@ -97,3 +97,9 @@ Butterfly instance colors tint only the wings: a vertex mask in the wing materia
 ## How to reverse it
 
 The change is presentation only. Restoring the recipe builder and the gesture deformer from Git brings back today's animals; no save data or simulation behavior changes.
+
+## Amendment, 27 December 2026: coats in a grid
+
+Approved by the human on 27 December 2026 (FLOCK-163). The four cow coats are cells of one 512 px map, as the sheep coats are, not layers of a texture array. A per-instance number still picks the coat from the same seeded choice.
+
+A core glTF material cannot hold a texture array, so the game would have had to decode, copy and upload the coats again while loading, and cows and sheep would each have needed their own shader path. A coat has 256 px, about 100 texels a metre, which is more than the screen shows at play distance.

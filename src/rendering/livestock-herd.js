@@ -35,7 +35,7 @@ function patchHerdMaterial(material, bones, [columns, rows]) {
 export function createLivestockHerd(type, level, indices) {
   const model = skinnedModel(type);
   if (!model) return;
-  const rig = createLivestockRig(type, model.skeleton),
+  const rig = createLivestockRig(type, model),
     width = rig.count * BONE_TEXELS + 1,
     data = new Float32Array(width * indices.length * 4),
     texture = new DataTexture(data, width, indices.length, RGBAFormat, FloatType),

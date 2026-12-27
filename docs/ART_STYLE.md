@@ -41,7 +41,7 @@ The owner approved four of each on 26 December 2026, then a new black sheep (FLO
 
 The sheep's coats use the wool cream above with colours sampled from its approved sheets, and `COATS` in `scripts/blender/sheep.py` holds all of them: chocolate skin `#694638`, black skin `#313234` (the same for face, ears and legs), black wool `#37312c`, blaze `#f1ebe0`, cream skin `#f4e8d5` with hooves `#6a4e3c`.
 
-The cow's muzzle, nostril and horn colours come from `src/assets/actors/livestock-rigs.json`.
+The cow's coats use colours sampled from its approved sheets, held in `COATS` and `SHARED` in `scripts/blender/cow.py`: cream `#efe4cd`, slate patches `#4f5a61`, charcoal `#474a4e`, tan `#a5673c`, horns `#c29a70` with darker tips. The recipe cow, drawn only without the model, keeps its colours in `src/assets/actors/livestock-rigs.json`.
 
 ## Materials
 

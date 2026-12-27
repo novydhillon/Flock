@@ -1,6 +1,7 @@
 import { DynamicDrawUsage, InterleavedBufferAttribute, Material } from 'three';
 import {
   Fn,
+  abs,
   buffer,
   instanceIndex,
   instancedBufferAttribute,
@@ -97,7 +98,7 @@ const DEFORMERS = {
       return applyDeformation(builder, to.sub(from), select(swings, rotated, n));
     })(),
   // Skins a herd (ADR 0005): each instance reads its own bones, then its variant's wool and horns, from one texture.
-  // uv1 marks the skin: x is how much wool grows there, y is 1 on the horns.
+  // uv1 marks the skin: x is how much wool grows there, y is the number of the horn set, 0 off the horns.
   herdBones: ({ bones }) =>
     Fn((builder) => {
       if (!builder.object.userData.herdTexture) return positionLocal;
@@ -105,8 +106,8 @@ const DEFORMERS = {
         wool = attribute('uv1', 'vec2'),
         indices = attribute('skinIndex', 'uvec4'),
         weights = attribute('skinWeight', 'vec4'),
-        // Hidden horns shrink to a point.
-        shown = select(wool.y.greaterThan(0.5).and(accessory.lessThan(0.5)), float(0), float(1)),
+        // Horns of every other set shrink to a point.
+        shown = select(wool.y.greaterThan(0.5).and(abs(wool.y.sub(accessory)).greaterThan(0.5)), float(0), float(1)),
         rest = vec4(positionGeometry.add(normalGeometry.mul(wool.x.mul(swell))).mul(shown), 1).toVar(),
         rows = [0, 1, 2].map((row) =>
           ['x', 'y', 'z', 'w']

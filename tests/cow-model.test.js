@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as THREE from 'three';
-import { createAnimal, createCowCoatMaterial, cowCoatVariant } from '../src/rendering/models.js';
+import { createAnimal, createCowCoatMaterial } from '../src/rendering/models.js';
+import { cowCoatVariant } from '../src/rendering/animation/livestock-gait.js';
 
 // Model/matrix checks exercise real geometry; Canvas is a texture-data stand-in.
 // They do not establish rendered likeness or device performance.
