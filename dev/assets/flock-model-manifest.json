@@ -7,11 +7,11 @@
       "terms": "Repository-origin content under its existing terms"
     }
   },
-  "bytes": 7995820,
+  "bytes": 8351004,
   "budget": {
-    "downloadBytes": 7995820,
-    "gpuBytes": 56322217,
-    "sceneTriangles": 1943458
+    "downloadBytes": 8351004,
+    "gpuBytes": 60889141,
+    "sceneTriangles": 1997790
   },
   "slots": {
     "butterfly": {
@@ -19,6 +19,9 @@
     },
     "sheep": {
       "gameplay": "sheep"
+    },
+    "cow": {
+      "gameplay": "cow"
     },
     "pasture-rock": {
       "gameplay": "pasture-rock"
@@ -144,6 +147,53 @@
       "instanceCount": 48,
       "sha256": "383f7bc98088ef7eaa4e31cb063fcfa299de94ba099fd440261eaf24f409f24c",
       "output": "assets/sheep-383f7bc98088.glb"
+    },
+    {
+      "id": "cow",
+      "source": "art/models/actors/cow/gameplay.glb",
+      "root": "Cow",
+      "sockets": [
+        "Root",
+        "Body",
+        "Chest",
+        "Neck",
+        "Head",
+        "Jaw",
+        "EarL",
+        "EarR",
+        "LidL",
+        "LidR",
+        "Tail1",
+        "Tail2",
+        "FLUpper",
+        "FLLower",
+        "FRUpper",
+        "FRLower",
+        "BLUpper",
+        "BLLower",
+        "BRUpper",
+        "BRLower"
+      ],
+      "clips": [],
+      "license": "flock-original",
+      "slot": "cow",
+      "dependencies": [
+        "art/models/actors/cow/gameplay.glb",
+        "art/reference-dimensions.json"
+      ],
+      "triangles": 3196,
+      "bytes": 355184,
+      "textureSize": 512,
+      "textureCount": 3,
+      "materials": 1,
+      "drawCalls": 1,
+      "gpuBytes": 4544076,
+      "jointCount": 20,
+      "family": "cow",
+      "variant": "gameplay",
+      "instanceCount": 17,
+      "sha256": "bc34852377fc4439be50a1f9a942dd2958531a098beb0e40ab4564d202a142fd",
+      "output": "assets/cow-bc34852377fc.glb"
     },
     {
       "id": "pasture-rock",
