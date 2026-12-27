@@ -5,6 +5,9 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { acquireChromeSlot } from './chrome-slots.mjs';
+
+const chromeSlots = new WeakMap();
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -170,31 +173,47 @@ export async function startVite(root) {
  * Starts Chrome with a throwaway profile folder and connects to its first page.
  * `windowSize` is "width,height" for the real window. Returns { browser, client }.
  */
-export async function launchChrome({ chrome, profile, windowSize = '1440,900' }) {
+export async function launchChrome(
+  { chrome, profile, windowSize = '1440,900' },
+  {
+    acquire = acquireChromeSlot,
+    spawn: spawnBrowser = spawn,
+    wait = waitFor,
+    fetchPages = async (port) => (await fetch(`http://127.0.0.1:${port}/json/list`)).json(),
+    connectClient = connect,
+  } = {},
+) {
+  const slot = await acquire();
   let launchError;
-  const browser = spawn(
-    chrome,
-    [
-      '--remote-debugging-port=0',
-      `--user-data-dir=${profile}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--autoplay-policy=no-user-gesture-required',
-      // A hidden or covered window would pause requestAnimationFrame and skew every number.
-      '--disable-features=CalculateNativeWinOcclusion',
-      '--disable-backgrounding-occluded-windows',
-      '--disable-renderer-backgrounding',
-      '--disable-background-timer-throttling',
-      `--window-size=${windowSize}`,
-      'about:blank',
-    ],
-    { stdio: 'ignore', windowsHide: true },
-  );
-  browser.on('error', (error) => {
-    launchError = error;
-  });
+  let browser;
   try {
-    const port = await waitFor(async () => {
+    browser = spawnBrowser(
+      chrome,
+      [
+        '--remote-debugging-port=0',
+        `--user-data-dir=${profile}`,
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--autoplay-policy=no-user-gesture-required',
+        // A hidden or covered window would pause requestAnimationFrame and skew every number.
+        '--disable-features=CalculateNativeWinOcclusion',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-renderer-backgrounding',
+        '--disable-background-timer-throttling',
+        `--window-size=${windowSize}`,
+        'about:blank',
+      ],
+      { stdio: 'ignore', windowsHide: true },
+    );
+    chromeSlots.set(browser, slot);
+    browser.once('exit', () => {
+      Promise.resolve(slot.release()).catch((error) => console.error(error.message));
+    });
+    browser.on('error', (error) => {
+      launchError = error;
+    });
+    slot.setBrowserPid(browser.pid);
+    const port = await wait(async () => {
       if (launchError) throw launchError;
       if (browser.exitCode !== null) throw Error('Chrome exited');
       try {
@@ -203,11 +222,12 @@ export async function launchChrome({ chrome, profile, windowSize = '1440,900' })
         return false;
       }
     }, 'Chrome debugging port');
-    const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    const client = await connect(pages.find((page) => page.type === 'page').webSocketDebuggerUrl);
+    const pages = await fetchPages(port);
+    const client = await connectClient(pages.find((page) => page.type === 'page').webSocketDebuggerUrl);
     return { browser, client };
   } catch (error) {
     await closeProcess(browser);
+    if (!browser?.pid || browser.exitCode !== null || browser.signalCode !== null) await slot.release();
     throw error;
   }
 }
@@ -223,4 +243,5 @@ export async function closeChrome({ browser, client }) {
     client.ws.close();
   }
   await closeProcess(browser);
+  if (browser && (browser.exitCode !== null || browser.signalCode !== null)) await chromeSlots.get(browser)?.release();
 }

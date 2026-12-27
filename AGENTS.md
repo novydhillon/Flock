@@ -42,6 +42,7 @@ Work is tracked in Jira project **FLOCK** on `novyd.atlassian.net` (cloud id `46
 
 - Check the [tool catalog](scripts/README.md) before writing an ad-hoc script, and prefer running an existing tool.
 - Once a task has been done three times, the fourth occurrence creates or extends a parameterized tool under `scripts/` before finishing. Count across sessions when history shows it. Document prerequisites, invocation, inputs, outputs, side effects and limits in `scripts/README.md`.
+- Agents start browsers only through `scripts/lib/chrome-session.mjs` (no direct Playwright, Puppeteer or headless Chrome launches) and never raise `FLOCK_MAX_CHROME` without human approval.
 - Tools must not hold credentials or machine-specific paths, and creating a tool never authorizes its publishing or destructive steps.
 
 ## Git workflow (mandatory)

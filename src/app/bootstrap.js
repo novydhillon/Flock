@@ -8,13 +8,13 @@ const loading = hosted ? null : createLoading();
 async function boot() {
   try {
     loading.stage('Loading meadow essentials…');
-    const [{ initializeMeadow }, { default: modelUrls, deferred }, { loadModelAssets }] = await Promise.all([
+    const [{ initializeMeadow }, { default: modelUrls, deferred, slots }, { loadModelAssets }] = await Promise.all([
       import('./main.js'),
       import('virtual:flock-model-assets'),
       import('../rendering/model-assets.js'),
     ]);
     loading.stage('Loading 3D models…');
-    await loadModelAssets(modelUrls, undefined, deferred);
+    await loadModelAssets(modelUrls, undefined, deferred, slots);
     await initializeMeadow(loading);
   } catch (error) {
     loading.fail(error);
