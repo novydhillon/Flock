@@ -325,4 +325,3 @@ class Ground(sdf.Shape):
 
     def distance(self, points):
         return points[:, 2].copy()
-
