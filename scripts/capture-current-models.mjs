@@ -1,3 +1,4 @@
+import { DOG_MODEL_SCALE } from '../src/rendering/dog-model-scale.js';
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -58,7 +59,7 @@ try {
       }
     });
     if (asset.id.startsWith('dog-'))
-      loaded.scene.scale.setScalar(1.35 * 0.75 * (asset.id.includes('buddy') ? BUDDY_BODY_SCALE : 1));
+      loaded.scene.scale.setScalar(DOG_MODEL_SCALE * (asset.id.includes('buddy') ? BUDDY_BODY_SCALE : 1));
     entries.push({
       id: asset.id,
       object: loaded.scene,

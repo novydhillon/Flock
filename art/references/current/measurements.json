@@ -63,11 +63,18 @@
       "notes": "Current destination barn assembly, public level 3 footprint at flat neutral ground, including opening and roof grooves; destination size varies by level. Ground floor and label excluded."
     },
     "fence": {
-      "height": 1.0050000035762787,
-      "length": 0.16599999368190765,
-      "width": 4.165999889373779,
-      "source": "src/rendering/models.js",
-      "notes": "Representative 4 m span on flat ground; level spans vary."
+      "height": 1.0050000083446502,
+      "length": 0.166,
+      "width": 4.166,
+      "source": "src/rendering/render.js",
+      "notes": "Representative 4 m span assembled as placeFence on flat ground; level spans vary."
+    },
+    "river-rock": {
+      "height": 0.5467419358492378,
+      "length": 0.6442805573826368,
+      "width": 0.7070892123845849,
+      "source": "src/rendering/water/river-details.js",
+      "notes": "First seeded rock from a flat 80 m river, seed 152; runtime radius, tilt and water-asset scale ratios, centered with neutral heading. Continuous radii vary by site."
     },
     "bridge": {
       "height": 1.0400000214576721,

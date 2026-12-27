@@ -49,7 +49,7 @@ for item in job['jobs']:
     span = max(dims.values()) * 1.7 + 1.4
     center = [(a+b)/2 for a,b in zip(data['min'],data['max'])]
     # Lay three views in the camera XY plane; map Three Y to screen up.
-    for column, angle in enumerate((0, math.pi/2, math.pi/4)):
+    for column, angle in enumerate((0, -math.pi/2, -math.pi/4)):
         offset = (column-1)*span
         for piece in data['pieces']:
             vertices = []
@@ -96,7 +96,7 @@ for item in job['jobs']:
                     multiply.inputs[2].default_value = m.diffuse_color
                     m.node_tree.links.new(color.outputs['Color'], multiply.inputs[1])
                     m.node_tree.links.new(multiply.outputs[0],nodes.get('Principled BSDF').inputs['Base Color'])
-        text(('Front (+Z)','Side (+X)','Three-quarter')[column],offset-span*.42,-span*.49,span*.055)
+        text(('Front (+Z)','Side (+X)','Three-quarter (+X/+Z)')[column],offset-span*.42,-span*.49,span*.055)
     text(item['id'], -span*1.42,span*.48,span*.065)
     # A true one-metre bar in the same orthographic projection as the objects.
     bpy.ops.mesh.primitive_cube_add(size=1, location=(-span*1.32,-span*.39,0))

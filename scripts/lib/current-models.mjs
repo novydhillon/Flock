@@ -1,3 +1,4 @@
+import { RiverDetails } from '../../src/rendering/water/river-details.js';
 import * as THREE from 'three';
 import scenery from '../../src/assets/environment/scenery.json' with { type: 'json' };
 import meadow from '../../src/assets/environment/meadow.json' with { type: 'json' };
@@ -126,7 +127,72 @@ export async function buildCurrentModels() {
       'src/rendering/render.js',
       'Current destination barn assembly, public level 3 footprint at flat neutral ground, including opening and roof grooves; destination size varies by level. Ground floor and label excluded.',
     );
-    add('fence', models.createFence(4), source, 'Representative 4 m span on flat ground; level spans vary.');
+    // Match MeadowRenderer.placeFence on neutral flat ground, including caps.
+    const fence = new THREE.Group();
+    const { post, rail, span, materials: fenceMaterials } = scenery.fence;
+    const sections = Math.ceil(4 / span);
+    const postGeometry = new THREE.CylinderGeometry(post.radius, post.radius, post.height, post.segments);
+    const capGeometry = new THREE.SphereGeometry(...post.capGeometry);
+    const railGeometry = new THREE.BoxGeometry(1, rail.height, rail.depth);
+    for (let i = 0; i <= sections; i++) {
+      const x = -2 + (4 * i) / sections;
+      const shaft = new THREE.Mesh(postGeometry, materials[fenceMaterials.post]);
+      shaft.position.set(x, post.centerY, 0);
+      const cap = new THREE.Mesh(capGeometry, materials[fenceMaterials.post]);
+      cap.position.set(x, post.capPosition, 0);
+      cap.scale.fromArray(post.capSize);
+      fence.add(shaft, cap);
+    }
+    for (let i = 0; i < sections; i++) {
+      for (const y of rail.heights) {
+        const beam = new THREE.Mesh(railGeometry, materials[fenceMaterials.rails]);
+        beam.position.set(-2 + (4 * (i + 0.5)) / sections, y, 0);
+        beam.scale.x = 4 / sections + rail.overhang;
+        fence.add(beam);
+      }
+    }
+    add(
+      'fence',
+      fence,
+      'src/rendering/render.js',
+      'Representative 4 m span assembled as placeFence on flat ground; level spans vary.',
+    );
+
+    // Use the renderer's existing builder, retaining its seeded radius and tilt.
+    const riverGeometry = new THREE.PlaneGeometry(100, 100);
+    riverGeometry.rotateX(-Math.PI / 2);
+    const riverRoot = new THREE.Group();
+    const riverMesh = new THREE.Mesh(riverGeometry);
+    const details = new RiverDetails(
+      riverRoot,
+      {
+        mesh: riverMesh,
+        points: [
+          { x: -40, z: 0 },
+          { x: 40, z: 0 },
+        ],
+        width: 20,
+        heightAt: () => 0,
+      },
+      152,
+    );
+    const batch = details.root.getObjectByName('Seeded river rocks');
+    if (!batch?.count) throw new Error('Reference river fixture produced no rocks');
+    const riverRock = new THREE.Mesh(batch.geometry.clone(), batch.material.clone());
+    const rockMatrix = new THREE.Matrix4();
+    batch.getMatrixAt(0, rockMatrix);
+    riverRock.applyMatrix4(rockMatrix);
+    riverRock.position.set(0, water.riverRock.verticalOffset, 0);
+    riverRock.rotation.y = 0;
+    add(
+      'river-rock',
+      riverRock,
+      'src/rendering/water/river-details.js',
+      'First seeded rock from a flat 80 m river, seed 152; runtime radius, tilt and water-asset scale ratios, centered with neutral heading. Continuous radii vary by site.',
+    );
+    details.dispose();
+    riverGeometry.dispose();
+    riverMesh.material.dispose();
     add(
       'bridge',
       models.createBridge(2.2, 4.5, () => 0),

@@ -31,12 +31,14 @@ The owner approved four of each on 26 December 2026: [sheep](../art/references/s
 | ----------------------------- | ------------------------------- | -------------------------------------------------- |
 | Wool, cow cream coat          | `#f5ead3`, `#fff8e7`            | none, keep the game's                              |
 | Faces, dark ears, cow patches | `#354b55`, `#20343e`            | Black `#111314` only for pupils                    |
-| Muzzle, udder, inner ears     | —                               | Corinthian Pink `#f8b6ba`, Seashell Pink `#fdd4bd` |
-| Horns, pale wood              | `#e1bb87`                       | Pinkish Cinnamon `#eeb480`                         |
+| Muzzle, udder, inner ears     | `#d99f91`, nostril `#704c49`    | Corinthian Pink `#f8b6ba`, Seashell Pink `#fdd4bd` |
+| Horns, pale wood              | `#e1bb87`, cow horns `#e4d1ae`  | Pinkish Cinnamon `#eeb480`                         |
 | Hooves, deep wood             | `#8b7758`                       | Vandyke Brown `#4b3317`                            |
 | Leaves and grass              | `#8cbd8b`, `#b8d28f`, `#619b84` | Rainette Green `#8fa071`, Chromium Green `#719470` |
 | Barn and roof                 | `#d9977e`, `#bf755f`            | Sudan Brown `#a36752`                              |
 | Stone                         | `#abb7a4`                       | Dark Greenish Glaucous `#b7c2a9`                   |
+
+The cow's muzzle, nostril and horn colours come from `src/assets/actors/livestock-rigs.json`.
 
 ## Materials
 
@@ -55,6 +57,7 @@ All are opaque, one material per asset unless its family budget allows more.
 
 Animals are small on a phone, so gameplay models carry shape first and texture second.
 
+- The play camera shows 39 m of ground across the screen height in portrait (`presentation.camera.playPortraitHeight`), so on a phone 800 CSS pixels tall 1 m is about 20 pixels. Anything that must read in play is at least 15 cm (about 3 pixels) wide.
 - Model anything that changes the silhouette: ears, horns, udder, tail, wool clumps at the outline.
 - Paint what must read from the play camera (face, patches, hooves) as large flat areas with a clear value difference from the coat.
 - Keep fingerprints, fine curls and grain for the close preview. They may vanish at game size.
@@ -62,14 +65,14 @@ Animals are small on a phone, so gameplay models carry shape first and texture s
 
 ## Naming
 
-Follow the [source layout](ASSETS.md): `art/blender/<asset-id>.blend`, `art/textures/<asset-id>/`, `art/models/<category>/<asset-id>/gameplay.glb` (and `preview.glb` where a preview exists). Asset ids are lower-case with hyphens. Texture files are `<asset-id>-<part>-<map>.png`, where map is `basecolor`, `normal` or `roughness`, for example `cow-coat-a-basecolor.png`.
+Follow the [source layout](ASSETS.md): `art/blender/<asset-id>.blend`, `art/textures/<asset-id>/`, `art/models/<category>/<asset-id>/gameplay.glb` (and `preview.glb` where a preview exists). Asset ids are lower-case with hyphens. Texture files are `<asset-id>-<part>-<map>.png`, where map is `base-color`, `normal` or `roughness`, the names [material_bake.py](../scripts/blender/material_bake.py) writes. It takes the first part from the object name, so name each baked object `<asset-id>-<part>`, for example `cow-coat-a`.
 
 ## Texture recipe (Antigravity)
 
 Images come only from Antigravity, through the `agy` skill's `image` command, in a new empty folder:
 
 ```sh
-bash ~/.claude/skills/agy/agy-run.sh image --name <asset-id>-<part>-basecolor --prompt "<prompt>"
+bash ~/.claude/skills/agy/agy-run.sh image --name <asset-id>-<part>-base-color --prompt "<prompt>"
 ```
 
 The command runs `gemini-4-neon-medium`, which calls agy's built-in image tool.
@@ -78,7 +81,19 @@ Tileable prompt:
 
 > Seamless tileable square texture, flat top-down orthographic view, no perspective, no lighting direction and no cast shadows: hand-rolled modelling clay `<surface, colors>`, `<feature size>`, stop-motion animation look, matte, even exposure edge to edge. Base colour map only.
 
-UV-painted prompt: attach the model's UV layout export as an input and replace the first sentence with "Paint inside this UV layout, keeping every island where it is, with no shading".
+`<feature size>` states how large the largest repeated shape is compared with the tile, for example "about five curls across the image". Size it so the shape is at least 15 cm on the model.
+
+UV-painted textures need an input image, which the `image` command cannot take. Put the model's UV layout export (`uv-layout.png`, islands on a plain background) in a new empty folder and run a `design` task there:
+
+```sh
+bash ~/.claude/skills/agy/agy-run.sh run design --prompt-file <prompt.md> --cwd <that folder>
+```
+
+`<prompt.md>` holds:
+
+> Use your image generation tool once, with uv-layout.png in the current folder as the input image, and save the result there as `<asset-id>-<part>-base-color.png`. Image prompt: Paint inside this UV layout. The outlined areas are UV islands: keep every island exactly where it is, with the same shape and size, and keep the background plain. Fill each island with flat unlit `<surface, colors>` in hand-rolled modelling clay, `<feature size>`, matte, faint fingerprint speckle. Base colour map only: no lighting, shading, highlights, shadows, perspective or text.
+
+Check the result against the layout: an island that moved or changed shape means a rejected image.
 
 After generating:
 

@@ -54,3 +54,54 @@ test('real procedural inventory exports finite measurements matching livestock r
     assert.ok(count > 0, entry.id);
   }
 });
+import { readFileSync } from 'node:fs';
+import scenery from '../src/assets/environment/scenery.json' with { type: 'json' };
+import water from '../src/assets/environment/water.json' with { type: 'json' };
+
+test('river rock specimen retains the runtime water rock geometry, material and proportions', async () => {
+  const { buildCurrentModels } = await import('../scripts/lib/current-models.mjs');
+  const entry = (await buildCurrentModels()).find(({ id }) => id === 'river-rock');
+  assert.ok(entry, 'missing seeded river rock specimen');
+  const mesh = entry.object;
+  assert.equal(mesh.geometry.type, 'IcosahedronGeometry');
+  assert.deepEqual([mesh.geometry.parameters.radius, mesh.geometry.parameters.detail], water.riverRock.geometry);
+  assert.equal(mesh.material.color.getHexString(), water.riverRock.material.color.slice(1));
+  assert.equal(mesh.material.roughness, water.riverRock.material.roughness);
+  assert.ok(Math.abs(mesh.scale.y / mesh.scale.x - water.riverRock.scaleY) < 1e-6);
+  assert.ok(Math.abs(mesh.scale.z / mesh.scale.x - water.riverRock.scaleZ) < 1e-6);
+});
+
+test('fence specimen uses runtime posts, caps and rails for every section', async () => {
+  const { buildCurrentModels } = await import('../scripts/lib/current-models.mjs');
+  const entry = (await buildCurrentModels()).find(({ id }) => id === 'fence');
+  assert.equal(entry.source, 'src/rendering/render.js');
+  const { post, rail, span } = scenery.fence;
+  const sections = Math.ceil(4 / span);
+  const meshes = entry.object.children;
+  assert.equal(meshes.length, (sections + 1) * 2 + sections * rail.heights.length);
+  for (let i = 0; i <= sections; i++) {
+    const [shaft, cap] = meshes.slice(i * 2, i * 2 + 2);
+    assert.equal(shaft.position.x, -2 + (4 * i) / sections);
+    assert.equal(shaft.position.y, post.centerY);
+    assert.equal(shaft.geometry.parameters.radiusTop, post.radius);
+    assert.equal(shaft.geometry.parameters.height, post.height);
+    assert.equal(cap.geometry.type, 'SphereGeometry');
+    assert.equal(cap.position.y, post.capPosition);
+    assert.deepEqual(cap.scale.toArray(), post.capSize);
+  }
+  for (const mesh of meshes.slice((sections + 1) * 2)) {
+    assert.ok(Math.abs(mesh.scale.x - (4 / sections + rail.overhang)) < 1e-10);
+    assert.ok(rail.heights.includes(mesh.position.y));
+    assert.equal(mesh.geometry.parameters.height, rail.height);
+    assert.equal(mesh.geometry.parameters.depth, rail.depth);
+  }
+});
+
+test('runtime and reference capture import one shared dog placement scale', () => {
+  for (const file of ['../src/rendering/render.js', '../scripts/capture-current-models.mjs']) {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.match(source, /import\s*\{ DOG_MODEL_SCALE \}\s*from ['"].*dog-model-scale\.js['"]/);
+    assert.doesNotMatch(source, /1\.35\s*\*\s*0\.75/);
+    assert.match(source, /setScalar\(DOG_MODEL_SCALE\s*\*/);
+  }
+});
