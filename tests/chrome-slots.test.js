@@ -1,6 +1,14 @@
+import { mkdirSync, mkdtempSync, rmSync, readdirSync, writeFileSync, utimesSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { acquireChromeSlot, chromeLimit } from '../scripts/lib/chrome-slots.mjs';
+import { EventEmitter } from 'node:events';
+
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launchChrome } from '../scripts/lib/chrome-session.mjs';
+import { launchChrome, closeChrome } from '../scripts/lib/chrome-session.mjs';
 
 test('failed launch releases its slot', async () => {
   let released = false;
@@ -23,13 +31,6 @@ test('failed launch releases its slot', async () => {
   );
   assert.equal(released, true);
 });
-
-import { mkdirSync, mkdtempSync, rmSync, readdirSync, writeFileSync, utimesSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { acquireChromeSlot, chromeLimit } from '../scripts/lib/chrome-slots.mjs';
-import { EventEmitter } from 'node:events';
-import { closeChrome } from '../scripts/lib/chrome-session.mjs';
 
 function recordPath(directory) {
   const slot = join(directory, '0');
@@ -144,7 +145,7 @@ test('concurrent contenders never exceed limit', async (t) => {
 test('browser exit and close release slots', async (t) => {
   for (const mode of ['exit', 'close']) {
     const f = setup(t);
-    const browser = Object.assign(new EventEmitter(), { pid: 202, exitCode: 0, signalCode: null });
+    const browser = fakeBrowser();
     const session = await launchChrome(
       { chrome: 'unused', profile: 'unused' },
       {
@@ -155,8 +156,144 @@ test('browser exit and close release slots', async (t) => {
         connectClient: async () => ({ send: async () => {}, ws: { close() {} } }),
       },
     );
-    if (mode === 'exit') browser.emit('exit');
+    if (mode === 'exit') browser.kill();
     else await closeChrome(session);
     assert.deepEqual(readdirSync(f.directory), []);
   }
+});
+
+function fakeBrowser() {
+  return Object.assign(new EventEmitter(), {
+    pid: 202,
+    exitCode: null,
+    signalCode: null,
+    kill() {
+      this.exitCode = 0;
+      this.emit('exit', 0);
+      return true;
+    },
+  });
+}
+
+function failFs(t, operation, code, when, count = Infinity) {
+  const original = fs[operation];
+  let calls = 0;
+  fs[operation] = (...args) => {
+    if (when(...args) && calls++ < count) throw Object.assign(Error(`simulated ${code}`), { code });
+    return original(...args);
+  };
+  syncBuiltinESMExports();
+  t.after(() => {
+    fs[operation] = original;
+    syncBuiltinESMExports();
+  });
+}
+
+for (const code of ['EPERM', 'EACCES', 'EBUSY']) {
+  for (const operation of ['readdirSync', 'readFileSync', 'unlinkSync', 'renameSync', 'rmdirSync']) {
+    test(`${operation} ${code} waits and preserves code in timeout`, async (t) => {
+      const f = setup(t, { alive: () => false });
+      const path = recordPath(f.directory);
+      writeFileSync(path, JSON.stringify({ pid: 999 }));
+      utimesSync(path, new Date(0), new Date(0));
+      // rename needs an available slot; all other operations exercise reclamation.
+      if (operation === 'renameSync') rmSync(join(f.directory, '0'), { recursive: true });
+      failFs(
+        t,
+        operation,
+        code,
+        (target) => operation === 'renameSync' || String(target).startsWith(join(f.directory, '0')),
+      );
+      await assert.rejects(f.acquire(), new RegExp(`Timed out.*${code}.*FLOCK_MAX_CHROME=1`));
+      if (operation === 'readFileSync') assert.equal(fs.existsSync(path), true);
+    });
+  }
+  test(`transient scan ${code} retries and succeeds`, async (t) => {
+    const f = setup(t);
+    failFs(t, 'readdirSync', code, (path) => path === join(f.directory, '0'), 1);
+    const lease = await f.acquire();
+    lease.release();
+    assert.deepEqual(readdirSync(f.directory), []);
+  });
+}
+
+test('non-parse read errors never reclaim an old live record', async (t) => {
+  const f = setup(t);
+  const path = recordPath(f.directory);
+  writeFileSync(path, JSON.stringify({ pid: 101 }));
+  utimesSync(path, new Date(0), new Date(0));
+  failFs(t, 'readFileSync', 'EIO', (target) => target === path);
+  await assert.rejects(f.acquire(), { code: 'EIO' });
+  assert.equal(fs.existsSync(path), true);
+});
+
+for (const failure of ['error event', 'wait', 'connect']) {
+  test(`failed launch via ${failure} empties slot directory`, async (t) => {
+    const f = setup(t);
+    const browser = fakeBrowser();
+    const options = {
+      acquire: () => f.acquire(),
+      spawn: () => {
+        if (failure === 'error event')
+          queueMicrotask(() => {
+            browser.pid = undefined;
+            browser.emit('error', Error('async spawn failed'));
+          });
+        return browser;
+      },
+      wait: async (check) => {
+        if (failure === 'error event') {
+          await Promise.resolve();
+          return check();
+        }
+        if (failure === 'wait') throw Error('wait failed');
+        return '1234';
+      },
+      fetchPages: async () => [{ type: 'page', webSocketDebuggerUrl: 'unused' }],
+      connectClient: async () => {
+        throw Error('connect failed');
+      },
+    };
+    await assert.rejects(launchChrome({ chrome: 'unused', profile: 'unused' }, options), /failed/);
+    assert.deepEqual(readdirSync(f.directory), []);
+  });
+}
+
+for (const failure of [false, true]) {
+  test(`hung browser retains slot after ${failure ? 'launch failure' : 'close'} timeout`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const f = setup(t);
+    const browser = fakeBrowser();
+    browser.kill = () => false;
+    const launching = launchChrome(
+      { chrome: 'unused', profile: 'unused' },
+      {
+        acquire: () => f.acquire(),
+        spawn: () => browser,
+        wait: async () => {
+          if (failure) throw Error('wait failed');
+          return '1234';
+        },
+        fetchPages: async () => [{ type: 'page', webSocketDebuggerUrl: 'unused' }],
+        connectClient: async () => ({ send: async () => {}, ws: { close() {} } }),
+      },
+    );
+    const closing = failure ? assert.rejects(launching, /wait failed/) : closeChrome(await launching);
+    // Let launch/close enter closeProcess and install its timer.
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(5000);
+    await closing;
+    assert.equal(readdirSync(f.directory).length, 1);
+    browser.exitCode = 0;
+    browser.emit('exit', 0);
+    assert.deepEqual(readdirSync(f.directory), []);
+  });
+}
+
+test('release retries transient removal errors', async (t) => {
+  const f = setup(t);
+  const lease = await f.acquire();
+  failFs(t, 'unlinkSync', 'EBUSY', (path) => String(path).startsWith(join(f.directory, '0')), 1);
+  await lease.release();
+  assert.deepEqual(readdirSync(f.directory), []);
 });

@@ -193,10 +193,11 @@ export async function launchChrome(
       { stdio: 'ignore', windowsHide: true },
     );
     chromeSlots.set(browser, slot);
-    browser.once('exit', () => slot.release());
+    browser.once('exit', () => {
+      Promise.resolve(slot.release()).catch((error) => console.error(error.message));
+    });
     browser.on('error', (error) => {
       launchError = error;
-      slot.release();
     });
     slot.setBrowserPid(browser.pid);
     const port = await wait(async () => {
@@ -213,7 +214,7 @@ export async function launchChrome(
     return { browser, client };
   } catch (error) {
     await closeProcess(browser);
-    slot.release();
+    if (!browser?.pid || browser.exitCode !== null || browser.signalCode !== null) await slot.release();
     throw error;
   }
 }
@@ -229,5 +230,5 @@ export async function closeChrome({ browser, client }) {
     client.ws.close();
   }
   await closeProcess(browser);
-  chromeSlots.get(browser)?.release();
+  if (browser && (browser.exitCode !== null || browser.signalCode !== null)) await chromeSlots.get(browser)?.release();
 }

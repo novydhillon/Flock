@@ -37,6 +37,8 @@ function removeRecord(directory, name) {
     if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error;
   }
 }
+const isBusy = (error) => ['EPERM', 'EACCES', 'EBUSY'].includes(error.code);
+
 export async function acquireChromeSlot({
   directory = join(tmpdir(), 'flock-chrome-slots'),
   limit = chromeLimit(),
@@ -51,70 +53,108 @@ export async function acquireChromeSlot({
 } = {}) {
   mkdirSync(directory, { recursive: true });
   const deadline = now() + timeoutMs;
+  const pendingCleanup = new Map();
+  let lastBusy;
   while (true) {
     const holders = [];
+    for (const [candidate, name] of pendingCleanup) {
+      try {
+        removeRecord(candidate, name);
+        pendingCleanup.delete(candidate);
+      } catch (error) {
+        if (!isBusy(error)) throw error;
+        lastBusy = error.code;
+      }
+    }
     for (let index = 0; index < limit; index++) {
       const slot = join(directory, String(index));
       try {
-        const names = readdirSync(slot);
-        const name = names[0];
-        const path = name ? join(slot, name) : slot;
-        let record;
         try {
-          record = JSON.parse(readFileSync(path, 'utf8'));
-        } catch {
-          /* Grace period covers incomplete records. */
-        }
-        const validPid = (value) => Number.isSafeInteger(value) && value > 0;
-        const valid = validPid(record?.pid) && (record.browserPid === undefined || validPid(record.browserPid));
-        if (valid && [record.pid, record.browserPid].filter(validPid).some(alive)) {
-          holders.push(`owner PID ${record.pid}${record.browserPid ? `, browser PID ${record.browserPid}` : ''}`);
-          continue;
-        }
-        if (!valid && now() - statSync(path).mtimeMs < staleMs) {
-          holders.push('PID pending (slot record being written)');
-          continue;
-        }
-        removeRecord(slot, name);
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-      }
-
-      // Publish a populated directory atomically. A live slot is never empty, so
-      // rename cannot overwrite it (on Windows or POSIX).
-      const candidate = mkdtempSync(join(directory, '.claim-'));
-      const name = `${randomUUID()}.json`;
-      const record = { pid };
-      try {
-        writeFileSync(join(candidate, name), JSON.stringify(record));
-        try {
-          renameSync(candidate, slot);
+          const names = readdirSync(slot);
+          const name = names[0];
+          const path = name ? join(slot, name) : slot;
+          let record;
+          if (name) {
+            const contents = readFileSync(path, 'utf8');
+            try {
+              record = JSON.parse(contents);
+            } catch (error) {
+              if (!(error instanceof SyntaxError)) throw error;
+              /* Grace period covers incomplete records. */
+            }
+          }
+          const validPid = (value) => Number.isSafeInteger(value) && value > 0;
+          const valid = validPid(record?.pid) && (record.browserPid === undefined || validPid(record.browserPid));
+          if (valid && [record.pid, record.browserPid].filter(validPid).some(alive)) {
+            holders.push(`owner PID ${record.pid}${record.browserPid ? `, browser PID ${record.browserPid}` : ''}`);
+            continue;
+          }
+          if (!valid && now() - statSync(path).mtimeMs < staleMs) {
+            holders.push('PID pending (slot record being written)');
+            continue;
+          }
+          removeRecord(slot, name);
         } catch (error) {
-          if (['EEXIST', 'ENOTEMPTY', 'EPERM', 'EACCES'].includes(error.code)) continue;
-          throw error;
+          if (error.code !== 'ENOENT') throw error;
         }
-      } finally {
-        removeRecord(candidate, name);
+
+        // Publish a populated directory atomically. A live slot is never empty, so
+        // rename cannot overwrite it (on Windows or POSIX).
+        const candidate = mkdtempSync(join(directory, '.claim-'));
+        const name = `${randomUUID()}.json`;
+        const record = { pid };
+        pendingCleanup.set(candidate, name);
+        try {
+          writeFileSync(join(candidate, name), JSON.stringify(record));
+          try {
+            renameSync(candidate, slot);
+          } catch (error) {
+            if (['EEXIST', 'ENOTEMPTY'].includes(error.code)) continue;
+            throw error;
+          }
+        } finally {
+          removeRecord(candidate, name);
+          pendingCleanup.delete(candidate);
+        }
+        let released = false;
+        let releasing;
+        return {
+          release() {
+            if (releasing) return releasing;
+            releasing = (async () => {
+              const deadline = now() + timeoutMs;
+              while (!released) {
+                try {
+                  removeRecord(slot, name);
+                  released = true;
+                } catch (error) {
+                  if (!isBusy(error)) throw error;
+                  if (now() >= deadline)
+                    throw Error(
+                      `Timed out releasing Chrome slot for PID ${pid} (${error.code}). FLOCK_MAX_CHROME=${limit}`,
+                    );
+                  await sleep(pollMs);
+                }
+              }
+            })();
+            return releasing;
+          },
+          setBrowserPid(browserPid) {
+            if (!released && browserPid) {
+              record.browserPid = browserPid;
+              writeFileSync(join(slot, name), JSON.stringify(record));
+            }
+          },
+        };
+      } catch (error) {
+        if (!isBusy(error)) throw error;
+        lastBusy = error.code;
+        holders.push(`slot ${index} busy (${error.code})`);
       }
-      let released = false;
-      return {
-        release() {
-          if (!released) {
-            released = true;
-            removeRecord(slot, name);
-          }
-        },
-        setBrowserPid(browserPid) {
-          if (!released && browserPid) {
-            record.browserPid = browserPid;
-            writeFileSync(join(slot, name), JSON.stringify(record));
-          }
-        },
-      };
     }
     if (now() >= deadline)
       throw Error(
-        `Timed out waiting for Chrome slot; held by ${holders.join('; ') || 'another PID'}. FLOCK_MAX_CHROME=${limit}`,
+        `Timed out waiting for Chrome slot; held by ${holders.join('; ') || 'another PID'}${lastBusy ? ` (${lastBusy})` : ''}. FLOCK_MAX_CHROME=${limit}`,
       );
     await sleep(pollMs);
   }
