@@ -2,7 +2,7 @@
 
 | Field     | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File      | `sheep-wool-base-color.png` (1024 x 1024, sample from the recipe; not yet used by a model)                                                                                                                                                                                                                                                                                                                                                                                          |
+| File      | `sheep-wool-base-color.png` (1024 x 1024, tinted and baked into the sheep since FLOCK-162)                                                                                                                                                                                                                                                                                                                                                                                          |
 | Generator | Google Antigravity (`agy`), coordinating model `gemini-4-neon-medium`, built-in image tool                                                                                                                                                                                                                                                                                                                                                                                          |
 | Date      | 26 December 2026                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Prompt    | Seamless tileable square albedo texture, flat top-down orthographic view. Flat unlit colour only: no lighting, no shading, no highlights, no shadows, no ambient occlusion, no bevel. Sheep wool in modelling clay drawn as large rounded curls, about five curls across the image, warm cream #f5ead3 with the curl edges marked by thin lines in a slightly lighter cream #fff8e7, faint fingerprint speckle, stop-motion style, matte, identical exposure edge to edge. No text. |
@@ -11,3 +11,19 @@
 | Edits     | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 Observed: flat colour with no baked shading, curls large enough to read. The curl lines are low in contrast, so wool depth has to come from the model's shape.
+
+## sheep-clay-base-color.png
+
+| Field | Value |
+| --- | --- |
+| File | `sheep-clay-base-color.png` (1024 x 1024), the skin, hoof and horn clay |
+| Generator | Google Antigravity (`agy`), coordinating model `gemini-4-neon-medium`, built-in image tool |
+| Date | 27 December 2026 |
+| Prompt | Seamless tileable square albedo texture, flat top-down orthographic view. Flat unlit colour only: no lighting, no shading, no highlights, no shadows, no ambient occlusion, no bevel. Smooth hand-worked modelling clay skin, plain very light warm grey #e9e6e1 with soft broad mottling only slightly darker #d8d3cc, blotches about one eighth of the image wide, a few faint fingerprint ridges, faint speckle, stop-motion style, matte, identical exposure edge to edge. No text. |
+| Inputs | none |
+| Terms | output used under the Google terms that apply to the owner's Antigravity account; no third-party source image |
+| Edits | none |
+
+## How the model uses them
+
+`scripts/build-livestock-models.py` box-projects both tiles over the sculpt in its Blender shader materials, tints them with the painted coat colours and bakes the result into the maps inside `art/models/actors/sheep/gameplay.glb`. The bake is copied here as `sheep-coats-base-color.png` (four coats in a 2 x 2 grid), `sheep-normal.png` and `sheep-roughness.png`. Those three files are generated: change the sculpt or the tiles and run the script again.
