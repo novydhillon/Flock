@@ -33,7 +33,6 @@ export const SCREENS = ['landing', 'kennel', 'meadows', 'party', 'hud', 'control
 export const IGNORED = [
   { selector: '#world', subtree: true, reason: 'the full-screen game canvas is not interface' },
   { selector: '#loading', subtree: true, reason: 'the loading overlay removes itself before any capture' },
-  { selector: '#rotate-device', subtree: true, reason: 'the rotate prompt only exists in portrait' },
   {
     selector: '#error',
     subtree: true,
@@ -133,7 +132,7 @@ export function collectLayoutFacts({ document, window, ignored, tolerance }) {
     const probe = document.createElement('div');
     probe.id = 'flock-safe-area-probe';
     probe.style.cssText =
-      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      'position:fixed;visibility:hidden;pointer-events:none;padding:var(--safe-top, env(safe-area-inset-top)) var(--safe-right, env(safe-area-inset-right)) var(--safe-bottom, env(safe-area-inset-bottom)) var(--safe-left, env(safe-area-inset-left))';
     document.body.append(probe);
     const computed = window.getComputedStyle(probe);
     const read = (value) => parseFloat(value) || 0;

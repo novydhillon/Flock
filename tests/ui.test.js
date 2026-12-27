@@ -43,7 +43,6 @@ const root = process.env.FLOCK_UI_TEST_ROOT || fileURLToPath(new URL('../', impo
 function launch({
   deniedStorage = false,
   reducedMotion = false,
-  portrait = false,
   hover = false,
   points = 0,
   highestLevel = 0,
@@ -65,10 +64,6 @@ function launch({
   const timers = [];
   const documentEvents = new Map(),
     windowEvents = new Map();
-  const orientation = {
-    matches: portrait,
-    addEventListener: (event, handler) => windowEvents.set(`orientation-${event}`, handler),
-  };
   // A mouse-driven desktop matches (hover: hover) and (pointer: fine); a phone does not.
   const hoverInput = {
     matches: hover,
@@ -284,7 +279,7 @@ function launch({
           ? { matches: reducedMotion }
           : query.includes('hover')
             ? hoverInput
-            : orientation,
+            : { matches: false },
       // Like the real thing, several listeners may watch one event (the controller and the tooltips both do).
       addEventListener: (event, handler) => {
         const earlier = windowEvents.get(event);
@@ -399,11 +394,7 @@ function launch({
     accessPage,
     timers,
     hoverInput,
-    rotate: (portrait) => {
-      orientation.matches = portrait;
-      windowEvents.get('orientation-change')?.(orientation);
-      windowEvents.get('resize')?.();
-    },
+    resize: () => windowEvents.get('resize')?.(),
     storage,
     document,
     settleAudioStart: () => resolveAudioStart?.(),
@@ -469,55 +460,30 @@ test('a pending or failed dog model load leaves the staged lineup uncommitted un
   assert.equal(JSON.parse(ui.storage.get('flock-foundry-v1')).kennel.lineup[0], 'daisy-copy');
 });
 
-test('portrait freezes the meadow, cancels held input and resumes the same session in landscape', async () => {
-  const ui = launch({ portrait: true });
-  const intro = ui.app.state().level;
-  const landingTime = intro.time;
-  ui.tick();
-  ui.emit('keydown', { key: 'Escape' });
-  assert.equal(ui.app.state().mode, 'intro');
-  assert.equal(intro.time, landingTime);
-  assert.ok(!ui.audioEvents.includes('start'));
-
-  ui.rotate(false);
+test('resize preserves play, sound and bark and releases held input without replacing state', async () => {
+  const ui = launch();
   await ui.enter();
+  const { level, dog } = ui.app.state();
   ui.emit('pointerdown', { pointerId: 1, clientX: 50, clientY: 100 });
   ui.emit('pointermove', { pointerId: 1, clientX: 110, clientY: 100 });
-  ui.emit('keydown', { key: 'd' });
   ui.tick();
-  const { level, dog } = ui.app.state();
-  const time = level.time;
-  const audioFrameCount = ui.audioFrames.length;
   assert.equal(ui.app.state().pointer, 1);
-  assert.equal(ui.app.state().keyCount, 1);
-
-  ui.rotate(true);
-  assert.equal(ui.audioEvents.at(-1), 'pause');
-  assert.equal(ui.app.state().pointer, null);
-  assert.equal(ui.app.state().input.x, 0);
-  assert.equal(ui.app.state().keyCount, 0);
-  ui.emit('pointerup', { pointerId: 1, clientX: 110, clientY: 100 });
+  assert.ok(level.time > 0);
+  assert.ok(ui.audioEvents.includes('start'));
   ui.emit('keydown', { key: ' ' });
-  ui.emit('keydown', { key: 'Escape' });
-  ui.advance(2);
-  assert.equal(level.time, time);
-  assert.equal(ui.audioFrames.length, audioFrameCount);
-  assert.equal(ui.app.state().mode, 'playing');
-
-  ui.rotate(false);
-  assert.equal(ui.audioEvents.at(-1), 'start');
-  ui.emit('keydown', { key: 'd', repeat: true });
-  assert.equal(ui.app.state().keyCount, 0);
-  ui.tick();
+  assert.ok(ui.audioEvents.includes('bark'));
+  const time = level.time;
+  ui.resize();
+  ui.resize();
+  ui.advance(0.1);
   assert.equal(ui.app.state().level, level);
   assert.equal(ui.app.state().dog, dog);
-  assert.ok(level.time > time && level.time - time < 0.02);
-
-  ui.app.menu();
-  ui.rotate(true);
-  ui.rotate(false);
-  ui.tick();
-  assert.equal(ui.app.state().mode, 'paused');
+  assert.ok(level.time > time);
+  ui.resize();
+  assert.equal(ui.app.state().pointer, null);
+  assert.equal(ui.app.state().input.x, 0);
+  ui.emit('pointermove', { pointerId: 1, clientX: 210, clientY: 100 });
+  assert.equal(ui.app.state().input.x, 0);
 });
 
 test('party purchases and role swaps reach gameplay and storage only when confirmed', async () => {

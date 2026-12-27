@@ -179,7 +179,9 @@ export function installQA(bridge, doc = document) {
   rendererSelect.value = rendererChoice(parseRendererFlags(win.location.search));
   $('qa-renderer-backend').textContent = renderer?.backend ?? 'unknown';
   rendererSelect.onchange = () => {
-    win.location.search = searchForChoice(win.location.search, rendererSelect.value);
+    // The game runs in a frame at the host's URL: reload the host so the address bar keeps the flag.
+    const host = win.top ?? win;
+    host.location.search = searchForChoice(win.location.search, rendererSelect.value);
   };
   const frameOutput = doc.createElement('output');
   frameOutput.id = 'qa-frame-timing-output';
@@ -463,7 +465,7 @@ export function installQA(bridge, doc = document) {
     });
   };
   const keydown = (event) => {
-    if (!open || bridge.isPortrait?.()) return;
+    if (!open) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();

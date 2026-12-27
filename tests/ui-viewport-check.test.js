@@ -1,3 +1,4 @@
+import { gameExpression } from '../scripts/lib/chrome-session.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
@@ -466,4 +467,38 @@ test('the report groups one entry per element, lists each viewport once and flag
   assert.ok(!report.includes('WARNING'));
   assert.match(formatReport(results, { insetsSupported: false }), /cannot emulate safe-area insets/);
   assert.match(formatReport([]), /Captured 0 screen\/viewport pairs; 0 findings\./);
+});
+
+test('viewport fact collection evaluates against logical child dimensions and DOM', () => {
+  const dom = new JSDOM('<iframe id="landscape-game"></iframe>', { runScripts: 'outside-only' });
+  const win = dom.window.document.querySelector('iframe').contentWindow;
+  win.innerWidth = 800;
+  win.innerHeight = 400;
+  win.document.body.innerHTML = '<button id="child-button">Play</button>';
+  win.getComputedStyle = () => ({
+    visibility: 'visible',
+    opacity: '1',
+    position: 'static',
+    overflowX: 'visible',
+    overflowY: 'visible',
+    fontSize: '16px',
+    paddingTop: '0px',
+    paddingRight: '0px',
+    paddingBottom: '0px',
+    paddingLeft: '0px',
+  });
+  win.document.getElementById('child-button').getBoundingClientRect = () => ({
+    left: 10,
+    top: 10,
+    right: 90,
+    bottom: 54,
+    width: 80,
+    height: 44,
+  });
+  const facts = dom.window.eval(
+    gameExpression(`(${collectLayoutFacts})({ document, window, ignored: [], tolerance: 1 })`),
+  );
+  assert.ok(JSON.stringify(facts).includes('child-button'));
+  assert.ok(!JSON.stringify(facts).includes('landscape-game'));
+  dom.window.close();
 });

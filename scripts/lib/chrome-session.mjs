@@ -14,12 +14,21 @@ export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 // Runs in the page. The Play button and QA toggle exist and are visible under the loading overlay,
 // but the overlay makes them inert and swallows every click until its reveal ends and it removes itself.
 export function gameReady({ document, window }) {
+  if (!document || !window) return false;
+  const frame = document.getElementById('landscape-game');
+  if (frame) return gameReady({ document: frame.contentDocument, window: frame.contentWindow });
   return (
     !document.getElementById('loading') &&
     !!window.flockFrameProfile &&
     !!document.querySelector('#qa-toggle') &&
     !!document.querySelector('#play')?.offsetParent
   );
+}
+
+// Evaluate trusted capture expressions in the game's realm, including its QA globals.
+// Non-game pages (such as the dog photograph stage) keep the top-level realm.
+export function gameExpression(expression) {
+  return `(document.getElementById('landscape-game')?.contentWindow || window).eval(${JSON.stringify(expression)})`;
 }
 
 export function findChrome(explicit) {
@@ -106,7 +115,11 @@ export async function connect(url) {
     send,
     pageErrors,
     async evaluate(expression) {
-      const response = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      const response = await send('Runtime.evaluate', {
+        expression: gameExpression(expression),
+        returnByValue: true,
+        awaitPromise: true,
+      });
       if (response.exceptionDetails)
         throw Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
       return response.result?.value;

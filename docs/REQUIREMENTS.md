@@ -1,5 +1,10 @@
 # Flock product requirements
 
+## Landscape launch and continuous play — 26 December 2026
+
+FLOCK-210 updates F-UI-019 and supersedes the orientation gating below. Every screen, including the launch splash, HUD, menus, dialogs and 3D canvas, uses a logical landscape viewport. In a physical portrait viewport the whole game turns clockwise 90 degrees and remains playable, with audio, bark, input and rendering active. Turning the phone either way preserves the session. Pointer coordinates, floating joystick placement, gestures, range controls, scroll strips, preview interaction and tooltip rectangles use that same viewport. CSS viewport queries and units use logical dimensions; safe-area insets rotate with the screen. Square viewports stay unrotated. Launch artwork is unchanged (replacement belongs to FLOCK-211). The rotate-phone screen is removed.
+
+
 ## Landscape orientation — 4 December 2026
 
 F-UI-019 requires landscape for every game screen. Show the splash screen during startup in either orientation. Once loading completes, show a full-screen rotate-phone cue in portrait in the game palette and suspend play until the viewport returns to landscape. Preserve the on-screen size of dogs and livestock relative to the former portrait framing when the same device is rotated. During play, the camera follows the active dog at its actual speed, including speed upgrades. Allow a temporary lag of up to two dog body lengths and settle at center as the dog slows or stops. The landscape HUD keeps the minimap and tips clear of the center lane. The joystick rests in the bottom-left safe area and floats to the active movement touch.

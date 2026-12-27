@@ -1,7 +1,9 @@
+import { mountLandscapeViewport } from '../ui/landscape-viewport.js';
 import '../ui/tokens.css';
 import '../ui/loading.css';
 import { createLoading } from '../ui/loading.js';
-const loading = createLoading();
+const hosted = mountLandscapeViewport();
+const loading = hosted ? null : createLoading();
 // Import errors also leave a usable recovery surface, even without the game code.
 async function boot() {
   try {
@@ -19,4 +21,4 @@ async function boot() {
     console.error(error);
   }
 }
-void boot();
+if (!hosted) void boot();

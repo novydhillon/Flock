@@ -886,3 +886,12 @@ FLOCK-147. Supersedes the earlier FLOCK-144/142 notes above where they described
 ## Dialog camera stability — 24 December 2026
 
 The controller passes `!inMeadow` as the renderer preview flag, so the landing showcase retains preview camera framing while Kennel, Meadows, the party picker or QA is open. The renderer uses that flag without a showcase override. Playing, paused, QA and results in a meadow all use non-preview framing. Dialogs freeze the showcase scan; closing them resumes it without a camera jump or zoom.
+
+
+## Logical landscape viewport — 26 December 2026
+
+FLOCK-210. `src/ui/landscape-viewport.js` owns the logical viewport and coordinate contract, within browser presentation only. Bootstrap mounts one same-origin iframe with the original URL, including query flags, and starts the game only inside it. The host has no simulation, audio or renderer. The frame persists for the page lifetime; resizing changes dimensions and the clockwise transform, never its source. Width is max(physical width, physical height) and height is min; square stays unrotated. Native browser layout gives all game code logical inner dimensions, client coordinates, rectangles, scrolling and range-input axes, including CSS media queries and vw/vh/dvh units. For portrait, physical (x,y) maps to logical (y,physicalWidth-x); the inverse is (physicalWidth-y,x). No per-control coordinate patches are needed.
+
+The host samples native safe-area environment values and maps top/right/bottom/left to right/bottom/left/top while rotated. Styles consume `--safe-*` with native env fallbacks for standalone document fixtures. Host resize notifies the child even when logical dimensions stay identical, ending held movement via the existing controller reset without pausing or replacing the session. Canvas resolution, aspect and camera framing use the existing renderer resize path. The launch splash has two landscape columns and the original SVG artwork. Portrait suspension and the rotate-device overlay are removed, including the QA gate. Simulation and saved profiles are unchanged.
+
+DevTools must select the `landscape-game` frame for game DOM or QA globals; the shared Chrome tooling selects it automatically; the top document is the viewport host. Native scroll and pointer conversion require real Safari and Chrome phone verification.

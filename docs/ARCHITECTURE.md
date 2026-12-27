@@ -333,3 +333,12 @@ The rolling-terrain batch keeps authoritative elevation in the renderer-independ
 ## Pasture world/presentation boundary — 29 October 2026
 
 `pasture.js` owns shared seeded rough selection, decorative grass-site generation and authoritative rock placement. `pasture-view.js` owns reusable volumetric clump and rock geometry. `config/pasture.json` is shared configuration with an explicit shape contract; simulation does not read renderer-only settings for physical rock budgets. World generation adds validated rock disks; rendering reads those exact descriptors and keeps owned instance resources/disposal.
+
+
+## Landscape frame startup contract — 26 December 2026
+
+FLOCK-210. `ui/landscape-viewport.js` is the browser UI owner for the persistent same-origin `#landscape-game` frame. Bootstrap runs the host first; the host mounts the original URL once, and bootstrap inside that frame starts loading, audio, rendering and the controller. The host does not construct game state. The frame receives keyboard focus after load, and resizes preserve its document and session.
+
+Host sizing uses layout `innerWidth` and `innerHeight`, ignoring visual-only pinch zoom and keyboard changes. Portrait layout rotates the whole logical landscape viewport clockwise; native frame layout owns pointer coordinates, rectangles, CSS queries, viewport units and scrolling. Safe-area values are sampled in the host and rotated into child root variables. Physical resize and orientation events clear held input through the child resize lifecycle, including turns with unchanged dimensions. Simulation and profile storage do not depend on this module.
+
+The shared Chrome session evaluator targets the frame realm when it exists, so viewport captures and frame baselines find game DOM and QA globals. Standalone fixture pages retain their top-level realm. Browser launch and cleanup remain owned by `launchChrome` and `closeChrome`.

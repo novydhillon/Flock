@@ -91,7 +91,6 @@ let disposeModalContent;
 const audio = new FarmAudio(),
   input = { x: 0, z: 0 },
   keys = new Set();
-const portraitViewport = window.matchMedia('(orientation: portrait)');
 // A mouse can hover and Space is a key, so only then does the Woof tooltip name the shortcut.
 const hoverInput = window.matchMedia('(hover: hover) and (pointer: fine)');
 // Tips name the input in use: it starts from what the device has and follows the last real play input.
@@ -119,12 +118,12 @@ function handleGraphicsLoss() {
   showErrorDialog();
 }
 function activateMusic(gesture = false) {
-  return !graphicsFailed && profile.music && !portraitViewport.matches && !document.hidden && pageFocused
+  return !graphicsFailed && profile.music && !document.hidden && pageFocused
     ? audio.start({ gesture })
     : Promise.resolve(false);
 }
 function activateFromGesture(event) {
-  if (portraitViewport.matches || document.hidden) return;
+  if (document.hidden) return;
   pageFocused = true;
   if (!event.target?.closest?.('#sound, #menu-sound')) void activateMusic(true);
 }
@@ -336,8 +335,7 @@ function noteInput(event) {
   else showCue();
 }
 function bark() {
-  if (portraitViewport.matches || mode !== 'playing' || !triggerBark(barkState, dog.trainingEffects.barkCharges))
-    return;
+  if (mode !== 'playing' || !triggerBark(barkState, dog.trainingEffects.barkCharges)) return;
   updateBark();
   bounceBark();
   audio.play('bark', dog.model);
@@ -661,7 +659,6 @@ function pointerStart(e) {
   if (
     controlsCardOpen &&
     mode === 'playing' &&
-    !portraitViewport.matches &&
     e.isPrimary !== false &&
     !e.target.closest('#controls-card, #toggle-tip')
   ) {
@@ -670,7 +667,6 @@ function pointerStart(e) {
     return;
   }
   if (
-    portraitViewport.matches ||
     mode !== 'playing' ||
     pointer !== null ||
     e.isPrimary === false ||
@@ -691,7 +687,7 @@ function pointerStart(e) {
   e.target.setPointerCapture?.(pointer);
 }
 function pointerMove(e) {
-  if (portraitViewport.matches || e.pointerId !== pointer) return;
+  if (e.pointerId !== pointer) return;
   const dx = e.clientX - origin.x;
   const dy = e.clientY - origin.y;
   const distance = Math.hypot(dx, dy);
@@ -711,7 +707,7 @@ function pointerMove(e) {
 }
 function pointerEnd(e) {
   if (e.type === 'pointerup') activateFromGesture(e);
-  if (portraitViewport.matches || e.pointerId !== pointer) return;
+  if (e.pointerId !== pointer) return;
   e.preventDefault();
   if (e.type === 'pointerup' && !moved) {
     const now = performance.now(),
@@ -752,7 +748,7 @@ const gameSurface = (target) => target === $('world') || Boolean(target.closest(
 document.addEventListener(
   'touchstart',
   (e) => {
-    if (!portraitViewport.matches && mode === 'playing' && gameSurface(e.target)) e.preventDefault();
+    if (mode === 'playing' && gameSurface(e.target)) e.preventDefault();
   },
   { passive: false },
 );
@@ -760,7 +756,7 @@ document.addEventListener(
   'touchend',
   (e) => {
     activateFromGesture(e);
-    if (!portraitViewport.matches && mode === 'playing' && gameSurface(e.target)) {
+    if (mode === 'playing' && gameSurface(e.target)) {
       e.preventDefault();
       if (e.target.closest('#bark')) {
         lastTouchBark = performance.now();
@@ -773,26 +769,25 @@ document.addEventListener(
 document.addEventListener(
   'gesturestart',
   (e) => {
-    if (!portraitViewport.matches && mode === 'playing') e.preventDefault();
+    if (mode === 'playing') e.preventDefault();
   },
   { passive: false },
 );
 document.addEventListener(
   'gesturechange',
   (e) => {
-    if (!portraitViewport.matches && mode === 'playing') e.preventDefault();
+    if (mode === 'playing') e.preventDefault();
   },
   { passive: false },
 );
 document.addEventListener(
   'dblclick',
   (e) => {
-    if (!portraitViewport.matches && mode === 'playing' && gameSurface(e.target)) e.preventDefault();
+    if (mode === 'playing' && gameSurface(e.target)) e.preventDefault();
   },
   { passive: false },
 );
 document.addEventListener('keydown', (e) => {
-  if (portraitViewport.matches) return;
   activateFromGesture(e);
   swallowGesture = false;
   if (
@@ -857,12 +852,6 @@ window.addEventListener('pageshow', () => {
     void activateMusic();
   }
 });
-portraitViewport.addEventListener('change', ({ matches }) => {
-  resetInput();
-  last = performance.now();
-  if (matches) audio.pause({ stopEffects: true });
-  else void activateMusic();
-});
 window.addEventListener('resize', () => {
   resetInput();
   renderer?.resize();
@@ -898,7 +887,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, CONTROLS.frame.maxDeltaSeconds);
   last = now;
-  if (portraitViewport.matches || !renderer || !level) return;
+  if (!renderer || !level) return;
   if (mode === 'playing') {
     elapsed += dt;
     stepBark(barkState, dt, dog.trainingEffects.barkCharges);
@@ -1075,7 +1064,6 @@ async function initializeDevelopmentQA() {
         getMode: () => mode,
         inMeadow: () => inMeadow,
         inSession: () => qaSession,
-        isPortrait: () => portraitViewport.matches,
         getState: () => ({ level, dog, profile, elapsed }),
         ensureSession,
         pause,
