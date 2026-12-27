@@ -1,5 +1,9 @@
 # Flock product requirements
 
+## Meadow behind the status bar - 27 December 2026
+
+FLOCK-216, requested by the owner, supersedes the opaque iOS status bar of F-UI-016. In the iPhone home-screen app the rendered view reaches the physical top edge, behind the status bar and notch. HUD controls stay clear through the safe-area insets. iOS reads this setting when the icon is added, so an existing icon must be removed and added again. Appearance on a device is pending.
+
 ## Landscape launch and continuous play — 26 December 2026
 
 FLOCK-210 updates F-UI-019 and supersedes the orientation gating below. Every screen, including the launch splash, HUD, menus, dialogs and 3D canvas, uses a logical landscape viewport. In a physical portrait viewport the whole game turns clockwise 90 degrees and remains playable, with audio, bark, input and rendering active. Turning the phone either way preserves the session. Pointer coordinates, floating joystick placement, gestures, range controls, scroll strips, preview interaction and tooltip rectangles use that same viewport. CSS viewport queries and units use logical dimensions; safe-area insets rotate with the screen. Square viewports stay unrotated. Launch artwork is unchanged (replacement belongs to FLOCK-211). The rotate-phone screen is removed.
