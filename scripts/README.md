@@ -166,7 +166,7 @@ FLOCK-159. `scripts/build-collie-models.py` runs in Blender and makes both versi
 
 ## Herd animals — 27 December 2026
 
-`build-livestock-models.py` sculpts a species with `sdf.py`, scatters the wool curls, reduces the skin, unwraps it along hand-picked seams, skins it (`herd_rig.py`), bakes every coat, normals and roughness in Cycles on the CPU, then saves the `.blend` and exports the GLB. `sheep.py` holds the shapes, joints and paint. A new species is a class like `Sheep` added to `SPECIES`.
+`build-livestock-models.py` sculpts a species with `sdf.py`, scatters the wool curls, reduces the skin, unwraps it along hand-picked seams, skins it (`herd_rig.py`), bakes every coat, normals and roughness in Cycles on the CPU, then saves the `.blend` and exports the GLB. `sheep.py` holds the shapes, joints, coats, horn colours and paint. A new species is a class like `Sheep`, in its own module, added to `SPECIES` in the build script.
 
 Afterwards run `npm run assets:check` and `node --test tests/livestock-rig.test.js tests/livestock-herd.test.js`, then photograph it:
 

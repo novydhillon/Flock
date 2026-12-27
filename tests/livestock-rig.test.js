@@ -1,6 +1,7 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import gameplay from '../src/config/gameplay.json' with { type: 'json' };
 import motion from '../src/assets/actors/livestock-motion.json' with { type: 'json' };
 import { livestockVariant, updateGait } from '../src/rendering/animation/livestock-gait.js';
 import { BONE_TEXELS, createLivestockRig, footCycle, poseLivestock } from '../src/rendering/animation/livestock-rig.js';
@@ -79,7 +80,15 @@ test('a resting animal keeps the modelled pose, breathing by millimetres', () =>
 });
 
 test('planted hooves stay where they were put down in the walk, the trot and the run', () => {
-  for (const [gait, speed] of [0.6, 2.6, 4.4].entries()) {
+  const { sheepSpeed, boltSpeed } = gameplay.simulation;
+  for (const [gait, speed] of [
+    [0, 0.6],
+    [1, 2.6],
+    [2, sheepSpeed.value],
+    [2, boltSpeed.value],
+    // A small animal takes a bolt at more of its own body lengths.
+    [2, boltSpeed.value / 0.95],
+  ]) {
     const state = walk({}, sheep(speed)),
       { duty } = skinned.sheep.gaits[gait],
       dt = 1 / 480;
@@ -109,6 +118,30 @@ test('planted hooves stay where they were put down in the walk, the trot and the
     });
     assert.ok(planted > 50);
     assert.ok(highest > 0.03, 'swinging hooves clear the ground');
+  }
+});
+
+test('a steady speed settles on one whole gait, whichever side it came from', () => {
+  const used = new Set();
+  for (let speed = 0.2; speed <= 6; speed += 0.1)
+    for (const from of [0, 6]) {
+      const state = walk({}, sheep(from));
+      walk(state, sheep(speed));
+      assert.ok(Number.isInteger(state.gait.blend), `${speed.toFixed(1)} m/s from ${from}: blend ${state.gait.blend}`);
+      used.add(state.gait.blend);
+      assert.equal(state.gait.step.blend, state.gait.blend);
+    }
+  assert.deepEqual([...used].sort(), [0, 1, 2]);
+});
+
+test('an animal keeps its gait while its speed wavers about the change', () => {
+  for (const { from } of skinned.sheep.gaits.slice(1)) {
+    const state = walk({}, sheep(from + 0.5)),
+      { blend } = state.gait;
+    for (let i = 0; i < 20; i++) {
+      walk(state, sheep(from + (i % 2 ? 0.2 : -0.2)), { seconds: 0.2 });
+      assert.equal(state.gait.blend, blend);
+    }
   }
 });
 
@@ -189,7 +222,7 @@ test('every herd reaction and idle gesture moves its own part', () => {
   const crown = new Vector3(0, 0.9, 0.36),
     before = move('Head', crown).y;
   write({ ...state, herdPose: { headLift: 0.055 } });
-  assert.ok(move('Head', crown).y > before + 0.01 || move('Head', crown).z < crown.z, 'an alert head comes up');
+  assert.ok(move('Head', crown).y > before + 0.01, `an alert head comes up ${move('Head', crown).y - before} m`);
 });
 
 test('a blink brings the lid down over the pupil and an open lid leaves it clear', () => {

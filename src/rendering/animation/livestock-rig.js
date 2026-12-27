@@ -1,6 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import motion from '../../assets/actors/livestock-motion.json' with { type: 'json' };
 import { grazingAngle } from './grazing.js';
+import { gaitValue } from './livestock-gait.js';
 
 const { clips, skinned } = motion.livestock;
 const TAU = Math.PI * 2;
@@ -19,7 +20,13 @@ const X = new Vector3(1, 0, 0),
   hip = new Vector3(),
   knee = new Vector3(),
   foot = new Vector3(),
-  reach = new Vector3();
+  reach = new Vector3(),
+  // The blended numbers of the animal being posed, and the two gaits they lie between.
+  cycle = { low: null, high: null, share: 0 },
+  nearStep = { along: 0, lift: 0 },
+  farStep = { along: 0, lift: 0 },
+  CALM = {};
+const BLENDED = ['duty', 'lift', 'bob', 'drop', 'pitch', 'roll', 'nod', 'ears', 'tail'];
 
 // Angle of a leg link from straight down towards the front, in the animal's side view.
 const linkAngle = (vector) => Math.atan2(vector.z, -vector.y);
@@ -91,20 +98,30 @@ export function createLivestockRig(type, skeleton) {
 }
 
 /** Where a foot is in its stride: `along` from +0.5 (planted ahead) to -0.5 (behind), and `lift` 0 to 1. */
-export function footCycle(phase, duty) {
+export function footCycle(phase, duty, out = { along: 0, lift: 0 }) {
   const at = ((phase % 1) + 1) % 1;
-  if (at < duty) return { along: 0.5 - at / duty, lift: 0 };
-  const swing = (at - duty) / (1 - duty);
-  return { along: swing * swing * (3 - 2 * swing) - 0.5, lift: Math.sin(Math.PI * swing) };
+  if (at < duty) {
+    out.along = 0.5 - at / duty;
+    out.lift = 0;
+  } else {
+    const swing = (at - duty) / (1 - duty);
+    out.along = swing * swing * (3 - 2 * swing) - 0.5;
+    out.lift = Math.sin(Math.PI * swing);
+  }
+  return out;
 }
 
 function blendGait(gaits, blend) {
-  const low = Math.min(Math.floor(blend), gaits.length - 1),
-    high = Math.min(low + 1, gaits.length - 1),
-    share = blend - low,
-    value = (key) => mix(gaits[low][key], gaits[high][key], share);
-  return { low: gaits[low], high: gaits[high], share, value };
+  const low = Math.floor(blend);
+  cycle.low = gaits[low];
+  cycle.high = gaits[Math.min(low + 1, gaits.length - 1)];
+  cycle.share = blend - low;
+  for (const key of BLENDED) cycle[key] = gaitValue(gaits, blend, key);
 }
+
+// Walking and trotting rise and nod twice a stride. The bounding run does so once, rising after the hind feet push off.
+const rise = (gait, beat) => (gait.pitch ? wave(beat - 0.1) : wave(beat * 2 + 0.15));
+const dip = (gait, beat) => wave(beat * (gait.pitch ? 1 : 2));
 
 function turnBone(rig, part) {
   const quaternion = rig.turns[part.bone];
@@ -160,24 +177,24 @@ function placeLeg(rig, leg) {
 
 /**
  * Poses one animal and writes its skinning matrices to `out` from `offset`, three rows of four numbers per bone.
- * `state` is the pose state that `updateGait`, `updateGrazing` and `updateHerdPose` keep. No allocation per call
- * beyond the small foot-cycle results.
+ * `state` is the pose state that `updateGait`, `updateGrazing` and `updateHerdPose` keep. It runs for every visible
+ * animal in every frame, so it works in the scratch objects above instead of creating any.
  */
 export function poseLivestock(rig, state, index, out, offset) {
   const config = skinned[rig.type],
     { gait } = state,
     { step } = gait,
-    herd = state.herdPose ?? {},
-    cycle = blendGait(config.gaits, step.blend),
+    herd = state.herdPose ?? CALM,
     moving = step.moving,
     still = 1 - gait.moving,
     time = state.herdPoseTime ?? 0,
     personal = index * 0.37,
     feeding = grazingAngle(state, index) / clips.graze.pitch,
     alert = clamp((herd.headLift || 0) / clips.alert.headLift, 0, 1),
-    bend = (share) => gait.turn * share,
     beat = step.phase,
-    { rest, alert: attention, graze, gestures, bend: bends } = config;
+    { rest, alert: attention, graze, gestures, bend } = config;
+  blendGait(config.gaits, step.blend);
+  const nod = cycle.nod * mix(dip(cycle.low, beat), dip(cycle.high, beat), cycle.share) * moving;
 
   for (const part of rig.chain) {
     part.x = part.y = part.z = 0;
@@ -189,32 +206,31 @@ export function poseLivestock(rig, state, index, out, offset) {
         part.shift.set(
           settle * rest.settleShift,
           breath * rest.breathHeight * still +
-            moving * (cycle.value('bob') * bodyBob(cycle, beat) - cycle.value('drop')),
+            moving * (cycle.bob * mix(rise(cycle.low, beat), rise(cycle.high, beat), cycle.share) - cycle.drop),
           0,
         );
         part.x =
           gait.lean +
           (herd.weightShift || 0) +
           feeding * graze.bodyPitch +
-          moving * cycle.value('pitch') * wave(beat + 0.12) +
+          moving * cycle.pitch * wave(beat + 0.12) +
           breath * rest.breathPitch * still;
-        part.z = settle * rest.settleRoll + moving * cycle.value('roll') * wave(beat);
+        part.z = settle * rest.settleRoll + moving * cycle.roll * wave(beat);
         break;
       }
       case 'Chest':
         part.x = feeding * graze.chestPitch;
-        part.y = bend(bends.chest);
+        part.y = gait.turn * bend.chest;
         part.shift.y = -feeding * graze.chestDrop;
         break;
       case 'Neck':
-        part.x = feeding * graze.neckPitch - (herd.headLift || 0) * attention.neckLift + nod(cycle, beat) * moving;
-        part.y = bend(bends.neck) + (herd.headYaw || 0) * attention.neckShare;
+        part.x = feeding * graze.neckPitch - (herd.headLift || 0) * attention.neckLift + nod;
+        part.y = gait.turn * bend.neck + (herd.headYaw || 0) * attention.neckShare;
         part.shift.set(0, feeding * graze.neckReach * 0.4, feeding * graze.neckReach);
         break;
       case 'Head':
-        part.x =
-          feeding * graze.headPitch + (herd.headLift || 0) * attention.headLevel - nod(cycle, beat) * moving * 0.6;
-        part.y = (herd.headYaw || 0) * (1 - attention.neckShare) + bend(bends.neck) * 0.4;
+        part.x = feeding * graze.headPitch + (herd.headLift || 0) * attention.headLevel - nod * 0.6;
+        part.y = (herd.headYaw || 0) * (1 - attention.neckShare) + gait.turn * bend.neck * 0.4;
         break;
       case 'Jaw':
         part.x = Math.abs(herd.chew || 0) * gestures.jaw;
@@ -223,7 +239,7 @@ export function poseLivestock(rig, state, index, out, offset) {
       case 'EarL':
       case 'EarR': {
         const side = part.name === 'EarL' ? 1 : -1;
-        part.y = side * (cycle.value('ears') * moving * gestures.earBack - alert * attention.ears);
+        part.y = side * (cycle.ears * moving * gestures.earBack - alert * attention.ears);
         part.z = side * ((herd.ear || 0) * gestures.earRoll + alert * attention.ears * 0.5);
         break;
       }
@@ -232,24 +248,24 @@ export function poseLivestock(rig, state, index, out, offset) {
         part.x = ((herd.blink || 0) / clips.blink.amplitude) * gestures.lid;
         break;
       case 'Tail1':
-        part.x = cycle.value('tail') * moving;
-        part.y = (herd.tail || 0) * gestures.tailYaw - bend(bends.tail);
+        part.x = cycle.tail * moving;
+        part.y = (herd.tail || 0) * gestures.tailYaw - gait.turn * bend.tail;
         break;
       case 'Tail2':
-        part.x = cycle.value('tail') * moving * 0.4;
+        part.x = cycle.tail * moving * 0.4;
         part.y = (herd.tail || 0) * gestures.tailTip;
         break;
     }
     turnBone(rig, part);
   }
 
-  const duty = cycle.value('duty'),
-    lift = cycle.value('lift'),
-    // A foot moves back under the body as fast as the ground goes by, so it stays where it was put down.
-    travel = Math.min(step.travel * duty, config.stride.maxReach * 2);
-  rig.legs.forEach((leg, number) => {
-    const first = footCycle(beat - cycle.low.offsets[number], duty),
-      second = footCycle(beat - cycle.high.offsets[number], duty),
+  // A foot moves back under the body as fast as the ground goes by, so it stays where it was put down.
+  const { duty, lift } = cycle,
+    travel = step.travel * duty;
+  for (let number = 0; number < rig.legs.length; number++) {
+    const leg = rig.legs[number],
+      first = footCycle(beat - cycle.low.offsets[number], duty, nearStep),
+      second = footCycle(beat - cycle.high.offsets[number], duty, farStep),
       along = mix(first.along, second.along, cycle.share) * moving,
       swept = clamp(step.sweep * duty, -0.7, 0.7) * along;
     foot.set(
@@ -259,7 +275,7 @@ export function poseLivestock(rig, state, index, out, offset) {
       leg.rest.z + along * travel - leg.rest.x * swept,
     );
     placeLeg(rig, leg);
-  });
+  }
 
   for (let bone = 0; bone < rig.count; bone++) {
     const e = rig.world[bone].elements,
@@ -273,11 +289,3 @@ export function poseLivestock(rig, state, index, out, offset) {
     }
   }
 }
-
-// Walking and trotting rise twice a stride; the bounding run rises once, after the hind feet push off.
-const bodyBob = ({ low, high, share }, beat) => {
-  const rises = (gait) => (gait.pitch ? wave(beat - 0.1) : wave(beat * 2 + 0.15));
-  return mix(rises(low), rises(high), share);
-};
-const nod = ({ low, high, share, value }, beat) =>
-  value('nod') * mix(wave(beat * (low.pitch ? 1 : 2)), wave(beat * (high.pitch ? 1 : 2)), share);

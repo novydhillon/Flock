@@ -51,6 +51,9 @@ class Sheep:
         **{leg + 'Upper': 0.07 for leg in ('FL', 'FR', 'BL', 'BR')}, **{leg + 'Lower': 0.035 for leg in ('FL', 'FR', 'BL', 'BR')},
     }
     curl_radius = 0.034
+    coats = COATS
+    # A horn turns from the first colour to the second towards its tip and in its rings.
+    horn, horn_ring = HORN, HORN_RING
 
     def __init__(self):
         self.ears = {}
@@ -298,7 +301,7 @@ class Sheep:
             iris[here] = color + (PUPIL - color) * (1 - fade(angle, 25, 29))[:, None]
         rough[eye] = 0.35
         coats = {}
-        for coat, tones in COATS.items():
+        for coat, tones in self.coats.items():
             tone = {name: rgb(value) for name, value in tones.items()}
             color = np.zeros((len(points), 3), dtype=np.float32) + tone['skin']
             layer = lambda shade, amount: color + (shade - color) * np.asarray(amount, dtype=np.float32)[:, None]
@@ -323,5 +326,3 @@ class Ground(sdf.Shape):
     def distance(self, points):
         return points[:, 2].copy()
 
-
-SPECIES = {'sheep': Sheep}

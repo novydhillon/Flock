@@ -23,7 +23,7 @@ sys.path.insert(0, str(SCRIPTS / 'blender'))
 import dog_bake  # noqa: E402
 import herd_rig  # noqa: E402
 import sdf  # noqa: E402
-import sheep  # noqa: E402
+from sheep import Sheep, rgb  # noqa: E402
 
 spec = importlib.util.spec_from_file_location('export_gltf', SCRIPTS / 'export-gltf.py')
 export_gltf = importlib.util.module_from_spec(spec)
@@ -33,6 +33,7 @@ BAKE, SIZE = 1024, 512
 # The base color map holds the painted coats in a grid; the other maps cover the whole UV square once.
 GRID = 2
 HORN_SIDES = 6
+SPECIES = {'sheep': Sheep}
 
 
 def log(message, start=time.time()):
@@ -375,15 +376,15 @@ def shells(animal):
     return found
 
 
-def shell_paint(animal, name, points, coats):
+def shell_paint(animal, name, points):
     count = len(points)
     if name.startswith('Lid'):
-        return {coat: np.tile(sheep.rgb(sheep.COATS[coat]['lid']), (count, 1)) for coat in coats}, np.full(count, 0.9)
+        return {coat: np.tile(rgb(tones['lid']), (count, 1)) for coat, tones in animal.coats.items()}, np.full(count, 0.9)
     along = np.repeat(np.linspace(0, 1, 260), 40)
     along = np.append(along, 1)[:count]
     ring = np.exp(-(((along * 17) % 1 - 0.5) / 0.16) ** 2)[:, None]
-    color = sheep.HORN + (sheep.HORN_RING - sheep.HORN) * np.clip(0.75 * ring + 0.25 * along[:, None], 0, 1)
-    return {coat: color for coat in coats}, np.full(count, 0.8)
+    color = animal.horn + (animal.horn_ring - animal.horn) * np.clip(0.75 * ring + 0.25 * along[:, None], 0, 1)
+    return {coat: color for coat in animal.coats}, np.full(count, 0.8)
 
 
 def part_seam(part):
@@ -397,8 +398,8 @@ def part_seam(part):
 
 
 def build(species, triangles, step):
-    animal = sheep.SPECIES[species]()
-    coats = list(sheep.COATS)
+    animal = SPECIES[species]()
+    coats = list(animal.coats)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     base, faces = surface(animal.surface, step)
     smooth = sdf.gradient(animal.surface, base)
@@ -427,7 +428,7 @@ def build(species, triangles, step):
     sculpts = [sculpt]
     for name, bone, (fine_points, fine_faces), (low_points, low_faces) in shells(animal):
         fine = make_object(name + 'Sculpt', fine_points, fine_faces)
-        paint_sculpt(fine, *shell_paint(animal, name, fine_points, coats), np.zeros(len(fine_points), dtype=bool), [clay[1], clay[1]])
+        paint_sculpt(fine, *shell_paint(animal, name, fine_points), np.zeros(len(fine_points), dtype=bool), [clay[1], clay[1]])
         sculpts.append(fine)
         weights = np.zeros((len(low_points), len(order)))
         weights[:, order.index(bone)] = 1
@@ -518,7 +519,7 @@ def build(species, triangles, step):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('species', nargs='*', default=list(sheep.SPECIES), choices=[*sheep.SPECIES, []])
+    parser.add_argument('species', nargs='*', default=list(SPECIES), choices=[*SPECIES, []])
     parser.add_argument('--triangles', type=int, default=2050, help='Triangles of the body, without lids and horns')
     parser.add_argument('--step', type=float, default=0.005, help='Sculpt resolution in metres')
     args = parser.parse_args(sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else [])

@@ -106,7 +106,7 @@
             "tail": 0.15
           },
           {
-            "from": 3.9,
+            "from": 3.3,
             "offsets": [0.5, 0.58, 0, 0.08],
             "duty": 0.32,
             "lift": 0.1,
@@ -126,7 +126,7 @@
           "toe": 0.08,
           "blendRate": 6,
           "easeRate": 9,
-          "blendWidth": 0.7
+          "hysteresis": 0.3
         },
         "lean": { "perSpeed": 0.05, "max": 0.09 },
         "bend": { "rate": 8, "chest": 0.09, "neck": 0.12, "tail": 0.08, "max": 2.6 },

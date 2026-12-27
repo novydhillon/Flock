@@ -7,7 +7,22 @@ const smooth = (value, low, high) => {
   const t = clamp((value - low) / (high - low), 0, 1);
   return t * t * (3 - 2 * t);
 };
+// The gait for a ground speed. An animal keeps its gait until it is clearly past the change, so a steady speed always
+// settles on one whole gait: a mixture of two has no hoof firmly down.
+function chooseGait({ gaits, stride }, current, ground) {
+  let chosen = current;
+  while (chosen + 1 < gaits.length && ground > gaits[chosen + 1].from + stride.hysteresis) chosen++;
+  while (chosen > 0 && ground < gaits[chosen].from - stride.hysteresis) chosen--;
+  return chosen;
+}
 const turnBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/** A gait number between the two gaits that `blend` lies between. */
+export function gaitValue(gaits, blend, key) {
+  const low = Math.floor(blend),
+    high = Math.min(low + 1, gaits.length - 1);
+  return gaits[low][key] + (gaits[high][key] - gaits[low][key]) * (blend - low);
+}
 
 /**
  * The gait of one skinned animal: which legs-pattern it uses, how far through the stride it is and how it leans and
@@ -21,6 +36,7 @@ export function updateGait(state, animal, heading, dt, index, scale = 1) {
   const config = skinned[animal.type],
     gait = (state.gait ??= {
       phase: (index * clips.walk.phasePerAnimal) / (2 * Math.PI),
+      chosen: 0,
       blend: 0,
       moving: 0,
       pace: 0,
@@ -37,13 +53,15 @@ export function updateGait(state, animal, heading, dt, index, scale = 1) {
     // Turning on the spot steps at a walk without going anywhere.
     speed = animalGaitSpeed({ vx: animal.vx || 0, vz: animal.vz || 0 }, state.turnSpeed || 0) / scale,
     ease = (rate) => 1 - Math.exp(-dt * rate);
-  let target = 0;
-  for (let i = 1; i < gaits.length; i++)
-    target += smooth(ground, gaits[i].from - stride.blendWidth / 2, gaits[i].from + stride.blendWidth / 2);
-  if (animal.wander?.bolting) target = gaits.length - 1;
-  gait.blend += (target - gait.blend) * ease(stride.blendRate);
+  gait.chosen = animal.wander?.bolting ? gaits.length - 1 : chooseGait(config, gait.chosen, ground);
+  gait.blend += (gait.chosen - gait.blend) * ease(stride.blendRate);
+  if (Math.abs(gait.chosen - gait.blend) < 0.01) gait.blend = gait.chosen;
   gait.moving += (smooth(speed, 0.05, 0.4) - gait.moving) * ease(stride.easeRate);
-  const length = stride.base + stride.perSpeed * speed;
+  // A planted hoof can only sweep as far as the leg reaches. Past that the stride stops growing and quickens instead.
+  const length = Math.min(
+    stride.base + stride.perSpeed * speed,
+    (stride.maxReach * 2) / gaitValue(gaits, gait.blend, 'duty'),
+  );
   gait.phase = (gait.phase + (speed / length) * dt) % 1;
   // The ground covered in one stride: less than its length while part of the stepping only turns the animal.
   gait.travel = ground * (length / Math.max(speed, 1e-6));

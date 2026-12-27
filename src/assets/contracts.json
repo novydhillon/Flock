@@ -1320,7 +1320,7 @@
               "toe": "number",
               "blendRate": "number",
               "easeRate": "number",
-              "blendWidth": "number"
+              "hysteresis": "number"
             },
             "lean": { "perSpeed": "number", "max": "number" },
             "bend": { "rate": "number", "chest": "number", "neck": "number", "tail": "number", "max": "number" },

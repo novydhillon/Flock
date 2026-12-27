@@ -145,6 +145,29 @@ for (const [name, Builder] of [
     assert.match(fragmentShader, name === 'WGSL' ? /textureSample/ : /texture\(/);
   });
 
+test('a program built for one level reads the herd texture of the next', () => {
+  const first = flock().herd.mesh,
+    second = flock(3).herd.mesh;
+  for (const Builder of [WGSLNodeBuilder, GLSLNodeBuilder]) {
+    const builder = buildNodeGraph(Builder, first),
+      bound = () =>
+        builder
+          .getBindings()
+          .flatMap(({ bindings }) => bindings)
+          .filter(({ isSampledTexture, texture }) => isSampledTexture && texture.isDataTexture);
+    assert.ok(bound().length > 0);
+    // three keeps the built program for later objects with the same material and updates its nodes for each draw.
+    for (const { userData } of [first, second, first]) {
+      for (const node of builder.updateNodes)
+        if (node.isTextureNode && node.updateType === 'object') node.update({ object: { userData } });
+      for (const binding of bound()) {
+        binding.update();
+        assert.equal(binding.texture, userData.herdTexture);
+      }
+    }
+  }
+});
+
 test('without the skinned model there is no herd, so the recipe model draws', async () => {
   const level = { seed: 1, animals: [{ id: 0, type: 'sheep' }] };
   assert.equal(createLivestockHerd('cow', level, [0]), undefined, 'cows have no skinned model yet');
