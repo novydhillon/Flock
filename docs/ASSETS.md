@@ -98,6 +98,12 @@ FLOCK-163. Modelled from the approved [turnaround and variants sheet](../art/ref
 - **Coats in a grid, not a texture array.** [ADR 0005](adr/0005-skinned-instanced-livestock.md) planned array layers and was amended on 27 December 2026. The coats are cells of one 512 px map, as for the sheep: a core glTF material can't hold a texture array, so the game would have to decode, copy and upload the coats again while loading, and both species would need their own shader path. A coat has 256 px, about 100 texels a metre, which is more than the screen shows at play distance. The coat is still picked by a per-instance number from the same seeded choice.
 - **Shared relief.** The coats share one normal map, so the patches are colour only and all four cows have the same locks on the forehead.
 
+### Individual cow spots — 27 December 2026
+
+FLOCK-218 supersedes the four repeated body patterns at runtime. The approved four base/patch colour schemes remain; the existing coat atlas supplies the painted face, muzzle, udder, hooves, horns and eyelids. TSL generates broad, rounded body patches from bind-pose position and a per-cow seed, with crisp clay edges rather than fine noise. Spots follow the animated skin. The level seed and animal ID determine each cow's pattern without advancing simulation randomness, so a restart preserves it.
+
+The seed occupies the previously unused fourth component of the herd's coat texel. The GLB, geometry, coat grid, normal and roughness maps and their memory budgets are unchanged; cows retain one instanced draw per visible pass. No new texture is uploaded for a pattern. Both WebGPU and WebGL 2 share this material path. The source hide pictures remain the colour and clay-style reference, while their repeated body layouts no longer define runtime spots. Sheep and dogs are unaffected. Asset checks establish resource budgets, not rendered appearance or phone frame time.
+
 ## Inventory
 
 The inventory below tracks the full migration. The registered DCC slots above are active in the game. The dogs use the GLBs above with the existing motion data. The sheep and the cow use their GLBs with [the skinned herd path](#sheep--27-december-2026). The remaining wildlife and the other scenery and effects still use legacy recipe data or procedural generation.

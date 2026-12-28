@@ -987,3 +987,13 @@ FLOCK-163. Pending until someone observes them on a phone, on Android Chrome (We
 4. Leave the herd alone. Cows should put their muzzles into the grass, chew, flick their ears, swish their tails and blink with the whole eye covered.
 5. Compare cow sizes with fences, gates, bridges and the barn. The largest charcoal cow must not look too big for a gate.
 6. Restart, change level and pause. Each cow should keep its coat on a restart and freeze during a pause.
+
+## Individual cow spot phone checks — 27 December 2026
+
+FLOCK-218. Pending device observation on Android Chrome and iPhone Safari, with WebGPU where available and WebGL 2 (`?forceWebGL=1` in a development build):
+
+1. Open level 66 or 97 and gather all 17 cows. Compare cows of the same colour scheme from both sides and above: no two should repeat the same spots. Compare the four schemes against `art/references/cow/` and `art/textures/cow/`; patches should be broad and rounded, with crisp clay edges and no speckling or distant shimmer.
+2. Inspect the face, muzzle, eyes and eyelids, udder, hooves and each horn set. Their painted details should survive without body spots bleeding into them. Check the transition from the body pattern to the face and legs for seams or abrupt bands.
+3. Watch walking, running, sharp turns, grazing, chewing and blinking. Spots must stay attached to the skin without swimming, flickering or changing at joints. Check both flanks, the back, belly and neck.
+4. Photograph identifiable cows, restart the same level and compare their patterns. Pause/resume, move cows out of view and back, then visit another level and return: the original level's cows should regain the same patterns without exchanging them after culling.
+5. Compare sheep and the dog with the previous build. Note phone frame time and heat with the full herd visible for two minutes; check stable memory after repeated restarts. Record backend, device and observations. Passing seed/data-path tests and `npm run assets:check` do not establish these visual or performance results.
