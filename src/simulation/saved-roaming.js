@@ -17,6 +17,75 @@ const GAMEPLAY = resolveConfig(settings, 'gameplay', CONFIG_CONTRACTS.gameplay);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// One short out-and-back browse per four-second slot. Only an asleep animal
+// is selected; a blocked attempt waits for its next slot instead of searching.
+function browseRestingAnimal(level, animal, saved, index, dt, time) {
+  const slot = Math.floor(time / 4);
+  if (level.savedBrowseTurn?.slot !== slot)
+    level.savedBrowseTurn = { slot, index: slot % saved.length, claimed: false };
+  const turn = level.savedBrowseTurn;
+  if (!animal.savedBrowse && !turn.claimed && turn.index === index && animal.savedBrowseSlot !== slot) {
+    animal.savedBrowseSlot = slot;
+    const angle = animal.id * 2.399963229728653 + slot;
+    const start = { x: animal.x, z: animal.z };
+    for (let direction = 0; direction < 4; direction++) {
+      const heading = angle + (direction * Math.PI) / 2;
+      const goal = { x: start.x + Math.sin(heading) * 0.18, z: start.z + Math.cos(heading) * 0.18 };
+      const radius = animalRadius(animal);
+      // Reserve the whole tiny segment, including the return, against bodies.
+      const clear = saved.every((other) => {
+        if (other === animal) return true;
+        const dx = goal.x - start.x,
+          dz = goal.z - start.z;
+        const t = clamp(((other.x - start.x) * dx + (other.z - start.z) * dz) / (dx * dx + dz * dz), 0, 1);
+        return (
+          Math.hypot(other.x - start.x - t * dx, other.z - start.z - t * dz) >= radius + animalRadius(other) + 0.04
+        );
+      });
+      if (
+        clear &&
+        containsTarget(level.target, goal, radius) &&
+        canOccupy(level, goal.x, goal.z, radius) &&
+        hasClearGroundPath(level, start, goal, radius)
+      ) {
+        animal.savedBrowse = { start, goal, returning: false };
+        turn.claimed = true;
+        break;
+      }
+    }
+    if (!turn.claimed) turn.index = (index + 1) % saved.length;
+  }
+  const browse = animal.savedBrowse;
+  animal.vx = animal.vz = 0;
+  if (!browse) return;
+  const goal = browse.returning ? browse.start : browse.goal;
+  const d = distance(animal, goal),
+    travel = Math.min(d, 0.12 * dt);
+  const point =
+    d > 1e-9
+      ? { x: animal.x + ((goal.x - animal.x) * travel) / d, z: animal.z + ((goal.z - animal.z) * travel) / d }
+      : goal;
+  const radius = animalRadius(animal);
+  if (
+    !saved.every((other) => other === animal || distance(point, other) >= radius + animalRadius(other) + 0.04) ||
+    !containsTarget(level.target, point, radius) ||
+    !canOccupy(level, point.x, point.z, radius) ||
+    !hasClearGroundPath(level, animal, point, radius)
+  ) {
+    delete animal.savedBrowse;
+    return;
+  }
+  animal.vx = (point.x - animal.x) / dt;
+  animal.vz = (point.z - animal.z) / dt;
+  animal.x = point.x;
+  animal.z = point.z;
+  if (d <= travel + 1e-9) {
+    if (!browse.returning) browse.returning = true;
+    else delete animal.savedBrowse;
+  }
+  if (Math.hypot(animal.vx, animal.vz) > 0.03) animal.heading = Math.atan2(animal.vx, animal.vz);
+}
+
 // Delivered animals keep gently milling inside the pen while the recovery
 // countdown runs. Their moving target is expressed in pen-local coordinates,
 // so rotated goals have the same clearance and the open entrance stays closed
@@ -26,7 +95,7 @@ export function roamSavedAnimals(level, dt, phaseTime) {
   const shape = targetFootprint(level.target);
   const saved = level.animals.filter((a) => a.saved);
   const smallest = Math.min(...saved.map(animalRadius));
-  for (const animal of level.animals) {
+  for (const [index, animal] of saved.entries()) {
     if (!animal.saved) continue;
     // A failed local search stays asleep until the crowd actually changes.
     // Reservation epochs alone must not restart an impossible packing search.
@@ -37,21 +106,24 @@ export function roamSavedAnimals(level, dt, phaseTime) {
       animal.arrivalRest.epoch !== epoch &&
       animal.arrivalRest.forward < -(shape.halfLength - animalRadius(animal) - 0.48) * 0.25;
     if (
-      !checkDoorway &&
+      (!checkDoorway || animal.savedBrowse) &&
       sleeping &&
       sleeping.length === saved.length &&
       sleeping.every(
         (p, i) =>
           p.id === saved[i].id &&
-          (distance(p, saved[i]) < 0.005 ||
+          (p.id === animal.id ||
+            saved[i].savedBrowse ||
+            distance(p, saved[i]) < 0.005 ||
             (distance(animal, p) > animalRadius(animal) + animalRadius(saved[i]) + 1 &&
               distance(animal, saved[i]) > animalRadius(animal) + animalRadius(saved[i]) + 1)),
       )
     ) {
-      animal.vx = animal.vz = 0;
+      browseRestingAnimal(level, animal, saved, index, dt, phaseTime);
       updateRelaxation(level, animal, 0, dt, undefined, phaseTime);
       continue;
     }
+    delete animal.savedBrowse;
     delete animal.savedRest;
     const radius = animalRadius(animal);
     const local = targetLocalPoint(level.target, animal);

@@ -236,8 +236,12 @@ test('all campaign destinations preserve the original front and a four-metre sur
     const level = createLevel(index),
       shape = targetFootprint(level.target);
     const oldExtent = 4.7 + Math.sqrt(level.animals.length) * 0.2 + 1.4;
-    // Undo just the radius change: the original centre is recorded in generation.
-    const original = level.target.originalCenter || level.target;
+    // Derive the original centre from the downstream radius expansion.
+    const delta = shape.halfLength - oldExtent;
+    const original = {
+      x: level.target.x - Math.sin(level.target.heading) * delta,
+      z: level.target.z - Math.cos(level.target.heading) * delta,
+    };
     const oldFront = targetWorldPoint({ ...level.target, ...original }, -oldExtent, 0);
     assert.ok(distance(shape.entrance, oldFront) < 1e-6, `level ${index + 1}: destination front moved`);
     for (const u of [-1, 0, 1])

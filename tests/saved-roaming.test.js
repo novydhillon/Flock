@@ -22,17 +22,11 @@ for (const index of [20, 99])
     const residual = overlap(level);
     assert.ok(residual.maximum <= 0.05, JSON.stringify(residual));
     t.diagnostic(`residual ${JSON.stringify(residual)}`);
-    const positions = level.animals.map((a) => [a.x, a.z]);
     queries = 0;
     for (let i = 0; i < 120; i++) {
       stepSavedRoaming(level, 1 / 60);
       confined(level);
     }
-    assert.deepEqual(
-      level.animals.map((a) => [a.x, a.z]),
-      positions,
-      'settled animals stop fruitless searches',
-    );
     t.diagnostic(`clearance reads per step: ${busyQueries / 60} -> ${queries / 120}`);
     assert.ok(
       queries / 120 < busyQueries / 60 / 10,
@@ -65,3 +59,44 @@ test('a new delivered neighbor wakes a quiet herd; pause and an empty pen stay s
   stepSavedRoaming(level, 1 / 60);
   assert.deepEqual(level.animals, []);
 });
+
+for (const index of [0, 4, 5, 7, 20, 99])
+  test(`settled delivered animals continue gentle clear roaming across epochs, level ${index + 1}`, (t) => {
+    const level = deliverPen(index);
+    settlePen(level);
+    let queries = 0;
+    const obstacles = level.obstacles;
+    Object.defineProperty(level, 'obstacles', {
+      get() {
+        queries++;
+        return obstacles;
+      },
+    });
+    const result = JSON.stringify(level.result),
+      dog = JSON.stringify(level.dog);
+    const reads = [];
+    for (let epoch = 0; epoch < 3; epoch++) {
+      const start = level.animals.map((a) => ({ x: a.x, z: a.z }));
+      let moved = 0;
+      for (let frame = 0; frame < 32 * 60; frame++) {
+        const before = level.animals.map((a) => ({ x: a.x, z: a.z }));
+        queries = 0;
+        stepSavedRoaming(level, 1 / 60);
+        reads.push(queries);
+        confined(level);
+        assert.ok(overlap(level).maximum < 1e-8, 'roaming never creates body overlap');
+        for (const [i, a] of level.animals.entries()) {
+          assert.ok(Math.hypot(a.x - before[i].x, a.z - before[i].z) <= 0.65 / 60 + 1e-9, 'roaming stays gentle');
+          moved = Math.max(moved, Math.hypot(a.x - start[i].x, a.z - start[i].z));
+        }
+      }
+      assert.ok(moved > 0.05, `level ${index + 1}, epoch ${epoch}: maximum motion ${moved} m`);
+    }
+    reads.sort((a, b) => a - b);
+    const median = reads[Math.floor(reads.length / 2)],
+      mean = reads.reduce((a, b) => a + b, 0) / reads.length;
+    t.diagnostic(`clearance reads per step: median ${median}, mean ${mean}`);
+    assert.ok(median <= 2 && mean < 50, 'quiet intervals avoid clearance searches');
+    assert.equal(JSON.stringify(level.result), result);
+    assert.equal(JSON.stringify(level.dog), dog);
+  });
