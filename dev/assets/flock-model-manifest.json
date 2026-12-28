@@ -10,8 +10,8 @@
   "bytes": 8351004,
   "budget": {
     "downloadBytes": 8351004,
-    "gpuBytes": 60889141,
-    "sceneTriangles": 1997790
+    "gpuBytes": 60889589,
+    "sceneTriangles": 2014870
   },
   "slots": {
     "butterfly": {
@@ -243,7 +243,7 @@
       "jointCount": 0,
       "family": "bush",
       "variant": "gameplay",
-      "instanceCount": 583,
+      "instanceCount": 590,
       "sha256": "a2eb291225915c05b7fd8af6a9aaa35114f0d6dfc9dce4091a326a8caa86dbd4",
       "output": "assets/meadow-bush-a2eb29122591.glb"
     },
