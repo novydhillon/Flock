@@ -1092,3 +1092,7 @@ FLOCK-221: approved 27 December 2026. This supersedes the green-background silve
 ## Preserve the destination approach — 28 December 2026
 
 FLOCK-217, explicit owner permission: "Feel free to increase the size of the level to accommodate the larger pens/barns and animals." Keep the old destination doorway/front in place, grow the destination backwards and sideways, and extend terrain, field boundary and bounds to retain a walkable apron. Preserve the original play-area routes, obstacles, chokepoints and spawn anchors unless sideways destination growth requires clearance changes. Saved profiles and performance budgets stay unchanged.
+
+## Standalone portrait screen coverage — 28 December 2026
+
+FLOCK-216 reopened: with iOS home-screen `black-translucent` status bars, the host root must reach at least `100vh` in portrait, as well as the rotated game frame. A percentage-height clipping root must not expose a bottom strip. Apply root coverage before bootstrap for the launch splash and retain it through menus and play. Paint uncovered host/root surfaces meadow green; retain the splash artwork and cream recovery card. Preserve rotated safe-area insets, landscape sizing and non-installed browser viewport sizing. Device appearance remains pending phone observation.

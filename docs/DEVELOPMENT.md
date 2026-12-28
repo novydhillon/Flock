@@ -1026,3 +1026,11 @@ FLOCK-221: pending device observation on iPhone Safari and Android Chrome. Remov
 FLOCK-217, pending device observation: compare levels 8, 21, 39 and 100 with the prior build. The doorway should not advance toward the player; explore behind and beside the destination, checking the continuous terrain, exterior field fence, minimap, free-follow camera and barn cutaway. Field hedge density should match the original 1.4 m spacing. Inspect old approach routes and untouched trees, and the clear enlarged destination apron. Deliver a full herd and leave the result screen open; record framing, overlap, motion and frame rate on the device.
 
 After round-3 rework, watch the full pens on levels 21 and 100 for at least six minutes: arrivals should fill the deeper floor, most animals should browse gently, and a browsing animal should keep its heading on the short return. Check this visually alongside frame rate; the fixed-step tests do not establish animation feel or phone performance.
+
+## Standalone portrait root coverage checks — 28 December 2026
+
+FLOCK-216 reopened: pending physical iPhone observation. DOM tests verify root sizing state, frame persistence and inset mapping; they cannot reproduce WebKit web-view clipping or establish rendered coverage.
+
+1. Cold-launch the installed home-screen app upright with the black-translucent status bar. Inspect the entire bottom edge during the splash (also with slow network), landing, meadow selector, kennel, play, Pause and results. No white or cream strip should appear outside the splash. Block splash.webp and confirm the cream splash fallback and readable recovery controls still work, with meadow behind any uncovered host surface.
+2. Check notch/status-bar and home-indicator clearance for splash text, menus, HUD, joystick and Woof. Turn both directions into landscape and back, including while holding the joystick; verify no clipped controls, scrolling host, reload, progress loss or stale inset placement. Background and foreground the app in portrait and repeat.
+3. Repeat upright and landscape in ordinary iPhone Safari with browser bars expanded/collapsed, and Android Chrome. Browser viewport sizing and touch behaviour must remain unchanged. Record device, iOS version and observed stages with the result; these checks remain pending until performed on a phone.

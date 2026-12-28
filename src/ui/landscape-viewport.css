@@ -17,6 +17,15 @@
 }
 /* As in landscape-viewport.js: an installed app's dynamic height stops short of the screen on iOS. */
 @media (aspect-ratio < 1/1) and (display-mode: standalone) {
+  html {
+    /* Expand the clipping root too, before the viewport host module arrives. */
+    min-height: 100vh;
+  }
+  html,
+  body {
+    /* Tokens may not have loaded yet on the first paint. */
+    background: var(--meadow, #779c4d);
+  }
   body > #loading {
     width: 100vh;
   }

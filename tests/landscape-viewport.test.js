@@ -162,3 +162,29 @@ test('the iOS home-screen app covers the whole screen although its window stops 
     dom.window.close();
   }
 });
+
+test('standalone portrait expands the host root as well as the frame and clears it on rotation', () => {
+  for (const standalone of [true, false, undefined]) {
+    const dom = new JSDOM('<body></body>', { url: 'https://example.test' });
+    const win = dom.window;
+    win.innerWidth = 393;
+    win.innerHeight = 793;
+    Object.defineProperty(win.navigator, 'standalone', { value: standalone });
+    mountLandscapeViewport(win);
+    const root = win.document.documentElement;
+    assert.equal(root.style.minHeight, standalone ? '100vh' : '', 'short standalone root must reach the full screen');
+    assert.equal(win.document.body.style.background, 'var(--meadow)', 'uncovered host must paint meadow');
+    assert.equal(root.style.background, 'var(--meadow)', 'root canvas must paint meadow');
+    const frame = win.document.querySelector('iframe');
+    win.innerWidth = 852;
+    win.innerHeight = 393;
+    win.dispatchEvent(new win.Event('resize'));
+    assert.equal(root.style.minHeight, '', 'landscape retains its original root sizing');
+    win.innerWidth = 393;
+    win.innerHeight = 793;
+    win.dispatchEvent(new win.Event('resize'));
+    assert.equal(root.style.minHeight, standalone ? '100vh' : '');
+    assert.equal(win.document.querySelector('iframe'), frame, 'rotation preserves play and menus');
+    dom.window.close();
+  }
+});
