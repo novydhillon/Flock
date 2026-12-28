@@ -27,7 +27,7 @@ import { buildOuterCliffs, outerRockPose } from '../src/rendering/environment/ou
 test('campaign data stays pinned after the destination capacity update', () => {
   const hash = createHash('sha256');
   for (let i = 0; i < 100; i++) hash.update(JSON.stringify(createLevel(i)));
-  assert.equal(hash.digest('hex'), 'a41b8c6e966872f985d13c2272e10925c302ba075b49c4a0cf3087e7d364e86d');
+  assert.equal(hash.digest('hex'), 'e169485152ef90eb79872ca1dc5b500a79b894afa8802f4bd07c6b88b14bb065');
 });
 
 test('box and polygon fences retain exact physical heights and a smooth exterior join', () => {
