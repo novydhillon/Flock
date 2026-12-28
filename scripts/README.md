@@ -234,3 +234,11 @@ FLOCK-156 extends the same asset compiler with optional logical `slot` and `vari
 ## Machine-wide Chrome slots (FLOCK-212)
 
 All agent browser starts use `launchChrome` in `scripts/lib/chrome-session.mjs`; call `closeChrome` in cleanup. Requires Node 22.12+ and installed Chrome for actual launches. No new dependency. The helper claims exclusive PID records under `os.tmpdir()/flock-chrome-slots`, shared by worktrees and processes, before spawning. `FLOCK_MAX_CHROME` accepts a positive integer (default 1; invalid values fall back to 1); agents need human approval to raise it. It polls every 100 ms for up to 15 minutes, then reports holder PIDs and the limit. Browser exit, close and failed launches release the slot. Dead owners are reclaimed only when their browser PID is also dead; incomplete records get a five-second grace period. PID reuse can conservatively keep a slot occupied. Different OS temp directories do not share slots. Tests use temporary directories and injected liveness/clock boundaries: `node --test tests/chrome-slots.test.js`. No publishing effects.
+
+## Livestock clearance audit — FLOCK-217
+
+`node scripts/check-livestock-clearance.mjs [srcDir=src] [seeds=default]` checks that every level has room for its animals. Run it from the repository root with Node 22.12+; seeds are comma-separated integers or `default`. For all 100 levels per seed it opens the gates in memory, moves the largest animal along every route, checks spawn places against the world and each other, compares the herd's circle area with the pen floor, and tries a simple shelf packing. It prints JSON and writes nothing. Failures are listed in the JSON, not in the exit code. A failed shelf packing proves nothing, and a pass does not prove herding or appearance.
+
+`node scripts/check-livestock-clearance.mjs --compare-journeys <base-prefix> <candidate-prefix>` compares two sets of `measure-chokepoints` output saved as `<prefix>-*.jsonl`: totals for completed and full deliveries, then saved counts and times per level. It rejects duplicate levels and mismatched seeds or herds.
+
+The scripted player in `measure-chokepoints.mjs` plans walks round obstacles for Pip and for the animal it drives (FLOCK-217). Results from before that change are not comparable; measure both source trees again with the same script.

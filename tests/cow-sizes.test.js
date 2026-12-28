@@ -8,6 +8,7 @@ import {
   containsTarget,
   targetWorldPoint,
   targetFootprint,
+  openingSteer,
 } from '../src/world/world.js';
 import { stepSimulation } from '../src/simulation/simulation.js';
 
@@ -25,11 +26,11 @@ test('cow size variants are discrete, repeatable, varied across seeds and bounde
       seen.add(scale);
     }
   assert.equal(seen.size, 4);
-  assert.equal(animalScale({ type: 'cow' }), 1);
+  assert.equal(animalScale({ type: 'cow' }), 1.5);
   for (const scale of [NaN, Infinity, -100, 100, 1.13])
-    assert.ok(COW_SCALES.includes(animalScale({ type: 'cow', scale })));
-  assert.equal(animalScale({ type: 'sheep', scale: 1.25 }), 1);
-  assert.ok(Math.abs(animalRadius({ type: 'cow', scale: 1.25 }) - 0.975) < 1e-12);
+    assert.ok(COW_SCALES.some((s) => Math.abs(s * 1.5 - animalScale({ type: 'cow', scale })) < 1e-12));
+  assert.equal(animalScale({ type: 'sheep', scale: 1.25 }), 1.75);
+  assert.ok(Math.abs(animalRadius({ type: 'cow', scale: 1.25 }) - 1.31625) < 1e-12);
 });
 
 test('scaled herds spawn clear of geometry and each other through all100 meadows and custom seeds', () => {
@@ -78,7 +79,7 @@ test('largest cow respects narrow bridge and gate clearance while base cow fits'
           { x: 30, z: 0 },
         ],
         width: 5,
-        bridges: [{ x: 0, z: 0, width: 1.8, length: 7, heading: 0 }],
+        bridges: [{ x: 0, z: 0, width: 2.4, length: 7, heading: 0 }],
       },
     ],
   };
@@ -87,13 +88,34 @@ test('largest cow respects narrow bridge and gate clearance while base cow fits'
   delete cow.bridgeCrossing;
   cow.scale = 1.25;
   assert.equal(bridgeCrossing(level, cow, { ...cow }), null);
-  level.rivers[0].bridges[0] = { ...level.rivers[0].bridges[0], width: 3 };
+  level.rivers[0].bridges[0] = { ...level.rivers[0].bridges[0], width: 3.2 };
   assert.ok(bridgeCrossing(level, cow, { ...cow }), 'largest variant traverses a sufficiently wide deck');
   level.rivers = [];
   level.fenceSegments = [
-    { a: { x: -10, z: 0 }, b: { x: -1.05, z: 0 } },
-    { a: { x: 1.05, z: 0 }, b: { x: 10, z: 0 } },
+    { a: { x: -10, z: 0 }, b: { x: -1.3, z: 0 } },
+    { a: { x: 1.3, z: 0 }, b: { x: 10, z: 0 } },
   ];
   assert.ok(canOccupy(level, 0, 0, animalRadius({ ...cow, scale: 1 })));
   assert.equal(canOccupy(level, 0, 0, animalRadius(cow)), false);
+});
+
+test('every livestock size pressed against a gate post is steered into the gateway', () => {
+  const half = 5;
+  const level = {
+    bounds: { minX: -30, maxX: 30, minZ: -30, maxZ: 30 },
+    target: { x: 0, z: 20, heading: 0, radius: 4 },
+    fenceSegments: [
+      { a: { x: -20, z: 0 }, b: { x: -half, z: 0 } },
+      { a: { x: half, z: 0 }, b: { x: 20, z: 0 } },
+    ],
+    gates: [{ x: 0, z: 0, heading: 0, width: half * 2 }],
+  };
+  for (const animal of [{ type: 'sheep' }, ...COW_SCALES.map((scale) => ({ type: 'cow', scale }))])
+    for (const side of [-1, 1]) {
+      const radius = animalRadius(animal);
+      // Inside the old one-metre margin, yet this body still overlaps the post line.
+      const body = { x: side * (half - radius + 0.02), z: -radius - 0.3 };
+      const steer = openingSteer(level, body, 0, 2, radius);
+      assert.ok(steer.x * side < 0, `${animal.type} radius ${radius}: steer ${steer.x} at ${body.x}`);
+    }
 });

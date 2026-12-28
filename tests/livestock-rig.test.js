@@ -7,6 +7,7 @@ import { livestockVariant, updateGait } from '../src/rendering/animation/livesto
 import { BONE_TEXELS, createLivestockRig, footCycle, poseLivestock } from '../src/rendering/animation/livestock-rig.js';
 import { getModelAsset } from '../src/rendering/model-assets.js';
 import { loadBakedModels } from './helpers/baked-models.js';
+import { animalScale, COW_SCALES } from '../src/simulation/animal-size.js';
 
 const { sampleRate, skinned } = motion.livestock;
 const LEGS = ['FL', 'FR', 'BL', 'BR'];
@@ -46,10 +47,10 @@ function each(title, body) {
 
 const animal = (speed = 0, wander = null) => ({ type, vx: 0, vz: speed, wander });
 /** Steps the gait; `each` runs after every step. `heading` turns at `turning` rad/s. */
-function walk(state, moving, { seconds = 3, dt = 1 / 60, turning = 0, each } = {}) {
+function walk(state, moving, { seconds = 3, dt = 1 / 60, turning = 0, scale = 1, each } = {}) {
   for (let i = 1; i * dt <= seconds + 1e-9; i++) {
     state.turnSpeed = Math.abs(turning);
-    updateGait(state, moving, i * dt * turning, dt, 0);
+    updateGait(state, moving, i * dt * turning, dt, 0, scale);
     each?.(i * dt);
   }
   return state;
@@ -65,6 +66,45 @@ const move = (bone, point, out = new Vector3()) => {
   return out.set(row(0), row(1), row(2));
 };
 const feet = () => rig.legs.map((leg, i) => move(LEGS[i] + 'Lower', leg.rest));
+
+each(
+  'enlarged species and every size variant keep planted hooves stationary in world space',
+  (_, { variants, gaits }) => {
+    for (const perCow of type === 'cow' ? COW_SCALES : [1])
+      for (const variant of variants)
+        for (const speed of [0.6, 2.6, gameplay.simulation.boltSpeed.value]) {
+          const scale = animalScale({ type, scale: perCow }) * variant.scale,
+            dt = 1 / 480,
+            state = walk({}, animal(speed), { scale });
+          let last,
+            samples = 0;
+          walk(state, animal(speed), {
+            scale,
+            dt,
+            seconds: 0.8,
+            each() {
+              state.gait.step.phase = state.gait.phase;
+              write(state);
+              const now = feet(),
+                gait = gaits[state.gait.blend];
+              now.forEach((foot, i) => {
+                if (
+                  last &&
+                  !footCycle(state.gait.phase - gait.offsets[i], gait.duty).lift &&
+                  !footCycle(state.gait.phase - 0.01 - gait.offsets[i], gait.duty).lift
+                ) {
+                  samples++;
+                  const slip = Math.abs(((foot.z - last[i].z) * scale) / dt + speed);
+                  assert.ok(slip < speed * 0.15, `${type} scale ${scale}: hoof slip ${slip} m/s`);
+                }
+              });
+              last = now;
+            },
+          });
+          assert.ok(samples > 20, `${type} scale ${scale}: planted samples ${samples}`);
+        }
+  },
+);
 /** The skinned position of a vertex, on the CPU. */
 const skinned3 = (index) => {
   const { position, skinIndex, skinWeight } = mesh.geometry.attributes,

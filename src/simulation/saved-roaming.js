@@ -39,8 +39,10 @@ export function roamSavedAnimals(level, dt, phaseTime) {
     if (!animal.arrivalRest || animal.arrivalRest.epoch !== epoch) {
       let best = null,
         bestScore = -Infinity;
-      const spacing = GAMEPLAY.saved.patchSpacing,
-        forwardStart = -halfForward * 0.25;
+      // A nearly full pen needs every resting patch, so sample no coarser than the smallest body.
+      const smallest = Math.min(...level.animals.filter((a) => a.saved).map(animalRadius)),
+        spacing = Math.min(GAMEPLAY.saved.patchSpacing, 2 * smallest),
+        forwardStart = -halfForward;
       for (let forward = forwardStart; forward <= halfForward; forward += spacing)
         for (let lateral = -halfLateral; lateral <= halfLateral; lateral += spacing) {
           const point = targetWorldPoint(level.target, forward, lateral);
@@ -122,28 +124,31 @@ export function roamSavedAnimals(level, dt, phaseTime) {
     ) {
       animal.x = before.x;
       animal.z = before.z;
-      if (priorEnergy > 1e-8) {
-        let best = before,
-          energy = priorEnergy;
-        for (let direction = 0; direction < 16; direction++) {
-          const travel = Math.min(0.45, GAMEPLAY.saved.maximumSpeed) * dt;
-          const angle = (direction * Math.PI) / 8,
-            p = { x: before.x + Math.sin(angle) * travel, z: before.z + Math.cos(angle) * travel };
-          if (
-            !canOccupy(level, p.x, p.z, radius) ||
-            !containsTarget(level.target, p, radius) ||
-            !hasClearGroundPath(level, before, p, radius)
-          )
-            continue;
-          const candidate = crowdEnergy(p);
-          if (candidate < energy - 1e-10) {
-            best = p;
-            energy = candidate;
-          }
+      // A clear animal can still have its social steering pressed into a wall.
+      // Take an equally clear step toward its reservation instead of freezing.
+      let best = before,
+        energy = priorEnergy,
+        goalDistance = distance(before, goal.point);
+      for (let direction = 0; direction < 16; direction++) {
+        const travel = Math.min(0.45, GAMEPLAY.saved.maximumSpeed) * dt;
+        const angle = (direction * Math.PI) / 8,
+          p = { x: before.x + Math.sin(angle) * travel, z: before.z + Math.cos(angle) * travel };
+        if (
+          !canOccupy(level, p.x, p.z, radius) ||
+          !containsTarget(level.target, p, radius) ||
+          !hasClearGroundPath(level, before, p, radius)
+        )
+          continue;
+        const candidate = crowdEnergy(p);
+        const remaining = distance(p, goal.point);
+        if (candidate < energy - 1e-10 || (Math.abs(candidate - energy) <= 1e-10 && remaining < goalDistance)) {
+          best = p;
+          energy = candidate;
+          goalDistance = remaining;
         }
-        animal.x = best.x;
-        animal.z = best.z;
       }
+      animal.x = best.x;
+      animal.z = best.z;
     }
     animal.vx = (animal.x - before.x) / dt;
     animal.vz = (animal.z - before.z) / dt;

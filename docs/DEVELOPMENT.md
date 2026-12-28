@@ -977,6 +977,17 @@ FLOCK-162, FLOCK-214 and FLOCK-215. Pending until someone observes them on a pho
 5. Check that shadows follow the legs and lowered heads, and that sheep stand properly on hills and bridges.
 6. Restart, change level and pause. Sheep should keep their looks on a restart, freeze during a pause, and never flash or show another flock's pose.
 
+
+## Livestock size phone checks — 27 December 2026
+
+FLOCK-217. Pending until someone observes them on a phone. Light horn and wool overlap in a crowd is accepted. Headless evidence is in the [validation runbook](validation/P0-P1.md#flock-217-livestock-size-validation--27-december-2026). On Android Chrome and iPhone Safari:
+
+1. Compare sheep and every cow size/coat beside Pip: sheep are 1.75×, cows 1.5× their previous drawn size, cows remain larger than sheep and the dogs are unchanged. Check normal camera framing and visibility at screen edges.
+2. Watch walking, trotting, bolting, starting, stopping, grazing and pivoting. Check planted hooves, muzzle reach, shadows and horns/wool at the new size; pause and resume.
+3. Herd through the tutorial bridge and the narrow crossings, 8 m gates and 7 m destination entrances. Check rails, posts, gate panels and animal contact from several headings, including the largest horned cows.
+4. Try full delivery in levels 8, 16, 21, 41, 66 and 100 and record the delivered count, remaining animals and crowding. Compare crowd flow and remaining animals with the base build; do not sign off all-level completion from route tests.
+5. Reload an existing profile, restart and replace levels. Check retained progress/rewards, fresh safe spawns, barn cutaways and saved-animal roaming; record touch feel, frame rate and heat over two minutes.
+
 ## Cow phone checks — 27 December 2026
 
 FLOCK-163. Pending until someone observes them on a phone, on Android Chrome (WebGPU) and iPhone Safari:

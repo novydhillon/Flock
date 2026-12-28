@@ -121,7 +121,7 @@ test('delivered mixed herd and all cow sizes occupy available space without over
   l.result = { saved: 12, total: 12, score: 300 };
   l.delivery = { remaining: 18 };
   l.animals.forEach((a, id) =>
-    Object.assign(a, targetWorldPoint(l.target, -5 + (id % 3) * 2.2, (Math.floor(id / 3) - 1.5) * 2.2), {
+    Object.assign(a, targetWorldPoint(l.target, -5 + (id % 3) * 3, (Math.floor(id / 3) - 1.5) * 3), {
       saved: true,
     }),
   );

@@ -56,7 +56,9 @@ export function updateGait(state, animal, heading, dt, index, scale = 1) {
   gait.chosen = animal.wander?.bolting ? gaits.length - 1 : chooseGait(config, gait.chosen, ground);
   gait.blend += (gait.chosen - gait.blend) * ease(stride.blendRate);
   if (Math.abs(gait.chosen - gait.blend) < 0.01) gait.blend = gait.chosen;
-  gait.moving += (smooth(speed, 0.05, 0.4) - gait.moving) * ease(stride.easeRate);
+  // Blend the start in world speed: a larger animal's slower local cycle still
+  // has to sweep the full ground distance once it is walking steadily.
+  gait.moving += (smooth(speed * scale, 0.05, 0.4) - gait.moving) * ease(stride.easeRate);
   // A planted hoof can only sweep as far as the leg reaches. Past that the stride stops growing and quickens instead.
   const length = Math.min(
     stride.base + stride.perSpeed * speed,

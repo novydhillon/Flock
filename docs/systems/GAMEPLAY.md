@@ -257,6 +257,19 @@ Buddy retains a check destination, walks there at a calm speed, then pauses for 
 Pip remains player-controlled. Input now handles lost pointer capture as cancellation: clear drag movement and do not count it as a tap or bark. Tests establish that idle Pip stays fixed while Buddy works. This is a concrete stale-input fix; it does not establish that capture loss caused the reported phone circling.
 
 
+## Livestock size and clearance — 27 December 2026
+
+FLOCK-217: `simulation/animal-size.js` owns `SPECIES_SIZE` (sheep 1.75, cow 1.5), layered over the discrete cow sizes. `animalScale` is the drawn size. `animalRadius` is the collision clearance: the reference radius in `gameplay.json` × `animalScale` × `CLEARANCE_FRACTION` (0.9). Sheep clear 0.866 m; cows clear 1.053 m to 1.316 m. The fraction lets the largest herds fit their pens (at the full factor, seven default levels needed up to 1% more circle area than the pen floor). Clearance does not cover horns or loose wool. Dogs and model variants are unchanged, and the simulation still imports no rendering code.
+
+What follows the size:
+
+- **Spawning.** `createLevel` moves an animal only when its seed-grid place is no longer clear, largest first, after trees and rocks are placed. It uses no layout random numbers, so everything in a level except animal positions is identical to before. The herd stays within 18 m of the spawn, ahead of Pip, and within the width of a broad starter bridge.
+- **Gateways.** `openingSteer` treats an animal as lined up with a gateway only when its own clearance fits, not a fixed 1 m.
+- **The pen.** `roamSavedAnimals` samples resting places over the whole floor, no coarser than the smallest body, and a delivered animal pressed against a wall takes any equally clear step toward its place instead of freezing.
+- **Presentation.** Barn cutaways use the same clearance. The gait blends its start in world speed, so a larger animal's slower local cycle does not slide its hooves.
+
+Animal positions, `saved` flags and resting places are per-level state, not saved progress, so old profiles need no migration. [Validation and scripted journeys](../validation/P0-P1.md#flock-217-livestock-size-validation--27-december-2026).
+
 ## Queuing at crossings — 20 October 2026
 
 A pressured animal heading into a bridge deck, the destination entrance or an open gate narrower than 9 m (the 8 m gates of levels 3–5) keeps to a lane. Openings 9 m or wider, the 10 m gates from level 6 and level 2's broad 11.75 m deck, get no queuing; lane aiming and deck commitment still apply on the broad deck. A queuing animal follows the one ahead instead of surging and reversing, and can wait behind a blocked animal for at most 3 s, then pushes for 2 s before yielding again. Walking onto a deck from up to 3 m before its end commits the animal to the far bank, but only while Pip or Buddy is pressing it, it is lined up with the deck, and it is not heading back over a bridge it already crossed. Pip can still turn a flock back before it commits. See [architecture](../ARCHITECTURE.md#crossing-bottlenecks-f-herd-005-f-world-001--20-october-2026) and [tracker](../ISSUES.md).

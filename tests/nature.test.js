@@ -413,7 +413,7 @@ test('butterfly wings share the requested palette in one batch with reproducible
 // FLOCK-118: the CPU optimisations must not change what the wildlife does. The
 // fingerprint covers every creature's state every half second and the final
 // instance matrices, with a dog crossing the meadow so some creatures flee and
-// birds take off and land. Expected hashes were recorded before the change.
+// birds take off and land. FLOCK-217 fixtures include the new clear animal positions.
 function wildlifeFingerprint(index, frames = 2400) {
   const level = createLevel(index);
   const nature = new MeadowNature(new THREE.Scene());
@@ -439,9 +439,9 @@ function wildlifeFingerprint(index, frames = 2400) {
 
 test('wildlife behaviour and poses are pinned for seeded levels', () => {
   const expected = {
-    0: '93d047901a2853e7d86803fa40103e9a83ab583e',
-    24: '83fa25c1230da8041b8be1ad8fd1ff906509ab90',
-    99: '9f97e69328bff4c9787224da3b992d80465cf072',
+    0: 'f1efb7ca9fa753982532ada287b71a699e2841af',
+    24: '5da4c5f077ec593125209aad49ca1e1461c7a763',
+    99: '55104801f097373c34865386ae2038bbf730894a',
   };
   for (const [index, hash] of Object.entries(expected))
     assert.equal(wildlifeFingerprint(Number(index)), hash, `level ${Number(index) + 1}`);

@@ -237,9 +237,9 @@ test('safe placement uses sheep/cow physical radii and canOccupy', () => {
     animal = level.animals[0],
     calls = [];
   for (const [type, scale, radius] of [
-    ['cow', 1, 0.78],
-    ['cow', 1.25, 0.78 * 1.25],
-    ['sheep', 1.25, 0.55],
+    ['cow', 1, 0.78 * 1.5 * 0.9],
+    ['cow', 1.25, 0.78 * (1.5 * 1.25) * 0.9],
+    ['sheep', 1.25, 0.55 * 1.75 * 0.9],
   ]) {
     animal.type = type;
     animal.scale = scale;

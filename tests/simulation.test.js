@@ -73,7 +73,10 @@ test('a group of four livestock settles in stable nested bands scaled to the res
         stepSimulation(level, dog, { allowIdleWander: true }, 0.05, { helper: buddy ? 1 : 0 });
       }
       const base = 4 + animalRadius(animal);
-      const expected = base * (buddy ? 0.82 : 1) * [2 / 3, 1, 1, 1 / 3][id];
+      const expected = Math.max(
+        base * (buddy ? 0.82 : 1) * [2 / 3, 1, 1, 1 / 3][id],
+        0.62 * (buddy ? 0.82 : 1) + animalRadius(animal),
+      );
       assert.ok(
         Math.abs(distance(animal, resting) - expected) < 0.025,
         `id ${id}, Buddy ${buddy}: ${distance(animal, resting)}`,

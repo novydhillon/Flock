@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { animalRadius } from '../src/simulation/animal-size.js';
 import assert from 'node:assert/strict';
 import {
   createLevel,
@@ -118,14 +119,18 @@ test('every route in all 100 levels is traversable by cows and actual ground bod
     for (const gate of l.gates) gate.open = true;
     assert.ok(canOccupy(l, l.dog.x, l.dog.z, 0.62), `dog spawn ${index}`);
     assert.ok(
-      l.animals.every((a) => canOccupy(l, a.x, a.z, a.type === 'cow' ? 0.78 : 0.55)),
+      l.animals.every((a) => canOccupy(l, a.x, a.z, animalRadius(a))),
       `flock spawns ${index}`,
     );
     for (const route of l.routes) {
       const body = { ...l.spawn };
       for (const p of route.points) {
-        assert.ok(hasClearGroundPath(l, body, p, 0.8), `cow corridor level ${index} ${route.id} ${JSON.stringify(p)}`);
-        moveBody(l, body, p.x - body.x, p.z - body.z, 0.8);
+        const radius = animalRadius({ type: 'cow', scale: 1.25 });
+        assert.ok(
+          hasClearGroundPath(l, body, p, radius),
+          `cow corridor level ${index} ${route.id} ${JSON.stringify(p)}`,
+        );
+        moveBody(l, body, p.x - body.x, p.z - body.z, radius);
         assert.ok(distance(body, p) < 0.001, `body actually reaches route sample ${index}`);
       }
       assert.ok(distance(body, l.target) < 0.001);

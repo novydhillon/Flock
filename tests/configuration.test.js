@@ -108,8 +108,11 @@ test('genuine body module consumes documented clearance radii', async () => {
   document.body.sheepRadius.value = 0.65;
   document.body.cowRadius.value = 0.9;
   const sizes = await configuredModule('simulation/animal-size.js', document);
-  assert.equal(sizes.animalRadius({ type: 'sheep' }), 0.65);
-  assert.equal(sizes.animalRadius({ type: 'cow', scale: 1.25 }), 0.9 * 1.25);
+  assert.equal(sizes.animalRadius({ type: 'sheep' }), 0.65 * sizes.SPECIES_SIZE.sheep * sizes.CLEARANCE_FRACTION);
+  assert.equal(
+    sizes.animalRadius({ type: 'cow', scale: 1.25 }),
+    0.9 * 1.25 * sizes.SPECIES_SIZE.cow * sizes.CLEARANCE_FRACTION,
+  );
 });
 
 test('native module import fails before gameplay for missing consumed settings', async () => {

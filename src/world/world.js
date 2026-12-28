@@ -889,29 +889,6 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
       }
     }
   }
-  // Larger variants may touch a neighbour in the legacy spawn grid. Move
-  // only those cows to the nearest clear deterministic sample; this consumes
-  // no layout RNG and leaves sheep and generated terrain unchanged.
-  for (const animal of level.animals) {
-    if (animal.type !== 'cow') continue;
-    const radius = animalRadius(animal),
-      origin = { x: animal.x, z: animal.z };
-    const clear = (p) =>
-      canOccupy(level, p.x, p.z, radius) &&
-      level.animals.every((other) => other === animal || distance(p, other) >= radius + animalRadius(other) + 0.01);
-    if (clear(origin)) continue;
-    let placed = false;
-    for (let ring = 1; ring <= 40 && !placed; ring++)
-      for (let direction = 0; direction < 24; direction++) {
-        const angle = (direction * Math.PI) / 12,
-          p = { x: origin.x + Math.cos(angle) * ring * 0.1, z: origin.z + Math.sin(angle) * ring * 0.1 };
-        if (clear(p)) {
-          Object.assign(animal, p);
-          placed = true;
-          break;
-        }
-      }
-  }
   // Trees never intrude on a viable herd corridor or on spawns/destinations.
   const addTree = (p, radius, grove) => {
     if (distance(p, spawn) < 14 || distance(p, target) < target.radius + 10 || !canOccupy(level, p.x, p.z, radius + 1))
@@ -961,6 +938,41 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
     }
   }
   addPastureRocks(level, (x, z, radius) => canOccupy(level, x, z, radius));
+  // Repair the compact seed grid against the scaled species clearance.
+  // This consumes no layout RNG and leaves generated terrain unchanged.
+  // Keep the flock compact, ahead of Pip and within the width of a broad
+  // starter bridge, as the seed grid did.
+  const placedAnimals = [];
+  const spawnForward = yawVector(heading),
+    broadBridge = level.rivers.flatMap((r) => r.bridges).find((b) => b.width >= 9);
+  for (const animal of [...level.animals].sort((a, b) => animalRadius(b) - animalRadius(a) || a.id - b.id)) {
+    const radius = animalRadius(animal),
+      origin = { x: animal.x, z: animal.z };
+    const clear = (p) =>
+      distance(p, spawn) < 18 &&
+      (p.x - level.dog.x) * spawnForward.x + (p.z - level.dog.z) * spawnForward.z > 2 &&
+      (!broadBridge ||
+        Math.abs((p.x - spawn.x) * spawnForward.z - (p.z - spawn.z) * spawnForward.x) <
+          broadBridge.width / 2 - radius - 0.18) &&
+      placedAnimals.every((other) => distance(p, other) >= radius + animalRadius(other) + 0.01) &&
+      canOccupy(level, p.x, p.z, radius);
+    if (clear(origin)) {
+      placedAnimals.push(animal);
+      continue;
+    }
+    let placed = false;
+    for (let ring = 1; ring <= 120 && !placed; ring++)
+      for (let direction = 0; direction < 24; direction++) {
+        const angle = (direction * Math.PI) / 12,
+          p = { x: origin.x + Math.cos(angle) * ring * 0.1, z: origin.z + Math.sin(angle) * ring * 0.1 };
+        if (clear(p)) {
+          Object.assign(animal, p);
+          placed = true;
+          break;
+        }
+      }
+    placedAnimals.push(animal);
+  }
   return level;
 }
 
@@ -1187,7 +1199,7 @@ export function openingSteer(level, body, vx, vz, radius = 0.78) {
   }
   const f = yawVector(opening.heading),
     u = (opening.x - body.x) * f.z - (opening.z - body.z) * f.x;
-  if (Math.abs(u) < opening.width / 2 - 1) return { x: 0, z: 0 };
+  if (Math.abs(u) < opening.width / 2 - Math.max(1, radius)) return { x: 0, z: 0 };
   return {
     x: f.z * Math.sign(u) * Math.min(2.4, speed * 0.8 + 0.5),
     z: -f.x * Math.sign(u) * Math.min(2.4, speed * 0.8 + 0.5),
