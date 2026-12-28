@@ -328,20 +328,20 @@ each('starting and stopping ease in and out, and lean the body', () => {
   feet().forEach((foot, i) => assert.ok(foot.distanceTo(rig.legs[i].rest) < 0.005, 'it stops on its rest stance'));
 });
 
-each('turning bends the animal towards the turn and steps on the spot', (species) => {
+each('moving turns bend the animal and drive stepping with translation', (species) => {
   const nose = new Vector3(...species.nose);
   for (const side of [1, -1]) {
-    const state = walk({}, animal(), { turning: side * 2 });
+    const state = walk({}, animal(2), { turning: side * 2 });
     write(state);
     assert.ok(move('Head', nose).x * side > 0.05, 'the head leads');
     const spots = new Set();
-    walk(state, animal(), {
+    walk(state, animal(2), {
       turning: side * 2,
       seconds: 0.6,
       each: () => (write(state), spots.add(feet()[0].x.toFixed(2) + feet()[0].z.toFixed(2))),
     });
     assert.ok(spots.size > 3, 'the hooves step round');
-    assert.equal(state.gait.travel, 0, 'without walking off');
+    assert.ok(state.gait.travel > 0, 'turn stepping requires travel');
   }
 });
 

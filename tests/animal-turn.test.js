@@ -5,10 +5,10 @@ for (const [type, seconds] of [
   ['sheep', 0.5],
   ['cow', 0.75],
 ]) {
-  test(`${type} quarter turn timing and stationary walking at multiple frame rates`, () => {
+  test(`${type} moving quarter turn timing and stationary hold at multiple frame rates`, () => {
     for (const fps of [30, 60, 120]) {
       const pose = { rotation: { y: 0 }, userData: {} },
-        animal = { type, heading: Math.PI / 2, vx: 0, vz: 0 };
+        animal = { type, heading: Math.PI / 2, vx: 5, vz: 0 };
       const frames = seconds * fps;
       for (let i = 0; i < Math.floor(frames); i++) {
         const before = pose.rotation.y;
@@ -19,13 +19,19 @@ for (const [type, seconds] of [
       if (frames % 1) updateAnimalTurn(pose, animal, (frames % 1) / fps);
       assert.ok(Math.abs(pose.rotation.y - Math.PI / 2) < 1e-10);
       updateAnimalTurn(pose, animal, 1 / fps);
-      assert.ok(animalGaitSpeed(animal, pose.userData.turnSpeed) < 1e-10);
+      assert.equal(animalGaitSpeed(animal, pose.userData.turnSpeed), 5);
+      animal.vx = 0;
+      animal.heading += 1;
+      const held = pose.rotation.y;
+      updateAnimalTurn(pose, animal, 1 / fps);
+      assert.equal(pose.rotation.y, held);
+      assert.equal(animalGaitSpeed(animal, 10), 0);
     }
   });
 }
 test('shortest wraparound, pause and moving gait', () => {
   const pose = { rotation: { y: Math.PI - 0.1 }, userData: {} },
-    animal = { type: 'sheep', heading: -Math.PI + 0.1, vx: 0, vz: 0 };
+    animal = { type: 'sheep', heading: -Math.PI + 0.1, vx: 5, vz: 0 };
   updateAnimalTurn(pose, animal, 0.1);
   assert.ok(Math.abs(pose.rotation.y - (Math.PI + 0.1)) < 1e-10);
   const frozen = structuredClone(pose);

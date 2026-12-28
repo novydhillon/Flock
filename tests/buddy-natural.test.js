@@ -4,10 +4,11 @@ import { stepSimulation } from '../src/simulation/simulation.js';
 import { updateAnimalTurn } from '../src/rendering/animation/animal-turn.js';
 import { updateGrazing } from '../src/rendering/animation/grazing.js';
 import { canOccupy } from '../src/world/world.js';
+import gameplay from '../src/config/gameplay.json' with { type: 'json' };
 import { animalRadius } from '../src/simulation/animal-size.js';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const center = (as) => as.reduce((p, a) => ({ x: p.x + a.x / as.length, z: p.z + a.z / as.length }), { x: 0, z: 0 });
-function fixture(count = 65, spacing = 2.4) {
+function fixture(count = 65, spacing = 3.8) {
   const animals = Array.from({ length: count }, (_, id) => ({
     id,
     type: id % 2 ? 'cow' : 'sheep',
@@ -16,7 +17,7 @@ function fixture(count = 65, spacing = 2.4) {
     z: (Math.floor(id / 13) - 2) * spacing,
     vx: 1.5,
     vz: 0,
-    heading: Math.PI / 2,
+    heading: id * 2.399963,
     saved: false,
     nextWanderCheck: 1e9,
   }));
@@ -43,7 +44,8 @@ function tick(l, poses) {
     buddy = { ...l.helpers[0] };
   const result = stepSimulation(l, l.dog, {}, 0.05, { helper: 2 });
   l.animals.forEach((a, i) => {
-    assert.ok(distance(a, before[i]) < 0.12, 'animal takes physical steps rather than teleporting');
+    const cap = a.type === 'cow' ? gameplay.simulation.cowSpeed.value : gameplay.simulation.sheepSpeed.value;
+    assert.ok(distance(a, before[i]) <= cap * 0.05 + 1e-8, 'physical steps obey the enlarged species speed cap');
     assert.ok(canOccupy(l, a.x, a.z, animalRadius(a)));
     updateAnimalTurn(poses[i], a, 0.05);
     updateGrazing(poses[i], a, l, 0.05);
@@ -122,8 +124,8 @@ test('hard surfaces do not cause browsing toward nearby grass or grass grazing o
   l.roads = [
     {
       points: [
-        { x: -40, z: -4.8 },
-        { x: 40, z: -4.8 },
+        { x: -40, z: l.animals[0].z },
+        { x: 40, z: l.animals[0].z },
       ],
       width: 5,
     },
@@ -137,7 +139,7 @@ test('hard surfaces do not cause browsing toward nearby grass or grass grazing o
   );
   assert.ok(
     headings.size >= 6,
-    'animals on a path choose individual resting orientations without walking toward grass',
+    'animals on a path retain individual resting orientations without walking toward grass',
   );
   assert.ok(
     l.animals.every((a, j) => distance(a, initial[j]) < 0.25),

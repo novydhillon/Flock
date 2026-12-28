@@ -230,7 +230,7 @@ test('later organic trails visibly reverse their lateral travel and navigation f
   }
 });
 
-test('curved-bank custom seeds keep the whole spawn grid safe, compact, and ahead of Pip', () => {
+test('curved-bank custom seeds keep the body-spaced spawn safe, bounded, and ahead of Pip', () => {
   const seeds = [5, 30, 31, 38, 41, 48, 73, 80, 82, 88, 102, 113, 119, 125, 162, 195];
   for (const index of [0, 1, 2, 3, 4, 5, 15, 40, 99])
     for (const seed of seeds) {
@@ -238,16 +238,19 @@ test('curved-bank custom seeds keep the whole spawn grid safe, compact, and ahea
         f = { x: Math.sin(l.startHeading), z: Math.cos(l.startHeading) };
       assert.ok(canOccupy(l, l.dog.x, l.dog.z, 0.62), `dog ${index}/${seed}`);
       for (const animal of l.animals) {
-        const r = animal.type === 'cow' ? 0.78 : 0.55;
+        const r = animalRadius(animal);
         assert.ok(canOccupy(l, animal.x, animal.z, r), `safe spawn ${index}/${seed}/${animal.id}`);
         assert.ok((animal.x - l.dog.x) * f.x + (animal.z - l.dog.z) * f.z > 2, `dog stays behind ${index}/${seed}`);
         for (const other of l.animals)
           if (other.id > animal.id) {
-            const otherRadius = other.type === 'cow' ? 0.78 : 0.55;
+            const otherRadius = animalRadius(other);
             assert.ok(distance(animal, other) > r + otherRadius, `separated spawn ${index}/${seed}`);
           }
       }
-      assert.ok(Math.max(...l.animals.map((a) => distance(a, l.spawn))) < 18, `compact herd ${index}/${seed}`);
+      assert.ok(
+        Math.max(...l.animals.map((a) => distance(a, l.spawn))) < 18 * 1.75,
+        `body-scaled spawn extent ${index}/${seed}`,
+      );
     }
 });
 test('rotated bridge side rails block dry-end shortcuts but permit walking around open ends', () => {

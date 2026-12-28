@@ -85,13 +85,13 @@
       "max": 20
     },
     "sheepSpeed": {
-      "value": 4.2,
+      "value": 5.8,
       "_comment": "Maximum ordinary sheep speed in world units per second.",
       "min": 0,
       "max": 20
     },
     "cowSpeed": {
-      "value": 3.3,
+      "value": 4.5,
       "_comment": "Maximum ordinary cow speed in world units per second.",
       "min": 0,
       "max": 20
@@ -133,7 +133,7 @@
       "max": 50
     },
     "cohesionDistance": {
-      "value": 2.6,
+      "value": 3.6,
       "_comment": "Neighbor-center distance in world units before cohesion begins.",
       "min": 0,
       "max": 10
@@ -155,6 +155,126 @@
       "_comment": "Player attendance distance beyond destination radius in world units.",
       "min": 0,
       "max": 30
+    },
+    "comfortableGap": {
+      "value": 0.4,
+      "_comment": "Reference-body surface gap as a fraction of the pair radii.",
+      "min": 0,
+      "max": 60
+    },
+    "separationStrength": {
+      "value": 2.5,
+      "_comment": "Comfortable-space repulsion strength.",
+      "min": 0,
+      "max": 60
+    },
+    "turnRadiusFactor": {
+      "value": 1.1,
+      "_comment": "Minimum moving turn radius in physical body radii.",
+      "min": 0,
+      "max": 60
+    },
+    "turnMinimumSpeed": {
+      "value": 0.15,
+      "_comment": "Below this measured speed heading is held.",
+      "min": 0,
+      "max": 60
+    },
+    "initialStandSeconds": {
+      "value": 3,
+      "_comment": "Unattended seeded spawn standing time.",
+      "min": 0,
+      "max": 60
+    },
+    "carrySeconds": {
+      "value": 12,
+      "_comment": "Minimum post-pressure travel duration, seconds.",
+      "min": 0,
+      "max": 60
+    },
+    "carryInfluenceSeconds": {
+      "value": 2,
+      "_comment": "Additional travel seconds per metre of Influence signal boost.",
+      "min": 0,
+      "max": 60
+    },
+    "carryEndFraction": {
+      "value": 0.35,
+      "_comment": "Fraction of departing speed at end of travel memory.",
+      "min": 0,
+      "max": 60
+    },
+    "crossingSheepSpeed": {
+      "value": 3.2,
+      "_comment": "Committed sheep crossing speed.",
+      "min": 0,
+      "max": 60
+    },
+    "crossingCowSpeed": {
+      "value": 2.7,
+      "_comment": "Committed cow crossing speed.",
+      "min": 0,
+      "max": 60
+    },
+    "openingCohesionDistance": {
+      "value": 2.6,
+      "_comment": "Cohesion distance while passing a constrained opening or in a destination.",
+      "min": 0,
+      "max": 20
+    },
+    "openingFunnelDistance": {
+      "value": 18,
+      "_comment": "Distance from a bridge, open gate or destination over which comfortable spacing blends smoothly into opening squeeze.",
+      "min": 0,
+      "max": 40
+    },
+    "openingSheepSpeed": {
+      "value": 4.2,
+      "_comment": "Controlled speed cap in a constrained opening or destination.",
+      "min": 0,
+      "max": 20
+    },
+    "openingCowSpeed": {
+      "value": 3.3,
+      "_comment": "Controlled speed cap in a constrained opening or destination.",
+      "min": 0,
+      "max": 20
+    },
+    "carryMinimumSpeed": {
+      "value": 0,
+      "_comment": "Minimum departing cruise pace before the travel decay.",
+      "min": 0,
+      "max": 10
+    },
+    "carryMaximumSpeed": {
+      "value": 1.5,
+      "_comment": "Maximum departing cruise pace to keep release controllable.",
+      "min": 0,
+      "max": 10
+    },
+    "carrySpeedFraction": {
+      "value": 0.45,
+      "_comment": "Fraction of departing herded speed retained as cruise.",
+      "min": 0,
+      "max": 10
+    },
+    "spawnReach": {
+      "value": 35,
+      "_comment": "Maximum comfortable spawn distance from the seeded flock origin.",
+      "min": 1,
+      "max": 100
+    },
+    "spawnSearchReach": {
+      "value": 40,
+      "_comment": "Maximum deterministic repair search distance around a seeded spawn.",
+      "min": 1,
+      "max": 100
+    },
+    "spacingRecoveryTolerance": {
+      "value": 0.08,
+      "_comment": "Small comfortable-space deviations that do not relocate an established holding patch.",
+      "min": 0,
+      "max": 1
     }
   },
   "bark": {

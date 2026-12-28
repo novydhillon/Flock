@@ -14,6 +14,7 @@ import {
 import { stepSimulation } from '../src/simulation/simulation.js';
 import { upgradeEffects } from '../src/progression/progression.js';
 
+import { animalRadius } from '../src/simulation/animal-size.js';
 import gameplay from '../src/config/gameplay.json' with { type: 'json' };
 
 const unit = (x, z) => {
@@ -90,7 +91,7 @@ function herdThroughLevel(level, seconds = 400, upgrades = { speed: 3, flock: 3,
         .sort((a, b) => a.info.progress - a.info.distance - (b.info.progress - b.info.distance));
       const { animal, info } = ranked[0];
       const nearDestination = info.progress > info.length - 20;
-      const radius = animal.type === 'cow' ? 0.78 : 0.55;
+      const radius = animalRadius(animal);
       const awaitingAttendance = distance(animal, level.target) < level.target.radius - radius * 0.5;
       const aim = nearDestination
         ? destinationApproach(level, animal)

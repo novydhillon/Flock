@@ -371,6 +371,7 @@ test('separated flocks and single animals do not attract or align across the gap
     const level = meadow(herd),
       left = meadow(structuredClone(herd.filter((a) => a.x < 0))),
       right = meadow(structuredClone(herd.filter((a) => a.x > 0)));
+    for (const l of [level, left, right]) l.dog = { x: -70, z: -70 };
     run(level, 60, {});
     run(left, 60, {});
     run(right, 60, {});

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Measure herd behaviour at bridges, gates and the destination entrance.
-// Usage: node scripts/measure-chokepoints.mjs [levels] [seeds] [srcDir] [tracePath] [playerPolicy]
+// Usage: node scripts/measure-chokepoints.mjs [levels] [seeds] [srcDir] [tracePath] [playerPolicy] [maximumSeconds]
 // Prints one JSON line per run. A scripted player herds the rearmost animal
 // (the herding-journey policy, but an animal far off the trail ahead of the
 // flock does not count as rearmost, and Pip keeps its target unless another is
@@ -16,8 +16,11 @@ const [
   srcArg = 'src',
   tracePath,
   playerPolicy = 'rearmost-v1',
+  maximumSeconds = '600',
 ] = process.argv.slice(2);
 if (!['rearmost-v1', 'rearmost-bark-v2'].includes(playerPolicy)) throw Error('Unknown player policy');
+if (!(Number(maximumSeconds) > 0 && Number.isFinite(Number(maximumSeconds))))
+  throw Error('maximumSeconds must be positive and finite');
 if (tracePath) writeFileSync(tracePath, '');
 const src = pathToFileURL(resolve(srcArg)).href;
 const W = await import(`${src}/world/world.js`);
@@ -42,7 +45,7 @@ const unit = (x, z) => {
 };
 const yaw = (h) => ({ x: Math.sin(h), z: Math.cos(h) });
 const DT = 0.05,
-  SECONDS = 600,
+  SECONDS = Number(maximumSeconds),
   routeId = 'route-0',
   upgrades = { speed: 3, flock: 3, drone: 3 };
 

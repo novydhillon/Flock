@@ -19,3 +19,19 @@ export const animalRadius = (animal) =>
   animal?.type === 'cow'
     ? GAMEPLAY.body.cowRadius * animalScale(animal) * CLEARANCE_FRACTION
     : GAMEPLAY.body.sheepRadius * SPECIES_SIZE.sheep * CLEARANCE_FRACTION;
+
+// Social room uses drawn envelopes; collision clearance stays squeeze-capable.
+export const comfortableDistance = (a, b) =>
+  ((animalRadius(a) + animalRadius(b)) / CLEARANCE_FRACTION) * (1 + GAMEPLAY.simulation.comfortableGap);
+
+export function movingHeading(animal, previous, travel, dt) {
+  const heading = previous ?? 0;
+  if (travel < GAMEPLAY.simulation.turnMinimumSpeed * dt) return heading;
+  const target = Math.atan2(animal.vx, animal.vz);
+  const delta = Math.atan2(Math.sin(target - heading), Math.cos(target - heading));
+  const limit = travel / (animalRadius(animal) * GAMEPLAY.simulation.turnRadiusFactor);
+  return heading + Math.max(-limit, Math.min(limit, delta));
+}
+
+export const HERD_SPAWN_REACH = GAMEPLAY.simulation.spawnReach;
+export const HERD_SPAWN_SEARCH_REACH = GAMEPLAY.simulation.spawnSearchReach;

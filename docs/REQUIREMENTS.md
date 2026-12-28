@@ -1092,3 +1092,10 @@ FLOCK-221: approved 27 December 2026. This supersedes the green-background silve
 ## Preserve the destination approach — 28 December 2026
 
 FLOCK-217, explicit owner permission: "Feel free to increase the size of the level to accommodate the larger pens/barns and animals." Keep the old destination doorway/front in place, grow the destination backwards and sideways, and extend terrain, field boundary and bounds to retain a walkable apron. Preserve the original play-area routes, obstacles, chokepoints and spawn anchors unless sideways destination growth requires clearance changes. Saved profiles and performance budgets stay unchanged.
+
+
+## Herd movement after body enlargement — 28 December 2026 (FLOCK-224)
+
+This section supersedes earlier stationary livestock turning and social approach to Pip. Livestock start standing with seed-deterministic varied headings and comfortable room based on drawn body size. Heading changes require measurable translation and a bounded body-scaled turn radius; grazing preparation may look with the head while the body holds still. Resting Pip does not attract livestock.
+
+Ordinary separation uses comfortable space; collision clearance permits temporary compression at gates, bridges and inside destinations. Flocks recover space after leaving constrained ground. Herd pressure and speed scale with enlarged species, with controlled crossing speeds. After Pip disengages, animals retain their herding direction for at least ten seconds (currently twelve), extended by the existing Influence upgrade, decelerating before unattended browsing. Barriers and destination attendance still apply. Countdown, progression and saved profiles are unchanged; delivery measurements report balance effects rather than retuning them.

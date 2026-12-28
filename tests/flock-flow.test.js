@@ -39,7 +39,10 @@ test('leaders keep moving with the flock in all four directions instead of recoi
       stepSimulation(level, level.dog, {}, 0.05);
       assert.ok(front.vx * x + front.vz * z > 0.1, 'front never turns backward toward the group centre');
     }
-    assert.ok((front.x - start.x) * x + (front.z - start.z) * z > 1, 'front continues the group journey');
+    assert.ok(
+      (front.x - start.x) * x + (front.z - start.z) * z > 1,
+      `front continues the group journey: ${(front.x - start.x) * x + (front.z - start.z) * z}`,
+    );
   }
 });
 
@@ -70,8 +73,8 @@ test('weaker cohesion remains gentle while the cohesion upgrade still strengthen
   stepSimulation(base, base.dog, {}, 0.1);
   stepSimulation(strong, strong.dog, {}, 0.1, { cohesion: 3 });
   assert.ok(
-    base.animals[0].vx > 0.32 && base.animals[0].vx < 0.41,
-    'stationary 6m pair has the reduced baseline attraction',
+    base.animals[0].vx > 0.2 && base.animals[0].vx < 0.3,
+    `stationary body-spaced 6m pair attraction ${base.animals[0].vx}`,
   );
   assert.ok(strong.animals[0].vx > base.animals[0].vx * 1.25, 'purchased harmony still improves the lower baseline');
 });
