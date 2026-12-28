@@ -33,3 +33,12 @@
 .kennel-detail:has(.dog-preview-active) .kennel-portrait-featured {
   display: none;
 }
+
+/* Warm the first team frame behind the splash without occupying dialog layout. */
+.dog-preview-preload {
+  position: fixed;
+  width: 360px;
+  height: 160px;
+  visibility: hidden;
+  pointer-events: none;
+}

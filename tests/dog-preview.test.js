@@ -25,7 +25,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 // Substitutes the GPU renderer only. Like WebGPURenderer, it owns its canvas, starts
 // asynchronously and its dispose waits for (and rejects with) a pending init.
-async function fixture(solo, width = 360, height = 160, { init = async () => {} } = {}) {
+async function fixture(solo, width = 360, height = 160, { init = async () => {}, suspended = false } = {}) {
   const { window } = new JSDOM('<main></main>', { pretendToBeVisual: true });
   const stage = window.document.querySelector('main');
   Object.defineProperties(stage, { clientWidth: { value: width }, clientHeight: { value: height } });
@@ -45,6 +45,7 @@ async function fixture(solo, width = 360, height = 160, { init = async () => {} 
   let renderer, options, started;
   const preview = mountDogPreview(stage, {
     solo,
+    suspended,
     createRenderer: (received) =>
       (options = received) &&
       (renderer = {
@@ -445,4 +446,105 @@ test('a preview lets three own its canvas so disposal releases the WebGL 2 conte
   };
   assert.equal(await lost({ ...stage.options }), 1, 'the preview context is released');
   assert.equal(await lost({ ...stage.options, canvas: {} }), 0, 'a supplied canvas would keep its context alive');
+});
+
+test('a prepared crew is drawn before attachment and transfers without another renderer', async (t) => {
+  const stage = await fixture(false);
+  t.after(stage.preview.dispose);
+  stage.preview.show([pip, buddy]);
+  assert.equal(stage.dogs?.length, 2, 'cached crew must be drawn immediately, before the dialog paints');
+  const destination = stage.stage.ownerDocument.createElement('div');
+  Object.defineProperties(destination, { clientWidth: { value: 600 }, clientHeight: { value: 105 } });
+  stage.preview.attach(destination);
+  assert.equal(destination.querySelector('canvas'), stage.renderer.domElement);
+  assert.equal(stage.stage.querySelector('canvas'), null);
+  assert.equal(stage.dogs.length, 2);
+  stage.preview.dispose();
+  assert.equal(destination.querySelector('canvas'), null);
+  assert.equal(stage.disposalCount, 1);
+});
+
+test('preparing a crew waits for initialization and disposal prevents a late frame', async () => {
+  let start;
+  const stage = await fixture(false, 360, 160, { init: () => new Promise((resolve) => (start = resolve)) });
+  const prepared = stage.preview.prepare([pip]);
+  let finished = false;
+  prepared.then(() => (finished = true));
+  await settle();
+  assert.equal(finished, false);
+  stage.preview.dispose();
+  start();
+  await prepared;
+  assert.equal(stage.dogs, undefined);
+  assert.equal(stage.stage.querySelector('canvas'), null);
+  assert.equal(stage.disposalCount, 1);
+  assert.equal(stage.active, false);
+});
+
+test('an empty prepared crew stays inactive and can later show a dog', async (t) => {
+  const stage = await fixture(false);
+  t.after(stage.preview.dispose);
+  await stage.preview.prepare([]);
+  assert.equal(stage.stage.classList.contains('dog-preview-active'), false);
+  stage.preview.show([pip]);
+  assert.equal(stage.dogs.length, 1);
+});
+
+test('cold crew preparation waits for decoded models and draws before resolving', async (t) => {
+  const id = assetId(pip.catalogId, 'preview');
+  const asset = getModelAsset(id);
+  let finish;
+  await loadModelAssets(
+    {},
+    {
+      async loadAsync() {
+        await new Promise((resolve) => (finish = resolve));
+        return asset;
+      },
+    },
+    { [id]: id },
+  );
+  const stage = await fixture(false);
+  t.after(stage.preview.dispose);
+  let complete = false;
+  const prepared = stage.preview.prepare([pip]).then(() => (complete = true));
+  await settle();
+  assert.equal(complete, false);
+  assert.equal(stage.stage.classList.contains('dog-preview-active'), false);
+  finish();
+  await prepared;
+  assert.equal(stage.dogs.length, 1);
+  assert.equal(stage.stage.classList.contains('dog-preview-active'), true);
+});
+
+test('failed preparation rejects so the owner can release the unused renderer', async () => {
+  const id = assetId(pip.catalogId, 'preview');
+  await loadModelAssets(
+    {},
+    {
+      async loadAsync() {
+        throw new Error('offline');
+      },
+    },
+    { [id]: id },
+  );
+  const stage = await fixture(false);
+  await assert.rejects(stage.preview.prepare([pip]), /Could not load/);
+  stage.preview.dispose();
+  assert.equal(stage.active, false);
+  assert.equal(stage.disposalCount, 1);
+  assert.equal(stage.stage.querySelector('canvas'), null);
+});
+
+test('a parked prepared crew does not run an animation loop until attached', async (t) => {
+  await loadBakedDogs();
+  const stage = await fixture(false, 360, 160, { suspended: true });
+  t.after(stage.preview.dispose);
+  await stage.preview.prepare([pip]);
+  assert.equal(stage.dogs.length, 1);
+  assert.equal(stage.active, false);
+  stage.preview.attach(stage.stage);
+  assert.equal(stage.active, true);
+  stage.preview.dispose();
+  assert.equal(stage.active, false);
 });

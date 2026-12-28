@@ -1092,3 +1092,7 @@ FLOCK-221: approved 27 December 2026. This supersedes the green-background silve
 ## Preserve the destination approach — 28 December 2026
 
 FLOCK-217, explicit owner permission: "Feel free to increase the size of the level to accommodate the larger pens/barns and animals." Keep the old destination doorway/front in place, grow the destination backwards and sideways, and extend terrain, field boundary and bounds to retain a walkable apron. Preserve the original play-area routes, obstacles, chokepoints and spawn anchors unless sideways destination growth requires clearance changes. Saved profiles and performance budgets stay unchanged.
+
+## Team preview preloading — 28 December 2026
+
+FLOCK-223: prepare the saved team's preview models, renderer and first frame behind the loading splash, overlapping the remaining meadow setup. Reuse that renderer when the team dialog first opens so the dogs are already visible, without noticeable startup delay. Only the assigned lineup is preloaded. Reopening, changing dogs and closing retain their existing behavior. Preview failure must remain contained; owned rigs, geometry and GPU contexts must be released on disposal. No simulation or saved-profile changes are required. Device checks establish visible readiness and startup cost.

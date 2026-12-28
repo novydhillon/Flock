@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
+import { mountDogPreview } from '../src/rendering/dog-preview.js';
+import { defaultProfile } from '../src/progression/profile.js';
 import { createLoading, graphicsUnavailable, requireGraphics } from '../src/ui/loading.js';
 
 function launch({ reduced = false, initiallyInert = false } = {}) {
@@ -116,6 +118,10 @@ test('initialization submits and paints the scene before revealing or starting t
     canvas = {},
     loading = { stage: (s) => calls.push(s), ready: async () => calls.push('ready') };
   const context = {
+    document: new JSDOM('<body></body>').window.document,
+    mountDogPreview,
+    profile: defaultProfile(),
+    preparedPartyPreview: null,
     requireGraphics: (target, options) => calls.push(['graphics', target, options]),
     developmentForceWebGL: async () => false,
     createGameRenderer: async (target, options) => {
@@ -180,6 +186,10 @@ test('a renderer that cannot start on either backend reports unavailable graphic
   const cause = new Error('No available adapters, and WebGL 2 failed');
   let built = false;
   const context = {
+    document: new JSDOM('<body></body>').window.document,
+    mountDogPreview,
+    profile: defaultProfile(),
+    preparedPartyPreview: null,
     requireGraphics: () => ({ backend: 'webgpu' }),
     developmentForceWebGL: async () => false,
     createGameRenderer: async () => {
@@ -231,7 +241,12 @@ test('WebGPU availability leaves the world canvas unclaimed', () => {
 
 for (const outcome of ['context', 'null', 'throw']) {
   test(`without navigator.gpu the WebGL 2 probe uses only a scratch canvas: ${outcome}`, () => {
-    const context = {};
+    const context = {
+      document: new JSDOM('<body></body>').window.document,
+      mountDogPreview,
+      profile: defaultProfile(),
+      preparedPartyPreview: null,
+    };
     const created = [],
       probes = [];
     let worldCalls = 0;
@@ -375,6 +390,10 @@ for (const lossAt of ['before first render', 'after first render', 'during revea
       musicStarts = 0,
       lossHandled = 0;
     const context = {
+      document: new JSDOM('<body></body>').window.document,
+      mountDogPreview,
+      profile: defaultProfile(),
+      preparedPartyPreview: null,
       requireGraphics() {},
       graphicsUnavailable,
       developmentForceWebGL: async () => false,
