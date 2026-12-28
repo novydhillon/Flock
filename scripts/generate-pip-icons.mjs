@@ -1,6 +1,7 @@
 // Resize approved raster sources only. Run from the repository root.
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { closeChrome, findChrome, launchChrome } from './lib/chrome-session.mjs';
 
 const sizes = [16, 32, 48, 96, 120, 152, 167, 180, 192, 512];
@@ -10,12 +11,10 @@ const sources = await Promise.all(
     data: (await readFile(`art/icon/${name}`)).toString('base64'),
   })),
 );
-// Keep the disposable browser profile in this worktree.
-const profile = await mkdtemp(resolve('.pip-icon-chrome-'));
+const profile = await mkdtemp(join(tmpdir(), 'flock-pip-icons-'));
 let session;
 try {
   session = await launchChrome({ chrome: findChrome(), profile });
-  await session.client.send('Browser.setDownloadBehavior', { behavior: 'deny' });
   const outputs = await session.client.evaluate(`(async () => {
     const outputs = [];
     for (const [index, source] of ${JSON.stringify(sources)}.entries()) {
@@ -55,5 +54,5 @@ try {
   console.log(`Resized approved artwork into ${outputs.length} PNG icons.`);
 } finally {
   await closeChrome(session || {});
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

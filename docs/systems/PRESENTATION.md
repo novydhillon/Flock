@@ -920,3 +920,7 @@ FLOCK-218 extends the skinned herd path above. The four coat cells still supply 
 Each cow's presentation seed comes from the level seed and animal ID, independently of simulation randomness, and travels in the fourth component of the existing coat texel. Culling and compaction keep it with the animal's bones and coat. Restarting the same level recreates the same patterns. The species still shares one instanced mesh, material and existing maps, with no extra draw or texture allocation. Both WebGPU and WebGL 2 use the same TSL path. Sheep and dogs retain their current rendering.
 
 Tests establish deterministic seeding and the herd data path. Rendered pictures are still needed to judge patch variety, rounded clay edges, preserved paint and patches staying on animated skin; phone frame time remains pending.
+
+## App icon — 27 December 2026
+
+FLOCK-221 supersedes the earlier icon description on this page (the `createPip()` head on green, the SVG favicon and the SVGRenderer, Inkscape and Pillow generator). The icons are approved raster art: `art/icon/pip-icon.png`, and `art/icon/pip-icon-maskable.png`, a zoomed-out variant for round masks. `scripts/generate-pip-icons.mjs` only resizes them, on a Chrome canvas, into the PNGs under `public/icons/`; the manifest declares the maskable one with purpose `maskable`.
