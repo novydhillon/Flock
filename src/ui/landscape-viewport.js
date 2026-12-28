@@ -29,7 +29,11 @@ export function mountLandscapeViewport(win = window, doc = win.document) {
   frame.style.cssText = 'position:fixed;left:0;top:0;border:0;display:block;transform-origin:0 0;';
   const probe = doc.createElement('div');
   probe.style.cssText = `position:fixed;visibility:hidden;pointer-events:none;${SIDES.map((side) => `padding-${side}:env(safe-area-inset-${side})`).join(';')}`;
-  doc.documentElement.append(probe);
+  // The iOS home-screen app draws from the top of the screen, but its window height still leaves out the status bar,
+  // which showed as a bare strip along the bottom. Only 100vh measures the whole screen there.
+  const screenBox = doc.createElement('div');
+  screenBox.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;width:0;height:100vh;';
+  doc.documentElement.append(probe, screenBox);
   doc.documentElement.style.cssText += ';overflow:hidden;height:100%;';
   doc.body.style.cssText = 'margin:0;overflow:hidden;background:var(--cream);';
   let viewport;
@@ -46,7 +50,7 @@ export function mountLandscapeViewport(win = window, doc = win.document) {
   let previousSize;
   function resize(event) {
     const width = win.innerWidth;
-    const height = win.innerHeight;
+    const height = win.navigator.standalone ? Math.max(win.innerHeight, screenBox.offsetHeight) : win.innerHeight;
     if (!(width > 0 && height > 0)) return;
     viewport = landscapeViewport(width, height);
     frame.style.width = `${viewport.width}px`;
