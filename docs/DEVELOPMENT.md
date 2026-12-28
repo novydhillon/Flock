@@ -997,3 +997,9 @@ FLOCK-218. Pending device observation on Android Chrome and iPhone Safari, with 
 3. Watch walking, running, sharp turns, grazing, chewing and blinking. Spots must stay attached to the skin without swimming, flickering or changing at joints. Check both flanks, the back, belly and neck.
 4. Photograph identifiable cows, restart the same level and compare their patterns. Pause/resume, move cows out of view and back, then visit another level and return: the original level's cows should regain the same patterns without exchanging them after culling.
 5. Compare sheep and the dog with the previous build. Note phone frame time and heat with the full herd visible for two minutes; check stable memory after repeated restarts. Record backend, device and observations. Passing seed/data-path tests and `npm run assets:check` do not establish these visual or performance results.
+
+## App icon phone smoke check — 27 December 2026
+
+FLOCK-221: pending device observation on iPhone Safari and Android Chrome. Remove the existing home-screen app, reload the updated site and re-add it to the home screen so the OS refreshes its cached artwork. Check Pip's head and chest, blue sky, hills, fence and red barn on the home-screen icon; check round masks preserve Pip using the zoomed-out maskable variant. Open the site in a normal browser tab and check that its favicon uses the approved artwork and remains readable. Record device, OS/browser, site build and observed results. Automated PNG dimension checks do not establish rendered appearance.
+
+`tests/app-icons.test.js` covers HTML/manifest icon file existence, actual PNG dimensions, maskable registration and missing/wrong-size diagnostics.
