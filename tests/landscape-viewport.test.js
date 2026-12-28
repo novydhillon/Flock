@@ -152,7 +152,7 @@ test('the iOS home-screen app covers the whole screen although its window stops 
     Object.defineProperty(win.navigator, 'standalone', { value: standalone });
     Object.defineProperty(win.HTMLElement.prototype, 'offsetHeight', {
       get() {
-        return this.style.height === '100vh' ? screenHeight : 0;
+        return this.isConnected && this.style.height === '100vh' ? screenHeight : 0;
       },
     });
     mountLandscapeViewport(win);
