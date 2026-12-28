@@ -2,7 +2,7 @@
 
 ## Meadow behind the status bar - 27 December 2026
 
-FLOCK-216, requested by the owner, supersedes the opaque iOS status bar of F-UI-016. In the iPhone home-screen app the rendered view reaches the physical top edge, behind the status bar and notch. HUD controls stay clear through the safe-area insets. iOS reads this setting when the icon is added, so an existing icon must be removed and added again. Appearance on a device is pending.
+FLOCK-216, requested by the owner, supersedes the opaque iOS status bar of F-UI-016. In the iPhone home-screen app the rendered view reaches the physical top edge, behind the status bar and notch. HUD controls stay clear through the safe-area insets. iOS reads this setting when the icon is added, so an existing icon must be removed and added again. The view also reaches the physical bottom edge: held upright, the installed app sizes the game to the whole screen, not to the window height iOS reports, which leaves out the status bar. Appearance on a device is pending.
 
 ## Landscape launch and continuous play — 26 December 2026
 

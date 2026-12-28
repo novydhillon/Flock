@@ -2,7 +2,7 @@
 
 ## Status bar smoke check - 27 December 2026
 
-FLOCK-216: pending real iPhone observation. Remove the home-screen icon and add it again. Upright and turned, the meadow reaches the screen edge behind the clock and battery, no cream strip shows, every control clears the notch, and no gap appears at the bottom edge.
+FLOCK-216: pending real iPhone observation. Remove the home-screen icon and add it again. Upright and turned, the meadow reaches the screen edge behind the clock and battery, no cream strip shows, every control clears the notch, and no gap or cream strip appears at the bottom edge, on the launch screen or in play.
 
 ## Documentation on Confluence — 7 December 2026
 
