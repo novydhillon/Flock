@@ -125,3 +125,19 @@ test('fade timestep is deterministic, invalid deltas are stable, resources are o
   assert.equal(sharedDisposed, 0);
   for (const m of a.parts) assert.equal(m.material, a.material);
 });
+
+test('sheep and cows uncover the barn at their clearance, with bounded exit hysteresis', async () => {
+  const { animalRadius } = await import('../src/simulation/animal-size.js');
+  for (const type of ['sheep', 'cow']) {
+    const f = fixture();
+    const actor = { type, scale: 1.25, x: f.controller.halfExtent + animalRadius({ type, scale: 1.25 }) - 0.01, z: 0 };
+    settle(f, [actor]);
+    assert.equal(f.roofNear.material.opacity, 0.7, `${type} clearance opens roof`);
+    actor.x = f.controller.halfExtent + animalRadius(actor) + 0.19;
+    settle(f, [actor]);
+    assert.equal(f.roofNear.material.opacity, 1, `${type} outside exit margin restores roof`);
+    settle(f, [{ ...actor, x: f.controller.halfExtent + animalRadius(actor) + 0.01 }]);
+    assert.equal(f.roofNear.material.opacity, 1, `${type} outside clearance cannot enter cover`);
+    f.controller.dispose();
+  }
+});

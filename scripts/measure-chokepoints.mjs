@@ -1,15 +1,24 @@
 #!/usr/bin/env node
 // Measure herd behaviour at bridges, gates and the destination entrance.
-// Usage: node scripts/measure-chokepoints.mjs [publicLevel[,publicLevel...]] [seed[,seed...]] [srcDir]
+// Usage: node scripts/measure-chokepoints.mjs [levels] [seeds] [srcDir] [tracePath] [playerPolicy]
 // Prints one JSON line per run. A scripted player herds the rearmost animal
 // (the herding-journey policy, but an animal far off the trail ahead of the
 // flock does not count as rearmost, and Pip keeps its target unless another is
 // clearly further back) with route gates pre-opened. Counts are
 // directional evidence for tuning, not human playtesting or device results.
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [levelArg = '6,10,13,16,21,31,46,61,81', seedArg = 'default', srcArg = 'src'] = process.argv.slice(2);
+const [
+  levelArg = '6,10,13,16,21,31,46,61,81',
+  seedArg = 'default',
+  srcArg = 'src',
+  tracePath,
+  playerPolicy = 'rearmost-v1',
+] = process.argv.slice(2);
+if (!['rearmost-v1', 'rearmost-bark-v2'].includes(playerPolicy)) throw Error('Unknown player policy');
+if (tracePath) writeFileSync(tracePath, '');
 const src = pathToFileURL(resolve(srcArg)).href;
 const W = await import(`${src}/world/world.js`);
 const { stepSimulation } = await import(`${src}/simulation/simulation.js`);
@@ -36,6 +45,75 @@ const DT = 0.05,
   SECONDS = 600,
   routeId = 'route-0',
   upgrades = { speed: 3, flock: 3, drone: 3 };
+
+// The game's navigationTarget only rounds the nearest corners. On its own it leaves
+// Pip pacing on the wrong bank of a stray, or pushing an animal into the same
+// rocks forever. A player walks around, so plan the walk on a coarse grid of
+// cells the moving body can stand in.
+const CELL = 0.8,
+  PIP_RADIUS = 0.62;
+const walks = new WeakMap();
+// World occupancy ignores moving actors. Reuse lattice-point checks between
+// plans on the same geometry; this does not change the search order or policy.
+const gridClearance = new WeakMap();
+function walkingTarget(level, body, desired, radius) {
+  if (hasClearGroundPath(level, body, desired, radius)) return desired;
+  let walk = walks.get(body);
+  if (!walk || walk.revision !== level.geometryRevision || distance(walk.goal, desired) > 2)
+    walk = { revision: level.geometryRevision, goal: desired, path: planWalk(level, body, desired, radius) };
+  walks.set(body, walk);
+  for (let i = walk.path.length - 1; i >= 0; i--)
+    if (distance(body, walk.path[i]) > 0.1 && hasClearGroundPath(level, body, walk.path[i], radius))
+      return walk.path[i];
+  walks.delete(body);
+  return navigationTarget(level, body, desired, radius);
+}
+function planWalk(level, body, desired, radius) {
+  const point = (i, j) => ({ x: i * CELL, z: j * CELL }),
+    previous = new Map(),
+    queue = [];
+  const reach = (from, next, before) => {
+    const k = `${next}`;
+    let cache = gridClearance.get(level);
+    if (!cache || cache.revision !== level.geometryRevision) {
+      cache = { revision: level.geometryRevision, points: new Map(), edges: new Map() };
+      gridClearance.set(level, cache);
+    }
+    const occupancyKey = `${radius}:${k}`;
+    if (!cache.points.has(occupancyKey)) {
+      if (cache.points.size >= 250000) cache.points.clear();
+      const p = point(...next);
+      cache.points.set(occupancyKey, canOccupy(level, p.x, p.z, radius));
+    }
+    if (!cache.points.get(occupancyKey)) return;
+    if (previous.has(k)) return;
+    const edgeKey = `${occupancyKey}:${from.x},${from.z}`;
+    if (!cache.edges.has(edgeKey)) {
+      if (cache.edges.size >= 500000) cache.edges.clear();
+      cache.edges.set(edgeKey, hasClearGroundPath(level, from, point(...next), radius));
+    }
+    if (!cache.edges.get(edgeKey)) return;
+    previous.set(k, before);
+    queue.push(next);
+  };
+  const around = (i, j, from, before) => {
+    for (const di of [0, -1, 1]) for (const dj of [0, -1, 1]) reach(from, [i + di, j + dj], before);
+  };
+  around(Math.round(body.x / CELL), Math.round(body.z / CELL), body, null);
+  // Breadth first from the body; the queue grows while it is walked. A spot too
+  // tight for the grid still gets a walk to the nearest cell the body can reach.
+  let end = null,
+    gap = Infinity;
+  for (const at of queue) {
+    const left = distance(point(...at), desired);
+    if (left < gap) [end, gap] = [at, left];
+    if (gap < CELL) break;
+    around(...at, point(...at), at);
+  }
+  const path = [];
+  for (let node = end; node; node = previous.get(`${node}`)) path.push(point(...node));
+  return path.reverse();
+}
 
 // Pip circles the destination rather than pushing through its walls.
 function aroundDestination(level, desired) {
@@ -75,7 +153,7 @@ function aroundDestination(level, desired) {
       }
     }
   }
-  if (!Number.isFinite(costs[1])) return navigationTarget(level, level.dog, desired);
+  if (!Number.isFinite(costs[1])) return walkingTarget(level, level.dog, desired, PIP_RADIUS);
   let first = 1;
   while (previous[first] !== 0 && previous[first] !== undefined) first = previous[first];
   return nodes[first];
@@ -109,7 +187,8 @@ function measure(index, seed) {
     .filter(onRoute)
     .map((c) => ({ ...c, stall: 0, flips: 0, side: new Map(), dir: new Map() }));
   let desired,
-    targetId = null;
+    targetId = null,
+    selection;
   for (let frame = 0; frame < SECONDS / DT && !level.completed; frame++) {
     if (frame % 6 === 0) {
       const rank = (x) => x.info.progress - Math.min(x.info.distance, 6);
@@ -124,9 +203,9 @@ function measure(index, seed) {
       targetId = animal.id;
       const nearDestination = info.progress > info.length - 20,
         radius = animalRadius(animal);
-      const aim = nearDestination
-        ? destinationApproach(level, animal)
-        : navigationTarget(level, animal, nextNavigationPoint(level, animal, routeId), radius);
+      const next = nearDestination ? destinationApproach(level, animal) : nextNavigationPoint(level, animal, routeId);
+      const aim = walkingTarget(level, animal, next, radius);
+      selection = { id: animal.id, animal: { x: animal.x, z: animal.z }, info, next, aim, nearDestination, radius };
       const forward = unit(aim.x - animal.x, aim.z - animal.z);
       desired = { x: animal.x - forward.x * 3.3, z: animal.z - forward.z * 3.3 };
       if (!canOccupy(level, desired.x, desired.z, 0.62) || !hasClearPlayerSignal(level, animal, desired)) {
@@ -154,12 +233,37 @@ function measure(index, seed) {
       }
       if (distance(animal, level.target) < level.target.radius - radius * 0.5)
         desired = { x: level.target.x, z: level.target.z };
-      desired = nearDestination ? aroundDestination(level, desired) : navigationTarget(level, level.dog, desired);
+      desired = nearDestination
+        ? aroundDestination(level, desired)
+        : walkingTarget(level, level.dog, desired, PIP_RADIUS);
     }
+    if (tracePath && frame % 600 === 0)
+      appendFileSync(
+        tracePath,
+        JSON.stringify({
+          publicLevel: index + 1,
+          seed: level.seed,
+          time: level.time || 0,
+          saved: level.animals.filter((a) => a.saved).length,
+          dog: level.dog,
+          desired,
+          selection,
+          gates: level.gates,
+        }) + '\n',
+      );
     const x = desired.x - level.dog.x,
       z = desired.z - level.dog.z,
       div = Math.max(speed * 0.1 > 1 ? 1.3 : 1, Math.hypot(x, z));
-    stepSimulation(level, level.dog, { x: x / div, z: z / div }, DT, upgrades);
+    // The fixed rear-most policy can circulate stragglers along a bank without
+    // enough forward drive. The opt-in policy uses cooldown-spaced bark input; neither
+    // geometry nor animal state is edited to help the controller.
+    stepSimulation(
+      level,
+      level.dog,
+      { x: x / div, z: z / div, bark: playerPolicy === 'rearmost-bark-v2' && frame % 120 < 13 },
+      DT,
+      upgrades,
+    );
     for (const c of chokes)
       for (const a of level.animals) {
         if (a.saved) continue;
@@ -176,8 +280,10 @@ function measure(index, seed) {
         }
       }
   }
+  if (tracePath) writeFileSync(tracePath + '.state.json', JSON.stringify(level));
   const n = level.animals.length;
   return {
+    playerPolicy,
     publicLevel: index + 1,
     seed: level.seed,
     animals: n,

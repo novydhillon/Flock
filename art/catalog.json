@@ -183,5 +183,5 @@
     }
   },
   "setBudget": {"maxDownloadBytes": 33554432, "maxGpuBytes": 67108864, "maxSceneTriangles": 2900000},
-  "instanceCounts": {"dog": 3, "sheep": 48, "cow": 17, "butterfly": 8, "rock": 158, "bush": 583, "tree": 349, "scenery": 284, "wildlife": 18, "vegetation": 3494}
+  "instanceCounts": {"dog": 3, "sheep": 48, "cow": 17, "butterfly": 8, "rock": 158, "bush": 590, "tree": 349, "scenery": 284, "wildlife": 18, "vegetation": 3494}
 }

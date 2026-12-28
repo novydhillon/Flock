@@ -1948,7 +1948,7 @@ test('four cow sizes share batches and scale body, moving hips and culling bound
     batch.visibleIndices.forEach((index, slot) => {
       mesh.getMatrixAt(slot, matrix);
       matrix.decompose(position, quaternion, scale);
-      scale.toArray().forEach((value) => assert.ok(Math.abs(value - sizes[index]) < 1e-6));
+      scale.toArray().forEach((value) => assert.ok(Math.abs(value - animalScale(level.animals[index])) < 1e-6));
       if (mesh.userData.pivot) {
         const expected = new THREE.Vector3(...mesh.userData.pivot).applyMatrix4(renderer.animalMeshes[index].matrix);
         assert.ok(
@@ -1959,7 +1959,7 @@ test('four cow sizes share batches and scale body, moving hips and culling bound
     });
   // Isolate an edge plane just beyond the small cow's conservative sphere.
   // Equal positions must cull the small cow and keep its larger sibling.
-  const edgeRadius = batch.radius * 1.125;
+  const edgeRadius = batch.radius * animalScale({ type: 'cow' }) * 1.125;
   const x = -(edgeRadius + Math.max(3, renderer.viewShadows.margin(0, edgeRadius)));
   level.animals.forEach((a, i) => {
     a.x = x;

@@ -259,6 +259,8 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
       const dx = old.x - other.x,
         dz = old.z - other.z,
         d = Math.hypot(dx, dz);
+      // Preserve social spacing for supported smaller body-radius settings;
+      // default scaled livestock already exceed this floor.
       const separation = Math.max(animal.type === 'cow' ? 2.15 : 2, physicalRadius + animalRadius(other) + 0.35);
       if (d < separation && d > 0.01) {
         const force = (separation - d) / d;

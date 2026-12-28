@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLevel, canOccupy, hasClearGroundPath, moveBody, distance } from '../src/world/world.js';
+import { createLevel, canOccupy, hasClearGroundPath, moveBody, distance, containsTarget } from '../src/world/world.js';
 import { animalRadius } from '../src/simulation/animal-size.js';
 
 const walk = (level, route, radius) => {
@@ -10,7 +10,9 @@ const walk = (level, route, radius) => {
     moveBody(level, body, p.x - body.x, p.z - body.z, radius);
     if (distance(body, p) > 0.001) return false;
   }
-  return distance(body, level.target) < 0.001;
+  // Routes retain the original destination centre when the pen grows away
+  // from its fixed doorway; arrival requires the whole body inside the pen.
+  return containsTarget(level.target, body, radius);
 };
 
 test('meadow briefs name the livestock as animals across the first, second and last levels', () => {

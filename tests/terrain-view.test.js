@@ -514,7 +514,7 @@ test('meadowGeometry and conformSurface preserve exact bit-for-bit buffer digest
     return hash.digest('hex').slice(0, 16);
   };
   for (const [index, seed, expected] of [
-    [9, 5005, { meadow: '736a69e1736eec04', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
+    [9, 5005, { meadow: '9f2572f3cf9aa9d2', roadCore: '99fe37283345944d', riverBank: '649d6ac0d8f9a93e' }],
     [5, undefined, { meadow: '73806da7ff71b3eb', roadCore: 'b02204d9c1c65ebf', riverBank: '52c3d6e88f448aef' }],
   ]) {
     const level = createLevel(index, seed);

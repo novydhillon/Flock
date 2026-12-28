@@ -1065,6 +1065,12 @@ FLOCK-159, from the owner's review of the Pip and Buddy models. Presentation onl
 
 FLOCK-159, requested by the owner. In the kennel and crew previews no dog rolls over any more. Standing, sitting, play bow, lying down and scratching stay as they are. In the meadow dogs still roll over. This supersedes the rollover in earlier notes on the previews.
 
+## Livestock size relative to Pip — 27 December 2026
+
+FLOCK-217, owner decision: sheep are drawn at 1.75 times their previous size and cows at 1.5 times, keeping the model-variant and per-cow variation. Cows stay clearly larger than sheep. Pip and the other dogs keep their size.
+
+Collision clearance grows with the drawn size, at 90% of the same factor, so animals do not visibly overlap or clip through gates, fences and bridges. Light contact between horns or wool in a crowd is acceptable, and so is a moderate squeeze at bridges, gates and pens; those are not retuned. All public levels 1–100 stay completable, hooves stay planted, and saved-profile keys and meaning do not change. See [gameplay sizes](systems/GAMEPLAY.md#livestock-size-and-clearance--27-december-2026).
+
 ## Splash artwork — 27 December 2026
 
 FLOCK-211 supersedes the FLOCK-73 vignette above: use the owner-approved splash.webp as a full-bleed centered cover background. Preserve PiP and the upper-left title from 4:3 through 21:9 and in the rotated upright-phone frame. Bottom-corner cream recovery controls remain readable; image loading or failure never gates first paint or boot. Loading stages remain polite screen-reader announcements with decorative dots.
@@ -1075,6 +1081,14 @@ FLOCK-218 supersedes the repeated painted body patterns of FLOCK-163. Every cow 
 
 The pattern follows the skin through movement and grazing, and stays the same when the same level restarts. Derive its seed from the level seed and animal ID without consuming the simulation's random sequence. Cows still use one instanced draw per visible pass, within the existing draw-call, triangle and texture-memory budgets, on WebGPU and WebGL 2. Sheep and dogs are unchanged. Rendered appearance and phone performance require device observation.
 
+## Destination capacity permission — 28 December 2026
+
+FLOCK-217, explicit owner permission: "Feel free to expand the size of the pen or barn to accommodate the larger animals when needed." This supersedes the earlier prohibition on retuning pens. Size destinations from the actual herd radii, preserve valid layouts and shared world geometry, and keep saved profiles unchanged. Full 65-animal delivery on levels 21 and 100 must settle with at most 0.05 m pair penetration and stop fruitless searching. Drawn sizes, dogs and the 0.9 clearance fraction stay unchanged.
+
 ## Approved raster app identity — 27 December 2026
 
 FLOCK-221: approved 27 December 2026. This supersedes the green-background silver-head icon and SVG requirement in “Pip app identity (F-067)” above. Use the approved raster artwork: Pip's head and chest facing the viewer, blue sky, rolling hills, fence and red barn. `art/icon/pip-icon.png` is the square source; `art/icon/pip-icon-maskable.png` is the approved zoomed-out variant for round masks. Sources must not be edited by the resize tool. Supply raster PNGs at 16/32/48/96/120/152/167/180/192/512 pixels, plus a separate 512-pixel maskable PNG declared with purpose `maskable` in the relative-scope manifest. Use explicit Apple touch sizes and raster browser favicons. Resizing introduces no new artwork or runtime behavior changes. Device appearance remains subject to phone smoke checks.
+
+## Preserve the destination approach — 28 December 2026
+
+FLOCK-217, explicit owner permission: "Feel free to increase the size of the level to accommodate the larger pens/barns and animals." Keep the old destination doorway/front in place, grow the destination backwards and sideways, and extend terrain, field boundary and bounds to retain a walkable apron. Preserve the original play-area routes, obstacles, chokepoints and spawn anchors unless sideways destination growth requires clearance changes. Saved profiles and performance budgets stay unchanged.

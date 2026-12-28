@@ -462,7 +462,16 @@ function angularFields(index, seed, minU, endU, halfV) {
   const a = corners.at(-2),
     b = corners.at(-1),
     f = unit(b.x - a.x, b.z - a.z);
-  return { kind, side, corners, boundary: fieldOutline(rectangles), heading: Math.atan2(f.x, f.z), target: b, width };
+  return {
+    kind,
+    side,
+    corners,
+    rectangles,
+    boundary: fieldOutline(rectangles),
+    heading: Math.atan2(f.x, f.z),
+    target: b,
+    width,
+  };
 }
 export function defaultLevelSeed(index = 0) {
   const levelIndex = clamp(Math.floor(Number(index) || 0), 0, MAX_LEVEL_INDEX);
@@ -472,6 +481,106 @@ export function defaultLevelSeed(index = 0) {
 export function levelAnimalCount(index = 0) {
   const levelIndex = clamp(Math.floor(Number(index) || 0), 0, MAX_LEVEL_INDEX);
   return Math.min(5 + levelIndex * 3, 65);
+}
+
+function packDestination(herd, extent) {
+  const diameters = herd
+    .map((a, id) => ({ id, diameter: 2 * animalRadius(a) + 0.5 }))
+    .sort((a, b) => b.diameter - a.diameter);
+
+  const width = 2 * extent - 1.4,
+    depth = 1.5 * extent - 1.4;
+  let used = 0,
+    row = 0,
+    height = 0;
+  const places = [];
+  for (const { id, diameter } of diameters) {
+    if (used + diameter > width) {
+      row += height;
+      used = 0;
+      height = 0;
+    }
+    places.push({
+      id,
+      forward: -extent * 0.5 + 0.7 + row + diameter / 2,
+      lateral: -extent + 0.7 + used + diameter / 2,
+    });
+    used += diameter;
+    height = Math.max(height, diameter);
+    if (used > width || row + height > depth) return false;
+  }
+  return places;
+}
+
+function destinationRadiusForHerd(radius, herd) {
+  while (!packDestination(herd, radius + 1.4)) radius += 0.1;
+  return radius;
+}
+
+function growDestination(level, destinationRadius, herd, angular, transform, box, stoneWalls) {
+  const { target, bounds, fenceSegments } = level;
+  const { halfLength: e, halfWidth: w } = targetFootprint(target);
+  // Generate the old play area first so routes, scenery RNG and chokepoints
+  // retain their locations. Grow only behind the original destination front.
+  const delta = destinationRadius - target.radius;
+  const forward = yawVector(target.heading);
+  target.x += forward.x * delta;
+  target.z += forward.z * delta;
+  target.radius = destinationRadius;
+  target.restingPlaces = packDestination(herd, destinationRadius + 1.4);
+  if (delta > 1e-8) {
+    const extent = targetFootprint(target).halfLength;
+    const apron = [-1, 1].flatMap((u) =>
+      [-1, 1].map((v) => targetWorldPoint(target, u * (extent + 4.4), v * (extent + 4.4))),
+    );
+    const rectangle = (points) => ({
+      minX: Math.min(...points.map((p) => p.x)),
+      maxX: Math.max(...points.map((p) => p.x)),
+      minZ: Math.min(...points.map((p) => p.z)),
+      maxZ: Math.max(...points.map((p) => p.z)),
+    });
+    const originalRectangles = angular
+      ? angular.rectangles.map((r) =>
+          rectangle(
+            [
+              { x: r.minX, z: r.minZ },
+              { x: r.maxX, z: r.maxZ },
+            ].map(transform),
+          ),
+        )
+      : [{ ...bounds }];
+    level.boundary = fieldOutline([...originalRectangles, rectangle(apron)]);
+    Object.assign(bounds, rectangle(level.boundary));
+    const targetWalls = box.map(([a, b]) => ({
+      a: targetWorldPoint(
+        target,
+        a[0] === -e ? -extent : a[0] === e ? extent : a[0],
+        a[1] === -w ? -extent : a[1] === w ? extent : a[1],
+      ),
+      b: targetWorldPoint(
+        target,
+        b[0] === -e ? -extent : b[0] === e ? extent : b[0],
+        b[1] === -w ? -extent : b[1] === w ? extent : b[1],
+      ),
+      kind: 'target',
+      material: 'wood',
+    }));
+    level.fenceSegments = [
+      ...level.boundary.map((a, i) => ({
+        a,
+        b: level.boundary[(i + 1) % level.boundary.length],
+        kind: 'boundary',
+        material: stoneWalls ? 'stone' : 'wood',
+      })),
+      ...fenceSegments.filter((s) => s.kind !== 'boundary' && s.kind !== 'target'),
+      ...targetWalls,
+    ];
+    level.obstacles = level.obstacles.filter((obstacle) => {
+      const local = targetLocalPoint(target, obstacle),
+        margin = extent + 4 + obstacle.radius;
+      return Math.abs(local.forward) >= margin || Math.abs(local.lateral) >= margin;
+    });
+  }
 }
 
 export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
@@ -543,6 +652,13 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
     type: index % 3 === 2 ? 'barn' : index % 3 === 1 ? 'field' : 'pen',
     heading,
   };
+  // Size only destinations whose deeper floor cannot shelf-pack this actual
+  // herd with social breathing room. This stream is independent of layout RNG.
+  const herd = Array.from({ length: count }, (_, i) => {
+    const type = index >= 3 && i % 4 === 0 ? 'cow' : 'sheep';
+    return { type, ...(type === 'cow' ? { scale: COW_SCALES[Math.floor(sizeRandom() * COW_SCALES.length)] } : {}) };
+  });
+  const destinationRadius = destinationRadiusForHerd(target.radius, herd);
   const spawn = transform({ x: early ? -20 : -26, z: 0 }),
     dog = transform({ x: early ? -26 : -33, z: 0 });
   const routeCount = early ? 1 : index < 15 ? (index % 2 === 1 ? 2 : 1) : index % 3 === 0 ? 3 : 2;
@@ -863,11 +979,11 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
       x: (early ? -20 : -26) + Math.floor(i / 7) * 1.65 + (random() - 0.5) * 0.2,
       z: ((i % 7) - 3) * 1.65 + (random() - 0.5) * 0.2,
     });
-    const type = index >= 3 && i % 4 === 0 ? 'cow' : 'sheep';
+    const { type, scale } = herd[i];
     level.animals.push({
       id: i,
       type,
-      ...(type === 'cow' ? { scale: COW_SCALES[Math.floor(sizeRandom() * COW_SCALES.length)] } : {}),
+      ...(type === 'cow' ? { scale } : {}),
       ...p,
       vx: 0,
       vz: 0,
@@ -888,29 +1004,6 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
         break;
       }
     }
-  }
-  // Larger variants may touch a neighbour in the legacy spawn grid. Move
-  // only those cows to the nearest clear deterministic sample; this consumes
-  // no layout RNG and leaves sheep and generated terrain unchanged.
-  for (const animal of level.animals) {
-    if (animal.type !== 'cow') continue;
-    const radius = animalRadius(animal),
-      origin = { x: animal.x, z: animal.z };
-    const clear = (p) =>
-      canOccupy(level, p.x, p.z, radius) &&
-      level.animals.every((other) => other === animal || distance(p, other) >= radius + animalRadius(other) + 0.01);
-    if (clear(origin)) continue;
-    let placed = false;
-    for (let ring = 1; ring <= 40 && !placed; ring++)
-      for (let direction = 0; direction < 24; direction++) {
-        const angle = (direction * Math.PI) / 12,
-          p = { x: origin.x + Math.cos(angle) * ring * 0.1, z: origin.z + Math.sin(angle) * ring * 0.1 };
-        if (clear(p)) {
-          Object.assign(animal, p);
-          placed = true;
-          break;
-        }
-      }
   }
   // Trees never intrude on a viable herd corridor or on spawns/destinations.
   const addTree = (p, radius, grove) => {
@@ -961,6 +1054,42 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
     }
   }
   addPastureRocks(level, (x, z, radius) => canOccupy(level, x, z, radius));
+  // Repair the compact seed grid against the scaled species clearance.
+  // This consumes no layout RNG and leaves generated terrain unchanged.
+  // Keep the flock compact, ahead of Pip and within the width of a broad
+  // starter bridge, as the seed grid did.
+  const placedAnimals = [];
+  const spawnForward = yawVector(heading),
+    broadBridge = level.rivers.flatMap((r) => r.bridges).find((b) => b.width >= 9);
+  for (const animal of [...level.animals].sort((a, b) => animalRadius(b) - animalRadius(a) || a.id - b.id)) {
+    const radius = animalRadius(animal),
+      origin = { x: animal.x, z: animal.z };
+    const clear = (p) =>
+      distance(p, spawn) < 18 &&
+      (p.x - level.dog.x) * spawnForward.x + (p.z - level.dog.z) * spawnForward.z > 2 &&
+      (!broadBridge ||
+        Math.abs((p.x - spawn.x) * spawnForward.z - (p.z - spawn.z) * spawnForward.x) <
+          broadBridge.width / 2 - radius - 0.18) &&
+      placedAnimals.every((other) => distance(p, other) >= radius + animalRadius(other) + 0.01) &&
+      canOccupy(level, p.x, p.z, radius);
+    if (clear(origin)) {
+      placedAnimals.push(animal);
+      continue;
+    }
+    let placed = false;
+    for (let ring = 1; ring <= 120 && !placed; ring++)
+      for (let direction = 0; direction < 24; direction++) {
+        const angle = (direction * Math.PI) / 12,
+          p = { x: origin.x + Math.cos(angle) * ring * 0.1, z: origin.z + Math.sin(angle) * ring * 0.1 };
+        if (clear(p)) {
+          Object.assign(animal, p);
+          placed = true;
+          break;
+        }
+      }
+    placedAnimals.push(animal);
+  }
+  growDestination(level, destinationRadius, herd, angular, transform, box, stoneWalls);
   return level;
 }
 
@@ -1187,7 +1316,7 @@ export function openingSteer(level, body, vx, vz, radius = 0.78) {
   }
   const f = yawVector(opening.heading),
     u = (opening.x - body.x) * f.z - (opening.z - body.z) * f.x;
-  if (Math.abs(u) < opening.width / 2 - 1) return { x: 0, z: 0 };
+  if (Math.abs(u) < opening.width / 2 - Math.max(1, radius)) return { x: 0, z: 0 };
   return {
     x: f.z * Math.sign(u) * Math.min(2.4, speed * 0.8 + 0.5),
     z: -f.x * Math.sign(u) * Math.min(2.4, speed * 0.8 + 0.5),

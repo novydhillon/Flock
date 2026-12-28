@@ -1,5 +1,5 @@
 import meadowAsset from '../assets/environment/meadow.json' with { type: 'json' };
-import { animalRadius, animalScale } from '../simulation/animal-size.js';
+import { animalRadius } from '../simulation/animal-size.js';
 import * as THREE from 'three';
 
 // Visual only: world collision and delivery continue to use world.js geometry.
@@ -47,7 +47,7 @@ export class StructureCutaway {
         dz = actor.z - this.target.z;
       const x = dx * c - dz * s,
         z = dx * s + dz * c;
-      const radius = actor.type === 'cow' ? 0.65 * animalScale(actor) : 0.4;
+      const radius = actor.type === 'cow' || actor.type === 'sheep' ? animalRadius(actor) : 0.4;
       const extent = this.halfExtent + radius + (this.covered.has(actor) ? 0.18 : 0);
       if (Math.abs(x) <= extent && Math.abs(z) <= extent) {
         this.covered.add(actor);

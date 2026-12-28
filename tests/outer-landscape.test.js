@@ -23,11 +23,11 @@ import { createTree } from '../src/rendering/models.js';
 import { meadowGeometry } from '../src/rendering/terrain-view.js';
 import { buildOuterCliffs, outerRockPose } from '../src/rendering/environment/outer-cliffs.js';
 
-// Captured against the parent before changing any level generation.
-test('all campaign data except the retired decorative field remains identical', () => {
+// FLOCK-217 fixture: expanded destinations, apron and resting places; every generated field remains pinned.
+test('campaign data stays pinned after the destination capacity update', () => {
   const hash = createHash('sha256');
   for (let i = 0; i < 100; i++) hash.update(JSON.stringify(createLevel(i)));
-  assert.equal(hash.digest('hex'), 'af46bb5867c58a1a62cd108a9c3730d9f064ea73f7bbe90508a6ada8e0cd1b23');
+  assert.equal(hash.digest('hex'), 'e169485152ef90eb79872ca1dc5b500a79b894afa8802f4bd07c6b88b14bb065');
 });
 
 test('box and polygon fences retain exact physical heights and a smooth exterior join', () => {

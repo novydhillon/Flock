@@ -73,11 +73,11 @@ Positions use `{x, z}` on a flat ground plane; vertical height belongs to render
 | `index`, `seed`, `title`, `description`, `reward` | Campaign metadata; displayed level is `index + 1`; reward is `80 + index * 25`. |
 | `bounds`, `boundary` | Axis-aligned framing extent and ordered playable-boundary polygon; the polygon may be concave. |
 | `spawn`, `dog`, `animals` | Flock origin, Pip origin, initial body states. |
-| `target` | `{x,z,radius,type,heading}`; type cycles pen → field → barn by index modulo 3. |
+| `target` | `{x,z,radius,type,heading,restingPlaces}`; type cycles pen → field → barn by index modulo 3. `radius` grows when the herd would not fit, keeping the doorway where it was (the centre moves downstream), and `restingPlaces` are a shelf-packed capacity witness for the whole herd; their IDs do not assign simulation occupancy, which is allocated on admission. |
 | `rivers` | Sampled centerline `points`, width, rotated bridge deck descriptors. |
 | `fenceSegments` | Physical `{a,b,kind,material}` segments: boundary, interior, target; material is wood or stone. `fences` currently starts empty. |
 | `gates` | `{id,x,z,width,heading,operable,open,material}` panels; displayed levels 20+ begin closed. |
-| `routes`, `roads` | Sampled routes `{id,points,length}`; roads reference route points plus width. |
+| `routes`, `roads` | Sampled routes `{id,points,length}`; roads reference route points plus width. On an enlarged destination a route ends where the centre was before it grew, inside the footprint, not at `target`. |
 | `obstacles` | Circular tree collision footprints. |
 
 Simulation attaches runtime state such as time, completion, helpers and visibility caches. Do not reuse a stepped level as a pristine generation fixture.
@@ -154,13 +154,15 @@ node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import {
   createLevel, distance, canOccupy, moveBody,
-  hasClearGroundPath, routeProgress, nextNavigationPoint, terrainHeight,
+  hasClearGroundPath, routeProgress, nextNavigationPoint, containsTarget,
+  surfaceHeight, bridgeSurfaceHeight, riverSurfaceHeight,
 } from './src/world/world.js';
 const level = createLevel(23, 201);
 assert.deepEqual(level, createLevel(23, 201));
 const bridge = level.rivers[0].bridges[0];
 assert.equal(canOccupy(level, bridge.x, bridge.z, .8), true);
-assert.ok(Math.abs(terrainHeight(level, bridge.x, bridge.z) - .3) < 1e-8);
+assert.equal(surfaceHeight(level, bridge.x, bridge.z), bridgeSurfaceHeight(level, bridge, bridge.x, bridge.z));
+assert.ok(surfaceHeight(level, bridge.x, bridge.z) > riverSurfaceHeight(level, level.rivers[0], bridge.x, bridge.z));
 for (const gate of level.gates) gate.open = true; // Validate passage after interaction.
 const route = level.routes[0], walker = {...level.spawn};
 for (const point of route.points) {
@@ -168,7 +170,8 @@ for (const point of route.points) {
   moveBody(level, walker, point.x-walker.x, point.z-walker.z, .8);
   assert.ok(distance(walker, point) < .001);
 }
-assert.ok(distance(walker, level.target) < .001);
+assert.ok(distance(walker, route.points.at(-1)) < .001);
+assert.ok(containsTarget(level.target, walker, .8));
 const info = routeProgress(level, level.spawn, route.id);
 assert.equal(info.routeId, route.id);
 assert.ok(nextNavigationPoint(level, level.spawn, route.id));

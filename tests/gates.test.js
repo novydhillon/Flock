@@ -458,6 +458,7 @@ test('Buddy and Pip share one latch across simultaneous contact and handoffs; an
   Object.assign(buddy, away);
   assert.deepEqual(updateGateContacts(level, pads[1]), [], 'Pip holds the shared contact after Buddy leaves');
   updateGateContacts(level, away);
+  Object.assign(level.animals[0], away);
   Object.assign(buddy, pads[0]);
   assert.equal(updateGateContacts(level, pads[1])[0].open, false, 'simultaneous fresh contacts toggle once');
   assert.equal(level.geometryRevision, 2);

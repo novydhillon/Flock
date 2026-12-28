@@ -200,3 +200,57 @@ test('shared target corners and opening match every visible physical enclosure a
       }
     }
 });
+
+test('expanded destination corners and resting places stay valid across layout boundaries', async () => {
+  const { animalRadius } = await import('../src/simulation/animal-size.js');
+  for (const seed of [undefined, 1, 200, 999])
+    for (const index of [0, 4, 7, 20, 39, 99]) {
+      const level = createLevel(index, seed),
+        shape = targetFootprint(level.target);
+      const radius = Math.max(...level.animals.map(animalRadius));
+      const places = level.target.restingPlaces.map((p) => ({
+        ...targetWorldPoint(level.target, p.forward, p.lateral),
+        radius: animalRadius(level.animals[p.id]),
+      }));
+      for (const [i, p] of places.entries()) {
+        assert.ok(canOccupy(level, p.x, p.z, p.radius));
+        assert.ok(containsTarget(level.target, p, p.radius));
+        for (const q of places.slice(i + 1)) assert.ok(distance(p, q) >= p.radius + q.radius + 0.49);
+      }
+
+      for (const f of [-1, 0, 1])
+        for (const l of [-1, 0, 1]) {
+          const p = targetWorldPoint(
+            level.target,
+            f * (shape.halfLength - radius - 0.32),
+            l * (shape.halfWidth - radius - 0.32),
+          );
+          assert.ok(canOccupy(level, p.x, p.z, radius), `level ${index + 1}, seed ${seed}, pen ${f}/${l}`);
+          assert.ok(containsTarget(level.target, p, radius));
+        }
+    }
+});
+
+test('all campaign destinations preserve the original front and a four-metre surrounding apron', () => {
+  for (let index = 0; index < 100; index++) {
+    const level = createLevel(index),
+      shape = targetFootprint(level.target);
+    const oldExtent = 4.7 + Math.sqrt(level.animals.length) * 0.2 + 1.4;
+    // Derive the original centre from the downstream radius expansion.
+    const delta = shape.halfLength - oldExtent;
+    const original = {
+      x: level.target.x - Math.sin(level.target.heading) * delta,
+      z: level.target.z - Math.cos(level.target.heading) * delta,
+    };
+    const oldFront = targetWorldPoint({ ...level.target, ...original }, -oldExtent, 0);
+    assert.ok(distance(shape.entrance, oldFront) < 1e-6, `level ${index + 1}: destination front moved`);
+    for (const u of [-1, 0, 1])
+      for (const v of [-1, 0, 1]) {
+        const p = targetWorldPoint(level.target, u * (shape.halfLength + 4), v * (shape.halfWidth + 4));
+        assert.ok(canOccupy(level, p.x, p.z, 0.01), `level ${index + 1}: apron ${u}/${v} outside field`);
+        assert.ok(
+          p.x >= level.bounds.minX && p.x <= level.bounds.maxX && p.z >= level.bounds.minZ && p.z <= level.bounds.maxZ,
+        );
+      }
+  }
+});
