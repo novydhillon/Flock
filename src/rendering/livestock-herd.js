@@ -1,7 +1,7 @@
 import { DataTexture, DynamicDrawUsage, FloatType, InstancedMesh, Matrix4, NearestFilter, RGBAFormat } from 'three';
 import motion from '../assets/actors/livestock-motion.json' with { type: 'json' };
 import { BONE_TEXELS, createLivestockRig, poseLivestock } from './animation/livestock-rig.js';
-import { livestockVariant } from './animation/livestock-gait.js';
+import { cowPatternSeeds, livestockVariant } from './animation/livestock-gait.js';
 import { getModelAsset } from './model-assets.js';
 import { addMaterialPatch, materialPatches } from './tsl/patch-registry.js';
 
@@ -19,11 +19,17 @@ function skinnedModel(type) {
 }
 
 /** Patches the shared herd material once, so it skins each animal and picks its coat. */
-function patchHerdMaterial(material, bones, [columns, rows]) {
+function patchHerdMaterial(material, bones, [columns, rows], model, type) {
   if (materialPatches(material).some(({ name }) => name === 'herdBones')) return;
   addMaterialPatch(material, { name: 'herdBones', bones });
   addMaterialPatch(material, { name: 'coatGrid', columns, rows, bones });
-  material.customProgramCacheKey = () => `herd-${bones}-${columns}x${rows}`;
+  if (type === 'cow') {
+    const hideBones = model.skeleton.bones.flatMap(({ name }, index) =>
+      ['Body', 'Chest', 'Neck', 'FLUpper', 'FRUpper', 'BLUpper', 'BRUpper'].includes(name) ? [index] : [],
+    );
+    addMaterialPatch(material, { name: 'cowSpots', bones, hideBones });
+  }
+  material.customProgramCacheKey = () => `herd-${type}-${bones}-${columns}x${rows}`;
 }
 
 /**
@@ -43,9 +49,17 @@ export function createLivestockHerd(type, level, indices) {
     chosen = new Map(
       indices.map((index) => [index, variants[livestockVariant(type, level.seed, level.animals[index].id ?? index)]]),
     ),
-    mesh = new InstancedMesh(model.geometry, model.material, indices.length);
+    mesh = new InstancedMesh(model.geometry, model.material, indices.length),
+    seeds =
+      type === 'cow'
+        ? cowPatternSeeds(
+            level.seed,
+            indices.map((i) => level.animals[i].id ?? i),
+          )
+        : [],
+    patterns = new Map(indices.map((index, slot) => [index, seeds[slot] ?? 0]));
   texture.magFilter = texture.minFilter = NearestFilter;
-  patchHerdMaterial(model.material, rig.count, model.userData.flockCoatGrid);
+  patchHerdMaterial(model.material, rig.count, model.userData.flockCoatGrid, model, type);
   mesh.name = `${type}-herd`;
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -73,6 +87,7 @@ export function createLivestockHerd(type, level, indices) {
         data[traits] = coat;
         data[traits + 1] = swell;
         data[traits + 2] = accessory;
+        data[traits + 3] = patterns.get(index) ?? 0;
       });
       texture.needsUpdate = visible.length > 0;
     },

@@ -1,4 +1,5 @@
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { Color } from 'three';
 import {
   Fn,
   If,
@@ -380,6 +381,37 @@ const BUILDERS = {
     const { coat } = herdVariant(builder, bones),
       cell = vec2(coat.mod(columns), floor(coat.div(columns))).toVarying();
     chain.color = vec4(texture(material.map, uv().add(cell).div(vec2(columns, rows))).rgb, 1);
+  },
+  // Broad single-scale clay islands in bind space: no UV seams or swimming during skinning.
+  cowSpots(chain, material, { bones, hideBones }, builder) {
+    if (!builder.object.userData.herdTexture) return;
+    const { coat, pattern } = herdVariant(builder, bones),
+      key = pattern.toVarying('cowPatternKey').setInterpolation('flat'),
+      palette = coat.toVarying('cowPalette').setInterpolation('flat'),
+      offset = vec3(key.mod(256), floor(key.div(256)).mod(256), floor(key.div(65536))).mul(0.37),
+      p = positionGeometry,
+      field = mx_noise_float(p.mul(4.5).add(offset)),
+      edge = max(abs(field.dFdx()).add(abs(field.dFdy())).mul(0.65), 0.012),
+      patch = smoothstep(float(0.08).sub(edge), float(0.08).add(edge), field),
+      colors = [
+        ['#efe4cd', '#4f5a61'],
+        ['#474a4e', '#efe4cd'],
+        ['#efe4cd', '#a5673c'],
+        ['#efe4cd', '#4a555c'],
+      ].map((pair) => pair.map((hex) => vec3(...new Color(hex).toArray()))),
+      tone = (index) =>
+        colors.slice(1).reduce((value, pair, i) => select(palette.equal(i + 1), pair[index], value), colors[0][index]),
+      indices = attribute('skinIndex', 'uvec4'),
+      weights = attribute('skinWeight', 'vec4'),
+      hide = ['x', 'y', 'z', 'w']
+        .map((k) => hideBones.reduce((sum, bone) => sum.add(select(indices[k].equal(bone), weights[k], 0)), float(0)))
+        .reduce((sum, part) => sum.add(part))
+        .toVarying(),
+      // The udder ends below 0.66 m in this export; lower legs and all face bones retain their paint.
+      mask = smoothstep(0.8, 0.98, hide).mul(smoothstep(0.66, 0.7, p.y)),
+      mottle = mx_noise_float(p.mul(18).add(offset)).mul(0.025).add(0.975),
+      color = mix(tone(0), tone(1), patch).mul(mottle);
+    chain.color = vec4(mix(chain.color.rgb, color, mask), chain.color.a);
   },
   // Hand-worked clay for the kennel previews (FLOCK-159). The relief is noise over the bind pose, so
   // it stays put on the skin while the dog moves. `layers` holds [features per metre, height in metres].
