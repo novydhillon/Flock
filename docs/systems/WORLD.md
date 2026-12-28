@@ -73,7 +73,7 @@ Positions use `{x, z}` on a flat ground plane; vertical height belongs to render
 | `index`, `seed`, `title`, `description`, `reward` | Campaign metadata; displayed level is `index + 1`; reward is `80 + index * 25`. |
 | `bounds`, `boundary` | Axis-aligned framing extent and ordered playable-boundary polygon; the polygon may be concave. |
 | `spawn`, `dog`, `animals` | Flock origin, Pip origin, initial body states. |
-| `target` | `{x,z,radius,type,heading,restingPlaces}`; type cycles pen → field → barn by index modulo 3. `radius` grows when the herd would not fit, keeping the doorway where it was (the centre moves downstream), and `restingPlaces` are shelf-packed places for the whole herd. |
+| `target` | `{x,z,radius,type,heading,restingPlaces}`; type cycles pen → field → barn by index modulo 3. `radius` grows when the herd would not fit, keeping the doorway where it was (the centre moves downstream), and `restingPlaces` are a shelf-packed capacity witness for the whole herd; their IDs do not assign simulation occupancy, which is allocated on admission. |
 | `rivers` | Sampled centerline `points`, width, rotated bridge deck descriptors. |
 | `fenceSegments` | Physical `{a,b,kind,material}` segments: boundary, interior, target; material is wood or stone. `fences` currently starts empty. |
 | `gates` | `{id,x,z,width,heading,operable,open,material}` panels; displayed levels 20+ begin closed. |

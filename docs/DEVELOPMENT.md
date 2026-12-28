@@ -1024,3 +1024,5 @@ FLOCK-221: pending device observation on iPhone Safari and Android Chrome. Remov
 ## Fixed-front level extension phone checks — 28 December 2026
 
 FLOCK-217, pending device observation: compare levels 8, 21, 39 and 100 with the prior build. The doorway should not advance toward the player; explore behind and beside the destination, checking the continuous terrain, exterior field fence, minimap, free-follow camera and barn cutaway. Field hedge density should match the original 1.4 m spacing. Inspect old approach routes and untouched trees, and the clear enlarged destination apron. Deliver a full herd and leave the result screen open; record framing, overlap, motion and frame rate on the device.
+
+After round-3 rework, watch the full pens on levels 21 and 100 for at least six minutes: arrivals should fill the deeper floor, most animals should browse gently, and a browsing animal should keep its heading on the short return. Check this visually alongside frame rate; the fixed-step tests do not establish animation feel or phone performance.

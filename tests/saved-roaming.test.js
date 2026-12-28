@@ -100,3 +100,55 @@ for (const index of [0, 4, 5, 7, 20, 99])
     assert.equal(JSON.stringify(level.result), result);
     assert.equal(JSON.stringify(level.dog), dog);
   });
+
+for (const index of [20, 99])
+  test(`full pen uses its depth and most animals browse, level ${index + 1}`, (t) => {
+    const level = deliverPen(index);
+    settlePen(level);
+    const e = targetFootprint(level.target).halfLength,
+      quarters = [0, 0, 0, 0];
+    for (const a of level.animals)
+      quarters[Math.min(3, Math.floor(((targetLocalPoint(level.target, a).forward + e) / (2 * e)) * 4))]++;
+    t.diagnostic(`front-to-back quarters ${quarters}`);
+    assert.ok(quarters[0] <= 5 && quarters[3] >= 12, `unused depth: ${quarters}`);
+    const moved = new Set();
+    let queries = 0,
+      maximumOverlap = 0;
+    const obstacles = level.obstacles;
+    Object.defineProperty(level, 'obstacles', {
+      get() {
+        queries++;
+        return obstacles;
+      },
+    });
+    const reads = [];
+    for (let frame = 0; frame < 320 * 60; frame++) {
+      const before = level.animals.map((a) => ({ x: a.x, z: a.z, heading: a.heading }));
+      queries = 0;
+      stepSavedRoaming(level, 1 / 60);
+      reads.push(queries);
+      confined(level);
+      maximumOverlap = Math.max(maximumOverlap, overlap(level).maximum);
+      assert.ok(maximumOverlap < 1e-8, 'no overlap while browsing');
+      for (const [i, a] of level.animals.entries()) {
+        const travel = Math.hypot(a.x - before[i].x, a.z - before[i].z);
+        assert.ok(travel <= 0.65 / 60 + 1e-9, 'gentle speed');
+        if (a.savedBrowse && Math.hypot(a.x - a.savedBrowse.start.x, a.z - a.savedBrowse.start.z) > 0.05)
+          moved.add(a.id);
+        if (a.savedBrowse?.returning && before[i].heading !== undefined)
+          assert.ok(
+            Math.abs(Math.atan2(Math.sin(a.heading - before[i].heading), Math.cos(a.heading - before[i].heading))) <
+              0.1,
+            'return preserves heading',
+          );
+      }
+    }
+    t.diagnostic(`browsed ${moved.size}/65`);
+    t.diagnostic(`maximum overlap ${maximumOverlap} m`);
+    assert.ok(moved.size >= 52, 'at least 80% browse');
+    reads.sort((a, b) => a - b);
+    const median = reads[Math.floor(reads.length / 2)],
+      mean = reads.reduce((a, b) => a + b, 0) / reads.length;
+    t.diagnostic(`reads median ${median}, mean ${mean}`);
+    assert.ok(median <= 2 && mean < 10, 'bounded clearance work');
+  });
