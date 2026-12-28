@@ -25,7 +25,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 // Substitutes the GPU renderer only. Like WebGPURenderer, it owns its canvas, starts
 // asynchronously and its dispose waits for (and rejects with) a pending init.
-async function fixture(solo, width = 360, height = 160, { init = async () => {}, suspended = false } = {}) {
+async function fixture(solo, width = 360, height = 160, { init = async () => {}, suspended = false, onDispose } = {}) {
   const { window } = new JSDOM('<main></main>', { pretendToBeVisual: true });
   const stage = window.document.querySelector('main');
   Object.defineProperties(stage, { clientWidth: { value: width }, clientHeight: { value: height } });
@@ -46,6 +46,7 @@ async function fixture(solo, width = 360, height = 160, { init = async () => {},
   const preview = mountDogPreview(stage, {
     solo,
     suspended,
+    onDispose,
     createRenderer: (received) =>
       (options = received) &&
       (renderer = {
@@ -455,7 +456,7 @@ test('a prepared crew is drawn before attachment and transfers without another r
   assert.equal(stage.dogs?.length, 2, 'cached crew must be drawn immediately, before the dialog paints');
   const destination = stage.stage.ownerDocument.createElement('div');
   Object.defineProperties(destination, { clientWidth: { value: 600 }, clientHeight: { value: 105 } });
-  stage.preview.attach(destination);
+  assert.equal(stage.preview.attach(destination), true);
   assert.equal(destination.querySelector('canvas'), stage.renderer.domElement);
   assert.equal(stage.stage.querySelector('canvas'), null);
   assert.equal(stage.dogs.length, 2);
@@ -474,7 +475,7 @@ test('preparing a crew waits for initialization and disposal prevents a late fra
   assert.equal(finished, false);
   stage.preview.dispose();
   start();
-  await prepared;
+  assert.equal(await prepared, false);
   assert.equal(stage.dogs, undefined);
   assert.equal(stage.stage.querySelector('canvas'), null);
   assert.equal(stage.disposalCount, 1);
@@ -540,11 +541,55 @@ test('a parked prepared crew does not run an animation loop until attached', asy
   await loadBakedDogs();
   const stage = await fixture(false, 360, 160, { suspended: true });
   t.after(stage.preview.dispose);
-  await stage.preview.prepare([pip]);
+  assert.equal(await stage.preview.prepare([pip]), true);
   assert.equal(stage.dogs.length, 1);
   assert.equal(stage.active, false);
-  stage.preview.attach(stage.stage);
+  assert.equal(stage.preview.attach(stage.stage), true);
   assert.equal(stage.active, true);
   stage.preview.dispose();
   assert.equal(stage.active, false);
+});
+
+test('a failed parked renderer reports failed preparation and attachment', async () => {
+  let onDisposeCalls = 0;
+  const stage = await fixture(false, 360, 160, {
+    suspended: true,
+    onDispose: () => onDisposeCalls++,
+    init: async () => {
+      throw new Error('no adapter');
+    },
+  });
+  assert.equal(onDisposeCalls, 1);
+  assert.equal(await stage.preview.prepare([pip]), false);
+  assert.equal(stage.preview.attach(stage.stage), false);
+  assert.equal(stage.active, false);
+  assert.equal(stage.disposalCount, 1);
+});
+
+test('a parked preview that loses its device invokes onDispose and refuses attachment', async () => {
+  let onDisposeCalls = 0;
+  const stage = await fixture(false, 360, 160, {
+    suspended: true,
+    onDispose: () => onDisposeCalls++,
+  });
+  assert.equal(await stage.preview.prepare([pip]), true);
+  assert.equal(onDisposeCalls, 0);
+  stage.renderer.onDeviceLost({ api: 'WebGPU', message: 'lost' });
+  assert.equal(onDisposeCalls, 1);
+  assert.equal(stage.disposalCount, 1);
+  const destination = stage.stage.ownerDocument.createElement('div');
+  Object.defineProperties(destination, { clientWidth: { value: 360 }, clientHeight: { value: 160 } });
+  assert.equal(stage.preview.attach(destination), false);
+  assert.equal(destination.querySelector('canvas'), null);
+  assert.equal(destination.classList.contains('dog-preview-active'), false);
+  assert.equal(stage.active, false);
+});
+
+test('a preview without graphics support reports failed preparation and attachment', async () => {
+  const { window } = new JSDOM('<main></main>');
+  const stage = window.document.querySelector('main');
+  const preview = mountDogPreview(stage, { suspended: true });
+  assert.equal(await preview.prepare([pip]), false);
+  assert.equal(preview.attach(stage), false);
+  window.close();
 });

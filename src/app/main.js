@@ -428,9 +428,11 @@ function chooseParty(index, onCancel, close = { label: 'Cancel party selection' 
       if (!preparedPartyPreview) return mountDogPreview(stage);
       const prepared = preparedPartyPreview;
       preparedPartyPreview = null;
-      prepared.preview.attach(stage);
+      const attached = prepared.preview.attach(stage);
       prepared.stage.remove();
-      return prepared.preview;
+      if (attached) return prepared.preview;
+      prepared.dispose();
+      return mountDogPreview(stage);
     },
     onBalance: (points) => setModalBalance($('modal-card'), points),
     onKennel: () => kennel({ party: { index, onCancel, close } }),
@@ -1017,7 +1019,13 @@ export async function initializeMeadow(loading) {
   stage.className = 'dog-preview dog-preview-preload';
   stage.setAttribute('aria-hidden', 'true');
   document.body.append(stage);
-  const preview = mountDogPreview(stage, { suspended: true });
+  const preview = mountDogPreview(stage, {
+    suspended: true,
+    onDispose() {
+      stage.remove();
+      if (preparedPartyPreview?.preview === preview) preparedPartyPreview = null;
+    },
+  });
   preparedPartyPreview = {
     stage,
     preview,
@@ -1027,10 +1035,18 @@ export async function initializeMeadow(loading) {
     },
   };
   const assigned = profile.kennel.lineup.filter(Boolean).map((id) => profile.kennel.dogs.find((dog) => dog.id === id));
-  const previewReady = preview.prepare(assigned).catch(() => {
-    preparedPartyPreview?.dispose();
-    preparedPartyPreview = null;
-  });
+  const previewReady = preview
+    .prepare(assigned)
+    .then((prepared) => {
+      if (!prepared) {
+        preparedPartyPreview?.dispose();
+        preparedPartyPreview = null;
+      }
+    })
+    .catch(() => {
+      preparedPartyPreview?.dispose();
+      preparedPartyPreview = null;
+    });
   try {
     loading.stage('Preparing the dogs and flock...');
     await paint();

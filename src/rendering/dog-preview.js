@@ -19,10 +19,19 @@ function removeDog(actor) {
 // Previews own their rigs and never step the live meadow or its dogs.
 export function mountDogPreview(
   container,
-  { solo = false, suspended = false, createRenderer = createWebGPURenderer } = {},
+  { solo = false, suspended = false, onDispose = () => {}, createRenderer = createWebGPURenderer } = {},
 ) {
   const win = container.ownerDocument.defaultView;
-  const noPreview = { show() {}, dispose() {}, attach() {}, async prepare() {} };
+  const noPreview = {
+    show() {},
+    dispose() {},
+    attach() {
+      return false;
+    },
+    async prepare() {
+      return false;
+    },
+  };
   if (!win?.navigator?.gpu && !win?.WebGL2RenderingContext) return noPreview;
   let renderer;
   try {
@@ -268,16 +277,19 @@ export function mountDogPreview(
     // WebGPURenderer.dispose is async and waits for init, so a failed start would reject here.
     Promise.resolve(renderer.dispose()).catch(() => {});
     canvas.remove();
+    onDispose();
   }
   return {
     show,
     dispose,
     async prepare(dogs) {
       await Promise.all([initialized, loadDogModels(dogs, 'preview')]);
-      if (!disposed) show(dogs);
+      if (disposed) return false;
+      show(dogs);
+      return true;
     },
     attach(target) {
-      if (disposed) return;
+      if (disposed) return false;
       container.classList.remove('dog-preview-active');
       container = target;
       if (suspended) requestId = win.requestAnimationFrame(frame);
@@ -287,6 +299,7 @@ export function mountDogPreview(
       previousTime = null;
       needsRender = true;
       draw(win.performance.now());
+      return true;
     },
   };
 }
