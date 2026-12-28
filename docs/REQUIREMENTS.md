@@ -1084,3 +1084,7 @@ The pattern follows the skin through movement and grazing, and stays the same wh
 ## Destination capacity permission — 28 December 2026
 
 FLOCK-217, explicit owner permission: "Feel free to expand the size of the pen or barn to accommodate the larger animals when needed." This supersedes the earlier prohibition on retuning pens. Size destinations from the actual herd radii, preserve valid layouts and shared world geometry, and keep saved profiles unchanged. Full 65-animal delivery on levels 21 and 100 must settle with at most 0.05 m pair penetration and stop fruitless searching. Drawn sizes, dogs and the 0.9 clearance fraction stay unchanged.
+
+## Approved raster app identity — 27 December 2026
+
+FLOCK-221: approved 27 December 2026. This supersedes the green-background silver-head icon and SVG requirement in “Pip app identity (F-067)” above. Use the approved raster artwork: Pip's head and chest facing the viewer, blue sky, rolling hills, fence and red barn. `art/icon/pip-icon.png` is the square source; `art/icon/pip-icon-maskable.png` is the approved zoomed-out variant for round masks. Sources must not be edited by the resize tool. Supply raster PNGs at 16/32/48/96/120/152/167/180/192/512 pixels, plus a separate 512-pixel maskable PNG declared with purpose `maskable` in the relative-scope manifest. Use explicit Apple touch sizes and raster browser favicons. Resizing introduces no new artwork or runtime behavior changes. Device appearance remains subject to phone smoke checks.

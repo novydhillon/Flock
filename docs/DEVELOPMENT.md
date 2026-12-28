@@ -1013,3 +1013,9 @@ FLOCK-218. Pending device observation on Android Chrome and iPhone Safari, with 
 ## Expanded destination phone checks — 28 December 2026
 
 FLOCK-217: pending on Android Chrome and iPhone Safari. On levels 5, 8, 21 and 100 deliver a whole herd; inspect the widened fences/barn, doorway, roof cutaway, terrain joins, goal outline and minimap across rotations. Follow Pip around the larger destination and check camera framing in landscape and portrait. Watch the completed herd for overlap and motion, and record frame time on a device. Headless geometry and Node step timing do not establish rendered appearance or phone performance.
+
+## App icon phone smoke check — 27 December 2026
+
+FLOCK-221: pending device observation on iPhone Safari and Android Chrome. Remove the existing home-screen app, reload the updated site and re-add it to the home screen so the OS refreshes its cached artwork. Check Pip's head and chest, blue sky, hills, fence and red barn on the home-screen icon; check round masks preserve Pip using the zoomed-out maskable variant. Open the site in a normal browser tab and check that its favicon uses the approved artwork and remains readable. Record device, OS/browser, site build and observed results. Automated PNG dimension checks do not establish rendered appearance.
+
+`tests/app-icons.test.js` covers HTML/manifest icon file existence, actual PNG dimensions, maskable registration and missing/wrong-size diagnostics.
