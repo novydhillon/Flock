@@ -1,15 +1,24 @@
 #!/usr/bin/env node
 // Measure herd behaviour at bridges, gates and the destination entrance.
-// Usage: node scripts/measure-chokepoints.mjs [publicLevel[,publicLevel...]] [seed[,seed...]] [srcDir]
+// Usage: node scripts/measure-chokepoints.mjs [levels] [seeds] [srcDir] [tracePath] [playerPolicy]
 // Prints one JSON line per run. A scripted player herds the rearmost animal
 // (the herding-journey policy, but an animal far off the trail ahead of the
 // flock does not count as rearmost, and Pip keeps its target unless another is
 // clearly further back) with route gates pre-opened. Counts are
 // directional evidence for tuning, not human playtesting or device results.
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [levelArg = '6,10,13,16,21,31,46,61,81', seedArg = 'default', srcArg = 'src'] = process.argv.slice(2);
+const [
+  levelArg = '6,10,13,16,21,31,46,61,81',
+  seedArg = 'default',
+  srcArg = 'src',
+  tracePath,
+  playerPolicy = 'rearmost-v1',
+] = process.argv.slice(2);
+if (!['rearmost-v1', 'rearmost-bark-v2'].includes(playerPolicy)) throw Error('Unknown player policy');
+if (tracePath) writeFileSync(tracePath, '');
 const src = pathToFileURL(resolve(srcArg)).href;
 const W = await import(`${src}/world/world.js`);
 const { stepSimulation } = await import(`${src}/simulation/simulation.js`);
@@ -178,7 +187,8 @@ function measure(index, seed) {
     .filter(onRoute)
     .map((c) => ({ ...c, stall: 0, flips: 0, side: new Map(), dir: new Map() }));
   let desired,
-    targetId = null;
+    targetId = null,
+    selection;
   for (let frame = 0; frame < SECONDS / DT && !level.completed; frame++) {
     if (frame % 6 === 0) {
       const rank = (x) => x.info.progress - Math.min(x.info.distance, 6);
@@ -195,6 +205,7 @@ function measure(index, seed) {
         radius = animalRadius(animal);
       const next = nearDestination ? destinationApproach(level, animal) : nextNavigationPoint(level, animal, routeId);
       const aim = walkingTarget(level, animal, next, radius);
+      selection = { id: animal.id, animal: { x: animal.x, z: animal.z }, info, next, aim, nearDestination, radius };
       const forward = unit(aim.x - animal.x, aim.z - animal.z);
       desired = { x: animal.x - forward.x * 3.3, z: animal.z - forward.z * 3.3 };
       if (!canOccupy(level, desired.x, desired.z, 0.62) || !hasClearPlayerSignal(level, animal, desired)) {
@@ -226,10 +237,33 @@ function measure(index, seed) {
         ? aroundDestination(level, desired)
         : walkingTarget(level, level.dog, desired, PIP_RADIUS);
     }
+    if (tracePath && frame % 600 === 0)
+      appendFileSync(
+        tracePath,
+        JSON.stringify({
+          publicLevel: index + 1,
+          seed: level.seed,
+          time: level.time || 0,
+          saved: level.animals.filter((a) => a.saved).length,
+          dog: level.dog,
+          desired,
+          selection,
+          gates: level.gates,
+        }) + '\n',
+      );
     const x = desired.x - level.dog.x,
       z = desired.z - level.dog.z,
       div = Math.max(speed * 0.1 > 1 ? 1.3 : 1, Math.hypot(x, z));
-    stepSimulation(level, level.dog, { x: x / div, z: z / div }, DT, upgrades);
+    // The fixed rear-most policy can circulate stragglers along a bank without
+    // enough forward drive. The opt-in policy uses cooldown-spaced bark input; neither
+    // geometry nor animal state is edited to help the controller.
+    stepSimulation(
+      level,
+      level.dog,
+      { x: x / div, z: z / div, bark: playerPolicy === 'rearmost-bark-v2' && frame % 120 < 13 },
+      DT,
+      upgrades,
+    );
     for (const c of chokes)
       for (const a of level.animals) {
         if (a.saved) continue;
@@ -246,8 +280,10 @@ function measure(index, seed) {
         }
       }
   }
+  if (tracePath) writeFileSync(tracePath + '.state.json', JSON.stringify(level));
   const n = level.animals.length;
   return {
+    playerPolicy,
     publicLevel: index + 1,
     seed: level.seed,
     animals: n,

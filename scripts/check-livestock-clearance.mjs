@@ -34,6 +34,8 @@ if (process.argv[2] === '--compare-journeys') {
     .map((level) => {
       const b = base.get(level),
         c = candidate.get(level);
+      if ((b.playerPolicy ?? 'rearmost-v1') !== (c.playerPolicy ?? 'rearmost-v1'))
+        throw Error(`Mismatched player policies at level ${level}`);
       if (b.seed !== c.seed || b.animals !== c.animals) throw Error(`Mismatched scenario at level ${level}`);
       return {
         level,
