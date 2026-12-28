@@ -462,7 +462,16 @@ function angularFields(index, seed, minU, endU, halfV) {
   const a = corners.at(-2),
     b = corners.at(-1),
     f = unit(b.x - a.x, b.z - a.z);
-  return { kind, side, corners, boundary: fieldOutline(rectangles), heading: Math.atan2(f.x, f.z), target: b, width };
+  return {
+    kind,
+    side,
+    corners,
+    rectangles,
+    boundary: fieldOutline(rectangles),
+    heading: Math.atan2(f.x, f.z),
+    target: b,
+    width,
+  };
 }
 export function defaultLevelSeed(index = 0) {
   const levelIndex = clamp(Math.floor(Number(index) || 0), 0, MAX_LEVEL_INDEX);
@@ -576,15 +585,8 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
     }
     return places;
   };
-  while (!fits(target.radius + 1.4)) target.radius += 0.1;
-  target.restingPlaces = fits(target.radius + 1.4);
-  // Retain a walkable apron behind a widened destination, including cow
-  // clearance around its far corners. Angular fields already have wider arms.
-  const rear = transform({ x: endU + Math.max(15, target.radius + 1.4 + 4), z: 0 });
-  bounds.minX = Math.min(bounds.minX, rear.x);
-  bounds.maxX = Math.max(bounds.maxX, rear.x);
-  bounds.minZ = Math.min(bounds.minZ, rear.z);
-  bounds.maxZ = Math.max(bounds.maxZ, rear.z);
+  let destinationRadius = target.radius;
+  while (!fits(destinationRadius + 1.4)) destinationRadius += 0.1;
   const spawn = transform({ x: early ? -20 : -26, z: 0 }),
     dog = transform({ x: early ? -26 : -33, z: 0 });
   const routeCount = early ? 1 : index < 15 ? (index % 2 === 1 ? 2 : 1) : index % 3 === 0 ? 3 : 2;
@@ -1014,6 +1016,68 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
         }
       }
     placedAnimals.push(animal);
+  }
+  // Generate the old play area first so routes, scenery RNG and chokepoints
+  // retain their locations. Grow only behind the original destination front.
+  const delta = destinationRadius - target.radius;
+  target.originalCenter = { x: target.x, z: target.z };
+  const forward = yawVector(target.heading);
+  target.x += forward.x * delta;
+  target.z += forward.z * delta;
+  target.radius = destinationRadius;
+  target.restingPlaces = fits(destinationRadius + 1.4);
+  if (delta > 1e-8) {
+    const extent = targetFootprint(target).halfLength;
+    const apron = [-1, 1].flatMap((u) =>
+      [-1, 1].map((v) => targetWorldPoint(target, u * (extent + 4.4), v * (extent + 4.4))),
+    );
+    const rectangle = (points) => ({
+      minX: Math.min(...points.map((p) => p.x)),
+      maxX: Math.max(...points.map((p) => p.x)),
+      minZ: Math.min(...points.map((p) => p.z)),
+      maxZ: Math.max(...points.map((p) => p.z)),
+    });
+    const originalRectangles = angular
+      ? angular.rectangles.map((r) =>
+          rectangle(
+            [
+              { x: r.minX, z: r.minZ },
+              { x: r.maxX, z: r.maxZ },
+            ].map(transform),
+          ),
+        )
+      : [{ ...bounds }];
+    level.boundary = fieldOutline([...originalRectangles, rectangle(apron)]);
+    Object.assign(bounds, rectangle(level.boundary));
+    const targetWalls = box.map(([a, b]) => ({
+      a: targetWorldPoint(
+        target,
+        a[0] === -e ? -extent : a[0] === e ? extent : a[0],
+        a[1] === -w ? -extent : a[1] === w ? extent : a[1],
+      ),
+      b: targetWorldPoint(
+        target,
+        b[0] === -e ? -extent : b[0] === e ? extent : b[0],
+        b[1] === -w ? -extent : b[1] === w ? extent : b[1],
+      ),
+      kind: 'target',
+      material: 'wood',
+    }));
+    level.fenceSegments = [
+      ...level.boundary.map((a, i) => ({
+        a,
+        b: level.boundary[(i + 1) % level.boundary.length],
+        kind: 'boundary',
+        material: stoneWalls ? 'stone' : 'wood',
+      })),
+      ...fenceSegments.filter((s) => s.kind !== 'boundary' && s.kind !== 'target'),
+      ...targetWalls,
+    ];
+    level.obstacles = level.obstacles.filter((obstacle) => {
+      const local = targetLocalPoint(target, obstacle),
+        margin = extent + 4 + obstacle.radius;
+      return Math.abs(local.forward) >= margin || Math.abs(local.lateral) >= margin;
+    });
   }
   return level;
 }

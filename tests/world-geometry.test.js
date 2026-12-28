@@ -230,3 +230,23 @@ test('expanded destination corners and resting places stay valid across layout b
         }
     }
 });
+
+test('all campaign destinations preserve the original front and a four-metre surrounding apron', () => {
+  for (let index = 0; index < 100; index++) {
+    const level = createLevel(index),
+      shape = targetFootprint(level.target);
+    const oldExtent = 4.7 + Math.sqrt(level.animals.length) * 0.2 + 1.4;
+    // Undo just the radius change: the original centre is recorded in generation.
+    const original = level.target.originalCenter || level.target;
+    const oldFront = targetWorldPoint({ ...level.target, ...original }, -oldExtent, 0);
+    assert.ok(distance(shape.entrance, oldFront) < 1e-6, `level ${index + 1}: destination front moved`);
+    for (const u of [-1, 0, 1])
+      for (const v of [-1, 0, 1]) {
+        const p = targetWorldPoint(level.target, u * (shape.halfLength + 4), v * (shape.halfWidth + 4));
+        assert.ok(canOccupy(level, p.x, p.z, 0.01), `level ${index + 1}: apron ${u}/${v} outside field`);
+        assert.ok(
+          p.x >= level.bounds.minX && p.x <= level.bounds.maxX && p.z >= level.bounds.minZ && p.z <= level.bounds.maxZ,
+        );
+      }
+  }
+});

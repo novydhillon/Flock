@@ -17,6 +17,7 @@ import {
   openingSteer,
   distance,
   segmentDistance,
+  containsTarget,
 } from '../src/world/world.js';
 
 test('ground helper navigation walks around dry bridge ends instead of pushing through rails', () => {
@@ -133,7 +134,7 @@ test('every route in all 100 levels is traversable by cows and actual ground bod
         moveBody(l, body, p.x - body.x, p.z - body.z, radius);
         assert.ok(distance(body, p) < 0.001, `body actually reaches route sample ${index}`);
       }
-      assert.ok(distance(body, l.target) < 0.001);
+      assert.ok(containsTarget(l.target, body, animalRadius({ type: 'cow', scale: 1.25 })));
     }
   }
 });

@@ -440,8 +440,8 @@ function wildlifeFingerprint(index, frames = 2400) {
 test('wildlife behaviour and poses are pinned for seeded levels', () => {
   const expected = {
     0: 'f1efb7ca9fa753982532ada287b71a699e2841af',
-    24: '077fb38f7591c2d310a259b639a68fe7f13d4d3b',
-    99: '2ee178e5a40ae1df73d5613f7b845f0ebf8d5f00',
+    24: 'd5934e95310049bb613c19e1ceb2cf6e458e1970',
+    99: '55104801f097373c34865386ae2038bbf730894a',
   };
   for (const [index, hash] of Object.entries(expected))
     assert.equal(wildlifeFingerprint(Number(index)), hash, `level ${Number(index) + 1}`);

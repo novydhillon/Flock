@@ -1088,3 +1088,7 @@ FLOCK-217, explicit owner permission: "Feel free to expand the size of the pen o
 ## Approved raster app identity — 27 December 2026
 
 FLOCK-221: approved 27 December 2026. This supersedes the green-background silver-head icon and SVG requirement in “Pip app identity (F-067)” above. Use the approved raster artwork: Pip's head and chest facing the viewer, blue sky, rolling hills, fence and red barn. `art/icon/pip-icon.png` is the square source; `art/icon/pip-icon-maskable.png` is the approved zoomed-out variant for round masks. Sources must not be edited by the resize tool. Supply raster PNGs at 16/32/48/96/120/152/167/180/192/512 pixels, plus a separate 512-pixel maskable PNG declared with purpose `maskable` in the relative-scope manifest. Use explicit Apple touch sizes and raster browser favicons. Resizing introduces no new artwork or runtime behavior changes. Device appearance remains subject to phone smoke checks.
+
+## Preserve the destination approach — 28 December 2026
+
+FLOCK-217, explicit owner permission: "Feel free to increase the size of the level to accommodate the larger pens/barns and animals." Keep the old destination doorway/front in place, grow the destination backwards and sideways, and extend terrain, field boundary and bounds to retain a walkable apron. Preserve the original play-area routes, obstacles, chokepoints and spawn anchors unless sideways destination growth requires clearance changes. Saved profiles and performance budgets stay unchanged.

@@ -44,6 +44,9 @@ const DT = 0.05,
 const CELL = 0.8,
   PIP_RADIUS = 0.62;
 const walks = new WeakMap();
+// World occupancy ignores moving actors. Reuse lattice-point checks between
+// plans on the same geometry; this does not change the search order or policy.
+const gridClearance = new WeakMap();
 function walkingTarget(level, body, desired, radius) {
   if (hasClearGroundPath(level, body, desired, radius)) return desired;
   let walk = walks.get(body);
@@ -62,7 +65,25 @@ function planWalk(level, body, desired, radius) {
     queue = [];
   const reach = (from, next, before) => {
     const k = `${next}`;
-    if (previous.has(k) || !hasClearGroundPath(level, from, point(...next), radius)) return;
+    let cache = gridClearance.get(level);
+    if (!cache || cache.revision !== level.geometryRevision) {
+      cache = { revision: level.geometryRevision, points: new Map(), edges: new Map() };
+      gridClearance.set(level, cache);
+    }
+    const occupancyKey = `${radius}:${k}`;
+    if (!cache.points.has(occupancyKey)) {
+      if (cache.points.size >= 250000) cache.points.clear();
+      const p = point(...next);
+      cache.points.set(occupancyKey, canOccupy(level, p.x, p.z, radius));
+    }
+    if (!cache.points.get(occupancyKey)) return;
+    if (previous.has(k)) return;
+    const edgeKey = `${occupancyKey}:${from.x},${from.z}`;
+    if (!cache.edges.has(edgeKey)) {
+      if (cache.edges.size >= 500000) cache.edges.clear();
+      cache.edges.set(edgeKey, hasClearGroundPath(level, from, point(...next), radius));
+    }
+    if (!cache.edges.get(edgeKey)) return;
     previous.set(k, before);
     queue.push(next);
   };

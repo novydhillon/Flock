@@ -1019,3 +1019,7 @@ FLOCK-217: pending on Android Chrome and iPhone Safari. On levels 5, 8, 21 and 1
 FLOCK-221: pending device observation on iPhone Safari and Android Chrome. Remove the existing home-screen app, reload the updated site and re-add it to the home screen so the OS refreshes its cached artwork. Check Pip's head and chest, blue sky, hills, fence and red barn on the home-screen icon; check round masks preserve Pip using the zoomed-out maskable variant. Open the site in a normal browser tab and check that its favicon uses the approved artwork and remains readable. Record device, OS/browser, site build and observed results. Automated PNG dimension checks do not establish rendered appearance.
 
 `tests/app-icons.test.js` covers HTML/manifest icon file existence, actual PNG dimensions, maskable registration and missing/wrong-size diagnostics.
+
+## Fixed-front level extension phone checks — 28 December 2026
+
+FLOCK-217, pending device observation: compare levels 8, 21, 39 and 100 with the prior build. The doorway should not advance toward the player; explore behind and beside the destination, checking the continuous terrain, exterior field fence, minimap, free-follow camera and barn cutaway. Field hedge density should match the original 1.4 m spacing. Inspect old approach routes and untouched trees, and the clear enlarged destination apron. Deliver a full herd and leave the result screen open; record framing, overlap, motion and frame rate on the device.
