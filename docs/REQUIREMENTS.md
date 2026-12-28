@@ -1080,3 +1080,7 @@ FLOCK-211 supersedes the FLOCK-73 vignette above: use the owner-approved splash.
 FLOCK-218 supersedes the repeated painted body patterns of FLOCK-163. Every cow in a herd has its own spot pattern, including cows with the same coat colours. Keep the four approved colour schemes in `art/references/cow/` and `art/textures/cow/`, with broad, rounded patches and crisp clay edges rather than speckled noise. Keep the painted face, muzzle, udder, hooves, horns and eyelids.
 
 The pattern follows the skin through movement and grazing, and stays the same when the same level restarts. Derive its seed from the level seed and animal ID without consuming the simulation's random sequence. Cows still use one instanced draw per visible pass, within the existing draw-call, triangle and texture-memory budgets, on WebGPU and WebGL 2. Sheep and dogs are unchanged. Rendered appearance and phone performance require device observation.
+
+## Destination capacity permission — 28 December 2026
+
+FLOCK-217, explicit owner permission: "Feel free to expand the size of the pen or barn to accommodate the larger animals when needed." This supersedes the earlier prohibition on retuning pens. Size destinations from the actual herd radii, preserve valid layouts and shared world geometry, and keep saved profiles unchanged. Full 65-animal delivery on levels 21 and 100 must settle with at most 0.05 m pair penetration and stop fruitless searching. Drawn sizes, dogs and the 0.9 clearance fraction stay unchanged.

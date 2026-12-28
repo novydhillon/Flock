@@ -24,8 +24,35 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export function roamSavedAnimals(level, dt, phaseTime) {
   if (dt <= 0) return;
   const shape = targetFootprint(level.target);
+  const saved = level.animals.filter((a) => a.saved);
+  const smallest = Math.min(...saved.map(animalRadius));
   for (const animal of level.animals) {
     if (!animal.saved) continue;
+    // A failed local search stays asleep until the crowd actually changes.
+    // Reservation epochs alone must not restart an impossible packing search.
+    const epoch = Math.floor((phaseTime + ((animal.id * 7) % 19)) / GAMEPLAY.saved.reservationSeconds);
+    const sleeping = animal.savedRest;
+    const checkDoorway =
+      animal.arrivalRest &&
+      animal.arrivalRest.epoch !== epoch &&
+      animal.arrivalRest.forward < -(shape.halfLength - animalRadius(animal) - 0.48) * 0.25;
+    if (
+      !checkDoorway &&
+      sleeping &&
+      sleeping.length === saved.length &&
+      sleeping.every(
+        (p, i) =>
+          p.id === saved[i].id &&
+          (distance(p, saved[i]) < 0.005 ||
+            (distance(animal, p) > animalRadius(animal) + animalRadius(saved[i]) + 1 &&
+              distance(animal, saved[i]) > animalRadius(animal) + animalRadius(saved[i]) + 1)),
+      )
+    ) {
+      animal.vx = animal.vz = 0;
+      updateRelaxation(level, animal, 0, dt, undefined, phaseTime);
+      continue;
+    }
+    delete animal.savedRest;
     const radius = animalRadius(animal);
     const local = targetLocalPoint(level.target, animal);
     const phase = animal.roamPhase ?? animal.id * 2.399963229728653;
@@ -35,22 +62,34 @@ export function roamSavedAnimals(level, dt, phaseTime) {
     // Reserve a quiet patch of available floor, with a long pause before
     // browsing to another patch. Reservations keep arrivals from converging
     // on a shared oscillator and favor space beyond the doorway.
-    const epoch = Math.floor((phaseTime + ((animal.id * 7) % 19)) / GAMEPLAY.saved.reservationSeconds);
-    if (!animal.arrivalRest || animal.arrivalRest.epoch !== epoch) {
+    const assigned =
+      level.target.restingPlaces?.length === level.animals.length &&
+      level.target.restingPlaces.find((p) => p.id === animal.id);
+    if (assigned) {
+      animal.arrivalRest = {
+        ...assigned,
+        point: targetWorldPoint(level.target, assigned.forward, assigned.lateral),
+        epoch,
+      };
+    } else if (!animal.arrivalRest || animal.arrivalRest.epoch !== epoch) {
       let best = null,
-        bestScore = -Infinity;
-      // A nearly full pen needs every resting patch, so sample no coarser than the smallest body.
-      const smallest = Math.min(...level.animals.filter((a) => a.saved).map(animalRadius)),
-        spacing = Math.min(GAMEPLAY.saved.patchSpacing, 2 * smallest),
+        bestScore = -Infinity,
+        deep = null,
+        deepScore = -Infinity;
+      // Sample at the smallest radius: a diameter grid can miss free deeper
+      // patches between occupied places, leaving a sparse herd at the doorway.
+      const spacing = Math.min(GAMEPLAY.saved.patchSpacing, smallest),
         forwardStart = -halfForward;
       for (let forward = forwardStart; forward <= halfForward; forward += spacing)
         for (let lateral = -halfLateral; lateral <= halfLateral; lateral += spacing) {
           const point = targetWorldPoint(level.target, forward, lateral);
           if (!canOccupy(level, point.x, point.z, radius) || !hasClearGroundPath(level, animal, point, radius))
             continue;
-          let clearance = Infinity;
+          let clearance = Infinity,
+            actualClearance = Infinity;
           for (const other of level.animals) {
             if (other === animal || !other.saved) continue;
+            actualClearance = Math.min(actualClearance, distance(point, other) - radius - animalRadius(other));
             const reserved = other.arrivalRest?.point || other;
             clearance = Math.min(clearance, distance(point, reserved) - radius - animalRadius(other));
           }
@@ -59,17 +98,31 @@ export function roamSavedAnimals(level, dt, phaseTime) {
             forward * 0.025 -
             distance(point, animal) * 0.025 +
             Math.sin(phase + forward + lateral + epoch) * 0.04;
+          // Keep the doorway free whenever a deeper patch can fit this body.
+          if (forward >= -halfForward * 0.25 && actualClearance >= 0 && score > deepScore) {
+            deepScore = score;
+            deep = { point, forward, lateral, epoch };
+          }
           if (score > bestScore) {
             bestScore = score;
             best = { point, forward, lateral, epoch };
           }
         }
-      animal.arrivalRest = best || {
-        point: { x: animal.x, z: animal.z },
-        forward: local.forward,
-        lateral: local.lateral,
-        epoch,
-      };
+      // Overflow sleepers only retry at reservation intervals. Without a newly
+      // clear deeper patch, leave an already stationary animal undisturbed.
+      if (sleeping && checkDoorway && !deep) {
+        animal.arrivalRest.epoch = epoch;
+        animal.savedRest = sleeping;
+        updateRelaxation(level, animal, 0, dt, undefined, phaseTime);
+        continue;
+      }
+      animal.arrivalRest = deep ||
+        best || {
+          point: { x: animal.x, z: animal.z },
+          forward: local.forward,
+          lateral: local.lateral,
+          epoch,
+        };
     }
     const goal = animal.arrivalRest;
     const arrived = Math.hypot(goal.forward - local.forward, goal.lateral - local.lateral) < 0.12;
@@ -149,6 +202,9 @@ export function roamSavedAnimals(level, dt, phaseTime) {
       }
       animal.x = best.x;
       animal.z = best.z;
+    }
+    if (distance(animal, before) < 1e-7 || (speed < 0.02 && priorEnergy === 0)) {
+      animal.savedRest = saved.map((a) => ({ id: a.id, x: a.x, z: a.z }));
     }
     animal.vx = (animal.x - before.x) / dt;
     animal.vz = (animal.z - before.z) / dt;

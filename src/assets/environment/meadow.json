@@ -125,7 +125,7 @@
       }
     },
     "field": {
-      "hedgeSpacing": 1.4,
+      "hedgeSpacing": 2.2,
       "hedgeScale": 0.75
     },
     "sign": {

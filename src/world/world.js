@@ -543,6 +543,48 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
     type: index % 3 === 2 ? 'barn' : index % 3 === 1 ? 'field' : 'pen',
     heading,
   };
+  // Size only destinations whose deeper floor cannot shelf-pack this actual
+  // herd with social breathing room. This stream is independent of layout RNG.
+  const herd = Array.from({ length: count }, (_, i) => {
+    const type = index >= 3 && i % 4 === 0 ? 'cow' : 'sheep';
+    return { type, ...(type === 'cow' ? { scale: COW_SCALES[Math.floor(sizeRandom() * COW_SCALES.length)] } : {}) };
+  });
+  const diameters = herd
+    .map((a, id) => ({ id, diameter: 2 * animalRadius(a) + 0.5 }))
+    .sort((a, b) => b.diameter - a.diameter);
+  const fits = (extent) => {
+    const width = 2 * extent - 1.4,
+      depth = 1.5 * extent - 1.4;
+    let used = 0,
+      row = 0,
+      height = 0;
+    const places = [];
+    for (const { id, diameter } of diameters) {
+      if (used + diameter > width) {
+        row += height;
+        used = 0;
+        height = 0;
+      }
+      places.push({
+        id,
+        forward: -extent * 0.5 + 0.7 + row + diameter / 2,
+        lateral: -extent + 0.7 + used + diameter / 2,
+      });
+      used += diameter;
+      height = Math.max(height, diameter);
+      if (used > width || row + height > depth) return false;
+    }
+    return places;
+  };
+  while (!fits(target.radius + 1.4)) target.radius += 0.1;
+  target.restingPlaces = fits(target.radius + 1.4);
+  // Retain a walkable apron behind a widened destination, including cow
+  // clearance around its far corners. Angular fields already have wider arms.
+  const rear = transform({ x: endU + Math.max(15, target.radius + 1.4 + 4), z: 0 });
+  bounds.minX = Math.min(bounds.minX, rear.x);
+  bounds.maxX = Math.max(bounds.maxX, rear.x);
+  bounds.minZ = Math.min(bounds.minZ, rear.z);
+  bounds.maxZ = Math.max(bounds.maxZ, rear.z);
   const spawn = transform({ x: early ? -20 : -26, z: 0 }),
     dog = transform({ x: early ? -26 : -33, z: 0 });
   const routeCount = early ? 1 : index < 15 ? (index % 2 === 1 ? 2 : 1) : index % 3 === 0 ? 3 : 2;
@@ -863,11 +905,11 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
       x: (early ? -20 : -26) + Math.floor(i / 7) * 1.65 + (random() - 0.5) * 0.2,
       z: ((i % 7) - 3) * 1.65 + (random() - 0.5) * 0.2,
     });
-    const type = index >= 3 && i % 4 === 0 ? 'cow' : 'sheep';
+    const { type, scale } = herd[i];
     level.animals.push({
       id: i,
       type,
-      ...(type === 'cow' ? { scale: COW_SCALES[Math.floor(sizeRandom() * COW_SCALES.length)] } : {}),
+      ...(type === 'cow' ? { scale } : {}),
       ...p,
       vx: 0,
       vz: 0,
