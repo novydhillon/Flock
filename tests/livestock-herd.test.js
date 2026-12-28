@@ -1,14 +1,15 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Object3D, Vector3 } from 'three';
+import { Box3, Color, Object3D, Vector3 } from 'three';
 import { GLSLNodeBuilder, WGSLNodeBuilder } from 'three/webgpu';
 import motion from '../src/assets/actors/livestock-motion.json' with { type: 'json' };
 import reference from '../art/reference-dimensions.json' with { type: 'json' };
-import { livestockVariant, updateGait } from '../src/rendering/animation/livestock-gait.js';
+import { cowPatternSeeds, livestockVariant, updateGait } from '../src/rendering/animation/livestock-gait.js';
 import { createLivestockHerd } from '../src/rendering/livestock-herd.js';
 import { getModelAsset, loadModelAssets } from '../src/rendering/model-assets.js';
 import { loadBakedModels } from './helpers/baked-models.js';
 import { buildNodeGraph } from './helpers/node-builder.js';
+import { materialPatches } from '../src/rendering/tsl/patch-registry.js';
 
 const BONES = 20,
   WIDTH = BONES * 3 + 1;
@@ -191,6 +192,19 @@ for (const [name, Builder] of [
     for (const attribute of ['skinIndex', 'skinWeight', 'uv1']) assert.match(vertexShader, new RegExp(attribute));
     assert.match(vertexShader, /abs\(/, 'a horn shows only when its set is the one of its animal');
     assert.match(fragmentShader, name === 'WGSL' ? /textureSample/ : /texture\(/);
+    if (type === 'cow') {
+      for (const varying of ['cowPatternKey', 'cowPalette']) {
+        const declaration =
+          name === 'WGSL'
+            ? new RegExp(`@interpolate\\(\\s*flat[^)]*\\)[^\\n]*${varying}`)
+            : new RegExp(`flat\\s+(?:in|out) float ${varying}`);
+        assert.match(fragmentShader, declaration, 'per-cow integers must not interpolate between pixels');
+      }
+      assert.match(fragmentShader, /cowPatternKey \/ 65536/, 'all three seed bytes reach the fragment program');
+      assert.match(fragmentShader, /smoothstep\( 0\.8, 0\.98,/, 'face blend weights retain their painted colour');
+      for (const hex of ['#efe4cd', '#4f5a61', '#474a4e', '#a5673c', '#4a555c'])
+        assert.ok(fragmentShader.includes(new Color(hex).r.toString()), `${hex} reaches the shader in linear light`);
+    } else assert.doesNotMatch(fragmentShader, /cowPatternKey|cowPalette/);
   });
 
 each('a program built for one level reads the herd texture of the next', () => {
@@ -213,6 +227,119 @@ each('a program built for one level reads the herd texture of the next', () => {
         assert.equal(binding.texture, userData.herdTexture);
       }
     }
+  }
+});
+
+test('the cow hide mask excludes the face on the real export', () => {
+  type = 'cow';
+  const { herd } = flock(),
+    { hideBones } = materialPatches(herd.mesh.material).find(({ name }) => name === 'cowSpots'),
+    { skinIndex, skinWeight } = herd.mesh.geometry.attributes,
+    face = models.cow.skeleton.bones.flatMap(({ name }, i) =>
+      ['Head', 'Jaw', 'EarL', 'EarR', 'LidL', 'LidR'].includes(name) ? [i] : [],
+    );
+  let checked = 0,
+    body = 0;
+  for (let i = 0; i < skinIndex.count; i++) {
+    let hide = 0,
+      head = 0;
+    for (let k = 0; k < 4; k++) {
+      const bone = skinIndex.getComponent(i, k),
+        weight = skinWeight.getComponent(i, k);
+      if (hideBones.includes(bone)) hide += weight;
+      if (face.includes(bone)) head += weight;
+    }
+    if (head > 0.5) {
+      assert.ok(hide <= 0.8, 'the painted face must have zero procedural mask');
+      checked++;
+    }
+    if (hide >= 0.98) body++;
+  }
+  assert.ok(checked > 100 && body > 300, 'both protected face and patterned body are present');
+  herd.mesh.dispose();
+});
+
+test('cow patterns are individual and survive restart and visible-row compaction', () => {
+  type = 'cow';
+  const first = flock(17),
+    second = flock(17);
+  const seeds = ({ herd, indices, poses }) => {
+    herd.write(indices, poses);
+    const { data } = herd.mesh.userData.herdTexture.image;
+    return indices.map((_, slot) => data[(slot * WIDTH + BONES * 3) * 4 + 3]);
+  };
+  const original = seeds(first);
+  assert.equal(new Set(original).size, 17, 'each cow needs its own pattern seed');
+  assert.deepEqual(seeds(second), original, 'restart preserves patterns');
+  first.indices = [16, 0, 7];
+  assert.deepEqual(seeds(first), [original[16], original[0], original[7]]);
+  first.herd.mesh.dispose();
+  second.herd.mesh.dispose();
+});
+
+test('cow pattern keys depend on level seed and identity without consuming random numbers', (t) => {
+  t.mock.method(Math, 'random', () => assert.fail('presentation must not consume random numbers'));
+  const ids = [0, 1, 'cow-2', 'cow-3', 2147483647],
+    seeds = cowPatternSeeds(0, ids);
+  assert.equal(new Set(seeds).size, ids.length);
+  assert.deepEqual(cowPatternSeeds(0, ids), seeds);
+  assert.deepEqual(cowPatternSeeds(0, [...ids].reverse()), [...seeds].reverse());
+  assert.notDeepEqual(cowPatternSeeds(1, ids), seeds);
+  assert.notEqual(cowPatternSeeds(0, ['another-cow'])[0], seeds[0]);
+  assert.deepEqual([...new Float32Array(seeds)], seeds, 'the herd texel preserves every key exactly');
+  assert.ok(seeds.every((seed) => Number.isInteger(seed) && seed >= 0 && seed < 2 ** 24));
+});
+
+test('empty cow pattern lists are valid and duplicate identities are rejected', () => {
+  assert.deepEqual(cowPatternSeeds(0, []), []);
+  assert.equal(cowPatternSeeds(0, ['only-cow']).length, 1);
+  for (const ids of [
+    [0, 0],
+    ['cow', 'cow'],
+    [1, '1'],
+  ])
+    assert.throws(() => cowPatternSeeds(0, ids), /IDs must be unique/);
+});
+
+test('colliding cow pattern keys are resolved uniquely in identity order', () => {
+  // This real pair collides after the hash is reduced to an exactly representable Float32 integer.
+  const ids = [1899, 2544],
+    first = cowPatternSeeds(5, [ids[0]])[0],
+    second = cowPatternSeeds(5, [ids[1]])[0];
+  assert.equal(first, second, 'the fixture must exercise a collision');
+  const together = cowPatternSeeds(5, ids);
+  assert.equal(new Set(together).size, ids.length);
+  assert.equal(together[0], first);
+  assert.deepEqual(cowPatternSeeds(5, [...ids].reverse()), [...together].reverse());
+});
+
+test('the herd texture carries identity-based cow patterns and leaves the sheep channel zero', () => {
+  for (const species of SPECIES) {
+    type = species;
+    const { level, poses, herd: initial } = flock(3);
+    initial.mesh.dispose();
+    level.animals.forEach((animal, i) => {
+      animal.id = ['cow-z', 1899, 2544][i];
+    });
+    const herd = createLivestockHerd(type, level, [2, 0, 1]),
+      expected = cowPatternSeeds(
+        level.seed,
+        level.animals.map(({ id }) => id),
+      );
+    herd.write([1, 2, 0], poses);
+    const { data } = herd.mesh.userData.herdTexture.image;
+    for (const [slot, index] of [1, 2, 0].entries())
+      assert.equal(data[(slot * WIDTH + BONES * 3) * 4 + 3], species === 'cow' ? expected[index] : 0);
+    const before = data.slice();
+    herd.write([], poses);
+    assert.deepEqual(data, before, 'an empty visible list does not rewrite pattern keys');
+    assert.equal(herd.mesh.geometry, models[species].geometry);
+    assert.equal(herd.mesh.material, models[species].material);
+    herd.mesh.dispose();
+    const empty = createLivestockHerd(type, { ...level, animals: [] }, []);
+    empty.write([], []);
+    assert.equal(empty.mesh.userData.herdTexture.image.data.length, 0);
+    empty.mesh.dispose();
   }
 });
 

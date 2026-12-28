@@ -15,3 +15,9 @@
     transform: translateX(100vw) rotate(90deg);
   }
 }
+/* As in landscape-viewport.js: an installed app's dynamic height stops short of the screen on iOS. */
+@media (aspect-ratio < 1/1) and (display-mode: standalone) {
+  body > #loading {
+    width: 100vh;
+  }
+}

@@ -137,3 +137,28 @@ test('an inset change with no resize still reaches the game', () => {
   for (const box of observed) assert.equal(box.parentElement, win.document.documentElement);
   dom.window.close();
 });
+
+test('the iOS home-screen app covers the whole screen although its window stops short of it', () => {
+  for (const [standalone, screenHeight, expected] of [
+    [true, 852, '852px'],
+    [true, 0, '793px'],
+    [false, 852, '793px'],
+    [undefined, 852, '793px'],
+  ]) {
+    const dom = new JSDOM('<body></body>', { url: 'https://example.test' });
+    const win = dom.window;
+    win.innerWidth = 393;
+    win.innerHeight = 793;
+    Object.defineProperty(win.navigator, 'standalone', { value: standalone });
+    Object.defineProperty(win.HTMLElement.prototype, 'offsetHeight', {
+      get() {
+        return this.isConnected && this.style.height === '100vh' ? screenHeight : 0;
+      },
+    });
+    mountLandscapeViewport(win);
+    const frame = win.document.querySelector('iframe');
+    assert.equal(frame.style.width, expected, `standalone ${standalone}, screen ${screenHeight}`);
+    assert.equal(frame.style.height, '393px');
+    dom.window.close();
+  }
+});

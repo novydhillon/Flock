@@ -98,6 +98,27 @@ export function cowCoatVariant(seed, index) {
   return (value ^ (value >>> 16)) >>> 30;
 }
 
+/** Float32-exact pattern keys, independent of simulation randomness and instance order. */
+export function cowPatternSeeds(seed, ids) {
+  const keys = ids.map(String);
+  if (new Set(keys).size !== keys.length) throw new Error('Cow pattern IDs must be unique');
+  if (keys.length > 0x1000000) throw new RangeError('Too many cow patterns');
+  const used = new Set(),
+    byId = new Map();
+  // Resolve rare 24-bit hash collisions in identity order, never visible-row order.
+  for (const id of [...keys].sort()) {
+    let value = seed ^ 0x53504f54;
+    for (const char of id) value = Math.imul(value ^ char.charCodeAt(0), 16777619);
+    value = Math.imul(value ^ (value >>> 16), 0x85ebca6b);
+    value = Math.imul(value ^ (value >>> 13), 0xc2b2ae35);
+    value = (value ^ (value >>> 16)) & 0xffffff;
+    while (used.has(value)) value = (value + 1) & 0xffffff;
+    used.add(value);
+    byId.set(id, value);
+  }
+  return keys.map((id) => byId.get(id));
+}
+
 /** Which model variant an animal is: seeded per level, stable while the herd moves and is culled. */
 export function livestockVariant(type, seed, id) {
   if (type === 'cow') return cowCoatVariant(seed, id);

@@ -2,7 +2,7 @@
 
 ## Meadow behind the status bar - 27 December 2026
 
-FLOCK-216, requested by the owner, supersedes the opaque iOS status bar of F-UI-016. In the iPhone home-screen app the rendered view reaches the physical top edge, behind the status bar and notch. HUD controls stay clear through the safe-area insets. iOS reads this setting when the icon is added, so an existing icon must be removed and added again. Appearance on a device is pending.
+FLOCK-216, requested by the owner, supersedes the opaque iOS status bar of F-UI-016. In the iPhone home-screen app the rendered view reaches the physical top edge, behind the status bar and notch. HUD controls stay clear through the safe-area insets. iOS reads this setting when the icon is added, so an existing icon must be removed and added again. The view also reaches the physical bottom edge: held upright, the installed app sizes the game to the whole screen, not to the window height iOS reports, which leaves out the status bar. Appearance on a device is pending.
 
 ## Landscape launch and continuous play — 26 December 2026
 
@@ -1074,3 +1074,9 @@ Collision clearance grows with the drawn size, at 90% of the same factor, so ani
 ## Splash artwork — 27 December 2026
 
 FLOCK-211 supersedes the FLOCK-73 vignette above: use the owner-approved splash.webp as a full-bleed centered cover background. Preserve PiP and the upper-left title from 4:3 through 21:9 and in the rotated upright-phone frame. Bottom-corner cream recovery controls remain readable; image loading or failure never gates first paint or boot. Loading stages remain polite screen-reader announcements with decorative dots.
+
+## Individual cow spots — 27 December 2026
+
+FLOCK-218 supersedes the repeated painted body patterns of FLOCK-163. Every cow in a herd has its own spot pattern, including cows with the same coat colours. Keep the four approved colour schemes in `art/references/cow/` and `art/textures/cow/`, with broad, rounded patches and crisp clay edges rather than speckled noise. Keep the painted face, muzzle, udder, hooves, horns and eyelids.
+
+The pattern follows the skin through movement and grazing, and stays the same when the same level restarts. Derive its seed from the level seed and animal ID without consuming the simulation's random sequence. Cows still use one instanced draw per visible pass, within the existing draw-call, triangle and texture-memory budgets, on WebGPU and WebGL 2. Sheep and dogs are unchanged. Rendered appearance and phone performance require device observation.
