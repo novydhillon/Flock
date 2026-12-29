@@ -1,7 +1,7 @@
 import { CONFIG_CONTRACTS } from '../../config/contracts.js';
 import { animalRadius } from '../animal-size.js';
 import { flockGroups } from './buddy.js';
-import { canOccupy, hasClearGroundPath } from '../../world/world.js';
+import { canOccupy, hasClearGroundPath, targetFootprint } from '../../world/world.js';
 import settings from '../../config/gameplay.json' with { type: 'json' };
 import { resolveConfig } from '../../config/resolve.js';
 const GAMEPLAY = resolveConfig(settings, 'gameplay', CONFIG_CONTRACTS.gameplay);
@@ -75,6 +75,13 @@ export function companionState(level, active, effects, dt) {
     memberIds = new Set(ids);
   let playerDistance = Infinity;
   for (const animal of group) {
+    // Captured animals clear the doorway and spread deeper into the room.
+    // Pip returning to that doorway still resumes attendance of this herd.
+    if (animal.enclosedTarget === level.target) {
+      const entrance = targetFootprint(level.target).entrance;
+      if (clearSignal(level, level.dog, entrance) && clearSignal(level, entrance, animal))
+        playerDistance = Math.min(playerDistance, distance(level.dog, entrance));
+    }
     const d = distance(level.dog, animal);
     if (d <= GAMEPLAY.companions.attendanceRadius && d < playerDistance && clearSignal(level, level.dog, animal))
       playerDistance = d;

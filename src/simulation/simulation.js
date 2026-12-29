@@ -126,6 +126,41 @@ function movePlayer(level, dog, input, dt, effects) {
   return collision;
 }
 
+function captureAnimal(level, animal) {
+  animal.enclosedTarget = level.target;
+  animal.alert = 0;
+  delete animal.wander;
+  delete animal.wanderHome;
+  delete animal.nextWanderCheck;
+  delete animal.wanderOpportunity;
+  delete animal.buddyNavigation;
+  delete animal.bridgeCrossing;
+  delete animal.chokeYield;
+  delete animal.lastBridge;
+  delete animal.herdCarry;
+  delete animal.pushed;
+  delete animal.browseMoving;
+  delete animal.ordinaryAnticipation;
+  delete animal.ordinaryAttentionHeading;
+  delete animal.initialStanding;
+  delete animal.buddyRest;
+  level.unattendedBrowse?.delete(animal.id);
+}
+
+function canReachDestinationAnimal(level, dog, animal) {
+  if (clearSignal(level, dog, animal)) return true;
+  const entrance = targetFootprint(level.target).entrance;
+  return clearSignal(level, dog, entrance) && clearSignal(level, entrance, animal);
+}
+
+function admitAnimal(level, animal, events) {
+  captureAnimal(level, animal);
+  animal.saved = true;
+  animal.vx = 0;
+  animal.vz = 0;
+  events.push({ type: 'animalSaved', id: animal.id, animalType: animal.type });
+}
+
 export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {}) {
   const trained = dog.trainingEffects;
   const effects = trained
@@ -137,7 +172,15 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
   if (expired) return expired;
   level.time = (level.time || 0) + dt;
   const wanderCohort = prepareWanderCohort(level);
-  roamSavedAnimals(level, dt, level.time);
+  for (const animal of level.animals) {
+    if (
+      !animal.saved &&
+      (animal.enclosedTarget === level.target || containsTarget(level.target, animal, animalRadius(animal)))
+    ) {
+      captureAnimal(level, animal);
+    }
+  }
+  roamSavedAnimals(level, dt, level.time, true);
   const events = [];
   const wanderInput = idleDogInput(level, dog, input, dt, GAMEPLAY.simulation, effects);
   const dogCollision = movePlayer(level, dog, wanderInput || input, dt, effects);
@@ -254,6 +297,20 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
       old = snapshot[i];
     const physicalRadius = animalRadius(animal),
       traits = temperament(level, animal);
+    if (animal.enclosedTarget === level.target) {
+      // Captured bodies use the same inward reservations as delivered bodies,
+      // while credit still requires Pip's attendance and companion permission.
+      const held = buddy.holds?.has(animal.id) || (companions.hold && companions.memberIds.has(animal.id));
+      if (
+        playerAtDestination &&
+        (!held || playerSignals.get(animal.id).active) &&
+        containsTarget(level.target, animal, physicalRadius) &&
+        canReachDestinationAnimal(level, dog, animal)
+      ) {
+        admitAnimal(level, animal, events);
+      }
+      continue;
+    }
     const playerSignal = playerSignals.get(animal.id);
     const dogActivelyHerding = playerSignal.active;
     const flockInfo = flockMotion.get(flockMembership.get(animal.id));
@@ -778,7 +835,11 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
       for (const angle of [Math.PI / 6, -Math.PI / 6, Math.PI / 3, -Math.PI / 3, Math.PI / 2, -Math.PI / 2]) {
         const dx = (forward.x * Math.cos(angle) - forward.z * Math.sin(angle)) * travel;
         const dz = (forward.x * Math.sin(angle) + forward.z * Math.cos(angle)) * travel;
-        if (canOccupy(level, animal.x + dx, animal.z + dz, physicalRadius)) {
+        if (
+          canOccupy(level, animal.x + dx, animal.z + dz, physicalRadius) &&
+          (animal.enclosedTarget !== level.target ||
+            containsTarget(level.target, { x: animal.x + dx, z: animal.z + dz }, physicalRadius))
+        ) {
           moveBody(level, animal, dx, dz, physicalRadius);
           break;
         }
@@ -814,24 +875,11 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
       playerAtDestination &&
       !holding &&
       containsTarget(level.target, animal, physicalRadius) &&
-      clearSignal(level, dog, animal)
+      canReachDestinationAnimal(level, dog, animal)
     ) {
-      animal.saved = true;
-      animal.vx = 0;
-      animal.vz = 0;
-      delete animal.wander;
-      delete animal.wanderHome;
-      delete animal.nextWanderCheck;
-      delete animal.wanderOpportunity;
-      delete animal.buddyNavigation;
-      delete animal.bridgeCrossing;
-      delete animal.chokeYield;
-      delete animal.lastBridge;
-      delete animal.herdCarry;
-      delete animal.pushed;
-      delete animal.browseMoving;
-      level.unattendedBrowse?.delete(animal.id);
-      events.push({ type: 'animalSaved', id: animal.id, animalType: animal.type });
+      admitAnimal(level, animal, events);
+    } else if (animal.enclosedTarget === level.target) {
+      captureAnimal(level, animal);
     }
   }
   // Resolve only short-range penetration after steering. Preserve the flock's
@@ -841,10 +889,10 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
     let moved = 0;
     for (let i = 0; i < active.length; i++) {
       const a = active[i];
-      if (a.saved) continue;
+      if (a.saved || a.enclosedTarget === level.target) continue;
       for (let j = i + 1; j < active.length; j++) {
         const b = active[j];
-        if (b.saved) continue;
+        if (b.saved || b.enclosedTarget === level.target) continue;
         const pairSqueeze = Math.max(spacingSqueeze.get(a.id), spacingSqueeze.get(b.id));
         if (pairSqueeze >= 0.999) continue;
         const ra = animalRadius(a),
@@ -868,6 +916,11 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
         moved = Math.max(moved, Math.hypot(a.x - ax0, a.z - az0), Math.hypot(b.x - bx0, b.z - bz0));
         corrected.add(i);
         corrected.add(j);
+        if (a.enclosedTarget === level.target) {
+          captureAnimal(level, a);
+          break;
+        }
+        if (b.enclosedTarget === level.target) captureAnimal(level, b);
       }
     }
     if (moved < 1e-5) break;

@@ -1118,3 +1118,9 @@ Preserve FLOCK-224 comfortable open-ground spacing, non-overlap, seeded standing
 
 
 FLOCK-225 review clarification — 29 December 2026: the unherded restriction applies to approach/funnel assistance. Preserve existing safe packing inside destinations and on narrow bridge decks when herding stops, without positional jumps, ejection from pens/barns or rail snaps. Packing safety grants no crossing intent or crossing speed.
+
+## One-way destination entrances — 29 December 2026
+
+FLOCK-225 owner requirement: pens, fields and barns capture livestock once the entire physical body is inside the destination footprint. Every entrance is one-way for livestock: herding, bark, retained carry, wandering, grazing, companion holds, crowd forces and positional separation cannot release a captured animal. This applies at every accepted physical movement substep, for rotated destinations and all body sizes. Dogs may still enter and leave.
+
+Entry does not itself award delivery: retain player attendance and companion permission for scoring. Captured but uncredited animals settle inward using the same reservations and gentle separation as delivered animals, clearing the entrance for subsequent arrivals and using available space without teleportation. Capture state is level-local and transient; the saved profile is unchanged. Device observation of crowded entry and settling remains pending.

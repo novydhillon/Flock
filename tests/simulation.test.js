@@ -23,7 +23,288 @@ import {
   navigationTarget,
   destinationApproach,
   hasClearGroundPath,
+  moveBody,
 } from '../src/world/world.js';
+
+test('every destination entrance captures unsaved livestock against outward carry at every step', () => {
+  for (const index of [0, 1, 2])
+    for (const seed of [200, 201, 202, 203]) {
+      const level = createLevel(index, seed),
+        a = level.animals[0],
+        shape = targetFootprint(level.target);
+      level.animals = [a];
+      const r = animalRadius(a),
+        f = shape.forward;
+      Object.assign(a, targetWorldPoint(level.target, -shape.halfLength + r + 0.01, 0), {
+        vx: -f.x * 5,
+        vz: -f.z * 5,
+        initialStanding: false,
+        nextWanderCheck: 1e9,
+        herdCarry: { x: -f.x, z: -f.z, speed: 1.5, duration: 12, until: 12 },
+      });
+      Object.assign(level.dog, { x: level.bounds.minX + 2, z: level.bounds.minZ + 2 });
+      for (const dt of [1 / 60, 0.05])
+        for (let i = 0; i < 120; i++) {
+          const before = { x: a.x, z: a.z };
+          stepSimulation(level, level.dog, {}, dt);
+          assert.ok(containsTarget(level.target, a, r), `${level.target.type}/${seed} cannot escape at ${i}`);
+          assert.ok(distance(a, before) < 0.1, 'no capture position jump');
+          assert.equal(a.saved, false, 'capture does not grant unattended delivery');
+        }
+    }
+});
+
+test('the physical valve permits entry but rejects every outward displacement without trapping Pip', () => {
+  for (const index of [0, 1, 2])
+    for (const seed of [200, 201, 202, 203]) {
+      const level = createLevel(index, seed),
+        a = level.animals[0],
+        shape = targetFootprint(level.target);
+      level.animals = [a];
+      const r = animalRadius(a),
+        f = shape.forward;
+      Object.assign(a, targetWorldPoint(level.target, -shape.halfLength - r - 0.1, 0));
+      moveBody(level, a, f.x * (2 * r + 0.3), f.z * (2 * r + 0.3), r);
+      assert.ok(containsTarget(level.target, a, r), 'incoming body passes the entrance');
+      for (const angle of [0, 0.3, -0.3]) {
+        moveBody(level, a, -f.x * 10 + Math.cos(shape.heading) * angle, -f.z * 10 - Math.sin(shape.heading) * angle, r);
+        assert.ok(containsTarget(level.target, a, r), 'physical forces and separation cannot reverse the valve');
+      }
+      const dog = { ...targetWorldPoint(level.target, -shape.halfLength + 1, 0) };
+      moveBody(level, dog, -f.x * 4, -f.z * 4, 0.62);
+      assert.ok(!containsTarget(level.target, dog), 'Pip can still leave');
+    }
+});
+
+test('captured mixed livestock remain inside under every control mode and clear room for later arrivals', () => {
+  for (const index of [0, 1, 2]) {
+    const level = createLevel(index, 203),
+      shape = targetFootprint(level.target),
+      f = shape.forward;
+    level.animals = level.animals.slice(0, 3);
+    level.animals.forEach((a, i) => {
+      a.type = i ? 'cow' : 'sheep';
+      a.scale = i === 2 ? 1.25 : 1;
+      Object.assign(a, targetWorldPoint(level.target, -shape.halfLength - animalRadius(a) - 0.2 - i * 4, 0), {
+        vx: 0,
+        vz: 0,
+        initialStanding: false,
+        nextWanderCheck: 1e9,
+      });
+    });
+    Object.assign(level.dog, { x: level.bounds.minX + 2, z: level.bounds.minZ + 2 });
+    const captured = new Set();
+    for (let frame = 0; frame < 60 * 60; frame++) {
+      for (const a of level.animals) {
+        if (!captured.has(a.id)) a.herdCarry = { x: f.x, z: f.z, speed: 1.5, duration: 12, until: level.time + 12 };
+      }
+      const before = level.animals.map((a) => ({ x: a.x, z: a.z }));
+      stepSimulation(level, level.dog, {}, 1 / 60);
+      level.animals.forEach((a, i) => {
+        if (containsTarget(level.target, a, animalRadius(a))) captured.add(a.id);
+        if (captured.has(a.id)) assert.ok(containsTarget(level.target, a, animalRadius(a)), 'no reversal after entry');
+        assert.ok(distance(a, before[i]) < 0.1, 'entry and settling never jump');
+      });
+    }
+    assert.equal(captured.size, 3, `${level.target.type} permits successive arrivals`);
+    assert.ok(
+      level.animals.every((a) => targetLocalPoint(level.target, a).forward > -shape.halfLength + animalRadius(a) + 1),
+      'doorway clears',
+    );
+    for (const a of level.animals)
+      for (const b of level.animals)
+        if (a !== b)
+          assert.ok(
+            distance(a, b) > animalRadius(a) + animalRadius(b) + 0.2,
+            'uses available room for comfortable gaps',
+          );
+    const paused = structuredClone(level);
+    stepSimulation(level, level.dog, {}, 0);
+    assert.deepEqual(level, paused, 'pause freezes containment too');
+    level.index = 99; // Enable the drone while preserving each destination's geometry.
+    for (const mode of ['carry', 'wander', 'graze', 'held', 'herded', 'bark']) {
+      const scene = structuredClone(level);
+      for (const a of scene.animals) {
+        Object.assign(a, { vx: -f.x * 5, vz: -f.z * 5 });
+        a.herdCarry = { x: -f.x, z: -f.z, speed: 1.5, duration: 12, until: scene.time + 12 };
+        if (mode === 'wander') a.wanderHome = targetWorldPoint(scene.target, -shape.halfLength - 5, 0);
+        if (mode === 'graze') a.relaxation = 1;
+      }
+      if (mode === 'herded' || mode === 'bark') Object.assign(scene.dog, targetWorldPoint(scene.target, 0, 0));
+      for (let frame = 0; frame < 120; frame++) {
+        stepSimulation(scene, scene.dog, { bark: mode === 'bark' }, 0.05, { drone: mode === 'held' ? 3 : 0 });
+        if (mode === 'held') assert.equal(scene.companionHerd?.mode, 'hold', 'real drone containment is active');
+        for (const a of scene.animals)
+          assert.ok(containsTarget(scene.target, a, animalRadius(a)), `${mode} cannot release an animal`);
+      }
+    }
+  }
+});
+
+test('destination valve resists positional separation, inward barking, bolting wander, Buddy hold and admits on return', () => {
+  for (const index of [0, 1, 2]) {
+    const level = createLevel(index, 203),
+      shape = targetFootprint(level.target),
+      f = shape.forward;
+    level.index = 20;
+    const trio = level.animals.slice(0, 3);
+    level.animals = trio;
+    trio.forEach((a, i) => {
+      a.type = i ? 'cow' : 'sheep';
+      a.scale = i === 2 ? 1.25 : 1;
+      const r = animalRadius(a);
+      Object.assign(a, targetWorldPoint(level.target, -shape.halfLength + r + 0.02 + i * 0.2, (i - 1) * 0.15), {
+        vx: -f.x * 5,
+        vz: -f.z * 5,
+        pushed: true,
+        browseMoving: true,
+        initialStanding: false,
+        wanderHome: targetWorldPoint(level.target, -shape.halfLength - 8, 0),
+        wander: {
+          ...targetWorldPoint(level.target, -shape.halfLength - 12, 0),
+          until: 20,
+          bolting: true,
+        },
+      });
+    });
+    Object.assign(level.dog, { x: level.bounds.minX + 2, z: level.bounds.minZ + 2 });
+    for (const dt of [1 / 120, 1 / 60, 0.05, 0.2]) {
+      for (let frame = 0; frame < 30; frame++) {
+        const before = trio.map((a) => ({ x: a.x, z: a.z }));
+        stepSimulation(level, level.dog, {}, dt);
+        trio.forEach((a, i) => {
+          assert.ok(
+            containsTarget(level.target, a, animalRadius(a)),
+            `${level.target.type} resists separation/bolt at dt=${dt}`,
+          );
+          assert.ok(distance(a, before[i]) < 0.1, 'no jump during separation');
+          assert.ok(!a.pushed && !a.wander && !a.wanderHome && !a.browseMoving, 'capture clears outdoor motion flags');
+        });
+      }
+    }
+    // Pip standing deeper inside pushing/barking straight out the entrance cannot eject livestock, yet Pip can walk out.
+    const barkScene = createLevel(index, 203),
+      bShape = targetFootprint(barkScene.target),
+      bf = bShape.forward;
+    const targetAnimal = barkScene.animals[0],
+      outsideAnimal = barkScene.animals[1],
+      tr = animalRadius(targetAnimal);
+    barkScene.animals = [targetAnimal, outsideAnimal];
+    Object.assign(targetAnimal, targetWorldPoint(barkScene.target, -bShape.halfLength + tr + 0.02, 0), {
+      vx: -bf.x * 5,
+      vz: -bf.z * 5,
+      initialStanding: false,
+      nextWanderCheck: 1e9,
+    });
+    Object.assign(outsideAnimal, { initialStanding: false, nextWanderCheck: 1e9 });
+    Object.assign(barkScene.dog, targetWorldPoint(barkScene.target, -bShape.halfLength + tr + 1.8, 0));
+    for (let frame = 0; frame < 60; frame++) {
+      const before = { x: targetAnimal.x, z: targetAnimal.z };
+      stepSimulation(barkScene, barkScene.dog, { bark: true }, 0.05);
+      assert.ok(containsTarget(barkScene.target, targetAnimal, tr), 'inward barking cannot push animal out');
+      assert.ok(distance(targetAnimal, before) < 0.1, 'no jump under inward bark');
+    }
+    for (let frame = 0; frame < 40; frame++) {
+      stepSimulation(barkScene, barkScene.dog, { x: -bf.x, z: -bf.z }, 0.05);
+    }
+    assert.ok(!containsTarget(barkScene.target, barkScene.dog), 'Pip walks freely out of the entrance');
+
+    // Buddy holds captured livestock deep inside a destination; returning Pip to the entrance releases Buddy and admits them.
+    const buddyScene = createLevel(index === 0 ? 99 : index, 203),
+      uShape = targetFootprint(buddyScene.target),
+      uf = uShape.forward;
+    buddyScene.index = 99;
+    buddyScene.animals = buddyScene.animals.slice(0, 3);
+    buddyScene.animals.forEach((a, i) => {
+      const r = animalRadius(a);
+      Object.assign(a, targetWorldPoint(buddyScene.target, uShape.halfLength - r - 1, (i - 1) * 2), {
+        vx: 0,
+        vz: 0,
+        initialStanding: false,
+        nextWanderCheck: 1e9,
+      });
+    });
+    Object.assign(buddyScene.dog, { x: buddyScene.bounds.minX + 2, z: buddyScene.bounds.minZ + 2 });
+    buddyScene.helpers = [{ type: 'helper', ...targetWorldPoint(buddyScene.target, uShape.halfLength - 4, 0) }];
+    for (let frame = 0; frame < 60; frame++) {
+      stepSimulation(buddyScene, buddyScene.dog, {}, 0.05, { helper: 3 });
+      for (const a of buddyScene.animals) {
+        assert.ok(containsTarget(buddyScene.target, a, animalRadius(a)), 'Buddy hold keeps captured animals inside');
+        assert.equal(a.saved, false, 'captured animals wait for Pip attendance');
+      }
+    }
+    assert.equal(buddyScene.helpers[0].mode, 'contain', 'Buddy actively holds unattended captured flock');
+    const buddyExitProbe = {
+      ...buddyScene.helpers[0],
+      ...targetWorldPoint(buddyScene.target, -uShape.halfLength + 1, 0),
+    };
+    moveBody(buddyScene, buddyExitProbe, -uf.x * 4, -uf.z * 4, 0.6);
+    assert.ok(!containsTarget(buddyScene.target, buddyExitProbe), 'Buddy can still leave the destination');
+    Object.assign(buddyScene.dog, targetWorldPoint(buddyScene.target, -uShape.halfLength - 1.5, 0));
+    for (let frame = 0; frame < 20; frame++) stepSimulation(buddyScene, buddyScene.dog, {}, 0.05, { helper: 3 });
+    assert.ok(
+      buddyScene.animals.every((a) => a.saved),
+      `${buddyScene.target.type}: Pip returning to the entrance releases Buddy containment and admits captured animals`,
+    );
+  }
+});
+
+test('full unmodified herds enter every destination type without jamming or escaping', () => {
+  for (const [index, seed] of [
+    [0, 200],
+    [1, 201],
+    [2, 202],
+  ]) {
+    const level = createLevel(index, seed),
+      shape = targetFootprint(level.target),
+      f = shape.forward;
+    assert.equal(level.target.restingPlaces?.length, level.animals.length, 'exercises packed destination layout');
+    level.animals.forEach((a, i) => {
+      const col = (i % 3) - 1;
+      const row = Math.floor(i / 3);
+      Object.assign(
+        a,
+        targetWorldPoint(level.target, -shape.halfLength - animalRadius(a) - 0.35 - row * 2.4, col * 2.4),
+        { vx: 0, vz: 0, initialStanding: false, nextWanderCheck: 1e9 },
+      );
+      assert.ok(
+        canOccupy(level, a.x, a.z, animalRadius(a)),
+        `${level.target.type}: animal ${i} starts on clear ground`,
+      );
+    });
+    Object.assign(level.dog, { x: level.bounds.minX + 2, z: level.bounds.minZ + 2 });
+    const captured = new Set();
+    for (let frame = 0; frame < 90 * 60; frame++) {
+      for (const a of level.animals) {
+        if (!captured.has(a.id)) a.herdCarry = { x: f.x, z: f.z, speed: 1.5, duration: 12, until: level.time + 12 };
+      }
+      const before = level.animals.map((a) => ({ x: a.x, z: a.z }));
+      stepSimulation(level, level.dog, {}, 1 / 60);
+      level.animals.forEach((a, i) => {
+        if (containsTarget(level.target, a, animalRadius(a))) captured.add(a.id);
+        if (captured.has(a.id))
+          assert.ok(containsTarget(level.target, a, animalRadius(a)), `${level.target.type}: no escape after entry`);
+        assert.ok(distance(a, before[i]) < 0.1, `${level.target.type}: no position jump`);
+      });
+      if (captured.size === level.animals.length && frame > 1800) break;
+    }
+    assert.equal(captured.size, level.animals.length, `${level.target.type}: entire full herd enters without jamming`);
+    for (let frame = 0; frame < 30 * 60; frame++) stepSimulation(level, level.dog, {}, 1 / 60);
+    for (const a of level.animals)
+      for (const b of level.animals)
+        if (a !== b)
+          assert.ok(
+            distance(a, b) >= animalRadius(a) + animalRadius(b) - 0.02,
+            `${level.target.type}: settled full herd stays spaced without overlap`,
+          );
+    Object.assign(level.dog, targetWorldPoint(level.target, -shape.halfLength - 1.5, 0));
+    stepSimulation(level, level.dog, {}, 1 / 60);
+    assert.ok(
+      level.animals.every((a) => a.saved),
+      `${level.target.type}: Pip arriving at entrance admits full captured herd`,
+    );
+  }
+});
 
 test('livestock hold their distance from resting Pip and respond immediately when the player moves', () => {
   const level = createLevel(0, 201);

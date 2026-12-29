@@ -31,22 +31,31 @@ function clearBodyPath(start, goal, animal, saved, margin) {
   });
 }
 
-// Reserve the next shelf from the back on admission, using the incoming
-// body's diameter. Later arrivals never need a place behind an occupied row.
+// Reserve the next shelf from the back corners inward on admission, using the
+// incoming body's diameter. Filling edges toward the centerline avoids
+// cross-traffic in front of the doorway so later arrivals enter without jamming.
 function arrivalPlace(level, animal) {
   const radius = animalRadius(animal),
     extent = targetFootprint(level.target).halfLength;
-  const packing = (level.savedPacking ||= { side: 0, row: 0, height: 0 });
   const diameter = 2 * radius + 0.25,
     width = 2 * extent - 1.4;
-  if (packing.side + diameter > width) {
+  const packing = (level.savedPacking ||= { left: 0, right: width, row: 0, height: 0, flip: false });
+  if (packing.left + diameter > packing.right) {
     packing.row += packing.height;
-    packing.side = 0;
+    packing.left = 0;
+    packing.right = width;
     packing.height = 0;
   }
   const forward = extent - 0.7 - packing.row - diameter / 2;
-  const lateral = -extent + 0.7 + packing.side + diameter / 2;
-  packing.side += diameter;
+  let lateral;
+  if (packing.flip) {
+    lateral = -extent + 0.7 + packing.right - diameter / 2;
+    packing.right -= diameter;
+  } else {
+    lateral = -extent + 0.7 + packing.left + diameter / 2;
+    packing.left += diameter;
+  }
+  packing.flip = !packing.flip;
   packing.height = Math.max(packing.height, diameter);
   return { forward, lateral, point: targetWorldPoint(level.target, forward, lateral) };
 }
@@ -116,10 +125,11 @@ function browseRestingAnimal(level, animal, saved, index, dt, time) {
 // countdown runs. Their moving target is expressed in pen-local coordinates,
 // so rotated goals have the same clearance and the open entrance stays closed
 // to saved bodies. Settled browsing is staggered and clearance-checked.
-export function roamSavedAnimals(level, dt, phaseTime) {
+export function roamSavedAnimals(level, dt, phaseTime, includeEnclosed = false) {
   if (dt <= 0) return;
   const shape = targetFootprint(level.target);
-  const saved = level.animals.filter((a) => a.saved);
+  const eligible = (a) => a.saved || (includeEnclosed && a.enclosedTarget === level.target);
+  const saved = level.animals.filter(eligible);
   const smallest = Math.min(...saved.map(animalRadius));
   const packed = level.target.restingPlaces?.length === level.animals.length;
   for (const [index, animal] of saved.entries()) {
@@ -187,7 +197,7 @@ export function roamSavedAnimals(level, dt, phaseTime) {
           let clearance = Infinity,
             actualClearance = Infinity;
           for (const other of level.animals) {
-            if (other === animal || !other.saved) continue;
+            if (other === animal || !eligible(other)) continue;
             actualClearance = Math.min(actualClearance, distance(point, other) - radius - animalRadius(other));
             const reserved = other.arrivalRest?.point || other;
             clearance = Math.min(clearance, distance(point, reserved) - radius - animalRadius(other));
@@ -228,7 +238,7 @@ export function roamSavedAnimals(level, dt, phaseTime) {
     let vx = arrived ? 0 : (goal.forward - local.forward) * 0.65;
     let vz = arrived ? 0 : (goal.lateral - local.lateral) * 0.65;
     for (const other of level.animals) {
-      if (other === animal || !other.saved) continue;
+      if (other === animal || !eligible(other)) continue;
       const dx = animal.x - other.x,
         dz = animal.z - other.z,
         d = Math.hypot(dx, dz);
@@ -261,7 +271,7 @@ export function roamSavedAnimals(level, dt, phaseTime) {
     const crowdEnergy = (point) =>
       level.animals.reduce(
         (sum, other) =>
-          other === animal || !other.saved
+          other === animal || !eligible(other)
             ? sum
             : sum + Math.max(0, radius + animalRadius(other) + 0.04 - distance(point, other)) ** 2,
         0,

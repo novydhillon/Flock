@@ -1055,3 +1055,8 @@ FLOCK-216 reopened: pending physical iPhone observation. DOM tests verify root s
 ## FLOCK-225 phone smoke check — 29 December 2026
 
 Pending device observation: watch a quiet mixed flock through several eating/step/eating cycles. Confirm staggered departures, lowered heads while eating, heads recovering for slow walking, planted gait and no stationary body pivots. Watch unattended walkers at a bridge, gap and open gate: no launch, funnel pull or sudden squeeze. Then herd them with Pip/bark and companions to check the existing crossing response. Remove pressure mid-deck and confirm the committed animal safely finishes before settling. Check open-ground spacing, standing starts and post-pressure carry. Record device/browser and source revision; simulation tests do not establish appearance, touch feel or phone FPS.
+
+
+## FLOCK-225 one-way destination phone check — 29 December 2026
+
+Pending device observation: drive mixed sheep and all cow sizes into a pen, field and barn. Try reversing them with Pip and bark, withdraw pressure, and let companions hold them. Watch arrivals already inside while sending the rest through the doorway: no exits, position snaps or persistent entrance jam, with comfortable gaps where room permits. Repeat without Pip attending to confirm capture does not itself award delivery. Pip must remain free to leave. Record device/browser and source revision; headless tests do not establish crowd appearance or phone FPS.
