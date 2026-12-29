@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stepSimulation, canOccupy } from '../src/simulation/simulation.js';
+import { stepSimulation, canOccupy, createLevel } from '../src/simulation/simulation.js';
+import { animalRadius } from '../src/simulation/animal-size.js';
+import { containsTarget, targetWorldPoint } from '../src/world/world.js';
 
 function crossingLevel({ type = 'sheep', sign = 1, heading = Math.PI / 2, count = 1 } = {}) {
   const f = { x: Math.sin(heading), z: Math.cos(heading) },
@@ -148,6 +150,7 @@ test('a stationary animal or a walker beside the river is not automatically laun
 
 test('side-by-side animals mid-deck on a long narrow bridge stay relaxed when not actively crossing', () => {
   const { level } = crossingLevel({ count: 2 });
+  level.animals.forEach((a) => delete a.herdCarry);
   level.rivers[0].bridges[0] = { x: 0, z: 0, width: 6, length: 11, heading: Math.PI / 2 };
   Object.assign(level.animals[0], { x: 0, z: -0.8, vx: 0, vz: 0 });
   Object.assign(level.animals[1], { x: 0, z: 0.8, vx: 0, vz: 0 });
@@ -157,4 +160,53 @@ test('side-by-side animals mid-deck on a long narrow bridge stay relaxed when no
   const [a, b] = level.animals;
   const dist = Math.hypot(a.x - b.x, a.z - b.z);
   assert.ok(dist < 1.75, `mid-deck animals must not snap apart against rails in one step: ${dist}`);
+});
+
+test('unherded animals packed inside real destinations do not snap apart or leave containment', () => {
+  for (const index of [2, 20, 99]) {
+    const level = createLevel(index, 42);
+    level.animals = level.animals.slice(0, 2);
+    Object.assign(level.dog, { x: level.bounds.minX + 3, z: level.bounds.minZ + 3 });
+    level.animals.forEach((a, i) => {
+      Object.assign(a, targetWorldPoint(level.target, 0, i ? 0.8 : -0.8), {
+        vx: 0,
+        vz: 0,
+        saved: false,
+        nextWanderCheck: 1e9,
+      });
+      delete a.herdCarry;
+      assert.ok(canOccupy(level, a.x, a.z, animalRadius(a)), 'valid packed destination position');
+      assert.ok(containsTarget(level.target, a, animalRadius(a)));
+    });
+    const before = level.animals.map((a) => ({ x: a.x, z: a.z }));
+    stepSimulation(level, level.dog, {}, 1 / 60);
+    level.animals.forEach((a, i) => {
+      const jump = Math.hypot(a.x - before[i].x, a.z - before[i].z);
+      assert.ok(jump < 0.15, `level ${index + 1} packed animal jumps ${jump} m`);
+      assert.ok(containsTarget(level.target, a, animalRadius(a)), 'stays inside destination');
+      assert.equal(a.saved, false, 'unattended packing never scores');
+      assert.equal(a.herdCarry, undefined);
+    });
+  }
+});
+
+test('an unherded bridge walker regains crossing behaviour under Pip pressure or bark', () => {
+  for (const bark of [false, true]) {
+    const { level } = crossingLevel();
+    const a = level.animals[0];
+    delete a.herdCarry;
+    Object.assign(a, { x: -2, z: 0, vx: 0.5, vz: 0, heading: Math.PI / 2 });
+    stepSimulation(level, level.dog, {}, 1 / 60);
+    assert.equal(a.bridgeCrossing, undefined);
+    Object.assign(level.dog, { x: a.x - (bark ? 9 : 2), z: a.z });
+    if (bark) {
+      stepSimulation(level, level.dog, {}, 1 / 60);
+      assert.equal(a.bridgeCrossing, undefined, 'outside ordinary Pip pressure range');
+    }
+    stepSimulation(level, level.dog, { bark }, 1 / 60);
+    assert.ok(a.bridgeCrossing, 'current player signal commits the walker');
+    for (let i = 0; i < 60; i++) stepSimulation(level, level.dog, {}, 1 / 60);
+    assert.ok(Math.hypot(a.vx, a.vz) > 1, 'recovers existing herded crossing pace');
+    assert.ok(canOccupy(level, a.x, a.z, animalRadius(a)));
+  }
 });

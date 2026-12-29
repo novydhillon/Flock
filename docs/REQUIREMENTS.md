@@ -1115,3 +1115,6 @@ FLOCK-225: grazing animals alternate quiet eating spells with slow steps to a ne
 Unherded wandering does not acquire bridge crossing intent, funnel steering, opening squeeze or crossing speed at bridges, gaps or gates. An animal may wander across physically clear ground at its ordinary wandering pace. Dog pressure (including bark), connected-flock pressure, travel carry and active companions retain existing herded opening behaviour. A crossing already committed under herding finishes toward its safe far bank even if pressure/carry ends or the animal stops on the deck; it does not drop its lane or resume grazing mid-crossing. Physical collision remains authoritative.
 
 Preserve FLOCK-224 comfortable open-ground spacing, non-overlap, seeded standing starts, at least ten seconds of carry, herded speed and translating turns. Browse tuning lives in gameplay configuration with contracts. No saved-profile or dependency changes. Rendered grazing/walking transitions and phone feel remain pending device observation.
+
+
+FLOCK-225 review clarification — 29 December 2026: the unherded restriction applies to approach/funnel assistance. Preserve existing safe packing inside destinations and on narrow bridge decks when herding stops, without positional jumps, ejection from pens/barns or rail snaps. Packing safety grants no crossing intent or crossing speed.

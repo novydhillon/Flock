@@ -131,7 +131,10 @@ test('grazing alternates staggered meals and slow nearby steps reproducibly', ()
           p.moved = true;
           p.ate = false;
         }
-        if (speed > 0.25) assert.ok(speed < 0.7, 'browsing stays slow');
+        if (speed > 0.25) {
+          assert.ok(speed < 0.7, 'browsing stays slow');
+          assert.ok(poses[j].userData.graze < 0.05, 'head stays raised while walking');
+        }
       });
     }
     phases.forEach((p, j) => {

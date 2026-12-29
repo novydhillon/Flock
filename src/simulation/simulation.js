@@ -285,12 +285,15 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
       Math.abs(local.lateral) <= shape.openingWidth / 2 + 3;
     const funnel = Math.max(0.01, GAMEPLAY.simulation.openingFunnelDistance);
     const ramp = (d) => clamp(1 - Math.max(0, d - funnel * 0.25) / (funnel * 0.75), 0, 1);
-    let squeeze = openingAssistance && (Boolean(crossing) || insideTarget) ? 1 : 0;
+    // Preserve packing inside constrained spaces after herding stops. Only
+    // approach assistance is conditional; spreading here can eject bodies.
+    let squeeze = Boolean(crossing) || insideTarget ? 1 : 0;
     if (squeeze < 1 && approach) squeeze = Math.max(squeeze, ramp(Math.max(0, approach.outside)));
     if (openingAssistance && squeeze < 1 && atEntrance) squeeze = Math.max(squeeze, ramp(Math.max(0, entranceOutside)));
     let posRelax = squeeze;
-    if (openingAssistance && posRelax < 1) {
+    if (posRelax < 1) {
       for (const g of level.gates || []) {
+        if (!openingAssistance) continue;
         if (g.operable && !g.open) continue;
         const gf = { x: Math.sin(g.heading), z: Math.cos(g.heading) };
         const gu = Math.abs((old.x - g.x) * gf.x + (old.z - g.z) * gf.z);
@@ -308,7 +311,13 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
             posRelax = 1;
             break;
           }
-          if (GAMEPLAY.simulation.openingFunnelDistance > 0 && bu >= -1.5 && bu <= funnel && bv <= b.width / 2 + 6) {
+          if (
+            openingAssistance &&
+            GAMEPLAY.simulation.openingFunnelDistance > 0 &&
+            bu >= -1.5 &&
+            bu <= funnel &&
+            bv <= b.width / 2 + 6
+          ) {
             const flat = funnel / 3;
             posRelax = Math.max(posRelax, clamp(1 - Math.max(0, bu - flat) / (funnel - flat), 0, 1));
           }
