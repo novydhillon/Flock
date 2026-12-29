@@ -1096,3 +1096,7 @@ FLOCK-217, explicit owner permission: "Feel free to increase the size of the lev
 ## Team preview preloading — 28 December 2026
 
 FLOCK-223: prepare the saved team's preview models, renderer and first frame behind the loading splash, overlapping the remaining meadow setup. Reuse that renderer when the team dialog first opens so the dogs are already visible, without noticeable startup delay. Only the assigned lineup is preloaded. Reopening, changing dogs and closing retain their existing behavior. Preview failure must remain contained; owned rigs, geometry and GPU contexts must be released on disposal. No simulation or saved-profile changes are required. Device checks establish visible readiness and startup cost.
+
+## Standalone portrait screen coverage — 28 December 2026
+
+FLOCK-216 reopened: with iOS home-screen `black-translucent` status bars, the host root must reach at least `100vh` in portrait, as well as the rotated game frame. A percentage-height clipping root must not expose a bottom strip. Apply root coverage before bootstrap for the launch splash and retain it through menus and play. Paint uncovered host/root surfaces meadow green; retain the splash artwork and cream recovery card. Preserve rotated safe-area insets, landscape sizing and non-installed browser viewport sizing. Device appearance remains pending phone observation.
