@@ -109,3 +109,16 @@ test('a stationary animal or a walker beside the river is not automatically laun
   stepSimulation(bank, bank.dog, {}, 0.05);
   assert.equal(bank.animals[0].bridgeCrossing, undefined);
 });
+
+test('side-by-side animals mid-deck on a long narrow bridge stay relaxed when not actively crossing', () => {
+  const { level } = crossingLevel({ count: 2 });
+  level.rivers[0].bridges[0] = { x: 0, z: 0, width: 6, length: 11, heading: Math.PI / 2 };
+  Object.assign(level.animals[0], { x: 0, z: -0.8, vx: 0, vz: 0 });
+  Object.assign(level.animals[1], { x: 0, z: 0.8, vx: 0, vz: 0 });
+  stepSimulation(level, level.dog, {}, 0.05);
+  assert.equal(level.animals[0].bridgeCrossing, undefined, 'stationary mid-deck animal has crossing === null');
+  assert.equal(level.animals[1].bridgeCrossing, undefined, 'stationary mid-deck animal has crossing === null');
+  const [a, b] = level.animals;
+  const dist = Math.hypot(a.x - b.x, a.z - b.z);
+  assert.ok(dist < 1.75, `mid-deck animals must not snap apart against rails in one step: ${dist}`);
+});

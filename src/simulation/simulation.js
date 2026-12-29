@@ -294,8 +294,14 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
           const bf = { x: Math.sin(b.heading), z: Math.cos(b.heading) };
           const bu = Math.abs((old.x - b.x) * bf.x + (old.z - b.z) * bf.z) - b.length / 2;
           const bv = Math.abs((old.x - b.x) * bf.z - (old.z - b.z) * bf.x);
-          if (bu >= -1.5 && bu <= 18 && bv <= b.width / 2 + 6)
-            posRelax = Math.max(posRelax, clamp(1 - Math.max(0, bu - 6) / 12, 0, 1));
+          if (bu <= 0 && bv <= b.width / 2) {
+            posRelax = 1;
+            break;
+          }
+          if (GAMEPLAY.simulation.openingFunnelDistance > 0 && bu >= -1.5 && bu <= funnel && bv <= b.width / 2 + 6) {
+            const flat = funnel / 3;
+            posRelax = Math.max(posRelax, clamp(1 - Math.max(0, bu - flat) / (funnel - flat), 0, 1));
+          }
         }
     }
     spacingSqueeze.set(animal.id, posRelax);

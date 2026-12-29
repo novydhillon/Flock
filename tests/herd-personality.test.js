@@ -715,16 +715,14 @@ for (const [index, count, dt, upgrades] of [
     const stats = { herding: [], carry: [] };
     const record = (phase) => {
       for (const a of l.animals) {
-        let gap = Infinity,
-          tightMargin = Infinity;
+        let gap = Infinity;
         for (const b of l.animals)
           if (a !== b) {
             const d = Math.hypot(a.x - b.x, a.z - b.z),
               radii = animalRadius(a) + animalRadius(b);
             gap = Math.min(gap, d - radii / 0.9);
-            tightMargin = Math.min(tightMargin, d - Math.max(a.type === 'cow' ? 2.15 : 2, radii + 0.35));
           }
-        stats[phase].push({ gap, tightMargin });
+        stats[phase].push(gap);
       }
     };
     for (let i = 0; i < 20 / dt; i++) {
@@ -746,8 +744,8 @@ for (const [index, count, dt, upgrades] of [
     const travel = l.animals.reduce((sum, a, i) => sum + Math.hypot(a.x - start[i].x, a.z - start[i].z) / count, 0);
     assert.ok(travel > 1, `actual mid-carry travel ${travel}`);
     for (const [phase, samples] of Object.entries(stats)) {
-      const min = Math.min(...samples.map((s) => s.gap));
-      const mean = samples.reduce((s, v) => s + v.gap / samples.length, 0);
+      const min = Math.min(...samples);
+      const mean = samples.reduce((s, v) => s + v / samples.length, 0);
       assert.ok(min >= 0.09 && mean >= 0.11, `${count} ${phase}: visible non-overlapping gap ${min}, mean ${mean}`);
     }
   });
