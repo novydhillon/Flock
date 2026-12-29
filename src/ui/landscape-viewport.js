@@ -35,7 +35,8 @@ export function mountLandscapeViewport(win = window, doc = win.document) {
   screenBox.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;width:0;height:100vh;';
   doc.documentElement.append(probe, screenBox);
   doc.documentElement.style.cssText += ';overflow:hidden;height:100%;';
-  doc.body.style.cssText = 'margin:0;overflow:hidden;background:var(--cream);';
+  doc.documentElement.style.background = 'var(--meadow)';
+  doc.body.style.cssText = 'margin:0;overflow:hidden;background:var(--meadow);';
   let viewport;
   frame.syncLandscapeInsets = () => {
     const root = frame.contentDocument?.documentElement;
@@ -53,6 +54,9 @@ export function mountLandscapeViewport(win = window, doc = win.document) {
     const height = win.navigator.standalone ? Math.max(win.innerHeight, screenBox.offsetHeight) : win.innerHeight;
     if (!(width > 0 && height > 0)) return;
     viewport = landscapeViewport(width, height);
+    // A full-sized frame can still be clipped by iOS's shorter percentage-height host.
+    // Match the pre-bootstrap CSS, including older iOS with only navigator.standalone.
+    doc.documentElement.style.minHeight = win.navigator.standalone && viewport.rotated ? '100vh' : '';
     frame.style.width = `${viewport.width}px`;
     frame.style.height = `${viewport.height}px`;
     frame.style.transform = viewport.rotated ? `translateX(${width}px) rotate(90deg)` : 'none';
