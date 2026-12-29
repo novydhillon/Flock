@@ -1,9 +1,21 @@
-import test from 'node:test';
+import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
+import { mountDogPreview } from '../src/rendering/dog-preview.js';
+import { loadModelAssets } from '../src/rendering/model-assets.js';
+import { defaultProfile } from '../src/progression/profile.js';
 import { createLoading, graphicsUnavailable, requireGraphics } from '../src/ui/loading.js';
+import { mountMeadowParty } from '../src/ui/meadow-party.js';
+import { modalMarkup, setModalBalance } from '../src/ui/modal-shell.js';
+import { loadBakedDogs } from './helpers/dog-models.js';
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+before(loadBakedDogs);
+
+after(() => loadModelAssets({}, { loadAsync() {} }));
 
 function launch({ reduced = false, initiallyInert = false } = {}) {
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'));
@@ -116,6 +128,10 @@ test('initialization submits and paints the scene before revealing or starting t
     canvas = {},
     loading = { stage: (s) => calls.push(s), ready: async () => calls.push('ready') };
   const context = {
+    document: new JSDOM('<body></body>').window.document,
+    mountDogPreview,
+    profile: defaultProfile(),
+    preparedPartyPreview: null,
     requireGraphics: (target, options) => calls.push(['graphics', target, options]),
     developmentForceWebGL: async () => false,
     createGameRenderer: async (target, options) => {
@@ -180,6 +196,10 @@ test('a renderer that cannot start on either backend reports unavailable graphic
   const cause = new Error('No available adapters, and WebGL 2 failed');
   let built = false;
   const context = {
+    document: new JSDOM('<body></body>').window.document,
+    mountDogPreview,
+    profile: defaultProfile(),
+    preparedPartyPreview: null,
     requireGraphics: () => ({ backend: 'webgpu' }),
     developmentForceWebGL: async () => false,
     createGameRenderer: async () => {
@@ -231,7 +251,12 @@ test('WebGPU availability leaves the world canvas unclaimed', () => {
 
 for (const outcome of ['context', 'null', 'throw']) {
   test(`without navigator.gpu the WebGL 2 probe uses only a scratch canvas: ${outcome}`, () => {
-    const context = {};
+    const context = {
+      document: new JSDOM('<body></body>').window.document,
+      mountDogPreview,
+      profile: defaultProfile(),
+      preparedPartyPreview: null,
+    };
     const created = [],
       probes = [];
     let worldCalls = 0;
@@ -375,6 +400,10 @@ for (const lossAt of ['before first render', 'after first render', 'during revea
       musicStarts = 0,
       lossHandled = 0;
     const context = {
+      document: new JSDOM('<body></body>').window.document,
+      mountDogPreview,
+      profile: defaultProfile(),
+      preparedPartyPreview: null,
       requireGraphics() {},
       graphicsUnavailable,
       developmentForceWebGL: async () => false,
@@ -469,4 +498,274 @@ test('recovery controls work inside the splash card', () => {
   assert.equal(run.reloads, 1);
   run.loading.dispose();
   run.dom.window.close();
+});
+
+// Drive the real startup and party orchestration with real DOM, party UI and preview rigs.
+// Only GPU, audio and the dialog's DOM host are browser substitutes.
+async function preloadFlow(
+  t,
+  { failInit = false, failCreate = false, failStartup = false, failModels = false, startupLoss = false } = {},
+) {
+  const unhandled = [];
+  const recordUnhandled = (reason) => unhandled.push(reason);
+  process.on('unhandledRejection', recordUnhandled);
+  if (failModels) {
+    await loadModelAssets(
+      {},
+      {
+        async loadAsync() {
+          throw new Error('offline');
+        },
+      },
+      { 'dog-buddy-preview': 'buddy.glb' },
+    );
+    t.after(loadBakedDogs);
+  }
+  const dom = new JSDOM(
+    '<body><div id="modal"><div id="modal-card"></div></div><canvas id="world"></canvas><canvas id="map"></canvas></body>',
+    { pretendToBeVisual: true },
+  );
+  const { window } = dom,
+    { document } = window;
+  window.WebGL2RenderingContext = true;
+  window.matchMedia = () => ({ matches: false });
+  const previewFrames = new Map();
+  let nextPreviewFrame = 0;
+  let now = 0;
+  window.requestAnimationFrame = (callback) => {
+    const id = ++nextPreviewFrame;
+    previewFrames.set(id, callback);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => previewFrames.delete(id);
+  const renderers = [];
+  let createAttempts = 0;
+  const source = readFileSync(new URL('../src/app/main.js', import.meta.url), 'utf8');
+  const context = {
+    document,
+    profile: defaultProfile(),
+    preparedPartyPreview: null,
+    renderer: null,
+    level: {},
+    dog: {},
+    mountDogPreview(stage, options) {
+      Object.defineProperties(stage, { clientWidth: { value: 360 }, clientHeight: { value: 160 } });
+      return mountDogPreview(stage, {
+        ...options,
+        createRenderer() {
+          const isFirst = createAttempts++ === 0;
+          if (failCreate && isFirst) throw new Error('renderer construction failed');
+          let started;
+          const gpu = {
+            domElement: document.createElement('canvas'),
+            disposed: 0,
+            frames: 0,
+            init() {
+              return (started = (async () => {
+                if (failInit && isFirst) throw new Error('no adapter');
+              })());
+            },
+            setPixelRatio() {},
+            setSize() {},
+            render() {
+              this.frames++;
+            },
+            async dispose() {
+              this.disposed++;
+              await started;
+            },
+          };
+          renderers.push(gpu);
+          return gpu;
+        },
+      });
+    },
+    mountMeadowParty,
+    modalMarkup,
+    setModalBalance,
+    $: (id) => document.getElementById(id),
+    kennelProfile() {
+      return context.profile;
+    },
+    openModal(html) {
+      context.disposeModalContent?.();
+      context.disposeModalContent = null;
+      document.getElementById('modal-card').innerHTML = html;
+    },
+    disposeModalContent: null,
+    requireGraphics() {},
+    developmentForceWebGL: async () => false,
+    createGameRenderer: async (_canvas, options) => {
+      context.lose = options.onDeviceLost;
+      if (startupLoss) options.onDeviceLost({ api: 'WebGPU', reason: 'lost' });
+      return {};
+    },
+    MeadowRenderer: class {
+      update() {}
+      drawMap() {}
+    },
+    setupShowcase() {
+      if (failStartup) throw new Error('startup failed');
+    },
+    updateWallet() {},
+    initializeDevelopmentQA: async () => {},
+    graphicsUnavailable,
+    requestAnimationFrame: (callback) => {
+      setImmediate(callback);
+      return 1;
+    },
+    performance: { now: () => 0 },
+    frame() {},
+    activateMusic() {},
+    warmTipMechanics() {},
+    graphicsFailed: false,
+    closeModal() {
+      context.disposeModalContent?.();
+      context.disposeModalContent = null;
+      document.getElementById('modal-card').innerHTML = '';
+    },
+    mode: 'intro',
+    resetInput() {},
+    audio: { setGameplayPaused() {}, pause() {} },
+    visible() {},
+    tipGuide: null,
+    setControlsCard() {},
+    showErrorDialog() {},
+  };
+  const section = (from, to) => source.slice(source.indexOf(from), source.indexOf(to));
+  vm.createContext(context);
+  vm.runInContext(
+    section('function handleGraphicsLoss()', 'function activateMusic(') +
+      section('function chooseParty(', 'function startFromLanding(') +
+      section('export async function initializeMeadow(', '// Vite removes').replace('export ', '') +
+      ';globalThis.api={initializeMeadow,chooseParty,handleGraphicsLoss};',
+    context,
+  );
+  t.after(() => {
+    context.disposeModalContent?.();
+    context.disposeModalContent = null;
+    context.preparedPartyPreview?.dispose();
+    context.preparedPartyPreview = null;
+    dom.window.close();
+    process.off('unhandledRejection', recordUnhandled);
+    assert.deepEqual(unhandled, []);
+  });
+  let failure;
+  await context.api.initializeMeadow({ stage() {}, async ready() {} }).catch((error) => (failure = error));
+  return {
+    context,
+    renderers,
+    document,
+    failure,
+    get activePreviewLoops() {
+      return previewFrames.size;
+    },
+    tickPreview() {
+      const callbacks = [...previewFrames.values()];
+      previewFrames.clear();
+      callbacks.forEach((callback) => callback((now += 34)));
+    },
+    open() {
+      context.api.chooseParty(0, () => {});
+    },
+    close() {
+      context.closeModal();
+    },
+  };
+}
+
+test('startup reuses the prepared frame on first party open and allocates fresh on reopen', async (t) => {
+  const flow = await preloadFlow(t);
+  assert.equal(flow.failure, undefined);
+  const first = flow.renderers[0];
+  assert.ok(first.frames > 0);
+  assert.equal(flow.activePreviewLoops, 0, 'parked preview stays suspended until first open');
+  assert.equal(flow.document.querySelector('.dog-preview-preload canvas'), first.domElement);
+  flow.open();
+  const stage = flow.document.querySelector('.dog-preview-crew');
+  assert.equal(stage.querySelector('canvas'), first.domElement);
+  assert.equal(stage.classList.contains('dog-preview-active'), true);
+  assert.equal(flow.renderers.length, 1);
+  assert.equal(flow.document.querySelector('.dog-preview-preload'), null);
+  assert.equal(flow.context.preparedPartyPreview, null);
+  assert.equal(flow.activePreviewLoops, 1);
+  assert.equal(first.disposed, 0);
+  flow.close();
+  assert.equal(first.disposed, 1);
+  assert.equal(flow.activePreviewLoops, 0);
+  flow.open();
+  await settle();
+  flow.tickPreview();
+  assert.equal(flow.renderers.length, 2);
+  assert.equal(flow.document.querySelector('.dog-preview-crew canvas'), flow.renderers[1].domElement);
+  assert.ok(flow.renderers[1].frames > 0);
+});
+
+for (const options of [
+  { failInit: true },
+  { failCreate: true },
+  { failModels: true },
+  { failStartup: true },
+  { startupLoss: true },
+]) {
+  test(`startup clears parked preview on ${JSON.stringify(options)}`, async (t) => {
+    const flow = await preloadFlow(t, options);
+    assert.equal(flow.document.querySelector('.dog-preview-preload'), null);
+    assert.equal(flow.context.preparedPartyPreview, null);
+    assert.equal(flow.activePreviewLoops, 0);
+    if (!options.failCreate) assert.equal(flow.renderers[0].disposed, 1);
+    else assert.equal(flow.renderers.length, 0);
+    if (options.failStartup) {
+      assert.match(flow.failure.message, /startup failed/);
+    } else if (options.startupLoss) {
+      assert.equal(flow.failure?.code, 'GRAPHICS_UNAVAILABLE');
+    } else {
+      assert.equal(flow.failure, undefined);
+      flow.open();
+      await settle();
+      flow.tickPreview();
+      const fresh = flow.renderers.at(-1);
+      assert.equal(flow.renderers.length, options.failCreate ? 1 : 2);
+      assert.equal(flow.document.querySelector('.dog-preview-crew canvas'), fresh.domElement);
+      if (!options.failModels) assert.ok(fresh.frames > 0);
+    }
+  });
+}
+
+test('parked device loss clears its host and the first party retries with a fresh renderer', async (t) => {
+  const flow = await preloadFlow(t);
+  flow.renderers[0].onDeviceLost();
+  assert.equal(flow.renderers[0].disposed, 1);
+  assert.equal(flow.document.querySelector('.dog-preview-preload'), null);
+  assert.equal(flow.context.preparedPartyPreview, null);
+  flow.open();
+  await settle();
+  flow.tickPreview();
+  assert.equal(flow.renderers.length, 2);
+  assert.equal(flow.document.querySelector('.dog-preview-crew canvas'), flow.renderers[1].domElement);
+  assert.ok(flow.renderers[1].frames > 0);
+});
+
+test('main graphics loss disposes the parked preview and removes its host', async (t) => {
+  const flow = await preloadFlow(t);
+  flow.context.lose({ reason: 'lost' });
+  assert.equal(flow.context.preparedPartyPreview, null);
+  assert.equal(flow.document.querySelector('.dog-preview-preload'), null);
+  assert.equal(flow.renderers[0].disposed, 1);
+  assert.equal(flow.activePreviewLoops, 0);
+});
+
+test('a stale disposed parked preview falls back when attachment fails', async (t) => {
+  const flow = await preloadFlow(t);
+  const stale = flow.context.preparedPartyPreview;
+  stale.preview.dispose();
+  flow.context.preparedPartyPreview = stale;
+  flow.open();
+  await settle();
+  flow.tickPreview();
+  assert.equal(flow.renderers.length, 2);
+  assert.equal(flow.context.preparedPartyPreview, null);
+  assert.equal(flow.document.querySelector('.dog-preview-preload'), null);
+  assert.equal(flow.document.querySelector('.dog-preview-crew canvas'), flow.renderers[1].domElement);
+  assert.ok(flow.renderers[1].frames > 0);
 });

@@ -1027,6 +1027,10 @@ FLOCK-217, pending device observation: compare levels 8, 21, 39 and 100 with the
 
 After round-3 rework, watch the full pens on levels 21 and 100 for at least six minutes: arrivals should fill the deeper floor, most animals should browse gently, and a browsing animal should keep its heading on the short return. Check this visually alongside frame rate; the fixed-step tests do not establish animation feel or phone performance.
 
+## Team preview phone smoke check — 28 December 2026
+
+FLOCK-223, pending on iPhone Safari and Android Chrome: clear the browser asset cache while preserving saved progress, reload, and tap Play immediately after the splash clears. Record the splash duration against the prior build on the same device/network and verify the assigned dogs are visible on the very first dialog frame, with no blank stage or pop-in. Repeat with a saved multi-dog team, portrait and landscape, and reduced motion. Close and reopen, swap dogs rapidly, visit the Kennel before Play, and enter a meadow; check framing, animation and input remain normal. Repeat opening/closing twenty times and inspect GPU context/resource counts for growth. Simulate preview asset failure and context loss: the dialog must remain usable and no abandoned canvas or renderer may remain. Record device, browser, build, timing and observations; automated tests do not establish appearance or phone performance.
+
 ## Standalone portrait root coverage checks — 28 December 2026
 
 FLOCK-216 reopened: pending physical iPhone observation. DOM tests verify root sizing state, frame persistence and inset mapping; they cannot reproduce WebKit web-view clipping or establish rendered coverage.
