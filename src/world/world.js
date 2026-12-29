@@ -1,6 +1,12 @@
 import { addPastureRocks } from './pasture.js';
 import { maximumLevelReward, MAX_LEVEL_INDEX } from '../simulation/delivery.js';
-import { animalRadius, COW_SCALES } from '../simulation/animal-size.js';
+import {
+  animalRadius,
+  comfortableDistance,
+  COW_SCALES,
+  HERD_SPAWN_REACH,
+  HERD_SPAWN_SEARCH_REACH,
+} from '../simulation/animal-size.js';
 import {
   createTerrain,
   groundHeight,
@@ -974,10 +980,12 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
       }
     if (banksChanged) level.terrain = createTerrain(level, { angle, halfV, channels: riverFunctions });
   } while (banksChanged);
+  const spawnColumns = index === 1 ? 3 : 7,
+    spawnStep = index === 1 ? comfortableDistance(herd[0], herd[0]) : 1.65;
   for (let i = 0; i < count; i++) {
     const p = transform({
-      x: (early ? -20 : -26) + Math.floor(i / 7) * 1.65 + (random() - 0.5) * 0.2,
-      z: ((i % 7) - 3) * 1.65 + (random() - 0.5) * 0.2,
+      x: (early ? -20 : -26) + Math.floor(i / spawnColumns) * spawnStep + (random() - 0.5) * 0.2,
+      z: ((i % spawnColumns) - (spawnColumns - 1) / 2) * spawnStep + (random() - 0.5) * 0.2,
     });
     const { type, scale } = herd[i];
     level.animals.push({
@@ -988,6 +996,8 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
       vx: 0,
       vz: 0,
       saved: false,
+      heading: rng(seed ^ Math.imul(i + 1, 0x51ed270b))() * Math.PI * 2,
+      initialStanding: true,
     });
   }
   // A curved bank can occasionally graze the forward row for a custom seed.
@@ -1056,28 +1066,27 @@ export function createLevel(index = 0, seed = defaultLevelSeed(index)) {
   addPastureRocks(level, (x, z, radius) => canOccupy(level, x, z, radius));
   // Repair the compact seed grid against the scaled species clearance.
   // This consumes no layout RNG and leaves generated terrain unchanged.
-  // Keep the flock compact, ahead of Pip and within the width of a broad
-  // starter bridge, as the seed grid did.
-  const placedAnimals = [];
-  const spawnForward = yawVector(heading),
-    broadBridge = level.rivers.flatMap((r) => r.bridges).find((b) => b.width >= 9);
+  // Comfortable drawn-body gaps need a wider starting patch than squeeze clearance.
+  // Keep every placement on usable ground ahead of Pip.
+  const placedAnimals = [],
+    spawnRocks = level.obstacles.filter((o) => o.kind === 'rock');
+  const spawnForward = yawVector(heading);
   for (const animal of [...level.animals].sort((a, b) => animalRadius(b) - animalRadius(a) || a.id - b.id)) {
     const radius = animalRadius(animal),
-      origin = { x: animal.x, z: animal.z };
+      origin = { x: animal.x, z: animal.z },
+      spaces = placedAnimals.map((other) => ({ other, squared: comfortableDistance(animal, other) ** 2 }));
     const clear = (p) =>
-      distance(p, spawn) < 18 &&
+      distance(p, spawn) < HERD_SPAWN_REACH &&
       (p.x - level.dog.x) * spawnForward.x + (p.z - level.dog.z) * spawnForward.z > 2 &&
-      (!broadBridge ||
-        Math.abs((p.x - spawn.x) * spawnForward.z - (p.z - spawn.z) * spawnForward.x) <
-          broadBridge.width / 2 - radius - 0.18) &&
-      placedAnimals.every((other) => distance(p, other) >= radius + animalRadius(other) + 0.01) &&
+      spaces.every(({ other, squared }) => (p.x - other.x) ** 2 + (p.z - other.z) ** 2 >= squared) &&
+      spawnRocks.every((rock) => distance(p, rock) >= rock.radius + 4) &&
       canOccupy(level, p.x, p.z, radius);
     if (clear(origin)) {
       placedAnimals.push(animal);
       continue;
     }
     let placed = false;
-    for (let ring = 1; ring <= 120 && !placed; ring++)
+    for (let ring = 1; ring <= HERD_SPAWN_SEARCH_REACH / 0.1 && !placed; ring++)
       for (let direction = 0; direction < 24; direction++) {
         const angle = (direction * Math.PI) / 12,
           p = { x: origin.x + Math.cos(angle) * ring * 0.1, z: origin.z + Math.sin(angle) * ring * 0.1 };

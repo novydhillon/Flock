@@ -1,5 +1,5 @@
 import { CONFIG_CONTRACTS } from '../config/contracts.js';
-import { animalRadius } from './animal-size.js';
+import { animalRadius, movingHeading } from './animal-size.js';
 import { updateRelaxation } from './herd-behavior.js';
 import {
   targetFootprint,
@@ -109,7 +109,7 @@ function browseRestingAnimal(level, animal, saved, index, dt, time) {
     if (!browse.returning) browse.returning = true;
     else delete animal.savedBrowse;
   }
-  if (!browse.returning && Math.hypot(animal.vx, animal.vz) > 0.03) animal.heading = Math.atan2(animal.vx, animal.vz);
+  if (!browse.returning) animal.heading = movingHeading(animal, animal.heading, travel, dt);
 }
 
 // Delivered animals keep gently milling inside the pen while the recovery
@@ -309,7 +309,14 @@ export function roamSavedAnimals(level, dt, phaseTime) {
     animal.vz = (animal.z - before.z) / dt;
     animal.alert = 0;
     updateRelaxation(level, animal, 0, dt, undefined, phaseTime);
-    animal.heading = Math.hypot(animal.vx, animal.vz) > 0.03 ? Math.atan2(animal.vx, animal.vz) : animal.heading || 0;
+    animal.heading = movingHeading(
+      animal,
+      animal.heading,
+      distance(animal, before),
+      dt,
+      animal.x - before.x,
+      animal.z - before.z,
+    );
   }
 }
 

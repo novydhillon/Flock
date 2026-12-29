@@ -264,3 +264,17 @@ When supplied, `tracePath` must have an existing parent directory. The tool over
 ## Saved-pen distribution and step cost — 28 December 2026
 
 `node scripts/measure-saved-pen.mjs [srcDir=src]` requires Node 22.12+, installed dependencies and a local source tree. It measures public levels 21 and 100 at seed 200: one attended admission every 20 fixed 1/60 steps (19 saved-only steps between admissions), 75 s settling, then 32 s timed saved roaming. It prints JSON rows with front-to-back depth-quarter counts, maximum residual overlap, median/p95 step milliseconds and median/mean obstacle-clearance reads. Timing includes the counting getter, excludes assertions and pair measurement, and covers browsing and quiet intervals. Run source trees serially without competing CPU work. It writes nothing and uses no browser, network, credentials or Git writes. Node cost does not establish phone FPS or appearance.
+
+
+### Bounded chokepoint comparison — 28 December 2026 (FLOCK-224)
+
+The existing `measure-chokepoints.mjs` accepts an optional sixth positional argument, `maximumSeconds` (positive simulated seconds; default 600). For a matched 180-second sample, use `node scripts/measure-chokepoints.mjs 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20 1001 src "" rearmost-v1 180`. It uses installed Node dependencies, fixed 0.05-second simulation steps, upgrades 3/3/3 and pre-opened route gates. Output is one JSON record per level on stdout; a supplied trace path is overwritten and receives trace records and a final state file. No browser, credentials, network or Git writes. The limit censors observation and does not change countdown or progression; `saved === animals` distinguishes full delivery from countdown completion. Report cap-limited runs separately from game timeouts. This scripted policy is evidence, not a guarantee of completion or phone playability.
+
+
+### Herd-control ablations — FLOCK-224 review rework
+
+Run `node scripts/ablate-herd.mjs review-artifacts/<fresh-name> [comma-separated-levels] [jobs] [variants]` from the repository root with dependencies installed. Defaults are public levels 5,10,...,100, four workers (maximum eight), and variants `candidate,no-squeeze,no-comfort,no-carry,no-wander`. Each invokes the existing `measure-chokepoints.mjs` unchanged: default seeds, rearmost-v1, upgrades 3/3/3, open route gates, dt 0.05 s, 600 simulated seconds. Output must be below review-artifacts.
+
+The tool freezes local src snapshots there and writes one JSONL result and stderr file per variant/level, plus summary.json for the requested set when complete. Rerunning the same directory resumes completed valid records and reuses those snapshots; use a fresh directory after changing production source. It creates files and local Node processes only: no browser, network, credentials or Git writes. Partial/failed measurements are retried. Changing physical clearance or comfort also changes clearance-driven generation/spawn placement, so these are whole-feature ablations, not force-only microbenchmarks.
+
+`no-squeeze` uses full reference collision radii (clearance fraction 1 rather than 0.9); `no-comfort` removes the extra comfortable gap/force; `no-carry` disables travel memory; `no-wander` disables scheduled wander/bolt chances, retaining normal unattended grazing browse. Disabled carry is diagnostic only, never production tuning. Compare saved/total as well as time: completed also includes countdown expiry. These scripted runs do not establish phone feel or player impossibility.

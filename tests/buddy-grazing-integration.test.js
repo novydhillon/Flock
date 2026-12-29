@@ -5,11 +5,12 @@ import { updateAnimalTurn } from '../src/rendering/animation/animal-turn.js';
 import { updateGrazing } from '../src/rendering/animation/grazing.js';
 
 test('contained sheep and every cow size settle into grazing without patrol pressure', () => {
+  const spacing = 4;
   const animals = ['sheep', 'cow', 'cow', 'cow', 'cow'].map((type, id) => ({
     id,
     type,
     scale: type === 'cow' ? [1, 1, 1.0833, 1.1667, 1.25][id] : 1,
-    x: (id - 2) * 2.8,
+    x: (id - 2) * spacing,
     z: 0,
     vx: 0.8,
     vz: 0,
@@ -49,7 +50,7 @@ test('contained sheep and every cow size settle into grazing without patrol pres
   assert.equal(level.helpers[0].mode, 'contain');
   assert.equal(barks, 0);
   animals.forEach((a, i) => {
-    assert.ok(Math.abs(a.x - (i - 2) * 2.8) < 1, 'keeps its original holding area');
+    assert.ok(Math.abs(a.x - (i - 2) * spacing) < 1, 'keeps its original holding area');
     assert.equal(a.saved, false);
     assert.ok(Math.hypot(a.vx, a.vz) < 0.1);
     assert.ok(grazed[i] > 8, `${a.type}/${a.scale} grazes while Buddy patrols`);
@@ -57,12 +58,13 @@ test('contained sheep and every cow size settle into grazing without patrol pres
 });
 
 test('large connected mixed flock stays local and grazes throughout a complete patrol', () => {
+  const spacing = 3.8;
   const animals = Array.from({ length: 65 }, (_, id) => ({
     id,
     type: id % 2 ? 'cow' : 'sheep',
     scale: [1, 13 / 12, 7 / 6, 1.25][id % 4],
-    x: ((id % 13) - 6) * 2.4,
-    z: (Math.floor(id / 13) - 2) * 2.4,
+    x: ((id % 13) - 6) * spacing,
+    z: (Math.floor(id / 13) - 2) * spacing,
     vx: 0,
     vz: 1.5,
     heading: 0,

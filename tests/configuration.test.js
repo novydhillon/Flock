@@ -229,3 +229,57 @@ test('crowded saved animals obey edited speed cap during overlap recovery', asyn
     );
   }
 });
+
+test('turnRadiusFactor rejects zero and animal-turn resolves gameplay configuration', async () => {
+  const zero = documentFor('gameplay');
+  zero.simulation.turnRadiusFactor.value = 0;
+  assert.throws(() => resolve(zero), /gameplay.simulation.turnRadiusFactor/);
+  const broken = documentFor('gameplay');
+  delete broken.simulation.turnRadiusFactor;
+  await assert.rejects(
+    configuredModule('rendering/animation/animal-turn.js', broken),
+    /gameplay.simulation.turnRadiusFactor: required setting is missing/,
+  );
+});
+
+test('saved browse return retains heading when slow turning is enabled', async () => {
+  const doc = documentFor('gameplay');
+  doc.simulation.turnMinimumSpeed.value = 0.01;
+  const size = configuredModuleURL('simulation/animal-size.js', doc);
+  const { roamSavedAnimals } = await configuredModule('simulation/saved-roaming.js', doc, 'gameplay', {
+    './animal-size.js': size,
+  });
+  const a = {
+    id: 0,
+    type: 'sheep',
+    x: 0,
+    z: 0.08,
+    vx: 0,
+    vz: 0,
+    heading: Math.PI / 2,
+    saved: true,
+    savedRest: [{ id: 0, x: 0, z: 0.08 }],
+    savedBrowse: { start: { x: 0, z: 0 }, goal: { x: 0, z: 0.08 }, returning: true },
+  };
+  const level = {
+    seed: 42,
+    animals: [a],
+    target: { x: 0, z: 0, radius: 8, type: 'field', heading: 0 },
+    bounds: { minX: -40, maxX: 40, minZ: -40, maxZ: 40 },
+    rivers: [],
+    gates: [],
+    fenceSegments: [],
+    obstacles: [],
+  };
+  roamSavedAnimals(level, 1 / 60, 1);
+  assert.ok(a.z < 0.08, 'actually walks back');
+  assert.equal(a.heading, Math.PI / 2, 'return does not reverse the body heading');
+});
+
+test('carry configuration cannot shorten the owner minimum below ten seconds', () => {
+  const doc = documentFor('gameplay');
+  doc.simulation.carrySeconds.value = 9.99;
+  assert.throws(() => resolve(doc), /gameplay.simulation.carrySeconds/);
+  doc.simulation.carrySeconds.value = 10;
+  assert.equal(resolve(doc).simulation.carrySeconds, 10);
+});

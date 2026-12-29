@@ -25,7 +25,7 @@ import {
   hasClearGroundPath,
 } from '../src/world/world.js';
 
-test('livestock approach a resting Pip, stay nearby, and respond immediately when the player moves', () => {
+test('livestock hold their distance from resting Pip and respond immediately when the player moves', () => {
   const level = createLevel(0, 201);
   const dog = level.dog;
   const animal = level.animals[0];
@@ -33,12 +33,13 @@ test('livestock approach a resting Pip, stay nearby, and respond immediately whe
   Object.assign(animal, { id: 1, x: dog.x + 7.8, z: dog.z, vx: 0, vz: 0 });
   assert.ok(hasClearGroundPath(level, animal, dog, animalRadius(animal)));
   for (let frame = 0; frame < 400; frame++) stepSimulation(level, dog, { allowIdleWander: true }, 0.05);
-  assert.ok(distance(animal, dog) > 4 && distance(animal, dog) < 5);
+  assert.ok(distance(animal, dog) >= 7.7, 'resting Pip must not attract livestock');
   const resting = { x: animal.x, z: animal.z };
   for (let frame = 0; frame < 1600; frame++) stepSimulation(level, dog, { allowIdleWander: true }, 0.05);
   assert.ok(distance(animal, resting) < 0.1);
   assert.equal(animal.alert, 0);
   assert.equal(animal.saved, false);
+  Object.assign(dog, { x: animal.x - 2, z: animal.z });
   stepSimulation(level, dog, { allowIdleWander: true, x: 0.1 }, 0.05);
   assert.ok(animal.alert > 0 && animal.pushed);
 });
@@ -54,7 +55,7 @@ test('livestock already crowding an idle dog back out and keep a visible gap', (
   assert.equal(animal.alert, 0);
 });
 
-test('a group of four livestock settles in stable nested bands scaled to the resting dog', () => {
+test('livestock keep distance from Pip while retaining social bands around resting Buddy', () => {
   for (const buddy of [false, true]) {
     for (let id = 0; id < 4; id++) {
       // A separate approach for each ID isolates its assigned band from crowd forces.
@@ -74,7 +75,7 @@ test('a group of four livestock settles in stable nested bands scaled to the res
       }
       const base = 4 + animalRadius(animal);
       const expected = Math.max(
-        base * (buddy ? 0.82 : 1) * [2 / 3, 1, 1, 1 / 3][id],
+        buddy ? base * 0.82 * [2 / 3, 1, 1, 1 / 3][id] : 7.5,
         0.62 * (buddy ? 0.82 : 1) + animalRadius(animal),
       );
       assert.ok(

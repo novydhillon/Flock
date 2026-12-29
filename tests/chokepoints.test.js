@@ -190,7 +190,7 @@ test('a pressed crowd queues through an open gate and the destination entrance',
   pushAcross(level, 60);
   assert.ok(
     level.animals.every((a) => a.x > 4),
-    'all pass the gate',
+    `all pass the gate: ${JSON.stringify(level.animals.map((a) => [a.id, a.x, a.z, a.vx, a.herdCarry]))}`,
   );
   // The entrance is approached from outside only: animals inside a pen are never steered back toward it.
   const pen = createLevel(2),

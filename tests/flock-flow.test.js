@@ -39,7 +39,10 @@ test('leaders keep moving with the flock in all four directions instead of recoi
       stepSimulation(level, level.dog, {}, 0.05);
       assert.ok(front.vx * x + front.vz * z > 0.1, 'front never turns backward toward the group centre');
     }
-    assert.ok((front.x - start.x) * x + (front.z - start.z) * z > 1, 'front continues the group journey');
+    assert.ok(
+      (front.x - start.x) * x + (front.z - start.z) * z > 1,
+      `front continues the group journey: ${(front.x - start.x) * x + (front.z - start.z) * z}`,
+    );
   }
 });
 

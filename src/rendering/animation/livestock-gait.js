@@ -50,7 +50,7 @@ export function updateGait(state, animal, heading, dt, index, scale = 1) {
   if (!(dt > 0) || !Number.isFinite(dt)) return gait;
   const { gaits, stride, lean, bend } = config,
     ground = Math.hypot(animal.vx || 0, animal.vz || 0) / scale,
-    // Turning on the spot steps at a walk without going anywhere.
+    // Strides are driven only by measured translation.
     speed = animalGaitSpeed({ vx: animal.vx || 0, vz: animal.vz || 0 }, state.turnSpeed || 0) / scale,
     ease = (rate) => 1 - Math.exp(-dt * rate);
   gait.chosen = animal.wander?.bolting ? gaits.length - 1 : chooseGait(config, gait.chosen, ground);
@@ -65,7 +65,7 @@ export function updateGait(state, animal, heading, dt, index, scale = 1) {
     (stride.maxReach * 2) / gaitValue(gaits, gait.blend, 'duty'),
   );
   gait.phase = (gait.phase + (speed / length) * dt) % 1;
-  // The ground covered in one stride: less than its length while part of the stepping only turns the animal.
+  // Ground covered in one stride.
   gait.travel = ground * (length / Math.max(speed, 1e-6));
   gait.lean += (clamp((ground - gait.pace) * lean.perSpeed, -lean.max, lean.max) - gait.lean) * ease(stride.easeRate);
   gait.pace += (ground - gait.pace) * ease(4);

@@ -2051,7 +2051,7 @@ test('coat torso batches retain identity after culling, scale edits, reorder and
   assert.deepEqual(assignment(), before, 'restart preserves assignments');
 });
 
-test('stationary herd turns animate instanced legs and freeze when paused', () => {
+test('stationary herd holds its body and hooves, moving turns step, and pause freezes them', () => {
   const renderer = setup(),
     level = createLevel(0),
     dog = { ...level.dog };
@@ -2065,7 +2065,8 @@ test('stationary herd turns animate instanced legs and freeze when paused', () =
   a.heading = Math.PI / 2;
   renderer.update(level, dog, 0.1, false);
   const pose = renderer.animalMeshes[0];
-  assert.ok(Math.abs(pose.rotation.y - Math.PI * 0.1) < 1e-10);
+  assert.equal(pose.rotation.y, 0);
+  assert.equal(pose.userData.turnSpeed, 0);
   const batch = renderer.animalBatches.find((b) => b.indices.includes(0)),
     index = batch.visibleIndices.indexOf(0);
   assert.ok(index >= 0);
@@ -2074,8 +2075,16 @@ test('stationary herd turns animate instanced legs and freeze when paused', () =
   mesh.getMatrixAt(index, matrix);
   const idle = pose.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(...mesh.userData.pivot));
   assert.ok(
+    matrix.elements.every((v, i) => Math.abs(v - idle.elements[i]) < 1e-5),
+    'stationary hooves stay planted',
+  );
+  a.vz = 1;
+  renderer.update(level, dog, 0.1, false);
+  assert.ok(pose.rotation.y > 0, 'body yaw advances with movement');
+  mesh.getMatrixAt(index, matrix);
+  assert.ok(
     matrix.elements.some((v, i) => Math.abs(v - idle.elements[i]) > 1e-5),
-    'pivot has a real leg swing',
+    'moving turns step',
   );
   const frozen = matrix.clone(),
     heading = pose.rotation.y;

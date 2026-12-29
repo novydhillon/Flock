@@ -233,11 +233,12 @@ test('containment beside narrow bridge and open gate never gains approach drive 
 
 test('wide nine-animal row and large mixed connected herd remain spread and graze through long perimeter patrols', () => {
   for (const layout of ['row', 'mixed']) {
+    const spacing = layout === 'mixed' ? 3.8 : 3;
     const animals = Array.from({ length: layout === 'row' ? 9 : 65 }, (_, id) => {
       const a = animal(
         id,
-        layout === 'row' ? (id - 4) * 3 : ((id % 13) - 6) * 3,
-        layout === 'row' ? 0 : (Math.floor(id / 13) - 2) * 3,
+        layout === 'row' ? (id - 4) * spacing : ((id % 13) - 6) * spacing,
+        layout === 'row' ? 0 : (Math.floor(id / 13) - 2) * spacing,
         0,
         2,
       );
