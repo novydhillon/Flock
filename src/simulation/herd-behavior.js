@@ -1,5 +1,10 @@
+import settings from '../config/gameplay.json' with { type: 'json' };
+import { CONFIG_CONTRACTS } from '../config/contracts.js';
+import { resolveConfig } from '../config/resolve.js';
 import { animalRadius } from './animal-size.js';
 import { canOccupy, hasClearGroundPath, targetFootprint, targetLocalPoint } from '../world/world.js';
+
+const { simulation: tuning } = resolveConfig(settings, 'gameplay', CONFIG_CONTRACTS.gameplay);
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Separate hash domain: personality never advances world or wander randomness.
@@ -50,18 +55,30 @@ export function unattendedBrowse(level, animal, controlled, dt) {
   }
   let state = states.get(animal.id);
   if (!state) {
-    state = { since: level.time, cycle: 0 };
+    state = {
+      since: level.time,
+      cycle: 0,
+      next:
+        level.time +
+        tuning.browseSettleSeconds +
+        tuning.browseEatSeconds +
+        hash(level.seed, animal.id, 0xb00) * tuning.browseEatVariationSeconds,
+    };
     states.set(animal.id, state);
   }
-  if (level.time - state.since < 8) return null;
+  if (level.time - state.since < tuning.browseSettleSeconds) return null;
   const radius = animalRadius(animal),
     traits = temperament(level, animal);
   if (!state.next || level.time >= state.next) {
     const cycle = state.cycle++,
       salt = Math.imul(cycle + 1, 7919);
-    state.next = level.time + 24 + hash(level.seed, animal.id, salt ^ 0xb01) * 10;
+    state.next =
+      level.time +
+      tuning.browseWalkSeconds +
+      tuning.browseEatSeconds +
+      hash(level.seed, animal.id, salt ^ 0xb01) * tuning.browseEatVariationSeconds;
     state.departAt = level.time + 0.35;
-    state.walkUntil = state.departAt + 10;
+    state.walkUntil = state.departAt + tuning.browseWalkSeconds;
     state.target = null;
     for (let attempt = 0; attempt < 8; attempt++) {
       let angle = hash(level.seed, animal.id, salt ^ Math.imul(attempt + 1, 0x1f123bb5)) * Math.PI * 2;
@@ -75,7 +92,9 @@ export function unattendedBrowse(level, animal, controlled, dt) {
       const outward = { x: animal.x - origin.x, z: animal.z - origin.z };
       if (Math.hypot(outward.x, outward.z) > 0.5 && Math.sin(angle) * outward.x + Math.cos(angle) * outward.z < 0)
         angle += Math.PI;
-      const reach = (4 + hash(level.seed, animal.id, salt ^ 0xc01) * 5) * traits.curiosity;
+      const reach =
+        (tuning.browseReach + hash(level.seed, animal.id, salt ^ 0xc01) * tuning.browseReachVariation) *
+        traits.curiosity;
       const p = { x: animal.x + Math.sin(angle) * reach, z: animal.z + Math.cos(angle) * reach };
       if (
         outsideDestination(level, p, radius + 2) &&
@@ -102,7 +121,7 @@ export function unattendedBrowse(level, animal, controlled, dt) {
       heading: Math.atan2(dx, dz),
       anticipation: clamp(1 - (state.departAt - level.time) / 0.35, 0.01, 1),
     };
-  const speed = Math.min(0.55, d * 0.6) * traits.curiosity;
+  const speed = Math.min(tuning.browseSpeed, d * 0.6) * traits.curiosity;
   const next = { x: animal.x + (dx / d) * speed * dt, z: animal.z + (dz / d) * speed * dt };
   if (!outsideDestination(level, next, radius + 1.8)) return { x: 0, z: 0, resting: true };
   return { x: (dx / d) * speed, z: (dz / d) * speed, resting: false };

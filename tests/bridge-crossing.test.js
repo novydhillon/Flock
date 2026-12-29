@@ -15,6 +15,7 @@ function crossingLevel({ type = 'sheep', sign = 1, heading = Math.PI / 2, count 
     vz: f.z * sign,
     saved: false,
     nextWanderCheck: 1e9,
+    herdCarry: { x: f.x * sign, z: f.z * sign, speed: 1, duration: 12, until: 12 },
   }));
   const level = {
     index: 27,
@@ -55,6 +56,41 @@ test('walking onto a bridge commits sheep and cows to the far bank in either dir
         assert.equal(a.bridgeCrossing, undefined);
         assert.equal(a.saved, false);
       }
+});
+
+test('unherded walkers cross decks at their own wandering pace without acquiring intent', () => {
+  for (const type of ['sheep', 'cow']) {
+    const { level } = crossingLevel({ type });
+    const a = level.animals[0];
+    delete a.herdCarry;
+    Object.assign(a, { x: -2, z: 0, vx: 0.5, vz: 0, heading: Math.PI / 2 });
+    level.unattendedBrowse = new Map([
+      [a.id, { since: -100, cycle: 1, next: 100, departAt: 0, walkUntil: 100, target: { x: 7, z: 0 } }],
+    ]);
+    for (let i = 0; i < 20 * 60; i++) {
+      stepSimulation(level, level.dog, {}, 1 / 60);
+      assert.equal(a.bridgeCrossing, undefined, 'wandering must not commit on the deck');
+      assert.equal(a.chokeYield, undefined);
+      assert.ok(Math.hypot(a.vx, a.vz) < 0.7, 'no crossing-speed acceleration');
+      assert.ok(canOccupy(level, a.x, a.z, type === 'cow' ? 1.053 : 0.866));
+    }
+    assert.ok(a.x > 5, 'can cross through ordinary slow wandering');
+  }
+});
+
+test('a committed animal finishes safely when carry and pressure disappear mid-bridge', () => {
+  const { level } = crossingLevel();
+  const a = level.animals[0];
+  stepSimulation(level, level.dog, {}, 1 / 60);
+  assert.ok(a.bridgeCrossing);
+  delete a.herdCarry;
+  a.vx = a.vz = 0;
+  for (let i = 0; i < 600; i++) {
+    stepSimulation(level, level.dog, {}, 1 / 60);
+    assert.ok(canOccupy(level, a.x, a.z, 0.866));
+  }
+  assert.ok(a.x > 4.7, 'finish on safe far-bank ground');
+  assert.equal(a.bridgeCrossing, undefined);
 });
 
 test('a holding drone does not drag animals back onto the bridge after they finish crossing', () => {

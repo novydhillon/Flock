@@ -254,7 +254,16 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
       old = snapshot[i];
     const physicalRadius = animalRadius(animal),
       traits = temperament(level, animal);
-    const bridgeIntent = bridgeCrossing(level, animal, old);
+    const playerSignal = playerSignals.get(animal.id);
+    const dogActivelyHerding = playerSignal.active;
+    const flockInfo = flockMotion.get(flockMembership.get(animal.id));
+    const flockPressured = Boolean(flockInfo?.anyPlayerSignal) || (flockInfo?.pressure || 0) > 0.03;
+    const carrying =
+      !dogActivelyHerding && !flockPressured && Boolean(animal.herdCarry) && level.time < animal.herdCarry.until;
+    const buddyActivelyHerding = buddy.memberIds.has(animal.id);
+    const helperActivelyHerding = (!companions.hold && companions.memberIds.has(animal.id)) || buddyActivelyHerding;
+    const herded = dogActivelyHerding || flockPressured || carrying || helperActivelyHerding;
+    const bridgeIntent = bridgeCrossing(level, animal, old, herded);
     const crossing = bridgeIntent?.finished ? null : bridgeIntent;
     if (bridgeIntent?.finished && companions.hold && companions.memberIds.has(animal.id)) {
       companions.state.positions[animal.id] = { x: old.x, z: old.z };
@@ -263,7 +272,8 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
     }
     const local = targetLocalPoint(level.target, old),
       shape = targetFootprint(level.target);
-    const approach = chokeApproach(level, old, physicalRadius);
+    const openingAssistance = herded || Boolean(crossing);
+    const approach = openingAssistance ? chokeApproach(level, old, physicalRadius) : null;
     const insideTarget =
       Math.abs(local.forward) < shape.halfLength + physicalRadius &&
       Math.abs(local.lateral) < shape.halfWidth + physicalRadius;
@@ -275,11 +285,11 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
       Math.abs(local.lateral) <= shape.openingWidth / 2 + 3;
     const funnel = Math.max(0.01, GAMEPLAY.simulation.openingFunnelDistance);
     const ramp = (d) => clamp(1 - Math.max(0, d - funnel * 0.25) / (funnel * 0.75), 0, 1);
-    let squeeze = Boolean(crossing) || insideTarget ? 1 : 0;
+    let squeeze = openingAssistance && (Boolean(crossing) || insideTarget) ? 1 : 0;
     if (squeeze < 1 && approach) squeeze = Math.max(squeeze, ramp(Math.max(0, approach.outside)));
-    if (squeeze < 1 && atEntrance) squeeze = Math.max(squeeze, ramp(Math.max(0, entranceOutside)));
+    if (openingAssistance && squeeze < 1 && atEntrance) squeeze = Math.max(squeeze, ramp(Math.max(0, entranceOutside)));
     let posRelax = squeeze;
-    if (posRelax < 1) {
+    if (openingAssistance && posRelax < 1) {
       for (const g of level.gates || []) {
         if (g.operable && !g.open) continue;
         const gf = { x: Math.sin(g.heading), z: Math.cos(g.heading) };
@@ -358,22 +368,14 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
     const cohesionDistance =
       GAMEPLAY.simulation.cohesionDistance +
       (GAMEPLAY.simulation.openingCohesionDistance - GAMEPLAY.simulation.cohesionDistance) * squeeze;
-    const playerSignal = playerSignals.get(animal.id);
-    const dogActivelyHerding = playerSignal.active;
-    const flockInfo = flockMotion.get(flockMembership.get(animal.id));
-    const flockPressured = Boolean(flockInfo?.anyPlayerSignal) || (flockInfo?.pressure || 0) > 0.03;
     const separationStrength =
       GAMEPLAY.simulation.separationStrength + (2.5 - GAMEPLAY.simulation.separationStrength) * squeeze;
-    const carrying =
-      !dogActivelyHerding && !flockPressured && Boolean(animal.herdCarry) && level.time < animal.herdCarry.until;
     const comfortStrength =
       dogActivelyHerding || flockPressured || carrying
         ? GAMEPLAY.simulation.comfortSeparationStrength
         : Math.max(GAMEPLAY.simulation.comfortSeparationStrength, GAMEPLAY.simulation.restComfortSeparationStrength);
     let desiredX = sx * separationStrength + csx * comfortStrength,
       desiredZ = sz * separationStrength + csz * comfortStrength;
-    const buddyActivelyHerding = buddy.memberIds.has(animal.id);
-    const helperActivelyHerding = (!companions.hold && companions.memberIds.has(animal.id)) || buddyActivelyHerding;
     if (dogActivelyHerding || flockPressured || helperActivelyHerding || crossing) {
       delete animal.wander;
       delete animal.wanderHome;
@@ -605,6 +607,7 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
         pressure > 0.03,
       dt,
     );
+    animal.browseMoving = Boolean(browse && !browse.resting);
     if (browse) {
       desiredX = browse.x + sx * 0.3 + csx * comfortStrength;
       desiredZ = browse.z + sz * 0.3 + csz * comfortStrength;
@@ -817,6 +820,8 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
       delete animal.lastBridge;
       delete animal.herdCarry;
       delete animal.pushed;
+      delete animal.browseMoving;
+      level.unattendedBrowse?.delete(animal.id);
       events.push({ type: 'animalSaved', id: animal.id, animalType: animal.type });
     }
   }

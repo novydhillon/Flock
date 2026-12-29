@@ -121,6 +121,13 @@ export const CONFIG_CONTRACTS = freeze({
       carryEndFraction: 'number',
       crossingSheepSpeed: 'number',
       crossingCowSpeed: 'number',
+      browseSettleSeconds: 'number',
+      browseEatSeconds: 'number',
+      browseEatVariationSeconds: 'number',
+      browseWalkSeconds: 'number',
+      browseReach: 'number',
+      browseReachVariation: 'number',
+      browseSpeed: 'number',
     },
     bark: {
       cooldownSeconds: 'number',

@@ -151,19 +151,23 @@ test('a pushed animal lined up with the deck commits just before it, but not bac
   const level = crowdLevel(1),
     a = level.animals[0];
   Object.assign(a, { x: -4.5, z: 0.5, vx: 1, vz: 0, alert: 0.5, pushed: true });
-  assert.ok(bridgeCrossing(level, a, { ...a }), 'commits 1.25m before the deck end');
+  assert.ok(bridgeCrossing(level, a, { ...a }, true), 'commits 1.25m before the deck end');
   delete a.bridgeCrossing;
   assert.equal(
-    bridgeCrossing(level, a, { ...a, pushed: false }),
+    bridgeCrossing(level, a, { ...a, pushed: false }, true),
     null,
     'drifting without Pip or Buddy pressure does not commit early',
   );
-  assert.equal(bridgeCrossing(level, a, { ...a, z: 3.4 }), null, 'an animal beside the deck end does not commit');
+  assert.equal(bridgeCrossing(level, a, { ...a, z: 3.4 }, true), null, 'an animal beside the deck end does not commit');
   // Having crossed toward -x, being pushed back toward the deck needs a deliberate walk onto it.
   Object.assign(a, { lastBridge: { bridge: level.rivers[0].bridges[0], sign: -1 } });
-  assert.equal(bridgeCrossing(level, a, { ...a }), null, 'no early commitment back over a deck it already crossed');
+  assert.equal(
+    bridgeCrossing(level, a, { ...a }, true),
+    null,
+    'no early commitment back over a deck it already crossed',
+  );
   Object.assign(a, { x: -2 });
-  assert.ok(bridgeCrossing(level, a, { ...a }), 'walking onto the deck itself still commits');
+  assert.ok(bridgeCrossing(level, a, { ...a }, true), 'walking onto the deck itself still commits');
 });
 
 test('Pip can still turn back animals inside the commit zone before they commit', () => {

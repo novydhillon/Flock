@@ -84,12 +84,12 @@ test('largest cow respects narrow bridge and gate clearance while base cow fits'
     ],
   };
   const cow = { type: 'cow', scale: 1, x: 0, z: 0, vx: 0, vz: 1 };
-  assert.ok(bridgeCrossing(level, cow, { ...cow }));
+  assert.ok(bridgeCrossing(level, cow, { ...cow }, true));
   delete cow.bridgeCrossing;
   cow.scale = 1.25;
-  assert.equal(bridgeCrossing(level, cow, { ...cow }), null);
+  assert.equal(bridgeCrossing(level, cow, { ...cow }, true), null);
   level.rivers[0].bridges[0] = { ...level.rivers[0].bridges[0], width: 3.2 };
-  assert.ok(bridgeCrossing(level, cow, { ...cow }), 'largest variant traverses a sufficiently wide deck');
+  assert.ok(bridgeCrossing(level, cow, { ...cow }, true), 'largest variant traverses a sufficiently wide deck');
   level.rivers = [];
   level.fenceSegments = [
     { a: { x: -10, z: 0 }, b: { x: -1.3, z: 0 } },

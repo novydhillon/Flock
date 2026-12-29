@@ -98,6 +98,51 @@ test('unattended browsing cannot cross a closed barrier or invent autonomous del
   assert.equal(l.delivery, undefined);
 });
 
+test('grazing alternates staggered meals and slow nearby steps reproducibly', () => {
+  function observe() {
+    const l = meadow();
+    l.animals = l.animals.slice(0, 3);
+    l.animals.forEach((a, i) => Object.assign(a, { x: i * 16 - 16, z: 0, heading: 0 }));
+    const poses = l.animals.map(() => ({ rotation: { y: 0 }, userData: {} }));
+    const phases = l.animals.map(() => ({
+      meals: 0,
+      walks: 0,
+      firstWalk: null,
+      firstPrepare: null,
+      ate: false,
+      moved: false,
+    }));
+    for (let i = 0; i < 90 * 60; i++) {
+      stepSimulation(l, l.dog, {}, 1 / 60);
+      l.animals.forEach((a, j) => {
+        updateAnimalTurn(poses[j], a, 1 / 60);
+        updateGrazing(poses[j], a, l, 1 / 60);
+        const p = phases[j],
+          speed = Math.hypot(a.vx, a.vz);
+        if (a.ordinaryAnticipation) p.firstPrepare ??= i;
+        if (poses[j].userData.graze > 0.95 && speed < 0.1) {
+          if (!p.ate) p.meals++;
+          p.ate = true;
+          p.moved = false;
+        }
+        if (p.ate && speed > 0.25) {
+          if (!p.moved) p.walks++;
+          p.firstWalk ??= i;
+          p.moved = true;
+          p.ate = false;
+        }
+        if (speed > 0.25) assert.ok(speed < 0.7, 'browsing stays slow');
+      });
+    }
+    phases.forEach((p, j) => {
+      assert.ok(p.meals >= 2 && p.walks >= 2, `animal ${j} repeats eat/walk: ${JSON.stringify(p)}`);
+    });
+    assert.equal(new Set(phases.map((p) => p.firstPrepare)).size, 3, 'individual preparations are staggered');
+    return { phases, animals: l.animals };
+  }
+  assert.deepEqual(observe(), observe());
+});
+
 test('relaxation progresses with varied quiet delays and renewed pressure interrupts immediately', () => {
   const l = meadow();
   l.animals = l.animals.slice(0, 2);
@@ -198,7 +243,7 @@ test('ordinary browsing looks, lifts and shifts before departure while pressure 
       looked = false,
       departed = false,
       preparationFrames = 0;
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < 30 * 20; i++) {
       stepSimulation(l, l.dog, {}, 0.05);
       updateAnimalTurn(pose, a, 0.05);
       updateGrazing(pose, a, l, 0.05);
@@ -222,7 +267,7 @@ test('ordinary browsing looks, lifts and shifts before departure while pressure 
     waiting.animals = [b];
     delete b.ordinaryAnticipation;
     delete b.ordinaryAttentionHeading;
-    for (let i = 0; i < 180 && !b.ordinaryAnticipation; i++) stepSimulation(waiting, waiting.dog, {}, 0.05);
+    for (let i = 0; i < 30 * 20 && !b.ordinaryAnticipation; i++) stepSimulation(waiting, waiting.dog, {}, 0.05);
     assert.ok(b.ordinaryAnticipation);
     Object.assign(waiting.dog, { x: b.x - 2, z: b.z });
     stepSimulation(waiting, waiting.dog, { bark: true }, 0.05);
@@ -433,7 +478,8 @@ function carryProbe(upgrades = {}, observeSeconds = 10) {
 test('FLOCK-224 travel persists at least ten seconds after pressure, influence extends it, then settles into grazing', () => {
   const base = carryProbe({}, 10),
     upgraded = carryProbe({ flock: 3 }, 13),
-    settled = carryProbe({}, 42);
+    // Observe the first meal before the new scheduled browse step.
+    settled = carryProbe({}, 28);
   assert.ok(base.a.vx > 0.45, `ten-second forward speed was ${base.a.vx}`);
   assert.ok(base.distance > 8, `forward carry was ${base.distance}`);
   assert.ok(base.speedAt10 < base.speedAt1, 'carry slows naturally over time');
@@ -633,6 +679,33 @@ test('FLOCK-224 squeeze does not compress animals behind closed destination wall
   const [wa, wb] = wideBridge.animals;
   const wideGap = Math.hypot(wa.x - wb.x, wa.z - wb.z) - (animalRadius(wa) + animalRadius(wb)) / 0.9;
   assert.ok(wideGap > 0.65, `beside wide bridge must keep comfortable gap, got ${wideGap}`);
+});
+
+test('unherded animals retain open-ground spacing beside bridges, gaps and open gates', () => {
+  for (const kind of ['bridge', 'gap', 'gate']) {
+    const l = meadow();
+    l.animals = [
+      { ...l.animals[1], id: 0, type: 'sheep', x: -7, z: -1.4, heading: 0 },
+      { ...l.animals[2], id: 1, type: 'sheep', x: -7, z: 1.4, heading: Math.PI },
+    ];
+    if (kind === 'bridge')
+      l.rivers = [
+        {
+          points: [
+            { x: 0, z: -60 },
+            { x: 0, z: 60 },
+          ],
+          width: 5,
+          bridges: [{ x: 0, z: 0, width: 6, length: 7, heading: Math.PI / 2 }],
+        },
+      ];
+    else l.gates = [{ x: 0, z: 0, width: 6, heading: Math.PI / 2, operable: kind === 'gate', open: true }];
+    for (let i = 0; i < 6 * 60; i++) stepSimulation(l, l.dog, {}, 1 / 60);
+    const [a, b] = l.animals;
+    const gap = Math.hypot(a.x - b.x, a.z - b.z) - (animalRadius(a) + animalRadius(b)) / 0.9;
+    assert.ok(gap > 0.65, `${kind} keeps comfortable spacing: ${gap}`);
+    assert.ok(l.animals.every((v) => !v.bridgeCrossing && !v.chokeYield && !v.saved));
+  }
 });
 
 test('FLOCK-224 an attended connected flock does not send its out-of-range flank wandering', () => {

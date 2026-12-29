@@ -317,6 +317,48 @@
       "_comment": "Maximum collision-aware positional separation passes per simulation step.",
       "min": 1,
       "max": 60
+    },
+    "browseSettleSeconds": {
+      "value": 8,
+      "_comment": "Quiet settling delay before browsing replaces inherited flock motion, seconds.",
+      "min": 0,
+      "max": 60
+    },
+    "browseEatSeconds": {
+      "value": 14,
+      "_comment": "Minimum quiet eating spell before a nearby browse step, seconds.",
+      "min": 8,
+      "max": 60
+    },
+    "browseEatVariationSeconds": {
+      "value": 8,
+      "_comment": "Seeded individual eating-time variation, seconds.",
+      "min": 0,
+      "max": 60
+    },
+    "browseWalkSeconds": {
+      "value": 10,
+      "_comment": "Maximum duration of a slow nearby browse step, seconds.",
+      "min": 1,
+      "max": 30
+    },
+    "browseReach": {
+      "value": 4,
+      "_comment": "Minimum browse target distance in metres, scaled by curiosity.",
+      "min": 0,
+      "max": 12
+    },
+    "browseReachVariation": {
+      "value": 5,
+      "_comment": "Seeded variation of browse target distance in metres.",
+      "min": 0,
+      "max": 12
+    },
+    "browseSpeed": {
+      "value": 0.55,
+      "_comment": "Maximum browse pace in metres per second, scaled by curiosity.",
+      "min": 0.1,
+      "max": 1
     }
   },
   "bark": {
