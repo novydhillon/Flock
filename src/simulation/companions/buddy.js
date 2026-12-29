@@ -237,14 +237,10 @@ export const BUDDY_CONTAIN_ENTER = 18,
 function containmentState(level, state, group) {
   const centroid = center(group),
     geometry = { ...level, obstacles: [] },
-    entrance = level.target ? targetFootprint(level.target).entrance : null;
+    entrance = level.target ? targetFootprint(level.target).entrance : null,
+    dogToEntrance = Boolean(entrance && hasClearGroundPath(geometry, level.dog, entrance, 0.6));
   const doorwayConnection = (a) =>
-    Boolean(
-      entrance &&
-        a.enclosedTarget === level.target &&
-        hasClearGroundPath(geometry, level.dog, entrance, 0.6) &&
-        hasClearGroundPath(geometry, entrance, a, 0.6),
-    );
+    Boolean(dogToEntrance && a.enclosedTarget === level.target && hasClearGroundPath(geometry, entrance, a, 0.6));
   const connected = group.some((a) => hasClearGroundPath(geometry, level.dog, a, 0.6) || doorwayConnection(a));
   const near = Math.min(
     ...group.map((a) =>

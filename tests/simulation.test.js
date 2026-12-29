@@ -23,6 +23,7 @@ import {
   navigationTarget,
   destinationApproach,
   hasClearGroundPath,
+  hasClearPlayerSignal,
   moveBody,
 } from '../src/world/world.js';
 
@@ -81,6 +82,8 @@ test('captured mixed livestock remain inside under every control mode and clear 
     const level = createLevel(index, 203),
       shape = targetFootprint(level.target),
       f = shape.forward;
+    const outsideAnimal = structuredClone(level.animals[3]);
+    Object.assign(outsideAnimal, { vx: 0, vz: 0, initialStanding: false, nextWanderCheck: 1e9 });
     level.animals = level.animals.slice(0, 3);
     level.animals.forEach((a, i) => {
       a.type = i ? 'cow' : 'sheep';
@@ -124,18 +127,80 @@ test('captured mixed livestock remain inside under every control mode and clear 
     level.index = 99; // Enable the drone while preserving each destination's geometry.
     for (const mode of ['carry', 'wander', 'graze', 'held', 'herded', 'bark']) {
       const scene = structuredClone(level);
-      for (const a of scene.animals) {
-        Object.assign(a, { vx: -f.x * 5, vz: -f.z * 5 });
+      const enclosed = scene.animals;
+      // Keep an undelivered animal outside so herding/barking inside never finishes the level on frame 0.
+      scene.animals = [...enclosed, structuredClone(outsideAnimal)];
+      enclosed.forEach((a, i) => {
+        const r = animalRadius(a);
+        // Place captured livestock just inside the entrance so every outward force immediately challenges the valve.
+        Object.assign(a, targetWorldPoint(scene.target, -shape.halfLength + r + 0.15, (i - 1) * 2.1), {
+          vx: -f.x * 5,
+          vz: -f.z * 5,
+        });
         a.herdCarry = { x: -f.x, z: -f.z, speed: 1.5, duration: 12, until: scene.time + 12 };
         if (mode === 'wander') a.wanderHome = targetWorldPoint(scene.target, -shape.halfLength - 5, 0);
         if (mode === 'graze') a.relaxation = 1;
+      });
+      if (mode === 'herded' || mode === 'bark') {
+        // Position Pip deeper inside than the captured animals to drive them straight toward the entrance.
+        const deeper = Math.max(...enclosed.map((a) => targetLocalPoint(scene.target, a).forward)) + 2.4;
+        Object.assign(scene.dog, targetWorldPoint(scene.target, deeper, 0));
+        assert.ok(
+          enclosed.every((a) => hasClearPlayerSignal(scene, a, scene.dog)),
+          `${mode}: Pip has clear herding signal from behind the captured trio`,
+        );
       }
-      if (mode === 'herded' || mode === 'bark') Object.assign(scene.dog, targetWorldPoint(scene.target, 0, 0));
       for (let frame = 0; frame < 120; frame++) {
         stepSimulation(scene, scene.dog, { bark: mode === 'bark' }, 0.05, { drone: mode === 'held' ? 3 : 0 });
+        assert.ok(!scene.completed, `${mode} keeps level active while testing containment`);
         if (mode === 'held') assert.equal(scene.companionHerd?.mode, 'hold', 'real drone containment is active');
-        for (const a of scene.animals)
+        for (const a of enclosed)
           assert.ok(containsTarget(scene.target, a, animalRadius(a)), `${mode} cannot release an animal`);
+      }
+    }
+    // Over a wood pen/field fence, Pip's herding/bark signal reaches inside while solid walls block admission.
+    if (level.target.type !== 'barn') {
+      for (const bark of [false, true]) {
+        const fenceScene = createLevel(index, 203),
+          fShape = targetFootprint(fenceScene.target);
+        const a = fenceScene.animals[0],
+          outside = fenceScene.animals[1],
+          r = animalRadius(a);
+        fenceScene.animals = [a, outside];
+        Object.assign(a, targetWorldPoint(fenceScene.target, -fShape.halfLength + r + 0.15, 1.5), {
+          vx: 0,
+          vz: 0,
+          initialStanding: false,
+          nextWanderCheck: 1e9,
+        });
+        Object.assign(outside, { initialStanding: false, nextWanderCheck: 1e9 });
+        Object.assign(
+          fenceScene.dog,
+          targetWorldPoint(fenceScene.target, -fShape.halfLength + r + 2.4, fShape.halfWidth + 0.9),
+        );
+        assert.ok(canOccupy(fenceScene, fenceScene.dog.x, fenceScene.dog.z, 0.62), 'Pip stands clear behind fence');
+        assert.ok(
+          targetLocalPoint(fenceScene.target, fenceScene.dog).forward > targetLocalPoint(fenceScene.target, a).forward,
+          'Pip drives toward the entrance',
+        );
+        assert.ok(hasClearPlayerSignal(fenceScene, a, fenceScene.dog), 'Pip signal crosses wood fence');
+        assert.equal(hasClearGroundPath(fenceScene, fenceScene.dog, a, 0.15), false, 'fence blocks direct path');
+        assert.equal(
+          hasClearGroundPath(fenceScene, fenceScene.dog, fShape.entrance, 0.15),
+          false,
+          'fence blocks doorway path',
+        );
+        for (let frame = 0; frame < 120; frame++) {
+          const before = { x: a.x, z: a.z };
+          stepSimulation(fenceScene, fenceScene.dog, { bark }, 0.05);
+          assert.ok(!fenceScene.completed, 'level remains active');
+          assert.equal(a.saved, false, 'fence-blocked Pip cannot credit delivery');
+          assert.ok(
+            containsTarget(fenceScene.target, a, r),
+            `${fenceScene.target.type} (bark=${bark}): unsaved animal cannot be driven out over fence`,
+          );
+          assert.ok(distance(a, before) < 0.1, 'no position jump under fence signal');
+        }
       }
     }
   }

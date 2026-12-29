@@ -73,15 +73,14 @@ export function companionState(level, active, effects, dt) {
   const centroid = centerOf(group);
   const ids = group.map((a) => a.id),
     memberIds = new Set(ids);
+  const entrance = level.target ? targetFootprint(level.target).entrance : null;
+  const dogToEntrance = Boolean(entrance && clearSignal(level, level.dog, entrance));
   let playerDistance = Infinity;
   for (const animal of group) {
     // Captured animals clear the doorway and spread deeper into the room.
     // Pip returning to that doorway still resumes attendance of this herd.
-    if (animal.enclosedTarget === level.target) {
-      const entrance = targetFootprint(level.target).entrance;
-      if (clearSignal(level, level.dog, entrance) && clearSignal(level, entrance, animal))
-        playerDistance = Math.min(playerDistance, distance(level.dog, entrance));
-    }
+    if (dogToEntrance && animal.enclosedTarget === level.target && clearSignal(level, entrance, animal))
+      playerDistance = Math.min(playerDistance, distance(level.dog, entrance));
     const d = distance(level.dog, animal);
     if (d <= GAMEPLAY.companions.attendanceRadius && d < playerDistance && clearSignal(level, level.dog, animal))
       playerDistance = d;
