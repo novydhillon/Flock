@@ -274,19 +274,42 @@ export function moveBody(level, body, dx, dz, radius = 0.55) {
     sx = dx / n,
     sz = dz / n;
   let blockedX = false,
-    blockedZ = false;
+    blockedZ = false,
+    blockedTarget = false;
+  const target = body && (body.type === 'sheep' || body.type === 'cow') ? level?.target : null;
+  let enclosed = Boolean(target && (body.enclosedTarget === target || containsTarget(target, body, radius)));
+  if (enclosed) body.enclosedTarget = target;
+  const canStep = (x, z) => {
+    if (!canOccupy(level, x, z, radius)) return false;
+    if (enclosed && !containsTarget(target, { x, z }, radius)) {
+      blockedTarget = true;
+      return false;
+    }
+    return true;
+  };
+  const latch = () => {
+    if (target && !enclosed && containsTarget(target, body, radius)) {
+      body.enclosedTarget = target;
+      enclosed = true;
+    }
+  };
   for (let i = 0; i < n; i++) {
-    if (canOccupy(level, body.x + sx, body.z + sz, radius)) {
+    if (canStep(body.x + sx, body.z + sz)) {
       body.x += sx;
       body.z += sz;
+      latch();
     } else {
-      if (canOccupy(level, body.x + sx, body.z, radius)) body.x += sx;
-      else if (Math.abs(sx) > 1e-8) blockedX = true;
-      if (canOccupy(level, body.x, body.z + sz, radius)) body.z += sz;
-      else if (Math.abs(sz) > 1e-8) blockedZ = true;
+      if (canStep(body.x + sx, body.z)) {
+        body.x += sx;
+        latch();
+      } else if (Math.abs(sx) > 1e-8) blockedX = true;
+      if (canStep(body.x, body.z + sz)) {
+        body.z += sz;
+        latch();
+      } else if (Math.abs(sz) > 1e-8) blockedZ = true;
     }
   }
-  return { blockedX, blockedZ };
+  return { blockedX, blockedZ, blockedTarget };
 }
 function clearPath(level, a, b, radius, solidRails, audible = false) {
   const bounds = level.bounds;

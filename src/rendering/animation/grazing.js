@@ -87,6 +87,7 @@ export function updateGrazing(pose, animal, level, dt) {
     Math.hypot(animal.vx, animal.vz) < 0.45 &&
     (animal.alert || 0) < 0.03 &&
     (state.turnSpeed || 0) < 0.05 &&
+    !animal.browseMoving &&
     !animal.wander &&
     !animal.bridgeCrossing &&
     !animal.ordinaryAnticipation;

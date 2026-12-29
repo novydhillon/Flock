@@ -1051,3 +1051,12 @@ FLOCK-216 reopened: pending physical iPhone observation. DOM tests verify root s
 1. Cold-launch the installed home-screen app upright with the black-translucent status bar. Inspect the entire bottom edge during the splash (also with slow network), landing, meadow selector, kennel, play, Pause and results. No white or cream strip should appear outside the splash. Block splash.webp and confirm the cream splash fallback and readable recovery controls still work, with meadow behind any uncovered host surface.
 2. Check notch/status-bar and home-indicator clearance for splash text, menus, HUD, joystick and Woof. Turn both directions into landscape and back, including while holding the joystick; verify no clipped controls, scrolling host, reload, progress loss or stale inset placement. Background and foreground the app in portrait and repeat.
 3. Repeat upright and landscape in ordinary iPhone Safari with browser bars expanded/collapsed, and Android Chrome. Browser viewport sizing and touch behaviour must remain unchanged. Record device, iOS version and observed stages with the result; these checks remain pending until performed on a phone.
+
+## FLOCK-225 phone smoke check — 29 December 2026
+
+Pending device observation: watch a quiet mixed flock through several eating/step/eating cycles. Confirm staggered departures, lowered heads while eating, heads recovering for slow walking, planted gait and no stationary body pivots. Watch unattended walkers at a bridge, gap and open gate: no launch, funnel pull or sudden squeeze. Then herd them with Pip/bark and companions to check the existing crossing response. Remove pressure mid-deck and confirm the committed animal safely finishes before settling. Check open-ground spacing, standing starts and post-pressure carry. Record device/browser and source revision; simulation tests do not establish appearance, touch feel or phone FPS.
+
+
+## FLOCK-225 one-way destination phone check — 29 December 2026
+
+Pending device observation: drive mixed sheep and all cow sizes into a pen, field and barn. Try reversing them with Pip and bark, withdraw pressure, and let companions hold them. Watch arrivals already inside while sending the rest through the doorway: no exits, position snaps or persistent entrance jam, with comfortable gaps where room permits. Repeat without Pip attending to confirm capture does not itself award delivery. Pip must remain free to leave. Record device/browser and source revision; headless tests do not establish crowd appearance or phone FPS.

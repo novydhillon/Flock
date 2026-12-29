@@ -7,9 +7,9 @@ export const COMMIT_DEPTH = 3;
 const axes = (b) => ({ x: Math.sin(b.heading), z: Math.cos(b.heading) });
 const along = (p, b, f) => (p.x - b.x) * f.x + (p.z - b.z) * f.z;
 
-/** Walking onto a deck commits this animal to its far bank. This is local
+/** Herded walking onto a deck commits this animal to its far bank. This is local
  * traversal intent, never destination selection or permission to score. */
-export function bridgeCrossing(level, animal, old) {
+export function bridgeCrossing(level, animal, old, herded = false) {
   let crossing = animal.bridgeCrossing;
   const radius = radiusOf(animal);
   if (crossing) {
@@ -20,14 +20,14 @@ export function bridgeCrossing(level, animal, old) {
       delete animal.bridgeCrossing;
       return { finished: true };
     }
-  } else {
+  } else if (herded) {
     search: for (const river of level.rivers || [])
       for (const b of river.bridges) {
         const f = axes(b),
           u = along(old, b, f),
           v = (old.x - b.x) * f.z - (old.z - b.z) * f.x;
         const motion = (old.vx || 0) * f.x + (old.vz || 0) * f.z;
-        // On the deck any walk commits. In the short approach zone only a pressured
+        // On the deck any herded walk commits. In the short approach zone only a pressured
         // animal already lined up with the deck and walking onto it commits, so the
         // player can still turn a flock back before it reaches the bridge.
         // Approach commitment needs direct Pip/Buddy pressure, and never sends an

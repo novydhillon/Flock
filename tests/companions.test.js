@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stepSimulation, canOccupy } from '../src/simulation/simulation.js';
+import { companionState } from '../src/simulation/companions/companion-herd.js';
 import { createLevel } from '../src/world/world.js';
 
 const robot = (id, x, z, vx = 0, vz = 0) => ({ id, type: 'sheep', x, z, vx, vz, saved: false });
@@ -347,4 +348,11 @@ test('the ground buddy stays with an unattended herd rather than following faraw
   assert.ok(separation(buddy, center(level.animals)) < 12, 'buddy patrols near the herd on valid ground');
   assert.ok(canOccupy(level, buddy.x, buddy.z, 0.6));
   assert.ok(separation(buddy, level.dog) > 60, 'buddy did not abandon its flock to chase Pip');
+});
+
+test('companionState ignores destination doorway checks when level.target is undefined', () => {
+  const level = meadow([robot(0, 0, 0), robot(1, 2, 0)], { target: undefined });
+  const state = companionState(level, level.animals, { drone: 1 }, 0.05);
+  assert.equal(state.hold, true);
+  assert.equal(state.group.length, 2);
 });

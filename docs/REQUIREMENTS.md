@@ -1107,3 +1107,20 @@ FLOCK-223: prepare the saved team's preview models, renderer and first frame beh
 ## Standalone portrait screen coverage — 28 December 2026
 
 FLOCK-216 reopened: with iOS home-screen `black-translucent` status bars, the host root must reach at least `100vh` in portrait, as well as the rotated game frame. A percentage-height clipping root must not expose a bottom strip. Apply root coverage before bootstrap for the launch splash and retain it through menus and play. Paint uncovered host/root surfaces meadow green; retain the splash artwork and cream recovery card. Preserve rotated safe-area insets, landscape sizing and non-installed browser viewport sizing. Device appearance remains pending phone observation.
+
+## Grazing movement and unattended crossings — 29 December 2026
+
+FLOCK-225: grazing animals alternate quiet eating spells with slow steps to a nearby safe spot, then resume eating. Individual seeded schedules stagger the first departure and later cycles. Heads lower while eating and recover for walking; body turns still require translation. Existing grass-only muzzle/hoof checks apply.
+
+Unherded wandering does not acquire bridge crossing intent, funnel steering, opening squeeze or crossing speed at bridges, gaps or gates. An animal may wander across physically clear ground at its ordinary wandering pace. Dog pressure (including bark), connected-flock pressure, travel carry and active companions retain existing herded opening behaviour. A crossing already committed under herding finishes toward its safe far bank even if pressure/carry ends or the animal stops on the deck; it does not drop its lane or resume grazing mid-crossing. Physical collision remains authoritative.
+
+Preserve FLOCK-224 comfortable open-ground spacing, non-overlap, seeded standing starts, at least ten seconds of carry, herded speed and translating turns. Browse tuning lives in gameplay configuration with contracts. No saved-profile or dependency changes. Rendered grazing/walking transitions and phone feel remain pending device observation.
+
+
+FLOCK-225 review clarification — 29 December 2026: the unherded restriction applies to approach/funnel assistance. Preserve existing safe packing inside destinations and on narrow bridge decks when herding stops, without positional jumps, ejection from pens/barns or rail snaps. Packing safety grants no crossing intent or crossing speed.
+
+## One-way destination entrances — 29 December 2026
+
+FLOCK-225 owner requirement: pens, fields and barns capture livestock once the entire physical body is inside the destination footprint. Every entrance is one-way for livestock: herding, bark, retained carry, wandering, grazing, companion holds, crowd forces and positional separation cannot release a captured animal. This applies at every accepted physical movement substep, for rotated destinations and all body sizes. Dogs may still enter and leave.
+
+Entry does not itself award delivery: retain player attendance and companion permission for scoring. Captured but uncredited animals settle inward using the same reservations and gentle separation as delivered animals, clearing the entrance for subsequent arrivals and using available space without teleportation. Capture state is level-local and transient; the saved profile is unchanged. Device observation of crowded entry and settling remains pending.

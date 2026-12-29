@@ -10,6 +10,19 @@ const meadow = () => ({
   fenceSegments: [],
   obstacles: [],
 });
+
+test('browse movement below the quiet speed threshold resets eating preparation', () => {
+  const level = meadow();
+  for (const speed of [0, 0.05, 0.2, 0.44]) {
+    const a = { type: 'sheep', x: 0, z: 0, vx: speed, vz: 0, browseMoving: true };
+    const pose = { rotation: { y: 0 }, userData: { graze: 0, grazeWait: 10, grazeAnchor: { x: 0, z: 0 } } };
+    for (let i = 0; i < 600; i++) {
+      updateGrazing(pose, a, level, 1 / 60);
+      assert.equal(pose.userData.grazeWait, 0, `no eating preparation at ${speed} m/s`);
+      assert.equal(pose.userData.graze, 0, 'browse intent keeps the head raised');
+    }
+  }
+});
 test('grass and bush ground allow grazing; paths, rotated decks, water and barn floors exclude it', () => {
   const level = meadow();
   assert.ok(canGrazeAt(level, { x: 0, z: 0 }));
