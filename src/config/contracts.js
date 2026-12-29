@@ -102,6 +102,8 @@ export const CONFIG_CONTRACTS = freeze({
       openingCowSpeed: 'number',
       separationStrength: 'number',
       comfortSeparationStrength: 'number',
+      movingGapFraction: 'number',
+      spacingIterations: 'integer',
       restComfortSeparationStrength: 'number',
       holdComfortSeparationStrength: 'number',
       holdAnchorResponse: 'number',

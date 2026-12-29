@@ -680,3 +680,75 @@ test('FLOCK-224 an attended connected flock does not send its out-of-range flank
     assert.equal(l.unattendedBrowse.has(a.id), false, 'active flock control cancels stale quiet browsing');
   }
 });
+
+for (const [index, count, dt, upgrades] of [
+  [4, 17],
+  [9, 32],
+  [24, 65],
+  [24, 65, { cohesion: 3, flock: 3, speed: 3, drone: 0, helper: 0 }],
+].flatMap(([index, count, upgrades = {}]) => [1 / 60, 0.05].map((dt) => [index, count, dt, upgrades]))) {
+  test(`FLOCK-224 open moving herd of ${count} at ${dt}${upgrades.flock ? ' with upgrades' : ''} keeps visible gaps during herding and carry`, () => {
+    const l = createLevel(index);
+    assert.equal(l.animals.length, count);
+    Object.assign(l, {
+      bounds: { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 },
+      boundary: undefined,
+      rivers: [],
+      fenceSegments: [],
+      gates: [],
+      obstacles: [],
+      routes: [],
+      roads: [],
+      target: { x: 800, z: 800, radius: 7, type: 'field', heading: 0 },
+    });
+    const columns = Math.ceil(Math.sqrt(count));
+    l.animals.forEach((a, i) =>
+      Object.assign(a, {
+        x: (i % columns) * 4.5,
+        z: Math.floor(i / columns) * 4.5,
+        vx: 0,
+        vz: 0,
+        initialStanding: false,
+        nextWanderCheck: 1e9,
+      }),
+    );
+    const stats = { herding: [], carry: [] };
+    const record = (phase) => {
+      for (const a of l.animals) {
+        let gap = Infinity,
+          tightMargin = Infinity;
+        for (const b of l.animals)
+          if (a !== b) {
+            const d = Math.hypot(a.x - b.x, a.z - b.z),
+              radii = animalRadius(a) + animalRadius(b);
+            gap = Math.min(gap, d - radii / 0.9);
+            tightMargin = Math.min(tightMargin, d - Math.max(a.type === 'cow' ? 2.15 : 2, radii + 0.35));
+          }
+        stats[phase].push({ gap, tightMargin });
+      }
+    };
+    for (let i = 0; i < 20 / dt; i++) {
+      const rear = l.animals.reduce((a, b) => (a.x < b.x ? a : b));
+      Object.assign(l.dog, { x: rear.x - 3, z: rear.z });
+      stepSimulation(l, l.dog, {}, dt, upgrades);
+      if (i >= 10 / dt) record('herding');
+    }
+    const start = l.animals.map((a) => ({ x: a.x, z: a.z }));
+    Object.assign(l.dog, { x: -800, z: -800 });
+    for (let i = 0; i < 8 / dt; i++) {
+      stepSimulation(l, l.dog, {}, dt, upgrades);
+      if (i >= 3 / dt) record('carry');
+    }
+    assert.ok(
+      l.animals.every((a) => a.herdCarry?.until > l.time),
+      'measured during actual retained travel',
+    );
+    const travel = l.animals.reduce((sum, a, i) => sum + Math.hypot(a.x - start[i].x, a.z - start[i].z) / count, 0);
+    assert.ok(travel > 1, `actual mid-carry travel ${travel}`);
+    for (const [phase, samples] of Object.entries(stats)) {
+      const min = Math.min(...samples.map((s) => s.gap));
+      const mean = samples.reduce((s, v) => s + v.gap / samples.length, 0);
+      assert.ok(min >= 0.09 && mean >= 0.11, `${count} ${phase}: visible non-overlapping gap ${min}, mean ${mean}`);
+    }
+  });
+}

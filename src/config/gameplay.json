@@ -170,7 +170,7 @@
     },
     "comfortSeparationStrength": {
       "value": 0.15,
-      "_comment": "Gentle open-ground comfortable-space repulsion while herded or carrying between squeeze and comfortable distance.",
+      "_comment": "Gentle open-ground comfortable-space repulsion while herded or carrying; short-range positional spacing keeps drawn bodies apart without fighting cohesion.",
       "min": 0,
       "max": 60
     },
@@ -305,6 +305,18 @@
       "_comment": "Maximum local browsing reach around a companion holding patch.",
       "min": 0,
       "max": 2
+    },
+    "movingGapFraction": {
+      "value": 0.06,
+      "_comment": "Minimum open-ground surface gap as a fraction of the two drawn body radii.",
+      "min": 0,
+      "max": 1
+    },
+    "spacingIterations": {
+      "value": 8,
+      "_comment": "Maximum collision-aware positional separation passes per simulation step.",
+      "min": 1,
+      "max": 60
     }
   },
   "bark": {

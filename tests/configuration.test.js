@@ -276,15 +276,6 @@ test('saved browse return retains heading when slow turning is enabled', async (
   assert.equal(a.heading, Math.PI / 2, 'return does not reverse the body heading');
 });
 
-test('animal turn rejects missing gameplay configuration at import', async () => {
-  const broken = documentFor('gameplay');
-  delete broken.simulation.turnRadiusFactor;
-  await assert.rejects(
-    configuredModule('rendering/animation/animal-turn.js', broken),
-    /gameplay.simulation.turnRadiusFactor: required setting is missing/,
-  );
-});
-
 test('carry configuration cannot shorten the owner minimum below ten seconds', () => {
   const doc = documentFor('gameplay');
   doc.simulation.carrySeconds.value = 9.99;

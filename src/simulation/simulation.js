@@ -8,7 +8,7 @@ const GAMEPLAY = resolveConfig(settings, 'gameplay', CONFIG_CONTRACTS.gameplay);
 import { companionState, companionAssist } from './companions/companion-herd.js';
 import { roamSavedAnimals } from './saved-roaming.js';
 export { stepSavedRoaming } from './saved-roaming.js';
-import { animalRadius, comfortableDistance, movingHeading } from './animal-size.js';
+import { animalRadius, comfortableDistance, movingHeading, CLEARANCE_FRACTION } from './animal-size.js';
 import { idleDogInput } from './idle-dog.js';
 import { temperament, familiarNeighbor, updateRelaxation, unattendedBrowse } from './herd-behavior.js';
 import { UPGRADE_CATALOG, purchaseUpgrade, upgradeEffects } from '../progression/progression.js';
@@ -27,7 +27,7 @@ import { flockGroups, updateBuddy } from './companions/buddy.js';
 import { canGrazeAt } from '../rendering/animation/grazing.js';
 import { turnToward } from './navigation/buddy-navigation.js';
 import { bridgeCrossing } from './navigation/bridge-crossing.js';
-import { yieldAtOpening, chokeApproach } from './navigation/chokepoints.js';
+import { yieldAtOpening, chokeApproach, APPROACH_DEPTH, QUEUE_WIDTH } from './navigation/chokepoints.js';
 import { nextWanderOpportunity, evaluateWanderOpportunity, prepareWanderCohort } from './wandering.js';
 import { updateGateContacts } from './gates.js';
 export { UPGRADE_CATALOG, purchaseUpgrade, createLevel, canOccupy };
@@ -248,6 +248,7 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
   });
   level.flockTravel = nextTravel;
   const browseGround = { ...level, obstacles: [] };
+  const spacingSqueeze = new Map();
   for (let i = 0; i < active.length; i++) {
     const animal = active[i],
       old = snapshot[i];
@@ -277,6 +278,27 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
     let squeeze = Boolean(crossing) || insideTarget ? 1 : 0;
     if (squeeze < 1 && approach) squeeze = Math.max(squeeze, ramp(Math.max(0, approach.outside)));
     if (squeeze < 1 && atEntrance) squeeze = Math.max(squeeze, ramp(Math.max(0, entranceOutside)));
+    let posRelax = squeeze;
+    if (posRelax < 1) {
+      for (const g of level.gates || []) {
+        if (g.operable && !g.open) continue;
+        const gf = { x: Math.sin(g.heading), z: Math.cos(g.heading) };
+        const gu = Math.abs((old.x - g.x) * gf.x + (old.z - g.z) * gf.z);
+        const gv = Math.abs((old.x - g.x) * gf.z - (old.z - g.z) * gf.x);
+        if (gu <= APPROACH_DEPTH + 4 && gv <= g.width / 2 + 3)
+          posRelax = Math.max(posRelax, clamp(1 - Math.max(0, gu - 4) / APPROACH_DEPTH, 0, 1));
+      }
+      for (const r of level.rivers || [])
+        for (const b of r.bridges) {
+          if (b.width >= QUEUE_WIDTH) continue;
+          const bf = { x: Math.sin(b.heading), z: Math.cos(b.heading) };
+          const bu = Math.abs((old.x - b.x) * bf.x + (old.z - b.z) * bf.z) - b.length / 2;
+          const bv = Math.abs((old.x - b.x) * bf.z - (old.z - b.z) * bf.x);
+          if (bu >= -1.5 && bu <= 18 && bv <= b.width / 2 + 6)
+            posRelax = Math.max(posRelax, clamp(1 - Math.max(0, bu - 6) / 12, 0, 1));
+        }
+    }
+    spacingSqueeze.set(animal.id, posRelax);
     const compressed = squeeze >= 0.5;
     let crowded = false;
     let sx = 0,
@@ -791,6 +813,51 @@ export function stepSimulation(level, dog, input = {}, dt = 1 / 60, upgrades = {
       delete animal.pushed;
       events.push({ type: 'animalSaved', id: animal.id, animalType: animal.type });
     }
+  }
+  // Resolve only short-range penetration after steering. Preserve the flock's
+  // cohesion and shared travel rather than opposing them with a social force.
+  const corrected = new Set();
+  for (let pass = 0; pass < GAMEPLAY.simulation.spacingIterations; pass++) {
+    let moved = 0;
+    for (let i = 0; i < active.length; i++) {
+      const a = active[i];
+      if (a.saved) continue;
+      for (let j = i + 1; j < active.length; j++) {
+        const b = active[j];
+        if (b.saved) continue;
+        const pairSqueeze = Math.max(spacingSqueeze.get(a.id), spacingSqueeze.get(b.id));
+        if (pairSqueeze >= 0.999) continue;
+        const ra = animalRadius(a),
+          rb = animalRadius(b);
+        const fullMinimum = ((ra + rb) / CLEARANCE_FRACTION) * (1 + GAMEPLAY.simulation.movingGapFraction);
+        const minimum = fullMinimum * (1 - pairSqueeze);
+        const dx = b.x - a.x,
+          dz = b.z - a.z,
+          squared = dx * dx + dz * dz;
+        if (squared >= minimum * minimum) continue;
+        const d = Math.sqrt(squared),
+          overlap = minimum - d;
+        const nx = d > 1e-8 ? dx / d : Math.sin((a.id + b.id) * 2.399963),
+          nz = d > 1e-8 ? dz / d : Math.cos((a.id + b.id) * 2.399963);
+        const ax0 = a.x,
+          az0 = a.z,
+          bx0 = b.x,
+          bz0 = b.z;
+        moveBody(level, a, (-nx * overlap) / 2, (-nz * overlap) / 2, ra);
+        moveBody(level, b, (nx * overlap) / 2, (nz * overlap) / 2, rb);
+        moved = Math.max(moved, Math.hypot(a.x - ax0, a.z - az0), Math.hypot(b.x - bx0, b.z - bz0));
+        corrected.add(i);
+        corrected.add(j);
+      }
+    }
+    if (moved < 1e-5) break;
+  }
+  for (const index of corrected) {
+    const animal = active[index],
+      old = snapshot[index];
+    const dx = animal.x - old.x,
+      dz = animal.z - old.z;
+    animal.heading = movingHeading(animal, old.heading, Math.hypot(dx, dz), dt, dx, dz);
   }
   const remainingCohort = prepareWanderCohort(level);
   for (const animal of level.animals)
