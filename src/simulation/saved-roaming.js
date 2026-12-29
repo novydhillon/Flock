@@ -109,7 +109,7 @@ function browseRestingAnimal(level, animal, saved, index, dt, time) {
     if (!browse.returning) browse.returning = true;
     else delete animal.savedBrowse;
   }
-  animal.heading = movingHeading(animal, animal.heading, travel, dt);
+  if (!browse.returning) animal.heading = movingHeading(animal, animal.heading, travel, dt);
 }
 
 // Delivered animals keep gently milling inside the pen while the recovery
@@ -309,7 +309,14 @@ export function roamSavedAnimals(level, dt, phaseTime) {
     animal.vz = (animal.z - before.z) / dt;
     animal.alert = 0;
     updateRelaxation(level, animal, 0, dt, undefined, phaseTime);
-    animal.heading = movingHeading(animal, animal.heading, distance(animal, before), dt);
+    animal.heading = movingHeading(
+      animal,
+      animal.heading,
+      distance(animal, before),
+      dt,
+      animal.x - before.x,
+      animal.z - before.z,
+    );
   }
 }
 

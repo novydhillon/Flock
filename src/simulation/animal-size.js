@@ -24,10 +24,10 @@ export const animalRadius = (animal) =>
 export const comfortableDistance = (a, b) =>
   ((animalRadius(a) + animalRadius(b)) / CLEARANCE_FRACTION) * (1 + GAMEPLAY.simulation.comfortableGap);
 
-export function movingHeading(animal, previous, travel, dt) {
+export function movingHeading(animal, previous, travel, dt, dx = animal.vx, dz = animal.vz) {
   const heading = previous ?? 0;
-  if (travel < GAMEPLAY.simulation.turnMinimumSpeed * dt) return heading;
-  const target = Math.atan2(animal.vx, animal.vz);
+  if (travel < GAMEPLAY.simulation.turnMinimumSpeed * dt || Math.hypot(dx, dz) < 1e-6) return heading;
+  const target = Math.atan2(dx, dz);
   const delta = Math.atan2(Math.sin(target - heading), Math.cos(target - heading));
   const limit = travel / (animalRadius(animal) * GAMEPLAY.simulation.turnRadiusFactor);
   return heading + Math.max(-limit, Math.min(limit, delta));

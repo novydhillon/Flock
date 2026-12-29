@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { updateAnimalTurn, animalGaitSpeed } from '../src/rendering/animation/animal-turn.js';
+import { movingHeading } from '../src/simulation/animal-size.js';
 for (const [type, seconds] of [
   ['sheep', 0.5],
   ['cow', 0.75],
@@ -38,4 +39,16 @@ test('shortest wraparound, pause and moving gait', () => {
   updateAnimalTurn(pose, animal, 0);
   assert.deepEqual(pose, frozen);
   assert.equal(animalGaitSpeed({ ...animal, vx: 3, vz: 4 }, 1), 5);
+});
+
+test('movingHeading does not snap toward 0 when velocity is zeroed after blocked travel', () => {
+  const animal = { type: 'sheep', vx: 0, vz: 0 };
+  assert.equal(
+    movingHeading(animal, Math.PI / 2, 0.2, 0.05),
+    Math.PI / 2,
+    'zero velocity preserves previous heading instead of turning toward 0',
+  );
+  // Sliding south (dz < 0) with zeroed vx/vz turns toward Math.PI, never toward 0.
+  const slid = movingHeading(animal, Math.PI / 2, 0.2, 0.05, 0, -0.2);
+  assert.ok(slid > Math.PI / 2, `actual displacement turns toward PI, got ${slid}`);
 });

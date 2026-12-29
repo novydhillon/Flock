@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stepSimulation, stepSavedRoaming, createLevel } from '../src/simulation/simulation.js';
 import { temperament, familiarNeighbor } from '../src/simulation/herd-behavior.js';
-import { animalRadius } from '../src/simulation/animal-size.js';
+import { animalRadius, movingHeading } from '../src/simulation/animal-size.js';
+import { evaluateWanderOpportunity, prepareWanderCohort } from '../src/simulation/wandering.js';
 import { updateAnimalTurn } from '../src/rendering/animation/animal-turn.js';
 import { updateGrazing } from '../src/rendering/animation/grazing.js';
 import { canOccupy, containsTarget, targetWorldPoint, targetLocalPoint, targetFootprint } from '../src/world/world.js';
@@ -459,7 +460,7 @@ test('FLOCK-224 herd speed scales with larger bodies under sustained pressure', 
 
 test('FLOCK-224 retained travel obeys fences, water and trees, freezes on pause and expires', () => {
   for (const barrier of ['fence', 'water', 'tree']) {
-    const { l, a } = carryProbe();
+    const { l, a } = carryProbe({}, 0);
     const start = a.x;
     if (barrier === 'fence')
       l.fenceSegments = [{ a: { x: start + 3, z: -60 }, b: { x: start + 3, z: 60 }, kind: 'interior' }];
@@ -478,10 +479,23 @@ test('FLOCK-224 retained travel obeys fences, water and trees, freezes on pause 
     const frozen = structuredClone(l);
     stepSimulation(l, l.dog, {}, 0);
     assert.deepEqual(l, frozen);
+    let maxX = start;
     for (let i = 0; i < 15 * 60; i++) {
       stepSimulation(l, l.dog, {}, 1 / 60);
+      maxX = Math.max(maxX, a.x);
       assert.ok(canOccupy(l, a.x, a.z, animalRadius(a)), `${barrier} clearance`);
     }
+    const expectedGap =
+      barrier === 'fence'
+        ? 3 - 0.18 - animalRadius(a)
+        : barrier === 'water'
+          ? 4 - 1.5 - animalRadius(a)
+          : 3 - 1.5 - animalRadius(a);
+    assert.ok(
+      maxX > start + expectedGap - 0.15,
+      `${barrier} animal advances into barrier during carry: ${maxX - start}`,
+    );
+    assert.ok(maxX < start + expectedGap + 0.19, `${barrier} stopped before barrier`);
     assert.ok(l.time >= a.herdCarry.until, 'travel memory expires');
     assert.equal(a.saved, false, 'unattended travel cannot deliver');
   }
@@ -509,4 +523,160 @@ test('FLOCK-224 release keeps established flock travel rather than a momentary f
   for (let i = 0; i < 10 * 60; i++) stepSimulation(l, l.dog, {}, 1 / 60);
   const a = l.animals[0];
   assert.ok(a.x > 8 && Math.abs(a.z) < 2, `travel after brief flank signal: ${a.x}, ${a.z}`);
+});
+
+test('FLOCK-224 carrying excludes wander and bolt opportunities', () => {
+  // Find deterministic ordinary and bolting opportunities on level 25.
+  for (const wantBolt of [false, true]) {
+    const l = createLevel(24);
+    l.bounds = { minX: -300, maxX: 300, minZ: -300, maxZ: 300 };
+    l.rivers = [];
+    l.fenceSegments = [];
+    l.gates = [];
+    l.obstacles = [];
+    const cohort = [...prepareWanderCohort(l)];
+    let targetAnimal, targetOpportunity;
+    search: for (const id of cohort) {
+      const candidate = l.animals.find((a) => a.id === id);
+      for (let opp = 0; opp < 200; opp++) {
+        const probe = evaluateWanderOpportunity(l, candidate, opp, { x: candidate.x - 10, z: candidate.z }, false);
+        if (probe && Boolean(probe.bolting) === wantBolt) {
+          targetAnimal = candidate;
+          targetOpportunity = opp;
+          break search;
+        }
+      }
+    }
+    assert.ok(targetAnimal, `found ${wantBolt ? 'bolt' : 'ordinary'} opportunity on level 25`);
+    const a = targetAnimal;
+    // Keep the full level cohort intact so prepareWanderCohort retains targetAnimal.
+    for (const animal of l.animals) {
+      delete animal.initialStanding;
+      animal.nextWanderCheck = 1e9;
+      Object.assign(animal, { x: -100 - animal.id * 3, z: -100, vx: 0, vz: 0 });
+    }
+    Object.assign(a, { x: 0, z: 0, vx: 1.4, vz: 0, heading: Math.PI / 2 });
+    l.dog = { x: -250, z: -250 };
+    l.time = 10;
+    a.herdCarry = { x: 1, z: 0, speed: 1.4, duration: 12, until: 22 };
+    a.nextWanderCheck = 10;
+    a.wanderOpportunity = targetOpportunity;
+    stepSimulation(l, l.dog, {}, 1 / 60);
+    assert.equal(a.wander, undefined, 'carrying must not create wander state');
+    assert.equal(a.ordinaryAnticipation, undefined, 'carrying must not set ordinaryAnticipation');
+    assert.equal(a.ordinaryAttentionHeading, undefined, 'carrying must not set ordinaryAttentionHeading');
+    assert.ok(Math.hypot(a.vx, a.vz) < 2, `carrying must not apply wander/bolt burst: ${a.vx}, ${a.vz}`);
+  }
+});
+
+test('FLOCK-224 sharp velocity reversal still stores a unit-length carry direction', () => {
+  const l = meadow();
+  const base = { ...l.animals[1], id: 0, type: 'sheep', x: 0, z: 0, heading: Math.PI / 2, vx: 0, vz: 0 };
+  // Measure single-step eastward velocity from rest under direct Pip pressure,
+  // then set old.vx so old.vx + new.vx cancels to zero on reversal.
+  const probe = structuredClone(l);
+  probe.animals = [{ ...base }];
+  probe.dog = { x: -2, z: 0 };
+  stepSimulation(probe, probe.dog, {}, 0.05);
+  const s = 1 - Math.exp(-0.05 * 5.5);
+  const desiredX = probe.animals[0].vx / s;
+  const cancelingVx = (-desiredX * s) / (2 - s);
+  l.animals = [{ ...base, vx: cancelingVx, vz: 0 }];
+  l.dog = { x: -2, z: 0 };
+  stepSimulation(l, l.dog, {}, 0.05);
+  const a = l.animals[0];
+  assert.ok(a.herdCarry, 'carry stored after sharp reversal');
+  const len = Math.hypot(a.herdCarry.x, a.herdCarry.z);
+  assert.ok(len > 0.99, `carry direction must be unit length, got ${len}`);
+  assert.ok(a.herdCarry.x > 0.9, `carry direction must align with new velocity, got ${a.herdCarry.x}`);
+});
+
+test('FLOCK-224 squeeze does not compress animals behind closed destination walls or beside wide bridges', () => {
+  // Behind a closed pen back wall, well within 9 m of the destination footprint.
+  const backWall = meadow();
+  backWall.target = { x: 0, z: 0, radius: 6, type: 'pen', heading: Math.PI / 2 };
+  const shape = targetFootprint(backWall.target);
+  backWall.fenceSegments = [
+    {
+      a: targetWorldPoint(backWall.target, shape.halfLength, -shape.halfWidth),
+      b: targetWorldPoint(backWall.target, shape.halfLength, shape.halfWidth),
+      kind: 'target',
+    },
+  ];
+  const backX = shape.halfLength + 3;
+  backWall.animals = [
+    { ...backWall.animals[1], id: 0, type: 'sheep', x: backX, z: -1.4, heading: 0 },
+    { ...backWall.animals[2], id: 1, type: 'sheep', x: backX, z: 1.4, heading: Math.PI },
+  ];
+  for (let i = 0; i < 6 * 60; i++) stepSimulation(backWall, backWall.dog, {}, 1 / 60);
+  const [ba, bb] = backWall.animals;
+  const backGap = Math.hypot(ba.x - bb.x, ba.z - bb.z) - (animalRadius(ba) + animalRadius(bb)) / 0.9;
+  assert.ok(backGap > 0.65, `behind closed destination back wall must keep comfortable gap, got ${backGap}`);
+
+  // Beside a wide bridge (width >= 9 m QUEUE_WIDTH) outside the deck.
+  const wideBridge = meadow();
+  wideBridge.rivers = [
+    {
+      points: [
+        { x: 0, z: -60 },
+        { x: 0, z: 60 },
+      ],
+      width: 5,
+      bridges: [{ x: 0, z: 0, width: 10, length: 7, heading: Math.PI / 2 }],
+    },
+  ];
+  wideBridge.animals = [
+    { ...wideBridge.animals[1], id: 0, type: 'sheep', x: -7, z: -1.4, heading: 0 },
+    { ...wideBridge.animals[2], id: 1, type: 'sheep', x: -7, z: 1.4, heading: Math.PI },
+  ];
+  for (let i = 0; i < 6 * 60; i++) stepSimulation(wideBridge, wideBridge.dog, {}, 1 / 60);
+  const [wa, wb] = wideBridge.animals;
+  const wideGap = Math.hypot(wa.x - wb.x, wa.z - wb.z) - (animalRadius(wa) + animalRadius(wb)) / 0.9;
+  assert.ok(wideGap > 0.65, `beside wide bridge must keep comfortable gap, got ${wideGap}`);
+});
+
+test('FLOCK-224 an attended connected flock does not send its out-of-range flank wandering', () => {
+  for (const wantBolt of [false, true]) {
+    const l = createLevel(24);
+    l.bounds = { minX: -300, maxX: 300, minZ: -300, maxZ: 300 };
+    l.rivers = [];
+    l.fenceSegments = [];
+    l.gates = [];
+    l.obstacles = [];
+    const id = [...prepareWanderCohort(l)][0];
+    const a = l.animals.find((v) => v.id === id);
+    for (const animal of l.animals) {
+      delete animal.initialStanding;
+      animal.nextWanderCheck = 1e9;
+      Object.assign(animal, { x: -100 - animal.id * 3, z: -100, vx: 0, vz: 0 });
+    }
+    const tail = l.animals.filter((v) => v !== a).slice(0, 2);
+    tail.forEach((v, i) => Object.assign(v, { x: 0, z: i * 5, vx: 1.4, vz: 0 }));
+    Object.assign(a, { x: 0, z: 10, vx: 1.4, vz: 0, heading: Math.PI / 2 });
+    l.dog = { x: -3, z: 0 };
+    l.time = 10;
+    const center = l.animals.reduce((p, v) => ({ x: p.x + v.x / l.animals.length, z: p.z + v.z / l.animals.length }), {
+      x: 0,
+      z: 0,
+    });
+    let opportunity;
+    for (let n = 0; n < 500; n++) {
+      const candidate = evaluateWanderOpportunity(l, a, n, center, false);
+      if (candidate && Boolean(candidate.bolting) === wantBolt) {
+        opportunity = n;
+        break;
+      }
+    }
+    assert.notEqual(opportunity, undefined, 'real seeded excursion available');
+    a.nextWanderCheck = 10;
+    a.wanderOpportunity = opportunity;
+    // Also seed an old quiet-browse clock: being attended must cancel it.
+    l.unattendedBrowse = new Map([[a.id, { since: 0, cycle: 0 }]]);
+    stepSimulation(l, l.dog, {}, 1 / 60);
+    assert.ok(tail[0].pushed, 'Pip really pressures the connected tail');
+    assert.equal(a.pushed, false, 'flank is outside direct Pip pressure');
+    assert.equal(a.wander, undefined, 'connected attended flank must not wander or bolt');
+    assert.equal(a.ordinaryAnticipation, undefined, 'no browse/wander preparation during herd control');
+    assert.equal(l.unattendedBrowse.has(a.id), false, 'active flock control cancels stale quiet browsing');
+  }
 });

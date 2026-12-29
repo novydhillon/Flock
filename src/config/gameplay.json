@@ -85,13 +85,13 @@
       "max": 20
     },
     "sheepSpeed": {
-      "value": 5.8,
+      "value": 6.6,
       "_comment": "Maximum ordinary sheep speed in world units per second.",
       "min": 0,
       "max": 20
     },
     "cowSpeed": {
-      "value": 4.5,
+      "value": 5.1,
       "_comment": "Maximum ordinary cow speed in world units per second.",
       "min": 0,
       "max": 20
@@ -133,7 +133,7 @@
       "max": 50
     },
     "cohesionDistance": {
-      "value": 3.6,
+      "value": 2.6,
       "_comment": "Neighbor-center distance in world units before cohesion begins.",
       "min": 0,
       "max": 10
@@ -164,14 +164,20 @@
     },
     "separationStrength": {
       "value": 2.5,
-      "_comment": "Comfortable-space repulsion strength.",
+      "_comment": "Hard body-contact separation strength below squeeze clearance.",
+      "min": 0,
+      "max": 60
+    },
+    "comfortSeparationStrength": {
+      "value": 0.15,
+      "_comment": "Gentle open-ground comfortable-space repulsion while herded or carrying between squeeze and comfortable distance.",
       "min": 0,
       "max": 60
     },
     "turnRadiusFactor": {
       "value": 1.1,
       "_comment": "Minimum moving turn radius in physical body radii.",
-      "min": 0,
+      "min": 0.1,
       "max": 60
     },
     "turnMinimumSpeed": {
@@ -189,7 +195,7 @@
     "carrySeconds": {
       "value": 12,
       "_comment": "Minimum post-pressure travel duration, seconds.",
-      "min": 0,
+      "min": 10,
       "max": 60
     },
     "carryInfluenceSeconds": {
@@ -205,13 +211,13 @@
       "max": 60
     },
     "crossingSheepSpeed": {
-      "value": 3.2,
+      "value": 4.6,
       "_comment": "Committed sheep crossing speed.",
       "min": 0,
       "max": 60
     },
     "crossingCowSpeed": {
-      "value": 2.7,
+      "value": 3.7,
       "_comment": "Committed cow crossing speed.",
       "min": 0,
       "max": 60
@@ -229,13 +235,13 @@
       "max": 40
     },
     "openingSheepSpeed": {
-      "value": 4.2,
+      "value": 5.4,
       "_comment": "Controlled speed cap in a constrained opening or destination.",
       "min": 0,
       "max": 20
     },
     "openingCowSpeed": {
-      "value": 3.3,
+      "value": 4.2,
       "_comment": "Controlled speed cap in a constrained opening or destination.",
       "min": 0,
       "max": 20
@@ -275,6 +281,30 @@
       "_comment": "Small comfortable-space deviations that do not relocate an established holding patch.",
       "min": 0,
       "max": 1
+    },
+    "restComfortSeparationStrength": {
+      "value": 1.8,
+      "_comment": "Comfortable-space repulsion while unattended or grazing.",
+      "min": 0,
+      "max": 60
+    },
+    "holdComfortSeparationStrength": {
+      "value": 1.2,
+      "_comment": "Minimum comfortable-space response while a companion holds the herd.",
+      "min": 0,
+      "max": 60
+    },
+    "holdAnchorResponse": {
+      "value": 4,
+      "_comment": "Recentring response for moving holding patches, not a force on resting bodies.",
+      "min": 0,
+      "max": 60
+    },
+    "holdBrowseReach": {
+      "value": 0.45,
+      "_comment": "Maximum local browsing reach around a companion holding patch.",
+      "min": 0,
+      "max": 2
     }
   },
   "bark": {

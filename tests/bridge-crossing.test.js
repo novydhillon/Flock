@@ -65,6 +65,26 @@ test('a holding drone does not drag animals back onto the bridge after they fini
   assert.notEqual(level.completed, true);
 });
 
+test('one animal finishing a bridge crossing does not drag held near-bank animals across the river', () => {
+  const { level, f } = crossingLevel({ count: 1 });
+  // Put animal 0 on the bridge heading across, connected (<= 6.5 m) to three settled near-bank animals.
+  Object.assign(level.animals[0], { x: 2.0, z: 0, vx: 1.5, vz: 0 });
+  const nearStarts = [
+    { id: 1, x: -4.2, z: 0 },
+    { id: 2, x: -8.5, z: -2.2 },
+    { id: 3, x: -8.5, z: 2.2 },
+  ];
+  for (const s of nearStarts)
+    level.animals.push({ id: s.id, type: 'sheep', x: s.x, z: s.z, vx: 0, vz: 0, saved: false, nextWanderCheck: 1e9 });
+  for (let i = 0; i < 200; i++) stepSimulation(level, level.dog, {}, 0.05, { drone: 3 });
+  assert.ok(level.animals[0].x * f.x + level.animals[0].z * f.z > 4.7, 'crossing animal finishes on far bank');
+  for (const s of nearStarts) {
+    const a = level.animals.find((x) => x.id === s.id);
+    assert.ok(a.x < -3.5, `near-bank animal ${s.id} was dragged toward the bridge: x=${a.x}`);
+    assert.ok(Math.hypot(a.x - s.x, a.z - s.z) < 2, `near-bank animal ${s.id} drifted too far: (${a.x}, ${a.z})`);
+  }
+});
+
 test('pausing freezes a crossing and direct pressure from the far side does not reverse it mid-deck', () => {
   const { level, f } = crossingLevel();
   const a = level.animals[0];
