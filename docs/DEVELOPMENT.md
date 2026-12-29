@@ -1039,3 +1039,15 @@ Pending on a physical phone: hold a mixed flock on a near bank with Pip away whi
 ### Moving-herd gaps after review — 28 December 2026
 
 Pending on a physical phone: on levels 5, 10 and 25, sustain herding over clear open ground for 20 seconds with mixed sheep/cows. Look across the middle and rear of the flock for visible body gaps and absence of overlap while walking, then release Pip and inspect the middle of the carry window (3–8 seconds). Repeat with high Influence. Gaps must persist during travel, not appear only after grazing begins. Then pass a narrow gate/bridge and enter a pen/barn: compact queues remain permitted there and should spread again outside. Record delivery time, touch control, gait and FPS; headless gap measurements do not establish these observations.
+
+## Team preview phone smoke check — 28 December 2026
+
+FLOCK-223, pending on iPhone Safari and Android Chrome: clear the browser asset cache while preserving saved progress, reload, and tap Play immediately after the splash clears. Record the splash duration against the prior build on the same device/network and verify the assigned dogs are visible on the very first dialog frame, with no blank stage or pop-in. Repeat with a saved multi-dog team, portrait and landscape, and reduced motion. Close and reopen, swap dogs rapidly, visit the Kennel before Play, and enter a meadow; check framing, animation and input remain normal. Repeat opening/closing twenty times and inspect GPU context/resource counts for growth. Simulate preview asset failure and context loss: the dialog must remain usable and no abandoned canvas or renderer may remain. Record device, browser, build, timing and observations; automated tests do not establish appearance or phone performance.
+
+## Standalone portrait root coverage checks — 28 December 2026
+
+FLOCK-216 reopened: pending physical iPhone observation. DOM tests verify root sizing state, frame persistence and inset mapping; they cannot reproduce WebKit web-view clipping or establish rendered coverage.
+
+1. Cold-launch the installed home-screen app upright with the black-translucent status bar. Inspect the entire bottom edge during the splash (also with slow network), landing, meadow selector, kennel, play, Pause and results. No white or cream strip should appear outside the splash. Block splash.webp and confirm the cream splash fallback and readable recovery controls still work, with meadow behind any uncovered host surface.
+2. Check notch/status-bar and home-indicator clearance for splash text, menus, HUD, joystick and Woof. Turn both directions into landscape and back, including while holding the joystick; verify no clipped controls, scrolling host, reload, progress loss or stale inset placement. Background and foreground the app in portrait and repeat.
+3. Repeat upright and landscape in ordinary iPhone Safari with browser bars expanded/collapsed, and Android Chrome. Browser viewport sizing and touch behaviour must remain unchanged. Record device, iOS version and observed stages with the result; these checks remain pending until performed on a phone.

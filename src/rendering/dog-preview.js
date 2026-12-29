@@ -17,9 +17,21 @@ function removeDog(actor) {
 }
 
 // Previews own their rigs and never step the live meadow or its dogs.
-export function mountDogPreview(container, { solo = false, createRenderer = createWebGPURenderer } = {}) {
+export function mountDogPreview(
+  container,
+  { solo = false, suspended = false, onDispose = () => {}, createRenderer = createWebGPURenderer } = {},
+) {
   const win = container.ownerDocument.defaultView;
-  const noPreview = { show() {}, dispose() {} };
+  const noPreview = {
+    show() {},
+    dispose() {},
+    attach() {
+      return false;
+    },
+    async prepare() {
+      return false;
+    },
+  };
   if (!win?.navigator?.gpu && !win?.WebGL2RenderingContext) return noPreview;
   let renderer;
   try {
@@ -103,6 +115,10 @@ export function mountDogPreview(container, { solo = false, createRenderer = crea
 
   function frame(now) {
     requestId = win.requestAnimationFrame(frame);
+    if (!suspended) draw(now);
+  }
+
+  function draw(now) {
     if (!ready || container.ownerDocument.hidden || (previousTime !== null && now - previousTime < 31)) return;
     const dt = previousTime === null ? 1 / 30 : Math.min(0.05, (now - previousTime) / 1000);
     previousTime = now;
@@ -204,6 +220,8 @@ export function mountDogPreview(container, { solo = false, createRenderer = crea
     }
     syncActors(solo && !initial);
     container.classList.toggle('dog-preview-active', dogs.length > 0 || Boolean(outgoing));
+    previousTime = null;
+    draw(win.performance.now());
   }
 
   function clearActors() {
@@ -240,15 +258,15 @@ export function mountDogPreview(container, { solo = false, createRenderer = crea
   // WebGPURenderer starts asynchronously and cannot draw before then. A preview that fails to
   // start disposes itself, as a lost device does.
   let ready = false;
-  Promise.resolve()
+  const initialized = Promise.resolve()
     .then(() => renderer.init())
     .then(
       () => {
-        ready = true;
+        ready = !disposed;
       },
       () => dispose(),
     );
-  requestId = win.requestAnimationFrame(frame);
+  if (!suspended) requestId = win.requestAnimationFrame(frame);
   function dispose() {
     if (disposed) return;
     disposed = true;
@@ -259,6 +277,29 @@ export function mountDogPreview(container, { solo = false, createRenderer = crea
     // WebGPURenderer.dispose is async and waits for init, so a failed start would reject here.
     Promise.resolve(renderer.dispose()).catch(() => {});
     canvas.remove();
+    onDispose();
   }
-  return { show, dispose };
+  return {
+    show,
+    dispose,
+    async prepare(dogs) {
+      await Promise.all([initialized, loadDogModels(dogs, 'preview')]);
+      if (disposed) return false;
+      show(dogs);
+      return true;
+    },
+    attach(target) {
+      if (disposed) return false;
+      container.classList.remove('dog-preview-active');
+      container = target;
+      if (suspended) requestId = win.requestAnimationFrame(frame);
+      suspended = false;
+      container.append(canvas);
+      container.classList.toggle('dog-preview-active', requested.length > 0);
+      previousTime = null;
+      needsRender = true;
+      draw(win.performance.now());
+      return true;
+    },
+  };
 }

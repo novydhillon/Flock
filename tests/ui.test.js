@@ -11,6 +11,7 @@ import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { mountKennel } from '../src/ui/kennel-ui.js';
 import { mountMeadowParty } from '../src/ui/meadow-party.js';
+import { mountDogPreview } from '../src/rendering/dog-preview.js';
 import { prepareMeadowLineup } from '../src/progression/meadow-lineup.js';
 import { loadDogModels } from '../src/rendering/border-collie.js';
 import * as simulationAPI from '../src/simulation/simulation.js';
@@ -270,6 +271,7 @@ function launch({
     },
     mountKennel,
     mountMeadowParty,
+    mountDogPreview,
     prepareMeadowLineup,
     loadDogModels: loadDogs,
     document,

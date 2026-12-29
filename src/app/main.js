@@ -50,6 +50,7 @@ import '@fontsource/dm-sans/latin-700.css';
 import { MeadowRenderer } from '../rendering/render.js';
 import { weatherForLevel } from '../rendering/weather/weather.js';
 import { createGameRenderer } from '../rendering/game-renderer.js';
+import { mountDogPreview } from '../rendering/dog-preview.js';
 import { loadDogModels } from '../rendering/border-collie.js';
 import { FarmAudio } from '../audio/audio.js';
 import { createLevel, stepSimulation, stepSavedRoaming } from '../simulation/simulation.js';
@@ -103,7 +104,10 @@ let pageFocused = true,
 audio.setMuted(!profile.music);
 audio.setGameplayPaused(true);
 let graphicsFailed = false;
+let preparedPartyPreview;
 function handleGraphicsLoss() {
+  preparedPartyPreview?.dispose();
+  preparedPartyPreview = null;
   if (graphicsFailed) return;
   graphicsFailed = true;
   closeModal(false);
@@ -420,6 +424,16 @@ function chooseParty(index, onCancel, close = { label: 'Cancel party selection' 
   const content = $('party-content');
   disposeModalContent = mountMeadowParty(content, {
     profile: partyProfile,
+    mountPreview: (stage) => {
+      if (!preparedPartyPreview) return mountDogPreview(stage);
+      const prepared = preparedPartyPreview;
+      preparedPartyPreview = null;
+      const attached = prepared.preview.attach(stage);
+      prepared.stage.remove();
+      if (attached) return prepared.preview;
+      prepared.dispose();
+      return mountDogPreview(stage);
+    },
     onBalance: (points) => setModalBalance($('modal-card'), points),
     onKennel: () => kennel({ party: { index, onCancel, close } }),
     onConfirm: (draft) =>
@@ -999,29 +1013,70 @@ export async function initializeMeadow(loading) {
     throw graphicsUnavailable(cause);
   });
   renderer = new MeadowRenderer(created);
-  loading.stage('Preparing the dogs and flock...');
-  await paint();
-  setupShowcase();
-  updateWallet();
-  loading.stage('Drawing the first meadow view...');
-  await paint();
-  if (startupLoss) throw graphicsUnavailable();
-  renderer.update(level, dog, 0, true);
-  renderer.drawMap($('map'), level, dog);
-  // Keep input blocked until the first usable frame has painted and reveal finishes.
-  await paint();
-  await initializeDevelopmentQA();
-  if (startupLoss) throw graphicsUnavailable();
-  await loading.ready();
-  started = true;
-  if (startupLoss) {
-    handleGraphicsLoss();
-    return;
+  // Start only the saved lineup, alongside the remaining splash work. Reuse this renderer
+  // on first opening rather than allocating a throwaway GPU context for warmup.
+  const stage = document.createElement('div');
+  stage.className = 'dog-preview dog-preview-preload';
+  stage.setAttribute('aria-hidden', 'true');
+  document.body.append(stage);
+  const preview = mountDogPreview(stage, {
+    suspended: true,
+    onDispose() {
+      stage.remove();
+      if (preparedPartyPreview?.preview === preview) preparedPartyPreview = null;
+    },
+  });
+  preparedPartyPreview = {
+    stage,
+    preview,
+    dispose() {
+      preview.dispose();
+      stage.remove();
+    },
+  };
+  const assigned = profile.kennel.lineup.filter(Boolean).map((id) => profile.kennel.dogs.find((dog) => dog.id === id));
+  const previewReady = preview
+    .prepare(assigned)
+    .then((prepared) => {
+      if (!prepared) {
+        preparedPartyPreview?.dispose();
+        preparedPartyPreview = null;
+      }
+    })
+    .catch(() => {
+      preparedPartyPreview?.dispose();
+      preparedPartyPreview = null;
+    });
+  try {
+    loading.stage('Preparing the dogs and flock...');
+    await paint();
+    setupShowcase();
+    updateWallet();
+    loading.stage('Drawing the first meadow view...');
+    await paint();
+    if (startupLoss) throw graphicsUnavailable();
+    renderer.update(level, dog, 0, true);
+    renderer.drawMap($('map'), level, dog);
+    // Keep input blocked until the first usable frame has painted and reveal finishes.
+    await paint();
+    await initializeDevelopmentQA();
+    if (startupLoss) throw graphicsUnavailable();
+    await previewReady;
+    await loading.ready();
+    started = true;
+    if (startupLoss) {
+      handleGraphicsLoss();
+      return;
+    }
+    last = performance.now();
+    requestAnimationFrame(frame);
+    void activateMusic();
+    warmTipMechanics();
+  } catch (error) {
+    preparedPartyPreview?.dispose();
+    preparedPartyPreview = null;
+    throw error;
   }
-  last = performance.now();
-  requestAnimationFrame(frame);
-  void activateMusic();
-  warmTipMechanics();
 }
 
 // Vite removes this entire branch and its module from production builds, so players always get
